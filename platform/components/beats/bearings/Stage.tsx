@@ -183,8 +183,11 @@ function PenArcs({ S }: { S: Scene }) {
   const arcs = [...S.penArcs]
   const C = S.comp
   if (C?.drawing && Math.abs(C.drawing.to - C.drawing.from) > 0.5) arcs.push({ id: "live", at: C.point, r: C.open, from: C.drawing.from, sweep: C.drawing.to - C.drawing.from })
+  // a big arc stays on the board while it is drawn (it never runs over the phrase or the answer)
+  const b = layout(S).board
   return (
-    <>
+    <g clipPath="url(#pl-board)">
+      <defs><clipPath id="pl-board"><rect x={b.x0} y={b.y0} width={b.x1 - b.x0} height={b.y1 - b.y0} /></clipPath></defs>
       {arcs.map(a => {
         const c = toScreen(S, a.at), sw = Math.max(-360, Math.min(360, a.sweep))
         // fine steps: a big arc must not show its corners
@@ -197,7 +200,7 @@ function PenArcs({ S }: { S: Scene }) {
           </g>
         )
       })}
-    </>
+    </g>
   )
 }
 

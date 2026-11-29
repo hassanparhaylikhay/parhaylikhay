@@ -38,7 +38,7 @@ export interface MapSpec {
   segs: [string, string][]
   scale: string
   ruler: { zero: Vec; len: number }
-  /** where the protractor lies before it is picked up (inside the page) */
+  /** where the protractor lies before it is picked up (inside the page, on a map) */
   prot: Vec
   /** more room on the page: where lines the student will rule end */
   room?: Vec[]
@@ -98,9 +98,12 @@ export function mapBoard(S: Scene, M: MapSpec, o: { prot?: string } = {}) {
   places(S, pts)
   S.names = { ...M.names }
   S.norths = [...M.norths]
-  S.fitPts = Object.keys(pts)
+  // the ruler's resting place is kept in view only when a ruler lies there (withRuler, the compasses on it)
+  S.fitPts = Object.keys(pts).filter(n => n !== "r0" && n !== "r1")
   S.fitPad = 0.25
-  S.page = { caption: M.scale }
+  // the sheet of paper only where it means something: a map, with its scale printed in the corner
+  // (a figure for measuring or constructing has no scale, and the empty frame round it taught nothing)
+  S.page = M.scale ? { caption: M.scale } : null
   for (const [a, b] of M.segs) addSeg(S, a, b)
 }
 
@@ -120,7 +123,10 @@ export function withRuler(S: Scene, M: MapSpec, o: { on?: string; along?: string
     return
   }
   S.ruler = { zero: [...M.ruler.zero] as Vec, dir: 90, len: M.ruler.len, on: null, along: null, pen: null, turn: true, move: true }
+  rulerRoom(S)
 }
+/** Keep the ruler's resting place in view (it lies there now). */
+export function rulerRoom(S: Scene) { for (const n of ["r0", "r1"]) if (S.P[n] && !S.fitPts.includes(n)) S.fitPts.push(n) }
 
 /**
  * The protractor: placed on a place with its 0 along a bearing, or lying off
@@ -136,6 +142,7 @@ export function withProt(S: Scene, M: MapSpec, o: { on?: string; rot?: number; f
     turn: !o.fixed && o.turn !== false, move: !o.fixed && o.move !== false, magnets: [0, 180],
     goal: o.goal, want: o.want, spot: o.spot, find: o.find,
   }
+  S.protRest = on ? null : ([...M.prot] as Vec)
 }
 
 // ── beat makers ──────────────────────────────────────────────────────────

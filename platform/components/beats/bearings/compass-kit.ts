@@ -9,7 +9,7 @@
 import type { Vec } from "../geometry"
 import { atom } from "../equation"
 import { type Scene, type PenArc, PINK, norm, brgOf, along, addSeg, say, arcsCover, dist, ptS, compGeom } from "./scene"
-import { type Beat, type MapSpec, look, mapBoard, nameBetween } from "./scale-kit"
+import { type Beat, type MapSpec, look, mapBoard, nameBetween, rulerRoom } from "./scale-kit"
 
 /** Where the circle round `a` (radius r1) crosses the circle round `b` (radius r2): none, or two points (the one on the left of a→b first). */
 export function circlesCross(a: Vec, r1: number, b: Vec, r2: number): Vec[] {
@@ -33,12 +33,31 @@ export function keepArcs(S: Scene, specs: ArcSpec[]) {
   for (const sp of specs) {
     const c = S.P[sp.at]
     if (!c) continue
+    // a short arc over each crossing, as a construction is drawn in the exam: the student's own arcs are cut
+    // down to those parts (turned all the way round, a 10 cm circle ran off the board and over the phrase)
+    const wins = sp.through.map(b => [b - KEEP, b + KEEP] as const)
     const mine = S.arcMem.filter(a => same(a, c, sp.r))
-    if (mine.length) { S.penArcs.push(...mine.map(a => ({ ...a, pulse: false }))); continue }
-    const lo = Math.min(...sp.through.map(b => norm(b - sp.through[0] + 180) - 180)) + sp.through[0]
-    const hi = Math.max(...sp.through.map(b => norm(b - sp.through[0] + 180) - 180)) + sp.through[0]
-    S.penArcs.push({ id: `k${sp.at}${sp.r}${S.penArcs.length}`, at: [...c] as Vec, r: sp.r, from: norm(lo - 24), sweep: hi - lo + 48 })
+    if (mine.length) {
+      const parts = mine.flatMap(a => wins.map(([w0, w1], i) => trimArc({ ...a, id: `${a.id}-${i}`, pulse: false }, w0, w1)).filter((x): x is PenArc => !!x))
+      S.penArcs.push(...(parts.length ? parts : mine.map(a => ({ ...a, pulse: false }))))
+      continue
+    }
+    wins.forEach(([w0, w1], i) => S.penArcs.push({ id: `k${sp.at}${sp.r}${S.penArcs.length}-${i}`, at: [...c] as Vec, r: sp.r, from: norm(w0), sweep: w1 - w0 }))
   }
+}
+/** How far either side of a crossing a kept arc runs (degrees). */
+const KEEP = 26
+/** The part of an arc inside the window w0 to w1 (bearings, w0 < w1), or null if it misses it. */
+function trimArc(a: PenArc, w0: number, w1: number): PenArc | null {
+  const len = Math.abs(a.sweep)
+  if (len >= 359) return { ...a, from: norm(w0), sweep: w1 - w0 }
+  // the arc as a start and a length, turned round to start at or before the window
+  const s0 = w0 - norm(w0 - (a.sweep >= 0 ? a.from : a.from + a.sweep))
+  for (const k of [0, 360]) {
+    const lo = Math.max(s0 + k, w0), hi = Math.min(s0 + k + len, w1)
+    if (hi - lo > 0.5) return { ...a, from: norm(lo), sweep: hi - lo }
+  }
+  return null
 }
 
 /** If the pencil is off the screen (a phone, opened wide), turn it round the point, a little at a time, until it is on. */
@@ -55,6 +74,7 @@ function onScreen(S: Scene) {
 function compOnRuler(S: Scene, M: MapSpec, open = 1.2) {
   S.ruler = { zero: [...M.ruler.zero] as Vec, dir: 90, len: M.ruler.len, on: null, along: null, pen: null, turn: false, move: false }
   S.comp = { point: [...M.ruler.zero] as Vec, on: null, open, dir: 90, canOpen: false, move: false, draw: false, drawing: null }
+  rulerRoom(S)
 }
 
 /**

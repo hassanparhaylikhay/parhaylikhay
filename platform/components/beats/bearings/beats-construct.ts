@@ -75,7 +75,8 @@ function joined(S: Scene, c: string, a: string, b: string, grow = false) {
 /** A place found: its letter, and the place itself. */
 function found(S: Scene, n: string, p: Vec) { S.P[n] = [...p] as Vec; S.names = { ...S.names, [n]: n } }
 /** Arcs through a corner from both ends (what each arc had to pass through). */
-const arcsTo = (a: string, pa: Vec, ra: number, b: string, pb: Vec, rb: number, c: Vec): ArcSpec[] => [{ at: a, r: ra, through: [brgOf(pa, c)] }, { at: b, r: rb, through: [brgOf(pb, c)] }]
+/** The two arcs, kept as short arcs over each crossing given (both crossings, while the student may use either). */
+const arcsTo = (a: string, pa: Vec, ra: number, b: string, pb: Vec, rb: number, ...cs: Vec[]): ArcSpec[] => [{ at: a, r: ra, through: cs.map(c => brgOf(pa, c)) }, { at: b, r: rb, through: cs.map(c => brgOf(pb, c)) }]
 
 // ── the lesson ───────────────────────────────────────────────────────────
 
@@ -176,15 +177,15 @@ const PART_2: Beat[] = [
     wrongOpen: [{ v: 4, say: "From $B$ we need $5$ cm." }],
     more: S => keepArcs(S, [{ at: "A", r: 4, through: [brgOf([0, 0], C6)] }]),
   }),
-  tapCrossBeat("c-tap", "$C$ is on both arcs. Tap $C$.", S => { cBoard(S); keepArcs(S, arcsTo("A", [0, 0], 4, "B", [6, 0], 5, C6)) }, [C6, C6b], "C", { arcs: [["A", 4], ["B", 5]] }),
+  tapCrossBeat("c-tap", "$C$ is on both arcs. Tap $C$.", S => { cBoard(S); keepArcs(S, arcsTo("A", [0, 0], 4, "B", [6, 0], 5, C6, C6b)) }, [C6, C6b], "C", { arcs: [["A", 4], ["B", 5]] }),
   watch("c-join", "Now join $C$ to $A$ and to $B$.", S => {
-    cBoard(S); keepArcs(S, arcsTo("A", [0, 0], 4, "B", [6, 0], 5, C6))
+    cBoard(S); keepArcs(S, arcsTo("A", [0, 0], 4, "B", [6, 0], 5, C6, C6b))
     found(S, "C", (S.keep["cross-c-tap"] ?? 0) === 1 ? C6b : C6)
     addSeg(S, "A", "C", { col: BLUE, grown: false, lab: { tex: "4\\text{ cm}" } }); addSeg(S, "B", "C", { col: BLUE, grown: false, lab: { tex: "5\\text{ cm}" } })
     look(S)
   }, 2.6),
   watch("c-leave", "Leave the arcs on the drawing. They show how you found $C$.", S => {
-    cBoard(S); keepArcs(S, arcsTo("A", [0, 0], 4, "B", [6, 0], 5, C6))
+    cBoard(S); keepArcs(S, arcsTo("A", [0, 0], 4, "B", [6, 0], 5, C6, C6b))
     S.penArcs = S.penArcs.map(a => ({ ...a, pulse: true }))
     found(S, "C", (S.keep["cross-c-tap"] ?? 0) === 1 ? C6b : C6)
     joined(S, "C", "A", "B")
@@ -245,7 +246,7 @@ const pickC = (S: Scene, id: string, C: Vec, Cb: Vec) => (S.keep[`cross-${id}-c`
 /** A triangle from three sides: the arc from A, the arc from B, the crossing tapped, the sides joined. */
 function construct(id: string, M: MapSpec, ra: number, rb: number, C: Vec, Cb: Vec, o: { ask: string; ok?: number[]; wrongSay?: string }): Beat[] {
   const A = M.pts.A, B = M.pts.B
-  const arcs = arcsTo("A", A, ra, "B", B, rb, C)
+  const arcs = arcsTo("A", A, ra, "B", B, rb, C, Cb)
   const board = (S: Scene) => mapBoard(S, M)
   const given = `AC = ${ra}\\text{ cm} \\qquad BC = ${rb}\\text{ cm}`
   return [
@@ -265,8 +266,8 @@ function construct(id: string, M: MapSpec, ra: number, rb: number, C: Vec, Cb: V
 }
 
 const C24b = circlesCross([0, 0], 5, [8, 0], 10)[1], C25b = circlesCross([0, 0], 6, [8.5, 0], 7)[1]
-const s24Done = (S: Scene) => { mapBoard(S, S24A); keepArcs(S, arcsTo("A", [0, 0], 5, "B", [8, 0], 10, C24)); found(S, "C", pickC(S, "s24", C24, C24b)); joined(S, "C", "A", "B") }
-const w25Done = (S: Scene) => { mapBoard(S, W25A); keepArcs(S, arcsTo("A", [0, 0], 6, "B", [8.5, 0], 7, C25)); found(S, "C", pickC(S, "w25", C25, C25b)); joined(S, "C", "A", "B") }
+const s24Done = (S: Scene) => { mapBoard(S, S24A); keepArcs(S, arcsTo("A", [0, 0], 5, "B", [8, 0], 10, C24, C24b)); found(S, "C", pickC(S, "s24", C24, C24b)); joined(S, "C", "A", "B") }
+const w25Done = (S: Scene) => { mapBoard(S, W25A); keepArcs(S, arcsTo("A", [0, 0], 6, "B", [8.5, 0], 7, C25, C25b)); found(S, "C", pickC(S, "w25", C25, C25b)); joined(S, "C", "A", "B") }
 
 const PART_3: Beat[] = [
   // 4024/11/M/J/24 Q4
@@ -323,6 +324,10 @@ const rhArcs = (below = false): ArcSpec[] => [
   ...(below ? [{ at: "A", r: 5, through: [brgOf([0, 0], RD)] }, { at: "C", r: 5, through: [brgOf([8, 0], RD)] }] : []),
 ]
 const s21Arcs: ArcSpec[] = [{ at: "A", r: 8, through: [brgOf(S21A, S21B)] }, { at: "C", r: 6, through: [brgOf(S21C, S21B)] }]
+/** While B is being chosen, the arcs over both crossings (the wrong one must be there to be tapped, and get its note). */
+const S21X = circlesCross(S21A, 8, S21C, 6)
+const s21Both: ArcSpec[] = [{ at: "A", r: 8, through: S21X.map(q => brgOf(S21A, q)) }, { at: "C", r: 6, through: S21X.map(q => brgOf(S21C, q)) }]
+const rhBoth: ArcSpec[] = [{ at: "A", r: 5, through: [brgOf([0, 0], RB), brgOf([0, 0], RD)] }, { at: "C", r: 5, through: [brgOf([8, 0], RB), brgOf([8, 0], RD)] }]
 const s21Board = (S: Scene, o: { b?: boolean; dLine?: boolean; d?: boolean } = {}) => {
   mapBoard(S, S21, { prot: "A" })
   keepArcs(S, s21Arcs)
@@ -355,7 +360,7 @@ const PART_5: Beat[] = [
   }, 3.0),
   compBeat("rh-a", "Draw an arc of $5$ cm from $A$, above $AC$.", RH, "A", 5, { job: "all", through: [brgOf([0, 0], RB)] }),
   compBeat("rh-c", "Now an arc of $5$ cm from $C$.", RH, "C", 5, { job: "all", through: [brgOf([8, 0], RB)], more: S => keepArcs(S, [rhArcs()[0]]) }),
-  tapCrossBeat("rh-b", "Tap $B$, where they cross.", S => { mapBoard(S, RH); keepArcs(S, rhArcs()) }, [RB, RD], "B", { ok: [0], wrongSay: "Take the one above $AC$ first.", arcs: [["A", 5], ["C", 5]] }),
+  tapCrossBeat("rh-b", "Tap $B$, where they cross.", S => { mapBoard(S, RH); keepArcs(S, rhBoth) }, [RB, RD], "B", { ok: [0], wrongSay: "Take the one above $AC$ first.", arcs: [["A", 5], ["C", 5]] }),
   compBeat("rh-a2", "Now the same below $AC$. Draw an arc of $5$ cm from $A$.", RH, "A", 5, { job: "draw", through: [brgOf([0, 0], RD)], startDir: 140, more: S => { keepArcs(S, rhArcs()); found(S, "B", RB); joined(S, "B", "A", "C") } }),
   compBeat("rh-c2", "And from $C$.", RH, "C", 5, { job: "draw", through: [brgOf([8, 0], RD)], startDir: 220, more: S => { keepArcs(S, [...rhArcs(), rhArcs(true)[2]]); found(S, "B", RB); joined(S, "B", "A", "C") } }),
   tapCrossBeat("rh-d", "Tap $D$.", S => { mapBoard(S, RH); keepArcs(S, rhArcs(true)); found(S, "B", RB); joined(S, "B", "A", "C") }, [RD], "D"),
@@ -365,7 +370,7 @@ const PART_5: Beat[] = [
   watch("s21", "$AC = 10$ cm has been drawn. First make triangle $ABC$, with $AB = 8$ cm and $BC = 6$ cm.", S => { mapBoard(S, S21); look(S) }, 3.2),
   compBeat("s21-a", "Draw the arc from $A$.", S21, "A", 8, { job: "all", through: [brgOf(S21A, S21B)], wrongOpen: [{ v: 6, say: "From $A$ we need $AB$, which is $8$ cm." }], given: S21_GIVEN }),
   compBeat("s21-c", "Now the arc from $C$.", S21, "C", 6, { job: "all", through: [brgOf(S21C, S21B)], wrongOpen: [{ v: 8, say: "From $C$ we need $BC$, which is $6$ cm." }], more: S => keepArcs(S, [s21Arcs[0]]), given: S21_GIVEN }),
-  tapCrossBeat("s21-b", "Tap $B$. It is on the right of $AC$.", S => { mapBoard(S, S21); keepArcs(S, s21Arcs) }, circlesCross(S21A, 8, S21C, 6), "B", { ok: [0], wrongSay: "That one is on the left. $B$ is on the right of $AC$.", arcs: [["A", 8], ["C", 6]] }),
+  tapCrossBeat("s21-b", "Tap $B$. It is on the right of $AC$.", S => { mapBoard(S, S21); keepArcs(S, s21Both) }, S21X, "B", { ok: [0], wrongSay: "That one is on the left. $B$ is on the right of $AC$.", arcs: [["A", 8], ["C", 6]] }),
   watch("s21-d", "Now for $D$, with $AD = 4.5$ cm and angle $DAC = 50^\\circ$.", S => { s21Board(S, { b: true }); angArcTo(S, "A", "C", 230, PINK, { tex: "50^\\circ" }); look(S) }, 3.0),
   angleProtBeat("s21-prot", "Put the protractor on $A$, with its $0$ along $AC$.", S21, "A", "C", "C", {
     job: "both", target: 230, arm: "C", startRot: 270, more: S => { s21Board(S, { b: true }); angArcTo(S, "A", "C", 230, PINK, { tex: "50^\\circ" }) },

@@ -281,6 +281,8 @@ export interface Scene {
   arcMem: PenArc[]
   /** right-angle squares at places, from a bearing turning clockwise (to compare an angle with $90^\circ$) */
   squares: { at: string; from: number; col: string }[]
+  /** where the protractor rests before it is picked up (the view keeps room for it there, even while it is carried) */
+  protRest: Vec | null
   /** a sheet of paper under the drawing (world rect), and what is written at its corner */
   page: { x0?: number; y0?: number; x1?: number; y1?: number; caption?: string } | null
   along: Along | null
@@ -308,7 +310,7 @@ export function createScene(): Scene {
     eq: createBoard(), eqFn: null, eqRoom: { v: 0, t: 0 }, input: null, choice: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labOff: {}, labSide: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, keep: {}, touched: null, flashGood: 0, note: null,
-    ruler: null, prot: null, page: null, along: null, holdFit: false, keyRows: null, walkLit: null, squares: [], comp: null, penArcs: [], arcMem: [],
+    ruler: null, prot: null, protRest: null, page: null, along: null, holdFit: false, keyRows: null, walkLit: null, squares: [], comp: null, penArcs: [], arcMem: [],
   }
 }
 
@@ -409,13 +411,15 @@ function fitFor(S: Scene, L: Layout) {
     if (p[1] + m > y1) { y1 = p[1] + m; grew = true }
   }
   // a protractor lying on a place: it is drawn a set size on the screen, so it needs that much room round its centre
+  // and one resting where it waits to be picked up (room kept there while it is carried, so the view holds still)
   const pr = S.prot
-  if (pr && pr.on && S.P[pr.on]) {
+  const rooms: Vec[] = [...(pr && pr.on && S.P[pr.on] ? [pr.c] : []), ...(pr && S.protRest ? [S.protRest] : [])]
+  for (const c of rooms) {
     for (let k = 0; k < 2; k++) {
       const m = (protPx(S) + 10 - edge) / u
       if (m <= 0) break
-      x0 = Math.min(x0, pr.c[0] - m); x1 = Math.max(x1, pr.c[0] + m)
-      y0 = Math.min(y0, pr.c[1] - m); y1 = Math.max(y1, pr.c[1] + m)
+      x0 = Math.min(x0, c[0] - m); x1 = Math.max(x1, c[0] + m)
+      y0 = Math.min(y0, c[1] - m); y1 = Math.max(y1, c[1] + m)
       u = scale()
     }
   }
@@ -928,6 +932,7 @@ export function resetBeat(S: Scene) {
   S.note = null
   S.ruler = null
   S.prot = null
+  S.protRest = null
   S.page = null
   S.along = null
   S.holdFit = false
