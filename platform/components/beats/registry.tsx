@@ -33,6 +33,11 @@ import CirclesLesson from "./terms/CirclesLesson"
 import SectorsLesson from "./terms/SectorsLesson"
 import VolumeLesson from "./three-d/VolumeLesson"
 import SurfaceLesson from "./three-d/SurfaceLesson"
+import DecimalsLesson from "./decimals/DecimalsLesson"
+import OrderDecimalsLesson from "./decimals/OrderLesson"
+import AddDecimalsLesson from "./decimals/AddLesson"
+import MulDecimalsLesson from "./decimals/MulLesson"
+import DivDecimalsLesson from "./decimals/DivLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -166,6 +171,36 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Make a cube's net on squared paper by tapping squares, fold it to check, draw one to size, and find a cuboid's surface area from its net.",
     topicHref: "/dashboard/maths/04/02",
     Lesson: NetsLesson,
+  },
+  decimals: {
+    title: "Decimals",
+    description: "Cut the gap between two whole numbers into tenths, zoom in for hundredths and thousandths, build decimals from blocks, read them in the place value table, and turn them into fractions and back.",
+    topicHref: "/dashboard/maths/01/04",
+    Lesson: DecimalsLesson,
+  },
+  "ordering-decimals": {
+    title: "Comparing, ordering and rounding decimals",
+    description: "Line up the points to see which decimal is bigger, put decimals in order, meet the recurring dot, and round to a whole number or to decimal places.",
+    topicHref: "/dashboard/maths/01/05",
+    Lesson: OrderDecimalsLesson,
+  },
+  "adding-decimals": {
+    title: "Adding and taking away decimals",
+    description: "Join blocks of tenths and hundredths, see why the points must line up, then add and take away in columns, carrying and swapping one for ten.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: AddDecimalsLesson,
+  },
+  "multiplying-decimals": {
+    title: "Multiplying decimals",
+    description: "Slide digits across the table to multiply by 10, 100 and 1000, hop along the line, find 0.3 × 0.3 as the area of a rectangle, then multiply any decimals the quick way.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: MulDecimalsLesson,
+  },
+  "dividing-decimals": {
+    title: "Dividing decimals",
+    description: "Slide digits right to divide by 10, 100 and 1000, share strips into groups, use short division with the point straight up, and divide by a decimal by making it whole.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: DivDecimalsLesson,
   },
   "units-of-measure": {
     title: "Units of measure",

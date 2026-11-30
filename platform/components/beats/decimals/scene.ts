@@ -1,0 +1,1293 @@
+/**
+ * The decimals board: three pictures of the same numbers, stacked.
+ *
+ * 1. Number lines. A line shows a range of numbers. A gap on it can be cut
+ *    into equal parts (the cuts slide to stay equal as more are added), parts
+ *    can be lit and counted, points sit on it (a pink one to find, a yellow
+ *    one to drag, clicking onto the ticks), and the line can zoom into one of
+ *    its gaps until that gap fills it. Lines can stack, each a zoom of a gap
+ *    on the one above, joined by a funnel.
+ * 2. Blocks. One whole is a bar of 10 strips sitting on a number line, which
+ *    can grow into a square, each strip then cut into 10 small squares. A
+ *    strip is a tenth, a small square a hundredth. The student lights them
+ *    by dragging over them.
+ * 3. The place value table: a column for each place, a digit in each.
+ *
+ * Every place has one colour everywhere (ticks, blocks, columns, digits):
+ * wholes white, tenths blue, hundredths orange, thousandths pink.
+ *
+ * The layout is in screen pixels: the board stacks what is showing (lines,
+ * then blocks, then the table) in the room the phrase, the working line and
+ * the keypad leave, and every part eases to its place.
+ */
+
+import { type Vec, type Rect, dist, clamp, lerp } from "../geometry"
+import { createBoard, eqSet, eqStep, eqHit, extent, row, type EqBoard, type ENode } from "../equation"
+
+export const CHALK = "#e8e6e0"
+export const BLUE = "#00abfa"
+export const ORANGE = "#ff822c"
+export const PINK = "#ff4670"
+export const YELLOW = "#fff067"
+export const GREEN = "#0fee89"
+export const QUIET = "#7a7875"
+export const DIM = "#97958e"
+export const BG = "#0d1216"
+
+/** A place's colour. `k` is how many places after the point (0 for ones, −1 for tens). */
+export const placeCol = (k: number) => (k <= 0 ? CHALK : k === 1 ? BLUE : k === 2 ? ORANGE : PINK)
+export const PLACE_NAME: Record<number, string> = { [-3]: "Thousands", [-2]: "Hundreds", [-1]: "Tens", 0: "Ones", 1: "Tenths", 2: "Hundredths", 3: "Thousandths", 4: "Ten-thousandths" }
+
+/** Exact text of a number to `dp` places (no float noise). */
+export function fix(v: number, dp: number): string {
+  const s = (Math.round(v * 10 ** dp) / 10 ** dp).toFixed(dp)
+  return s === "-0" ? "0" : s
+}
+/** The fewest places (up to 3) that write v exactly. */
+export function placesOf(v: number): number {
+  for (let d = 0; d <= 3; d++) if (Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) < 1e-7) return d
+  return 3
+}
+
+/**
+ * A number as KaTeX with each digit in its place's colour: "0.34" gives a
+ * white 0 and point, a blue 3 and an orange 4. A string keeps its own
+ * digits (trailing zeros too).
+ */
+export function decTex(v: number | string, dp?: number): string {
+  const s = typeof v === "string" ? v : fix(v, dp ?? placesOf(v))
+  const [w, f = ""] = s.split(".")
+  let out = w
+  if (s.includes(".")) out += "."
+  for (let i = 0; i < f.length; i++) out += `{\\color{${placeCol(i + 1)}}${f[i]}}`
+  return out
+}
+/** Words or maths in a colour. */
+export const c = (col: string, tex: string) => `{\\color{${col}}${tex}}`
+
+// ── what a board holds ───────────────────────────────────────────────────
+
+export type Spring = { v: number; t: number }
+const spring = (v = 0): Spring => ({ v, t: v })
+
+export type VisKey = "board" | "eq" | "keypad" | "chips" | "hint" | "line"
+const VIS_KEYS: VisKey[] = ["board", "eq", "keypad", "chips", "hint", "line"]
+
+/** A gap cut into n equal parts; the cuts slide to stay equal while n grows. */
+export interface Cut { g0: number; g1: number; n: number; nD: number; col: string }
+/** Parts lit along a line, from `from` to `to`: a band over the line, with 1, 2, 3 written over each part `count` long. */
+export interface Band { id: string; from: number; to: number; toD: number; col: string; count?: number; countCol?: string; op?: number; pulse?: boolean }
+/** A point on a line: pink to find (with a "?"), or yellow to drag (clicking onto steps of `step`). */
+export interface LPt {
+  id: string
+  v: number
+  vD: number
+  col: string
+  /** what is written over it: a tex, "?", or "val" for its own value */
+  tex?: string
+  drag?: { step: number; min: number; max: number }
+  /** places its value is written to */
+  dp?: number
+  pulse?: boolean
+  /** its words sit under the line (when another point's words are close by above) */
+  below?: boolean
+}
+export interface Gap { g0: number; g1: number }
+export interface NLine {
+  id: string
+  /** where it sits in the stack (top first) */
+  order: number
+  /** the range shown, and as drawn (eased, or run by a zoom) */
+  a: number
+  b: number
+  aD: number
+  bD: number
+  /** the finest ticks shown all along: 0 wholes, 1 tenths, 2 hundredths, 3 thousandths */
+  level: number
+  /** the finest ticks numbered (−1: none) */
+  labels: number
+  /** number only these */
+  only?: number[]
+  cuts: Cut[]
+  bands: Band[]
+  pts: LPt[]
+  /** numbers written under the ticks are the values times this (eased, so they can grow ten times) */
+  labelScale?: Spring
+  /** hops along the line: n of them, each `size` long, from `from` (drawn as far as nD) */
+  hops?: { from: number; size: number; n: number; nD: number; col: string; count?: boolean } | null
+  /** gaps that breathe, to be tapped */
+  gaps: Gap[]
+  /** a gap lit (the one a line below zooms into), in its place's colour unless told */
+  lit: (Gap & { col?: string }) | null
+  /** the line above this one zooms into this gap: a funnel joins them */
+  parent?: { id: string; g0: number; g1: number }
+  vis: Spring
+  /** a zoom is running the drawn range */
+  zooming?: boolean
+  /** where its points, bands and cuts were drawn before this beat ("pt:q", "band:c", "cut:0") */
+  mem: Record<string, number>
+}
+
+/**
+ * Blocks: n wholes, each 10 strips (tenths) of 10 small squares
+ * (hundredths). As a bar it sits on a line from 0 to n; `sq` grows it into
+ * squares in their own row. `lit` counts hundredths, strip by strip from
+ * the left, each strip from the bottom up.
+ */
+export interface Blocks {
+  id: string
+  n: number
+  on: string | null
+  sq: Spring
+  rows: Spring
+  lit: number
+  litD: number
+  /** what a drag fills by: 10 (strips) or 1 (small squares) */
+  step: number
+  drag: boolean
+  /** outlines in equal groups: 20 groups of 5, or 25 groups of 4 */
+  groups: "fives" | "fours" | null
+  groupsLit: number
+  label: string | null
+  vis: Spring
+  /** where it sits in a row of block sets (0 first) */
+  slot: number
+  pulse: "strips" | "squares" | "whole" | null
+  /** carried by the finger onto another set (its id), and how far it is from home (pixels, eased back) */
+  dragTo: string | null
+  off: Vec
+  /**
+   * Drawn cell by cell instead of from `lit`: one letter for each small
+   * square, strip by strip from the left, each strip from the bottom up
+   * ("." empty, "t" part of a tenth, "h" a hundredth, "x" being taken away,
+   * "w" part of a whole). A strip of ten "t" is drawn as one strip.
+   */
+  cells: string | null
+  /** a rectangle from the bottom-left corner of the first whole, w strips wide and h small squares tall (tenths of a side), its top-right corner dragged */
+  rect: { w: number; h: number; drag: boolean } | null
+}
+
+/** One number in the table: a digit for each place it has (k: places after the point; −1 tens). */
+/** One number in the table: a digit for each place it has (k: places after the point; −1 tens). `keys` names each digit, so a digit that moves to another place glides there. */
+export interface TRow { id: string; digits: Record<number, string>; keys?: Record<number, string> }
+export interface Table {
+  cols: number[]
+  rows: TRow[]
+  /** a column lit */
+  glow: number | null
+  /** cells that breathe ("row:k") */
+  pulse: string[]
+  vis: Spring
+  /** worked as a column sum: a sign before the second row, a rule under it, and a row for the answer */
+  sum?: ColSum | null
+  /** a row the student drags left or right, whole columns at a time (×10 or ÷10 each) */
+  slide?: { rows: string[]; min: number; max: number; shift: number } | null
+  /** worked as short division: the answer row over the number, the divisor beside the bracket */
+  div?: DivSum | null
+}
+
+/**
+ * Short division: the number (one table row) under a bracket, the divisor
+ * to its left, the answer written over it one digit at a time from the
+ * left. What is left over in a column moves on, written small before the
+ * next digit.
+ */
+export interface DivSum {
+  d: number
+  digits: Record<number, number>
+  ans: Record<number, string>
+  at: number | null
+  /** the rightmost place */
+  last: number
+  /** what was left over and carried into each place */
+  rem: Record<number, number>
+  wrongAt: number
+}
+
+/**
+ * A column sum being worked, one column at a time from the right. The top
+ * row's digits can change when one is swapped for ten (a take-away); the
+ * old digit is struck out and the new one written over it.
+ */
+export interface ColSum {
+  op: "+" | "−"
+  /** the top and bottom digits now, by place (a swapped top digit can be 10 to 19) */
+  top: Record<number, number>
+  bot: Record<number, number>
+  /** what the top row showed before any swap */
+  topWas: Record<number, string>
+  /** the answer's digits written so far, by place */
+  ans: Record<number, string>
+  /** the place being worked on (null when it is finished) */
+  at: number | null
+  /** the leftmost place the answer has */
+  last: number
+  /** small digits carried over the top row */
+  carry: Record<number, number>
+  /** top digits that were swapped: what they read now */
+  swapped: Record<number, string>
+  /** the answer's box that shook, and when */
+  wrongAt: number
+  /** a column that should be tapped to swap one of its pieces for ten (breathes) */
+  lend: number | null
+  /** pieces moving: ten joining into one and moving left (a carry), or one breaking into ten and moving right (a swap) */
+  fx: { from: number; to: number; t0: number; kind: "carry" | "swap" } | null
+  /** the digits filled with 0 to line the points up ("a:2") */
+  zeros: string[]
+}
+
+/** A number typed: one box, a fraction's two (top first; Enter moves to the bottom), or a column sum's digits one by one. */
+export interface DecInput {
+  kind: "num" | "frac" | "cols"
+  value: string
+  top: string
+  bot: string
+  focus: "top" | "bot"
+  answer: number
+  state: "idle" | "wrong" | "right" | "guessed"
+  tries: number
+  wrongAt: number
+  /** known slips: a number (or "top/bottom") and what to say */
+  slips?: { v: number | string; say: string }[]
+  guess?: boolean
+  /** what a test types to answer it (a fraction's top, Enter, its bottom) */
+  typed?: string
+  /** the answer must be written with this many digits after the point (8.0, not 8) */
+  places?: number
+  onRight?: (S: Scene) => void
+  onWrong?: (S: Scene, v: number) => void
+}
+
+export interface Act { dur: number; begin?: (S: Scene) => void; run?: (S: Scene, e: number, t: number) => void; end?: (S: Scene) => void }
+
+export type Drag =
+  | { kind: "pt"; line: string; pt: string; moved: number }
+  | { kind: "fill"; id: string; moved: number }
+  | { kind: "move"; id: string; start: Vec; off0: Vec; moved: number }
+  | { kind: "row"; start: Vec; shift0: number; moved: number }
+  | { kind: "corner"; id: string; moved: number }
+  | { kind: "pan"; start: Vec; moved: number }
+
+export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean }
+
+export interface Scene {
+  w: number
+  h: number
+  time: number
+  beatStart: number
+
+  lines: NLine[]
+  blocks: Blocks[]
+  table: Table | null
+  /** words or maths anywhere: at a value on a line (above it), over a block set, or at a screen point */
+  tags: Tag[]
+
+  /** drawn positions of the board's parts (eased toward the layout) */
+  dl: Record<string, number>
+
+  eq: EqBoard
+  eqFn: ((S: Scene) => ENode | null) | null
+  eqRoom: Spring
+  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right"; wrongAt: number; onPick?: (S: Scene, k: number, right: boolean) => void } | null
+  input: DecInput | null
+  keyHint: string[]
+
+  /** pieces of the working that can be tapped */
+  atomTaps: string[] | null
+  onAtomTap: ((S: Scene, id: string) => void) | null
+  onLineTap: ((S: Scene, line: string, v: number) => void) | null
+  onRelease: ((S: Scene, line: string, pt: string, v: number) => void) | null
+  onFill: ((S: Scene, id: string, lit: number, ended: boolean) => void) | null
+  /** a row of the table slid to a new shift (ended: let go) */
+  onSlide: ((S: Scene, shift: number, ended: boolean) => void) | null
+  /** a rectangle's corner moved (w and h in tenths; ended: let go) */
+  onRect: ((S: Scene, w: number, h: number, ended: boolean) => void) | null
+  /** a block set carried onto the set it was meant for */
+  onBlocksDrop: ((S: Scene, id: string) => void) | null
+  /** a strip of a block set tapped (which whole, which strip) */
+  onBlockTap: ((S: Scene, id: string, whole: number, strip: number) => void) | null
+  /** a cell of the table tapped (row id, place) */
+  onCellTap: ((S: Scene, row: string, k: number) => void) | null
+  /** keys for a column sum (colsum.ts) */
+  colKey: ((S: Scene, key: string) => void) | null
+
+  acts: Act[]
+  act: { a: Act; t0: number } | null
+  tick: ((S: Scene) => void) | null
+  timers: { at: number; fn: (S: Scene) => void }[]
+  vis: Record<VisKey, Spring>
+  labs: Lab[]
+  labD: Record<string, Vec>
+  walkTex: string | null
+  drag: Drag | null
+  touch: boolean
+  got: Set<string>
+  vals: Record<string, number>
+  /** kept from beat to beat (what the student chose: which strip they broke) */
+  mem: Record<string, number>
+  touched: string | null
+  flashGood: number
+  note: { text: string; until: number; tone: "wrong" | "calm" } | null
+}
+
+export interface Tag {
+  key: string
+  tex: string
+  col?: string
+  /** above a value on a line */
+  line?: string
+  v?: number
+  /** over (or under) a block set */
+  blocks?: string
+  under?: boolean
+  /** beside a block set's left edge (`v` of the way up) */
+  left?: boolean
+  /** a screen point */
+  at?: Vec
+  size?: number
+  dy?: number
+  pulse?: boolean
+  words?: boolean
+}
+
+export function createScene(): Scene {
+  const vis = {} as Record<VisKey, Spring>
+  for (const k of VIS_KEYS) vis[k] = spring()
+  return {
+    w: 0, h: 0, time: 0, beatStart: 0,
+    lines: [], blocks: [], table: null, tags: [], dl: {},
+    eq: createBoard(), eqFn: null, eqRoom: spring(), choice: null, input: null, keyHint: [],
+    atomTaps: null, onAtomTap: null, onLineTap: null, onRelease: null, onFill: null, onCellTap: null, colKey: null, onBlocksDrop: null, onBlockTap: null, onSlide: null, onRect: null,
+    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, walkTex: null,
+    drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null,
+  }
+}
+
+// ── making the parts ─────────────────────────────────────────────────────
+
+/**
+ * A number line from a to b. If one with this id is there it glides to its
+ * new range, and its points, bands and cuts glide on from where they were
+ * drawn (`mem`).
+ */
+export function line(S: Scene, id: string, a: number, b: number, o: Partial<Omit<NLine, "id" | "a" | "b">> = {}): NLine {
+  // one that had faded away starts afresh
+  const old = S.lines.find(l => l.id === id)
+  // it glides on only to a range that overlaps where it is (0.3 to 0.4 inside 0 to 1); an unrelated range starts afresh
+  const overlaps = !!old && Math.min(old.bD, b) - Math.max(old.aD, a) > 0
+  const was = old && old.vis.v > 0.05 && overlaps ? old : undefined
+  const mem: Record<string, number> = {}
+  for (const p of was?.pts ?? []) mem[`pt:${p.id}`] = p.vD
+  for (const bd of was?.bands ?? []) mem[`band:${bd.id}`] = bd.toD
+  was?.cuts.forEach((cu, i) => { mem[`cut:${i}`] = cu.nD })
+  const L: NLine = {
+    id, order: 0, a, b, aD: was?.aD ?? a, bD: was?.bD ?? b, level: 0, labels: 0, cuts: [], bands: [], pts: [], gaps: [], lit: null,
+    vis: old?.vis ?? spring(0), mem, ...o,
+  }
+  L.vis.t = 1
+  if (old) S.lines = S.lines.map(l => (l.id === id ? L : l))
+  else S.lines.push(L)
+  return L
+}
+export const lineOf = (S: Scene, id: string) => S.lines.find(l => l.id === id)
+export const ptOf = (S: Scene, line0: string, id: string) => lineOf(S, line0)?.pts.find(p => p.id === id)
+
+/** A point on a line. One that was there (by id) glides to v from where it was drawn. */
+export function addPt(L: NLine, p: Omit<LPt, "vD"> & { vD?: number }) {
+  L.pts = [...L.pts.filter(q => q.id !== p.id), { ...p, vD: p.vD ?? L.mem[`pt:${p.id}`] ?? p.v }]
+}
+/** A gap cut into n parts (it slides on from as many as it had before this beat). */
+export function addCut(L: NLine, g0: number, g1: number, n: number, col: string, from?: number) {
+  const i = L.cuts.length
+  L.cuts.push({ g0, g1, n, nD: from ?? L.mem[`cut:${i}`] ?? n, col })
+}
+
+/**
+ * Blocks: n wholes. A set with this id that is there grows or shrinks to
+ * its new state (bar to square, small squares in or out, lit to lit); a new
+ * one starts as it is asked. It stays on the line it sat on, so it can grow
+ * from there into a square.
+ */
+export function blocks(S: Scene, id: string, n: number, o: {
+  on?: string | null; square?: boolean; rows?: boolean; lit?: number; step?: number; drag?: boolean
+  groups?: Blocks["groups"]; groupsLit?: number; slot?: number; pulse?: Blocks["pulse"]; dragTo?: string | null; cells?: string | null; rect?: Blocks["rect"]
+} = {}): Blocks {
+  const was = S.blocks.find(b => b.id === id)
+  const sqT = o.square ? 1 : 0, rowT = o.rows ? 1 : 0, lit = o.lit ?? 0
+  const B: Blocks = {
+    id, n, on: o.on !== undefined ? o.on : was?.on ?? null,
+    sq: was ? { v: was.sq.v, t: sqT } : spring(sqT), rows: was ? { v: was.rows.v, t: rowT } : spring(rowT),
+    lit, litD: was ? was.litD : lit, step: o.step ?? 10, drag: !!o.drag,
+    groups: o.groups ?? null, groupsLit: o.groupsLit ?? 0, label: null, vis: was?.vis ?? spring(0), slot: o.slot ?? 0, pulse: o.pulse ?? null,
+    dragTo: o.dragTo ?? null, off: was ? was.off : [0, 0], cells: o.cells ?? null, rect: o.rect ?? null,
+  }
+  B.vis.t = 1
+  if (was) S.blocks = S.blocks.map(b => (b.id === id ? B : b))
+  else S.blocks.push(B)
+  return B
+}
+export const blocksOf = (S: Scene, id: string) => S.blocks.find(b => b.id === id)
+
+/** The table, with these columns and rows. */
+export function table(S: Scene, cols: number[], rows: TRow[], o: Partial<Pick<Table, "glow" | "pulse">> = {}): Table {
+  const vis = S.table?.vis ?? spring(0)
+  vis.t = 1
+  S.table = { cols, rows, glow: o.glow ?? null, pulse: o.pulse ?? [], vis }
+  return S.table
+}
+/** A number as table digits: "30.7" gives {−1: 3, 0: 0, 1: 7}. */
+export function digitsOf(s: string): Record<number, string> {
+  const [w, f = ""] = s.split(".")
+  const out: Record<number, string> = {}
+  for (let i = 0; i < w.length; i++) out[-(w.length - 1 - i)] = w[i]
+  for (let i = 0; i < f.length; i++) out[i + 1] = f[i]
+  return out
+}
+
+// ── layout ───────────────────────────────────────────────────────────────
+
+export interface LineBox { y: number; x0: number; x1: number }
+export interface Layout {
+  compact: boolean
+  phraseBottom: number
+  board: Rect
+  eqY: number
+  /** the floor of the working's band */
+  eqBottom: number
+  eqSize: number
+  chipsY: number
+  keypadTop: number
+  lineY: number
+  lineSize: number
+  labelSize: number
+  midX: number
+  /** each line's place */
+  lines: Record<string, LineBox>
+  /** each block set as squares: the first square's top left and its side */
+  sq: Record<string, { x: number; y: number; s: number; gap: number }>
+  /** the table: its left, its top, a column's width and a row's height */
+  table: { x: number; y: number; colW: number; rowH: number; headH: number; pointW: number; carryH: number; signW: number } | null
+}
+
+const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
+export const KEY_ROWS = 2
+
+export function layout(S: Scene): Layout {
+  const { w, h } = S
+  const compact = h < 700 || w < 560
+  const phraseBottom = compact ? 112 : 136
+  const eqSize = compact ? (w < 400 ? 24 : 27) : 34
+  const lineSize = compact ? 20 : 24
+  let y = h - (compact ? 80 : 94)
+  let keypadTop = y
+  const side = compact ? 16 : 28
+  if (on(S, "keypad")) { y -= KEY_ROWS * 46 + 8 + 14; keypadTop = y }
+  let lineY = y
+  if (S.walkTex) { lineY = y - lineSize * 0.9; y -= lineSize * 2.2 }
+  let chipsY = y
+  if (on(S, "chips")) { chipsY = y - 26; y -= 62 }
+  let eqY = y
+  const eqBottom = y
+  if (on(S, "eq")) { const band = Math.max(eqSize * 2.4, S.eqRoom.v); eqY = y - band / 2; y -= band }
+  const board: Rect = { x0: side, x1: w - side, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 160, y - 6) }
+
+  // what is showing, top to bottom: lines, blocks, the table
+  const lines = S.lines.filter(l => l.vis.t > 0.5).sort((a, b) => a.order - b.order)
+  const sets = S.blocks.filter(b => b.vis.t > 0.5 && b.sq.t > 0.5)
+  const tbl = S.table && S.table.vis.t > 0.5 ? S.table : null
+  const barOn = new Set(S.blocks.filter(b => b.vis.t > 0.5 && b.sq.t <= 0.5 && b.on).map(b => b.on!))
+
+  const lineTop = compact ? 50 : 62, lineBot = compact ? 34 : 42
+  const barH = compact ? 30 : 42
+  const stackGap = compact ? 26 : 40
+  const lineHs = lines.map(l => lineTop + lineBot + (barOn.has(l.id) ? barH : 0))
+  const linesH = lineHs.reduce((s, x) => s + x, 0) + Math.max(0, lines.length - 1) * stackGap
+
+  const rowH = compact ? 42 : 52, headH = compact ? 24 : 30
+  // a column sum has room over its top row for carried digits, and a row for the answer
+  const carryH = tbl?.sum ? (compact ? 18 : 22) : 0
+  const tableH = tbl ? headH + carryH + (tbl.rows.length + (tbl.sum || tbl.div ? 1 : 0)) * rowH + (tbl.sum || tbl.div ? 12 : 6) : 0
+
+  const gap = compact ? 14 : 22
+  const parts = [linesH > 0, sets.length > 0, tableH > 0].filter(Boolean).length
+  const room = board.y1 - board.y0
+  // room under the squares for the numbers written under them
+  const labelRoom = sets.some(b => b.label) || S.tags.some(t => t.blocks && t.under) ? (compact ? 34 : 42) : 10
+  const fixedH = linesH + tableH + Math.max(0, parts - 1) * gap
+  // squares: as big as fits (wholes side by side), but never huge
+  const nSq = sets.reduce((s, b) => s + b.n, 0)
+  // many squares in a row (a pile and six groups) sit closer together, and are never pushed off the screen
+  const many = nSq > 4
+  const sqGap = compact ? (many ? 7 : 18) : many ? 16 : 30
+  const setGap = compact ? (many ? 20 : 34) : many ? 40 : 64
+  const maxW = board.x1 - board.x0 - (nSq - 1) * sqGap - Math.max(0, sets.length - 1) * (setGap - sqGap)
+  let s = sets.length ? Math.min(compact ? 260 : 360, maxW / Math.max(1, nSq), room - fixedH - labelRoom - 8) : 0
+  s = Math.max(sets.length ? Math.min(60, maxW / Math.max(1, nSq)) : 0, s)
+  const blocksH = sets.length ? s + labelRoom : 0
+  const total = fixedH + blocksH + (sets.length && parts > 1 ? 0 : 0)
+  let top = board.y0 + Math.max(0, (room - total) / 2)
+
+  const midX = w / 2
+  const lineW = Math.min(board.x1 - board.x0 - (compact ? 28 : 70), 980)
+  const out: Layout["lines"] = {}
+  lines.forEach((l, i) => {
+    const yl = top + lineTop + (barOn.has(l.id) ? barH : 0)
+    out[l.id] = { y: yl, x0: midX - lineW / 2, x1: midX + lineW / 2 }
+    top += lineHs[i] + (i < lines.length - 1 ? stackGap : 0)
+  })
+  // a line that is going keeps its place, so it fades where it was
+  for (const l of S.lines) if (!out[l.id]) out[l.id] = { y: S.dl[`ly-${l.id}`] ?? board.y0 + 80, x0: midX - lineW / 2, x1: midX + lineW / 2 }
+  if (lines.length) top += gap
+
+  const sq: Layout["sq"] = {}
+  if (sets.length) {
+    const totalW = nSq * s + (nSq - sets.length) * sqGap + (sets.length - 1) * setGap
+    let x = midX - totalW / 2
+    for (const b of [...sets].sort((p, q) => p.slot - q.slot)) {
+      sq[b.id] = { x, y: top, s, gap: sqGap }
+      x += b.n * s + (b.n - 1) * sqGap + setGap
+    }
+    top += blocksH + gap
+  }
+  for (const b of S.blocks) if (!sq[b.id]) sq[b.id] = { x: S.dl[`bx-${b.id}`] ?? midX - 100, y: S.dl[`by-${b.id}`] ?? board.y0 + 40, s: S.dl[`bs-${b.id}`] ?? 200, gap: sqGap }
+
+  let tb: Layout["table"] = null
+  if (S.table) {
+    const cols = S.table.cols
+    const pointW = compact ? 14 : 18
+    // a sum's sign hangs off the left: room for it, and the two centred together
+    const signW = S.table.sum ? (compact ? 26 : 40) : S.table.div ? (compact ? 40 : 60) : 0
+    const colW = Math.min(compact ? 84 : 128, (board.x1 - board.x0 - pointW - signW) / cols.length)
+    const tw = colW * cols.length + pointW
+    tb = { x: midX - tw / 2 + signW / 2, y: tbl ? top : S.dl["ty"] ?? top, colW, rowH, headH, pointW, carryH, signW }
+  }
+  return { compact, phraseBottom, board, eqY, eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 16 : 21, midX, lines: out, sq, table: tb }
+}
+
+export function resize(S: Scene, w: number, h: number) { S.w = w; S.h = h }
+
+/** Where everything is drawn this frame: the layout's places, eased. */
+export interface Drawn {
+  lines: Record<string, LineBox>
+  sq: Record<string, { x: number; y: number; s: number; gap: number }>
+  table: Layout["table"]
+}
+export function drawn(S: Scene, L: Layout): Drawn {
+  const g = (k: string, v: number) => S.dl[k] ?? v
+  const lines: Drawn["lines"] = {}
+  for (const [id, b] of Object.entries(L.lines)) lines[id] = { y: g(`ly-${id}`, b.y), x0: g(`lx0-${id}`, b.x0), x1: g(`lx1-${id}`, b.x1) }
+  const sq: Drawn["sq"] = {}
+  for (const [id, b] of Object.entries(L.sq)) sq[id] = { x: g(`bx-${id}`, b.x), y: g(`by-${id}`, b.y), s: g(`bs-${id}`, b.s), gap: b.gap }
+  const table = L.table ? { ...L.table, x: g("tx", L.table.x), y: g("ty", L.table.y) } : null
+  return { lines, sq, table }
+}
+
+/** The screen x of a value on a line, as drawn. */
+export function xOf(S: Scene, D: Drawn, l: NLine, v: number): number {
+  const b = D.lines[l.id]
+  if (!b) return 0
+  return b.x0 + ((v - l.aD) / (l.bD - l.aD || 1)) * (b.x1 - b.x0)
+}
+export function vOf(S: Scene, D: Drawn, l: NLine, x: number): number {
+  const b = D.lines[l.id]
+  return l.aD + ((x - b.x0) / (b.x1 - b.x0 || 1)) * (l.bD - l.aD)
+}
+
+/**
+ * A block set's wholes on the screen: in a row of squares, or as bars on
+ * their line, part way between as it grows.
+ */
+export function wholeRects(S: Scene, D: Drawn, b: Blocks): Rect[] {
+  const sq = D.sq[b.id]
+  const out: Rect[] = []
+  const l = b.on ? lineOf(S, b.on) : null
+  const lb = l ? D.lines[l.id] : null
+  const barH = S.h < 700 || S.w < 560 ? 30 : 42
+  const e = b.sq.v * b.sq.v * (3 - 2 * b.sq.v)
+  for (let i = 0; i < b.n; i++) {
+    const ox = b.off[0], oy = b.off[1]
+    const sqR: Rect = { x0: sq.x + i * (sq.s + sq.gap) + ox, y0: sq.y + oy, x1: sq.x + i * (sq.s + sq.gap) + sq.s + ox, y1: sq.y + sq.s + oy }
+    if (!l || !lb) { out.push(sqR); continue }
+    const x0 = xOf(S, D, l, i), x1 = xOf(S, D, l, i + 1)
+    const barR: Rect = { x0, x1, y0: lb.y - 5 - barH, y1: lb.y - 5 }
+    out.push({ x0: lerp(barR.x0, sqR.x0, e), x1: lerp(barR.x1, sqR.x1, e), y0: lerp(barR.y0, sqR.y0, e), y1: lerp(barR.y1, sqR.y1, e) })
+  }
+  return out
+}
+
+/** Where a block set's rectangle has its corner on the screen. */
+export function rectCorner(S: Scene, D: Drawn, b: Blocks): Vec | null {
+  if (!b.rect) return null
+  const r = wholeRects(S, D, b)[0]
+  if (!r) return null
+  return [r.x0 + (b.rect.w / 10) * (r.x1 - r.x0), r.y1 - (b.rect.h / 10) * (r.y1 - r.y0)]
+}
+
+/**
+ * A number's digits moved `shift` places to the left (×10 each; a negative
+ * shift moves them right, ÷10 each), with each digit keeping its key so it
+ * glides, and zeros put in where the point needs them (370, 0.07). Leading
+ * zeros in front of the ones fall away (0052 is 52).
+ */
+export function shifted(num: string, shift: number): { digits: Record<number, string>; keys: Record<number, string>; zeros: number[] } {
+  const base = digitsOf(num)
+  const digits: Record<number, string> = {}, keys: Record<number, string> = {}
+  for (const [ks, d] of Object.entries(base)) { const k = Number(ks) - shift; digits[k] = d; keys[k] = `d${ks}` }
+  // leading zeros before the ones go (but the ones digit stays)
+  const ksAll = Object.keys(digits).map(Number).sort((x, y) => x - y)
+  for (const k of ksAll) { if (k >= 0 || digits[k] !== "0") break; delete digits[k]; delete keys[k] }
+  // trailing zeros after the point go too (2.50 shows as 2.5)
+  for (const k of [...ksAll].reverse()) { if (k <= 0 || digits[k] === undefined || digits[k] !== "0") break; delete digits[k]; delete keys[k] }
+  const left = Math.min(0, ...Object.keys(digits).map(Number)), right = Math.max(0, ...Object.keys(digits).map(Number))
+  const zeros: number[] = []
+  for (let k = left; k <= right; k++) if (digits[k] === undefined) { digits[k] = "0"; keys[k] = `z${k}`; zeros.push(k) }
+  return { digits, keys, zeros }
+}
+
+/** Which hundredth a screen point is on (1-based: how many it lights), for filling by dragging. */
+export function litAt(S: Scene, D: Drawn, b: Blocks, p: Vec): number {
+  const R = wholeRects(S, D, b)
+  if (!R.length) return 0
+  if (p[0] < R[0].x0 - 6) return 0
+  let i = R.findIndex(r => p[0] <= r.x1 + (R.length > 1 ? 12 : 1e9))
+  if (i < 0) i = R.length - 1
+  const r = R[i]
+  const cw = (r.x1 - r.x0) / 10
+  const col = clamp(Math.floor((p[0] - r.x0) / cw), 0, 9)
+  if (b.step >= 10) return i * 100 + (col + 1) * 10
+  const rh = (r.y1 - r.y0) / 10
+  const rw = clamp(Math.floor((r.y1 - p[1]) / rh), 0, 9)
+  return i * 100 + col * 10 + rw + 1
+}
+
+// ── labels ───────────────────────────────────────────────────────────────
+
+export function labelWidth(tex: string, size: number): number {
+  const seen = tex.replace(/\\color\{[^}]*\}/g, "").replace(/\\text\{([^}]*)\}/g, "$1").replace(/\\[a-zA-Z]+/g, "x").replace(/[{}^_\\ ]/g, "")
+  return seen.length * size * 0.55
+}
+
+/** Ticks of one level on a line: their values, and how clearly they show (by how far apart they are). */
+export function ticksOf(l: NLine, D: Drawn, level: number): { vs: number[]; op: number; px: number } {
+  const b = D.lines[l.id]
+  const step = 10 ** -level
+  const px = ((b.x1 - b.x0) * step) / Math.max(1e-9, l.bD - l.aD)
+  const op = clamp((px - 4) / 6, 0, 1)
+  if (op <= 0) return { vs: [], op: 0, px }
+  const vs: number[] = []
+  const i0 = Math.ceil(l.aD / step - 1e-6), i1 = Math.floor(l.bD / step + 1e-6)
+  if (i1 - i0 > 2000) return { vs: [], op: 0, px }
+  for (let i = i0; i <= i1; i++) vs.push(Math.round(i * step * 1e6) / 1e6)
+  return { vs, op, px }
+}
+/** The level of a value: 0 a whole number, 1 a tenth, 2 a hundredth, 3 a thousandth. */
+export const levelOf = (v: number) => placesOf(v)
+
+function computeLabels(S: Scene, L: Layout, D: Drawn): Lab[] {
+  const out: Lab[] = []
+  const size = L.labelSize
+  for (const l of S.lines) {
+    const op = l.vis.v * S.vis.board.v
+    if (op < 0.01 || !D.lines[l.id]) continue
+    const b = D.lines[l.id]
+    // numbers under the ticks, each finer level only where there is room
+    const taken: number[] = []
+    for (let lv = 0; lv <= Math.max(0, l.labels); lv++) {
+      if (l.labels < 0) break
+      const t = ticksOf(l, D, lv)
+      for (const v of t.vs) {
+        if (levelOf(v) !== lv && !(lv === 0)) continue
+        if (lv === 0 && levelOf(v) !== 0) continue
+        if (l.only && !l.only.some(o => Math.abs(o - v) < 1e-7)) continue
+        const x = xOf(S, D, l, v)
+        if (x < b.x0 - 2 || x > b.x1 + 2) continue
+        const sc = l.labelScale ? Math.round(l.labelScale.v * 1000) / 1000 : 1
+        const tex = sc === 1 ? decTex(v, lv) : decTex(fix(v * sc, Math.max(0, lv - Math.round(Math.log10(sc)))), undefined)
+        const wdt = labelWidth(tex, size)
+        if (taken.some(tx => Math.abs(tx - x) < wdt * 0.5 + 16)) continue
+        // a level's numbers show once there is room for them all
+        const room = clamp((t.px - wdt - 6) / 10, 0, 1)
+        const o = l.only ? 1 : room
+        if (o <= 0.02) continue
+        taken.push(x)
+        out.push({ key: `N-${l.id}-${fix(v, 3)}`, tex, col: CHALK, at: [x, b.y + 13 + size * 0.62], size, op: op * o * t.op })
+      }
+    }
+    // a count over each hop
+    if (l.hops?.count) {
+      const hp = l.hops
+      for (let i = 0; i < Math.floor(hp.nD + 0.05); i++) {
+        const x0 = xOf(S, D, l, hp.from + i * hp.size), x1 = xOf(S, D, l, hp.from + (i + 1) * hp.size)
+        out.push({ key: `HC-${l.id}-${i}`, tex: String(i + 1), col: hp.col, at: [(x0 + x1) / 2, b.y - Math.min(30, (x1 - x0) * 0.5) - size * 0.9], size: size * 0.85, op })
+      }
+    }
+    // counts over lit parts
+    for (const bd of l.bands) {
+      if (!bd.count) continue
+      const n = Math.round((bd.toD - bd.from) / bd.count + 0.15)
+      for (let i = 0; i < n; i++) {
+        const v = bd.from + (i + 0.5) * bd.count
+        out.push({ key: `C-${l.id}-${bd.id}-${i}`, tex: String(i + 1), col: bd.countCol ?? bd.col, at: [xOf(S, D, l, v), b.y - size * 1.05], size: size * 0.85, op })
+      }
+    }
+    // what is written over the points
+    for (const p of l.pts) {
+      if (!p.tex) continue
+      const tex = p.tex === "val" ? decTex(snapTo(p.vD, p.drag?.step ?? 10 ** -(p.dp ?? 1)), p.dp ?? placesOf(p.drag?.step ?? 0.1)) : p.tex
+      const py = p.below ? b.y + 13 + (size + 2) * 0.75 : b.y - size * 1.9 - 6
+      out.push({ key: `P-${l.id}-${p.id}`, tex, col: p.tex === "?" ? PINK : CHALK, at: [xOf(S, D, l, p.vD), py], size: p.tex === "?" ? size + 5 : size + 2, op, pulse: p.pulse })
+    }
+  }
+  // the table: words over its columns, digits in its cells
+  const T = S.table, tb = D.table
+  if (T && tb) {
+    const op = T.vis.v * S.vis.board.v
+    const colX = (k: number) => {
+      const i = T.cols.indexOf(k)
+      const afterPoint = k >= 1 ? tb.pointW : 0
+      return tb.x + i * tb.colW + afterPoint + tb.colW / 2
+    }
+    // the words over the columns, all one size, the longest fitting its column
+    const longest = Math.max(...T.cols.map(k => (PLACE_NAME[k] ?? "").length))
+    const hs = Math.min(L.compact ? 12.5 : 16, (tb.colW - 8) / (longest * 0.6))
+    for (const k of T.cols) {
+      out.push({ key: `H-${k}`, tex: PLACE_NAME[k] ?? "", words: true, col: placeCol(k), at: [colX(k), tb.y + tb.headH * 0.5], size: hs, op, pulse: T.glow === k })
+    }
+    // a short division has its answer row first, over the number
+    const base0 = T.div ? 1 : 0
+    const rowY = (i: number) => tb.y + tb.headH + tb.carryH + (i + base0 + 0.5) * tb.rowH
+    const dsz = L.compact ? 26 : 32
+    T.rows.forEach((r, i) => {
+      for (const [ks, d] of Object.entries(r.digits)) {
+        const k = Number(ks)
+        if (!T.cols.includes(k)) continue
+        // a zero put in to line the points up breathes; a swapped digit is struck out (and greyed)
+        const sw = T.sum && i === 0 && T.sum.swapped[k] !== undefined
+        out.push({ key: `T-${r.id}-${r.keys?.[k] ?? k}`, tex: d, col: sw ? QUIET : placeCol(k), at: [colX(k), rowY(i)], size: dsz, op, pulse: T.pulse.includes(`${r.id}:${k}`) || !!T.sum?.zeros.includes(`${r.id}:${k}`) || (T.sum?.lend === k && i === 0) })
+      }
+    })
+    const dv = T.div
+    if (dv) {
+      const small = dsz * 0.58
+      out.push({ key: "T-divisor", tex: String(dv.d), col: CHALK, at: [tb.x - tb.signW * 0.55, rowY(0)], size: dsz, op })
+      for (const [ks, d] of Object.entries(dv.ans)) out.push({ key: `A-${ks}`, tex: d, col: placeCol(Number(ks)), at: [colX(Number(ks)), rowY(-1) + 4], size: dsz, op })
+      for (const [ks, r] of Object.entries(dv.rem)) if (r) out.push({ key: `R-${ks}`, tex: String(r), col: placeCol(Number(ks)), at: [colX(Number(ks)) - tb.colW * 0.3, rowY(0) - dsz * 0.32], size: small, op })
+    }
+    const sum = T.sum
+    if (sum) {
+      const small = dsz * 0.58
+      // what a swapped top digit reads now, over it; carried digits over the top row
+      // a swapped digit's new value is written up and to the right of the struck one, clear of it
+      for (const [ks, t] of Object.entries(sum.swapped)) out.push({ key: `W-${ks}`, tex: t, col: placeCol(Number(ks)), at: [colX(Number(ks)) + tb.colW * 0.2, rowY(0) - dsz * 0.95], size: small, op })
+      for (const [ks, c0] of Object.entries(sum.carry)) if (c0) out.push({ key: `K-${ks}`, tex: String(c0), col: placeCol(Number(ks)), at: [colX(Number(ks)) - tb.colW * 0.3, rowY(0) - dsz * 0.78], size: small, op })
+      out.push({ key: "T-sign", tex: sum.op === "+" ? "+" : "-", col: CHALK, at: [tb.x - tb.signW * 0.55, rowY(1)], size: dsz, op })
+      for (const [ks, d] of Object.entries(sum.ans)) out.push({ key: `A-${ks}`, tex: d, col: placeCol(Number(ks)), at: [colX(Number(ks)), rowY(T.rows.length) + 4], size: dsz, op })
+    }
+  }
+  // tags
+  for (const t of S.tags) {
+    let at: Vec | null = null
+    if (t.line && t.v !== undefined) {
+      const l = lineOf(S, t.line)
+      if (l && D.lines[l.id]) at = [xOf(S, D, l, t.v), D.lines[l.id].y - size * 2.1 - 8 + (t.dy ?? 0)]
+    } else if (t.blocks) {
+      const bset = blocksOf(S, t.blocks)
+      if (bset) {
+        const R = wholeRects(S, D, bset)
+        const x0 = R[0]?.x0 ?? 0, x1 = R[R.length - 1]?.x1 ?? 0
+        // over (or under) a place along the blocks: v wholes from the left end (0.05 is the middle of the first strip)
+        let x = (x0 + x1) / 2
+        if (t.v !== undefined && R.length) { const i = Math.min(R.length - 1, Math.floor(t.v)), r = R[i]; x = r.x0 + (t.v - i) * (r.x1 - r.x0) }
+        at = t.under ? [x, (R[0]?.y1 ?? 0) + (t.size ?? size) * 1.1 + (t.dy ?? 0)] : [x, (R[0]?.y0 ?? 0) - (t.size ?? size) * 0.95 + (t.dy ?? 0)]
+        // beside the left edge, `v` of the way up
+        if (t.left && R.length) { const r = R[0]; at = [r.x0 - labelWidth(t.tex, t.size ?? size) / 2 - 12, r.y1 - (t.v ?? 0.5) * (r.y1 - r.y0)] }
+      }
+    } else if (t.at) at = [t.at[0], t.at[1] + (t.dy ?? 0)]
+    if (at) out.push({ key: `G-${t.key}`, tex: t.tex, col: t.col ?? CHALK, at, size: t.size ?? size, op: S.vis.board.v, pulse: t.pulse, words: t.words })
+  }
+  return out
+}
+
+export const snapTo = (v: number, step: number) => Math.round(Math.round(v / step) * step * 1e6) / 1e6
+
+// ── animation ────────────────────────────────────────────────────────────
+
+function runActs(S: Scene) {
+  for (let guard = 0; guard < 8; guard++) {
+    if (!S.act) {
+      const a = S.acts.shift()
+      if (!a) return
+      S.act = { a, t0: S.time }
+      a.begin?.(S)
+    }
+    const { a, t0 } = S.act
+    const t = clamp((S.time - t0) / Math.max(0.01, a.dur), 0, 1)
+    a.run?.(S, t * t * (3 - 2 * t), t)
+    if (t < 1) return
+    S.act = null
+    a.end?.(S)
+  }
+}
+
+/**
+ * Zoom a line into one of its gaps until the gap fills it: the gap's ends
+ * travel to the line's ends, faster and faster, as a camera moving in.
+ */
+export function zoomInto(S: Scene, id: string, g0: number, g1: number, dur = 2.2, wait = 0.3) {
+  let a0 = 0, b0 = 1
+  S.acts.push({ dur: wait }, {
+    dur,
+    begin: S2 => { const l = lineOf(S2, id); if (!l) return; a0 = l.aD; b0 = l.bD; l.zooming = true },
+    run: (S2, _e, t) => {
+      const l = lineOf(S2, id)
+      if (!l) return
+      const s0 = b0 - a0, s1 = g1 - g0
+      // the span shrinks steadily in a log scale (the same feel at every size),
+      // about the one value that stays put on the screen, as a camera moving in
+      const e = t * t * (3 - 2 * t)
+      const span = s0 * Math.pow(s1 / s0, e)
+      const phi = Math.abs(s0 - s1) < 1e-12 ? 0 : (g0 - a0) / (s0 - s1)
+      const fixed = a0 + phi * s0
+      l.aD = fixed - phi * span
+      l.bD = l.aD + span
+    },
+    end: S2 => { const l = lineOf(S2, id); if (!l) return; l.a = l.aD = g0; l.b = l.bD = g1; l.zooming = false },
+  })
+}
+
+export function step(S: Scene, dt: number) {
+  const k = (f: number) => 1 - Math.pow(1 - f, dt * 60)
+  for (const key of VIS_KEYS) {
+    const s = S.vis[key]
+    s.v += (s.t - s.v) * k(0.12)
+    if (Math.abs(s.t - s.v) < 0.002) s.v = s.t
+  }
+  const sp = (s: Spring, f = 0.1) => { s.v += (s.t - s.v) * k(f); if (Math.abs(s.t - s.v) < 0.002) s.v = s.t }
+  sp(S.eqRoom, 0.12)
+  runActs(S)
+  S.tick?.(S)
+
+  const held = S.drag?.kind === "pt" ? S.drag : null
+  for (const l of S.lines) {
+    sp(l.vis, 0.12)
+    if (!l.zooming) { l.aD += (l.a - l.aD) * k(0.1); l.bD += (l.b - l.bD) * k(0.1) }
+    for (const cu of l.cuts) cu.nD += (cu.n - cu.nD) * k(0.16)
+    if (l.hops) l.hops.nD += (l.hops.n - l.hops.nD) * k(0.06)
+    if (l.labelScale) { const ls = l.labelScale; ls.v += (ls.t - ls.v) * k(0.05); if (Math.abs(ls.t - ls.v) < 0.01) ls.v = ls.t }
+    for (const bd of l.bands) bd.toD += (bd.to - bd.toD) * k(0.16)
+    for (const p of l.pts) p.vD = held && held.line === l.id && held.pt === p.id ? p.v : p.vD + (p.v - p.vD) * k(0.2)
+  }
+  for (const b of S.blocks) {
+    sp(b.vis, 0.12); sp(b.sq, 0.05); sp(b.rows, 0.06)
+    b.litD += (b.lit - b.litD) * k(S.drag?.kind === "fill" && S.drag.id === b.id ? 0.5 : 0.14)
+    if (!(S.drag?.kind === "move" && S.drag.id === b.id)) { b.off = [b.off[0] * (1 - k(0.16)), b.off[1] * (1 - k(0.16))] }
+  }
+  if (S.table) { sp(S.table.vis, 0.12); if (S.table.vis.t === 0 && S.table.vis.v < 0.01) S.table = null }
+
+  const L = layout(S)
+  // ease every place toward the layout
+  const ez = (key: string, v: number, f = 0.14) => { const d = S.dl[key]; S.dl[key] = d === undefined ? v : d + (v - d) * k(f) }
+  for (const [id, b] of Object.entries(L.lines)) { ez(`ly-${id}`, b.y); ez(`lx0-${id}`, b.x0); ez(`lx1-${id}`, b.x1) }
+  for (const [id, b] of Object.entries(L.sq)) { ez(`bx-${id}`, b.x); ez(`by-${id}`, b.y); ez(`bs-${id}`, b.s) }
+  if (L.table) { ez("tx", L.table.x); ez("ty", L.table.y) }
+  const D = drawn(S, L)
+
+  let node = S.eqFn ? S.eqFn(S) : null
+  let size = L.eqSize
+  const fits = (n: ENode, sz: number) => extent(n, sz).w <= S.w - 48
+  if (node) while (size > 14 && !fits(node, size)) size -= 1
+  if (node && !fits(node, size)) node = row([node])
+  let down = size * 0.5
+  if (node) { const e = extent(node, size); S.eqRoom.t = e.up + e.down + size * 1.1; down = e.down } else S.eqRoom.t = 0
+  S.eq.size = size
+  S.eq.cx = L.midX
+  // a short line sits in the middle of its band; a tall stack stands on the band's floor
+  S.eq.cy = Math.min(L.eqY, L.eqBottom - down - size * 0.45)
+  eqSet(S.eq, node, S.eq.goneTo)
+  eqStep(S.eq, dt)
+
+  S.labs = computeLabels(S, L, D)
+  const fl = k(0.3)
+  const keep = new Set<string>()
+  for (const l of S.labs) {
+    keep.add(l.key)
+    const dd = S.labD[l.key]
+    S.labD[l.key] = dd ? [dd[0] + (l.at[0] - dd[0]) * fl, dd[1] + (l.at[1] - dd[1]) * fl] : [l.at[0], l.at[1]]
+  }
+  for (const key of Object.keys(S.labD)) if (!keep.has(key)) delete S.labD[key]
+
+  if (S.timers.length) {
+    const due = S.timers.filter(t => S.time >= t.at)
+    S.timers = S.timers.filter(t => S.time < t.at)
+    for (const t of due) t.fn(S)
+  }
+  S.flashGood = Math.max(0, S.flashGood - dt)
+  if (S.note && S.time > S.note.until) S.note = null
+}
+
+// ── beat helpers ─────────────────────────────────────────────────────────
+
+export function show(S: Scene, keys: VisKey[]) {
+  for (const key of VIS_KEYS) S.vis[key].t = keys.includes(key) ? 1 : 0
+}
+export function later(S: Scene, seconds: number, fn: (S: Scene) => void) { S.timers.push({ at: S.time + seconds, fn }) }
+export function say(S: Scene, text: string, tone: "wrong" | "calm" = "wrong", seconds = 2.8) { S.note = { text, until: S.time + seconds, tone } }
+export const over = (S: Scene, dur: number, set: (S: Scene, e: number) => void, wait = 0.4, end?: (S: Scene) => void) =>
+  S.acts.push({ dur: wait }, { dur, run: (S2, e) => set(S2, e), end: S2 => { set(S2, 1); end?.(S2) } })
+
+/**
+ * Clear everything a beat sets. Lines, blocks and the table only fade (a
+ * beat that wants them back keeps them, and they glide on from where they
+ * were); the rest goes.
+ */
+export function resetBeat(S: Scene) {
+  for (const l of S.lines) l.vis.t = 0
+  for (const b of S.blocks) b.vis.t = 0
+  if (S.table) S.table.vis.t = 0
+  S.tags = []
+  S.eqFn = null
+  S.eq.goneTo = {}
+  S.choice = null
+  S.input = null
+  S.keyHint = []
+  S.atomTaps = null
+  S.onAtomTap = null
+  S.onLineTap = null
+  S.onRelease = null
+  S.onFill = null
+  S.onCellTap = null
+  S.onBlocksDrop = null
+  S.onBlockTap = null
+  S.onSlide = null
+  S.onRect = null
+  S.colKey = null
+  S.acts = []
+  S.act = null
+  S.tick = null
+  S.timers = []
+  S.walkTex = null
+  S.drag = null
+  S.got = new Set()
+  S.vals = {}
+  S.touched = null
+  S.note = null
+  for (const l of S.lines) l.zooming = false
+}
+
+export function choose(S: Scene, options: string[], answer: number, onPick?: (S: Scene, k: number, right: boolean) => void) {
+  S.choice = { options, answer, picked: null, state: "idle", wrongAt: -9, onPick }
+}
+export function pick(S: Scene, k: number) {
+  const ch = S.choice
+  if (!ch || ch.state === "right") return
+  ch.picked = k
+  if (k === ch.answer || ch.answer < 0) { ch.state = "right"; ch.onPick?.(S, k, true); return }
+  ch.state = "wrong"
+  ch.wrongAt = S.time
+  ch.onPick?.(S, k, false)
+}
+
+// ── input ────────────────────────────────────────────────────────────────
+
+const tol = (S: Scene) => (S.touch ? 34 : 24)
+
+/** Where a draggable point is on the screen. */
+export function ptScreen(S: Scene, D: Drawn, l: NLine, p: LPt): Vec {
+  return [xOf(S, D, l, p.vD), D.lines[l.id]?.y ?? 0]
+}
+
+function hereD(S: Scene): Drawn { return drawn(S, layout(S)) }
+
+export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
+  S.touch = touch
+  const D = hereD(S)
+  // a point to drag along its line
+  let best: { line: string; pt: string } | null = null, bd = Infinity
+  for (const l of S.lines) {
+    if (l.vis.t < 0.5) continue
+    for (const q of l.pts) {
+      if (!q.drag) continue
+      const d = dist(p, ptScreen(S, D, l, q))
+      if (d < bd) { bd = d; best = { line: l.id, pt: q.id } }
+    }
+  }
+  if (best && bd < tol(S) + 16) { S.drag = { kind: "pt", line: best.line, pt: best.pt, moved: 0 }; return true }
+  // a rectangle's corner
+  for (const b of S.blocks) {
+    if (!b.rect?.drag || b.vis.t < 0.5) continue
+    const c0 = rectCorner(S, D, b)
+    if (c0 && dist(p, c0) < tol(S) + 16) { S.drag = { kind: "corner", id: b.id, moved: 0 }; return true }
+  }
+  // a row of digits to slide
+  const sl = S.table?.slide
+  if (sl && S.table) {
+    const tb = D.table
+    const T0 = S.table
+    const idx = sl.rows.map(id => T0.rows.findIndex(r => r.id === id)).filter(i => i >= 0)
+    if (tb && idx.length) {
+      const y0 = tb.y + tb.headH + tb.carryH + Math.min(...idx) * tb.rowH, y1 = tb.y + tb.headH + tb.carryH + (Math.max(...idx) + 1) * tb.rowH
+      const w = T0.cols.length * tb.colW + tb.pointW
+      if (p[1] > y0 - tb.rowH * 0.25 && p[1] < y1 + tb.rowH * 0.25 && p[0] > tb.x - 20 && p[0] < tb.x + w + 20) { S.drag = { kind: "row", start: p, shift0: sl.shift, moved: 0 }; return true }
+    }
+  }
+  // a set of blocks to carry onto another
+  for (const b of S.blocks) {
+    if (!b.dragTo || b.vis.t < 0.5) continue
+    const R = wholeRects(S, D, b)
+    const pad = S.touch ? 22 : 12
+    if (R.some(r => p[0] >= r.x0 - pad && p[0] <= r.x1 + pad && p[1] >= r.y0 - pad && p[1] <= r.y1 + pad)) {
+      S.drag = { kind: "move", id: b.id, start: p, off0: [b.off[0], b.off[1]], moved: 0 }
+      return true
+    }
+  }
+  // blocks to fill by dragging over them
+  for (const b of S.blocks) {
+    if (!b.drag || b.vis.t < 0.5) continue
+    const R = wholeRects(S, D, b)
+    const pad = S.touch ? 22 : 14
+    if (R.some(r => p[0] >= r.x0 - pad && p[0] <= r.x1 + pad && p[1] >= r.y0 - pad && p[1] <= r.y1 + pad)) {
+      S.drag = { kind: "fill", id: b.id, moved: 0 }
+      fillTo(S, b, litAt(S, D, b, p), false)
+      return true
+    }
+  }
+  S.drag = { kind: "pan", start: p, moved: 0 }
+  return true
+}
+
+function fillTo(S: Scene, b: Blocks, n: number, ended: boolean) {
+  const v = clamp(n, 0, b.n * 100)
+  if (v !== b.lit) { b.lit = v; S.touched = b.id }
+  S.onFill?.(S, b.id, v, ended)
+}
+
+export function pointerMove(S: Scene, p: Vec) {
+  const d = S.drag
+  if (!d) return
+  if (d.kind === "pan") { d.moved = Math.max(d.moved, dist(p, d.start)); return }
+  const D = hereD(S)
+  if (d.kind === "fill") {
+    const b = blocksOf(S, d.id)
+    if (!b) return
+    d.moved++
+    fillTo(S, b, litAt(S, D, b, p), false)
+    return
+  }
+  if (d.kind === "row") {
+    const sl = S.table?.slide, tb = D.table
+    if (!sl || !tb) return
+    d.moved = Math.max(d.moved, dist(p, d.start))
+    // dragging left multiplies (the digits go left); a column at a time
+    const s = clamp(d.shift0 + Math.round((d.start[0] - p[0]) / tb.colW), sl.min, sl.max)
+    if (s !== sl.shift) { sl.shift = s; S.touched = "table"; S.onSlide?.(S, s, false) }
+    return
+  }
+  if (d.kind === "corner") {
+    const b = blocksOf(S, d.id)
+    if (!b?.rect) return
+    d.moved++
+    const r = wholeRects(S, D, b)[0]
+    const w = clamp(Math.round(((p[0] - r.x0) / (r.x1 - r.x0)) * 10), 1, 10), h = clamp(Math.round(((r.y1 - p[1]) / (r.y1 - r.y0)) * 10), 1, 10)
+    if (w !== b.rect.w || h !== b.rect.h) { b.rect = { ...b.rect, w, h }; S.touched = b.id; S.onRect?.(S, w, h, false) }
+    return
+  }
+  if (d.kind === "move") {
+    const b = blocksOf(S, d.id)
+    if (!b) return
+    d.moved = Math.max(d.moved, dist(p, d.start))
+    b.off = [d.off0[0] + p[0] - d.start[0], d.off0[1] + p[1] - d.start[1]]
+    return
+  }
+  const l = lineOf(S, d.line), q = ptOf(S, d.line, d.pt)
+  if (!l || !q?.drag) return
+  d.moved++
+  const raw = clamp(vOf(S, D, l, p[0]), q.drag.min, q.drag.max)
+  q.v = snapTo(raw, q.drag.step)
+  S.touched = `${l.id}:${q.id}`
+}
+
+export function pointerUp(S: Scene) {
+  const d = S.drag
+  if (!d) return
+  S.drag = null
+  if (d.kind === "pan") { if (d.moved <= 10) tapAt(S, d.start); return }
+  if (d.kind === "fill") { const b = blocksOf(S, d.id); if (b) S.onFill?.(S, b.id, b.lit, true); return }
+  if (d.kind === "row") { const sl = S.table?.slide; if (sl) S.onSlide?.(S, sl.shift, true); return }
+  if (d.kind === "corner") { const b = blocksOf(S, d.id); if (b?.rect) S.onRect?.(S, b.rect.w, b.rect.h, true); return }
+  if (d.kind === "move") {
+    const b = blocksOf(S, d.id), to = b?.dragTo ? blocksOf(S, b.dragTo) : null
+    if (!b || !to) return
+    if (d.moved < 10) return
+    // let go over the other set (its middle within it): it is put there; anywhere else it goes back
+    const D = hereD(S)
+    const R = wholeRects(S, D, b), T = wholeRects(S, D, to)
+    const mid: Vec = [(R[0].x0 + R[R.length - 1].x1) / 2, (R[0].y0 + R[0].y1) / 2]
+    const over = T.some(r => mid[0] >= r.x0 - 30 && mid[0] <= r.x1 + 30 && mid[1] >= r.y0 - 30 && mid[1] <= r.y1 + 30)
+    if (over) S.onBlocksDrop?.(S, b.id)
+    return
+  }
+  const q = ptOf(S, d.line, d.pt)
+  if (q) S.onRelease?.(S, d.line, d.pt, q.v)
+}
+
+function tapAt(S: Scene, p: Vec) {
+  if (S.atomTaps && S.onAtomTap) {
+    const id = eqHit(S.eq, p, S.atomTaps, S.touch ? 14 : 8)
+    if (id) { S.onAtomTap(S, id); return }
+  }
+  if (S.onBlockTap) {
+    const D = hereD(S)
+    for (const b of S.blocks) {
+      if (b.vis.t < 0.5) continue
+      const R = wholeRects(S, D, b)
+      const i = R.findIndex(r => p[0] >= r.x0 && p[0] <= r.x1 && p[1] >= r.y0 - 6 && p[1] <= r.y1 + 6)
+      if (i >= 0) { const r = R[i]; S.onBlockTap(S, b.id, i, clamp(Math.floor(((p[0] - r.x0) / (r.x1 - r.x0)) * 10), 0, 9)); return }
+    }
+  }
+  if (S.onCellTap && S.table) {
+    const c0 = cellAt(S, p)
+    if (c0) { S.onCellTap(S, c0.row, c0.k); return }
+  }
+  if (S.onLineTap) {
+    const D = hereD(S)
+    let best: NLine | null = null, bd = Infinity
+    for (const l of S.lines) {
+      if (l.vis.t < 0.5 || !D.lines[l.id]) continue
+      const b = D.lines[l.id]
+      const d = Math.abs(p[1] - b.y)
+      if (p[0] < b.x0 - 10 || p[0] > b.x1 + 10) continue
+      if (d < bd) { bd = d; best = l }
+    }
+    if (best && bd < (S.touch ? 56 : 46)) S.onLineTap(S, best.id, vOf(S, D, best, p[0]))
+  }
+}
+
+/** The table cell under a screen point (a row's id and a place), or null. */
+export function cellAt(S: Scene, p: Vec): { row: string; k: number } | null {
+  const T = S.table
+  const tb = drawn(S, layout(S)).table
+  if (!T || !tb) return null
+  const top = tb.y + tb.headH + tb.carryH + (T.div ? tb.rowH : 0)
+  const i = Math.floor((p[1] - top) / tb.rowH)
+  if (i < 0 || i >= T.rows.length) return null
+  for (const k of T.cols) {
+    const x0 = tb.x + T.cols.indexOf(k) * tb.colW + (k >= 1 ? tb.pointW : 0)
+    if (p[0] >= x0 && p[0] <= x0 + tb.colW) return { row: T.rows[i].id, k }
+  }
+  return null
+}
+/** The middle of a table cell on the screen (row index; the answer row is rows.length). */
+export function cellCentre(S: Scene, i: number, k: number): Vec | null {
+  const T = S.table
+  const tb = drawn(S, layout(S)).table
+  if (!T || !tb || !T.cols.includes(k)) return null
+  const x = tb.x + T.cols.indexOf(k) * tb.colW + (k >= 1 ? tb.pointW : 0) + tb.colW / 2
+  return [x, tb.y + tb.headH + tb.carryH + (i + (T.div ? 1 : 0) + 0.5) * tb.rowH]
+}
+
+// ── typed answers ────────────────────────────────────────────────────────
+
+export function startInput(S: Scene, spec: Pick<DecInput, "answer"> & Partial<DecInput>) {
+  S.input = { kind: "num", value: "", top: "", bot: "", focus: "top", state: "idle", tries: 0, wrongAt: -9, ...spec }
+}
+
+export function typeKey(S: Scene, key: string) {
+  const inp = S.input
+  if (!inp || inp.state === "right" || inp.state === "guessed") return
+  if (inp.kind === "frac") { typeFrac(S, inp, key); return }
+  if (inp.kind === "cols") { S.colKey?.(S, key); return }
+  if (key === "go") { checkNum(S, inp); return }
+  if (key === "back") { inp.value = inp.value.slice(0, -1); inp.state = "idle"; return }
+  if (inp.state === "wrong") inp.value = ""
+  inp.state = "idle"
+  if (key === ".") { if (!inp.value.includes(".") && inp.value.length < 7) inp.value = (inp.value || "0") + "."; return }
+  if (/^\d$/.test(key) && inp.value.replace(".", "").length < 6) inp.value += key
+}
+
+function typeFrac(S: Scene, inp: DecInput, key: string) {
+  if (key === "go") {
+    const f = inp.focus
+    if (f === "top" && inp.top && !inp.bot) { inp.focus = "bot"; return }
+    if (!inp.top || !inp.bot) return
+    const t = Number(inp.top), b = Number(inp.bot)
+    if (b !== 0 && Math.abs(t / b - inp.answer) < 1e-9) { right(S, inp); return }
+    wrong(S, inp, b ? t / b : NaN, `${t}/${b}`)
+    return
+  }
+  if (inp.state === "wrong") { inp.top = ""; inp.bot = ""; inp.focus = "top"; inp.state = "idle" }
+  const f = inp.focus
+  if (key === "back") {
+    if (f === "bot" && !inp.bot) { inp.focus = "top"; inp.top = inp.top.slice(0, -1); return }
+    if (f === "bot") inp.bot = inp.bot.slice(0, -1)
+    else inp.top = inp.top.slice(0, -1)
+    return
+  }
+  if (!/^\d$/.test(key)) return
+  if (f === "top" && inp.top.length < 4) inp.top += key
+  if (f === "bot" && inp.bot.length < 5) inp.bot += key
+}
+
+/** Tap a fraction's box to type into it. */
+export function focusBox(S: Scene, which: "top" | "bot") {
+  if (S.input?.kind === "frac" && S.input.state !== "right") S.input.focus = which
+}
+
+function right(S: Scene, inp: DecInput) {
+  inp.state = "right"
+  S.note = null
+  S.flashGood = 1
+  S.touched = "eq"
+  inp.onRight?.(S)
+}
+function wrong(S: Scene, inp: DecInput, v: number, as: string) {
+  inp.tries++
+  inp.state = "wrong"
+  inp.wrongAt = S.time
+  const slip = inp.slips?.find(s => (typeof s.v === "string" ? s.v === as : Math.abs(s.v - v) < 1e-9))
+  if (slip) say(S, slip.say, "wrong", 4.6)
+  inp.onWrong?.(S, v)
+}
+
+function checkNum(S: Scene, inp: DecInput) {
+  if (!inp.value || inp.value === ".") return
+  const v = Number(inp.value)
+  if (!Number.isFinite(v)) return
+  if (inp.guess) {
+    const hit = Math.abs(v - inp.answer) < 1e-9
+    inp.state = hit ? "right" : "guessed"
+    say(S, hit ? "Spot on." : "Let's see.", "calm", 2.4)
+    inp.onRight?.(S)
+    return
+  }
+  if (Math.abs(v - inp.answer) < 1e-9) {
+    const had = inp.value.includes(".") ? inp.value.split(".")[1].length : 0
+    if (inp.places !== undefined && had !== inp.places) {
+      // the right size, written to the wrong number of places: say so, and the next key starts again
+      inp.state = "wrong"
+      inp.wrongAt = S.time
+      say(S, `Right size. Now write it with $${inp.places}$ ${inp.places === 1 ? "digit" : "digits"} after the point.`, "calm", 4.2)
+      return
+    }
+    right(S, inp)
+    return
+  }
+  wrong(S, inp, v, inp.value)
+}
+
+/** The keypad: digits and a point. */
+export const DEC_KEYS: string[][] = [
+  ["1", "2", "3", "4", "5", "back"],
+  ["6", "7", "8", "9", "0", ".", "go"],
+]
+export const FRAC_KEYS: string[][] = [
+  ["1", "2", "3", "4", "5", "back"],
+  ["6", "7", "8", "9", "0", "go"],
+]
+export function decKeyOf(key: string): string | null {
+  if (/^\d$/.test(key) || key === ".") return key
+  if (key === "Backspace") return "back"
+  if (key === "Enter") return "go"
+  return null
+}
+
+export { dist, clamp, lerp }

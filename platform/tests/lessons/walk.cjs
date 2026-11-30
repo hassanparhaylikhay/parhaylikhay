@@ -50,7 +50,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     } else {
       // a measured answer is right within its tolerance: a wrong one must be further off
       const tolv = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.tol) || 0
-      for (const k of [1, 2, 3]) await type(String(answer + k + Math.ceil(tolv)))
+      // a fraction's two boxes: k over k is 1, never the answer here; a column sum: a digit its column does not want
+      const kind = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.kind)
+      for (const k of [1, 2, 3]) {
+        if (kind === "cols") { const w = await page.evaluate(() => window.__beatApi.colWant(window.__beatScene)); await page.keyboard.press(String(w === null ? 5 : (w + 1) % 10)); await sleep(500); continue }
+        await type(kind === "frac" ? `${k}\n${k}` : String(answer + k + Math.ceil(tolv)))
+      }
       if (!(await waitBtn("Show me how", 3000))) { bad.push(`${q.id}: no "Show me how" after 3 wrong answers`); continue }
     }
     const asked = await phrase()
@@ -74,10 +79,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     if (!keypad) bad.push(`${q.id}: no keypad after the walkthrough`)
     // still stuck after the walkthrough: two more wrong answers bring it back (never left stuck)
     if (q === qs[1]) {
-      for (const k of [1, 2]) await type(String(answer + k + 5))
+      const kind2 = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.kind)
+      for (const k of [1, 2]) await type(kind2 === "frac" ? `${k + 5}\n${k + 5}` : String(answer + k + 5))
       if (!(await waitBtn("Show me how", 3000))) bad.push(`${q.id}: "Show me how" not offered again after the walkthrough`)
     }
-    await type(typed || String(answer))
+    const kindNow = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.kind)
+    if (kindNow === "cols") {
+      // digits one column at a time; "s2" taps the top digit in place 2 to swap one of it for ten
+      for (const tok of typed.split(" ")) {
+        if (tok.startsWith("s")) { const p = await page.evaluate(k => window.__beatApi.cellAt(window.__beatScene, 0, k), Number(tok.slice(1))); if (p) await page.mouse.click(p[0], p[1]); await sleep(1600) }
+        else { await page.keyboard.press(tok); await sleep(1500) }
+      }
+    } else await type(typed || String(answer))
     const st = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.state)
     if (st !== "right" && st !== "guessed") bad.push(`${q.id}: answer not taken (${st})`)
     const t = Date.now(); let moved = false

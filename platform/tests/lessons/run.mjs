@@ -64,6 +64,11 @@ const LESSONS = [
   ["sectors", "arcs-and-sectors"],
   ["volume", "volume-of-prisms"],
   ["surface", "surface-area"],
+  ["decimals", "decimals"],
+  ["order-decimals", "ordering-decimals"],
+  ["add-decimals", "adding-decimals"],
+  ["mul-decimals", "multiplying-decimals"],
+  ["div-decimals", "dividing-decimals"],
 ]
 
 const noPageErrors = out => !/PAGEERROR/.test(out)
@@ -84,7 +89,7 @@ for (const [short, slug] of LESSONS) {
   JOBS.push({ name: `play-phone:${short}`, script: `play-${short}.cjs`, env: { TOUCH: "1", W: "390", H: "844" }, pass: PASS.play })
   // the trig lessons share one fuzz script, told which lesson by LESSON
   // the 3D lessons share one too
-  const fuzz = short.startsWith("trig") ? { script: "fuzz-trig.cjs", env: { LESSON: slug } } : short.endsWith("-3d") || short === "solids" || short === "planes" || short === "nets" || short === "units" || short === "volume" || short === "surface" ? { script: "fuzz-3d.cjs", env: { LESSON: slug } } : ["bearings", "scale-drawings", "drawing-bearings", "measure", "construct"].includes(short) ? { script: "fuzz-bearings.cjs", env: { LESSON: slug } } : short.startsWith("similar") ? { script: "fuzz-similar.cjs", env: { LESSON: slug } } : short.startsWith("terms") || short === "sym" || short === "perimeter" || short === "circles" || short === "sectors" ? { script: "fuzz-terms.cjs", env: { LESSON: slug } } : { script: `fuzz-${short}.cjs`, env: {} }
+  const fuzz = short.startsWith("trig") ? { script: "fuzz-trig.cjs", env: { LESSON: slug } } : short.endsWith("-3d") || short === "solids" || short === "planes" || short === "nets" || short === "units" || short === "volume" || short === "surface" ? { script: "fuzz-3d.cjs", env: { LESSON: slug } } : ["bearings", "scale-drawings", "drawing-bearings", "measure", "construct"].includes(short) ? { script: "fuzz-bearings.cjs", env: { LESSON: slug } } : short.startsWith("similar") ? { script: "fuzz-similar.cjs", env: { LESSON: slug } } : short.endsWith("decimals") ? { script: "fuzz-decimals.cjs", env: { LESSON: slug } } : short.startsWith("terms") || short === "sym" || short === "perimeter" || short === "circles" || short === "sectors" ? { script: "fuzz-terms.cjs", env: { LESSON: slug } } : { script: `fuzz-${short}.cjs`, env: {} }
   JOBS.push({ name: `fuzz:${short}`, ...fuzz, pass: short === "triangle" || short === "polygons" ? PASS.fuzzOld : PASS.fuzz })
 }
 JOBS.push({ name: "cards", script: "cards.cjs", env: {}, pass: out => /all good/.test(out) })
