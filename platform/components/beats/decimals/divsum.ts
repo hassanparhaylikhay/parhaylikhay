@@ -7,12 +7,14 @@
  * answer's point sits straight over the number's.
  */
 
-import { type Scene, table, digitsOf, say, startInput } from "./scene"
+import { type Scene, table, digitsOf, say, startInput, resetBeat } from "./scene"
 
 export interface DivOpts {
   then?: (S: Scene) => void
   /** zeros added after the point to keep going (3 becomes 3.000): they breathe */
   zeros?: number[]
+  /** the student works only up to this place (the rest is there for the division to run on by itself later) */
+  stopAt?: number
 }
 
 /** Set up `num ÷ d` as a short division, its leftmost column lit. */
@@ -21,8 +23,9 @@ export function startDiv(S: Scene, num: string, d: number, o: DivOpts = {}) {
   const ks = Object.keys(dg).map(Number).sort((a, b) => a - b)
   table(S, ks, [{ id: "a", digits: dg }], { pulse: (o.zeros ?? []).map(k => `a:${k}`) })
   const digits: Record<number, number> = Object.fromEntries(ks.map(k => [k, Number(dg[k])]))
-  S.table!.div = { d, digits, ans: {}, at: ks[0], last: ks[ks.length - 1], rem: {}, wrongAt: -9 }
-  startInput(S, { kind: "cols", answer: Number(num) / d, typed: divTyping(num, d) })
+  const last = o.stopAt ?? ks[ks.length - 1]
+  S.table!.div = { d, digits, ans: {}, at: ks[0], last, rem: {}, wrongAt: -9 }
+  startInput(S, { kind: "cols", answer: Number(num) / d, typed: divTyping(num, d, last) })
   S.colKey = (S2, key) => typeDiv(S2, key, o)
 }
 
@@ -48,8 +51,10 @@ function typeDiv(S: Scene, key: string, o: DivOpts) {
   const k = dv.at
   dv.ans[k] = key
   S.note = null
-  const next = Object.keys(dv.digits).map(Number).sort((a, b) => a - b).find(x => x > k)
-  if (w.r && next !== undefined) dv.rem[next] = w.r
+  // what is left over is written before the next digit (even past where the student stops)
+  const nx = Object.keys(dv.digits).map(Number).sort((a, b) => a - b).find(x => x > k)
+  if (w.r && nx !== undefined) dv.rem[nx] = w.r
+  const next = nx !== undefined && nx <= dv.last ? nx : undefined
   if (next === undefined) {
     dv.at = null
     inp.state = "right"
@@ -61,10 +66,10 @@ function typeDiv(S: Scene, key: string, o: DivOpts) {
   dv.at = next
 }
 
-/** The digits a test types to work a short division through. */
-export function divTyping(num: string, d: number): string {
+/** The digits a test types to work a short division through (up to place `upto`). */
+export function divTyping(num: string, d: number, upto = Infinity): string {
   const dg = digitsOf(num)
-  const ks = Object.keys(dg).map(Number).sort((a, b) => a - b)
+  const ks = Object.keys(dg).map(Number).sort((a, b) => a - b).filter(k => k <= upto)
   const out: string[] = []
   let rem = 0
   for (const k of ks) {
@@ -73,4 +78,72 @@ export function divTyping(num: string, d: number): string {
     rem = v % d
   }
   return out.join(" ")
+}
+
+/** The division worked up to place `upto`: the answer's digits so far, and what is left over before each next digit. */
+export function workTo(S: Scene, upto: number) {
+  const dv = S.table?.div
+  if (!dv) return
+  const ks = Object.keys(dv.digits).map(Number).sort((a, b) => a - b)
+  dv.ans = {}
+  dv.rem = {}
+  let r = 0
+  for (const k of ks) {
+    if (k > upto) break
+    const v = r * 10 + dv.digits[k]
+    dv.ans[k] = String(Math.floor(v / dv.d))
+    r = v % dv.d
+    const nx = ks.find(x => x > k)
+    if (r && nx !== undefined) dv.rem[nx] = r
+  }
+}
+
+/**
+ * The division runs on by itself, a column every `per` seconds, from place
+ * `from` to place `to`. `each` runs after each column (to light a box).
+ */
+export function runDiv(S: Scene, from: number, to: number, o: { per?: number; wait?: number; each?: (S: Scene, k: number) => void; then?: (S: Scene) => void } = {}) {
+  const per = o.per ?? 0.7
+  S.acts.push({ dur: o.wait ?? 0.5 })
+  for (let k = from; k <= to; k++) {
+    S.acts.push({ dur: per, begin: S2 => { workTo(S2, k); const dv = S2.table?.div; if (dv) { dv.at = null; dv.last = Math.max(dv.last, k) } o.each?.(S2, k) } })
+  }
+  if (o.then) S.acts.push({ dur: 0.01, end: S2 => o.then?.(S2) })
+}
+
+/** What is left over before each place, for a number divided by d: rem[k] is carried into place k. */
+export function remsOf(num: string, d: number): Record<number, number> {
+  const dg = digitsOf(num)
+  const ks = Object.keys(dg).map(Number).sort((a, b) => a - b)
+  const out: Record<number, number> = {}
+  let r = 0
+  for (const k of ks) {
+    r = (r * 10 + Number(dg[k])) % d
+    const nx = ks.find(x => x > k)
+    if (nx !== undefined) out[nx] = r
+  }
+  return out
+}
+
+/**
+ * A division shown already worked up to `upto` (nothing to type): `rings`
+ * ring remainders, `lit` answer digits breathe, and one that goes on for
+ * ever (`more`) fades out to the right with "…" (`fade` alone: fading,
+ * without the "…" yet).
+ */
+export function divShown(S: Scene, num: string, d: number, upto: number, o: { rings?: number[]; lit?: number[]; more?: boolean; fade?: boolean } = {}) {
+  resetBeat(S)
+  startDiv(S, num, d)
+  S.input = null
+  S.colKey = null
+  workTo(S, upto)
+  const T = S.table!, dv = T.div!
+  dv.at = null
+  // no empty answer boxes ahead of what has been worked
+  dv.last = upto
+  dv.rings = o.rings
+  dv.lit = o.lit
+  T.fade = (o.fade ?? o.more) ? 2 : 0
+  if (o.more) T.dots = ["a", "ans"]
+  return dv
 }

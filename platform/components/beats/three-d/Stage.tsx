@@ -9,7 +9,7 @@ import {
   ptS, proj, p3, toCam, faceFront, segHidden, edgesOf, segKey, dirCol, arcGeom, arcPx, chipRects, dragAt,
   vsub, vadd, vmul, vunit, vdot, vcross, vlerp, facesEye,
 } from "./scene"
-import { curvedCloud, curvedRings, hull, foldNet, ring, unrollGeom, frustumApex } from "./solids"
+import { type Curved, curvedCloud, curvedRings, hull, foldNet, ring, unrollGeom, frustumApex, place as placeC, placeN, waterOf } from "./solids"
 import { normalOf, sideOf, upOf, cutOf, curvedMesh, mirror3 } from "./sheet"
 import { cubeBoxes, boxFaces, type Box, type Ladder } from "./mens"
 
@@ -196,36 +196,61 @@ function Solid({ S, op }: { S: Scene; op: number }) {
  * over it), and its rings, solid where they can be seen and dashed round the back.
  */
 function CurvedView({ S, op }: { S: Scene; op: number }) {
-  const c = S.curved
-  if (!c) return null
+  const all = [S.curved, ...S.curveds].filter((c): c is Curved => !!c)
+  if (!all.length && !S.stream) return null
+  return (
+    <g opacity={op}>
+      {all.map((c, i) => <CurvedOne key={`cv${i}`} S={S} c={c} />)}
+      <Stream S={S} />
+    </g>
+  )
+}
+
+/** One curved solid where it stands: its outline, water inside it, its flat ends, its rings and its tip. */
+function CurvedOne({ S, c }: { S: Scene; c: Curved }) {
   const out: React.ReactNode[] = []
-  const H = hull(curvedCloud(c).map(p => proj(S, p)))
+  const pr = (p: V3) => proj(S, placeC(c, p))
+  const H = hull(curvedCloud(c).map(pr))
   out.push(<polygon key="body" points={poly(H)} fill={CHALK} fillOpacity={0.07} stroke={CHALK} strokeWidth={2.4} strokeLinejoin="round" />)
+  // its curved surface glowing (the part a phrase is about)
+  if (c.glow) out.push(<polygon key="glow" points={poly(H)} fill={c.glow} fillOpacity={0.12} stroke={c.glow} strokeWidth={7} filter="url(#pl-soft)"><animate attributeName="stroke-opacity" values="0.15;0.8;0.15" dur="1.6s" repeatCount="indefinite" /></polygon>)
+  // water inside it
+  const w = waterOf(c)
+  if (w && c.fill) {
+    const W = hull(curvedCloud(w).map(p => proj(S, placeC(w, p))))
+    out.push(<polygon key="water" points={poly(W)} fill={c.fill.col} fillOpacity={0.32} stroke={c.fill.col} strokeOpacity={0.5} strokeWidth={1.4} strokeLinejoin="round" />)
+    // its top: a circle of water (none at a cone's point)
+    const topR = w.kind === "frustum" ? w.r2 ?? 0 : w.r
+    // a cone of water (in a cone turned over) has its surface at its base
+    const topZ = w.kind === "cone" ? 0 : w.h
+    if (topR > 0.01) out.push(<polygon key="wtop" points={poly(ring(topR, topZ).map(p => proj(S, placeC(w, p))))} fill={c.fill.col} fillOpacity={0.22} stroke={c.fill.col} strokeWidth={1.8} strokeLinejoin="round" />)
+  }
   // a frustum: the cone cut off its top, dashed, up to where its tip was
   if (c.ghost && c.kind === "frustum") {
     const Z = frustumApex(c), r2 = c.r2 ?? c.r / 2
-    const G = hull([...ring(r2, c.h).map(p => proj(S, p)), proj(S, [0, 0, Z])])
+    const G = hull([...ring(r2, c.h).map(pr), pr([0, 0, Z])])
     out.push(<polygon key="ghost" points={poly(G)} fill={CHALK} fillOpacity={0.03} stroke={CHALK} strokeOpacity={0.55} strokeWidth={1.8} strokeDasharray="6 6" strokeLinejoin="round" />)
   }
   // its flat circle ends filled
   if (c.ends && c.kind !== "sphere") {
     const caps: [number, number][] = c.kind === "cylinder" ? [[c.r, 0], [c.r, c.h]] : c.kind === "frustum" ? [[c.r, 0], [c.r2 ?? c.r / 2, c.h]] : [[c.r, 0]]
     caps.forEach(([r, z], i) => {
-      const Q = poly(ring(r, z).map(p => proj(S, p)))
+      if (c.endsAt && !c.endsAt.includes(i)) return
+      const Q = poly(ring(r, z).map(pr))
       out.push(<polygon key={`end${i}`} points={Q} fill={c.ends} fillOpacity={0.24} stroke={c.ends} strokeWidth={2.4} strokeLinejoin="round">{c.pulse && <animate attributeName="fill-opacity" values="0.14;0.4;0.14" dur="1.6s" repeatCount="indefinite" />}</polygon>)
     })
   }
   // its cross-section lit: the top filled
   if (c.lit && c.kind === "cylinder") {
-    const Q = poly(ring(c.r, c.h).map(p => proj(S, p)))
+    const Q = poly(ring(c.r, c.h).map(pr))
     if (c.pulse) out.push(<polygon key="litg" points={Q} fill="none" stroke={c.lit} strokeWidth={8} filter="url(#pl-soft)"><animate attributeName="stroke-opacity" values="0.15;0.75;0.15" dur="1.6s" repeatCount="indefinite" /></polygon>)
     out.push(<polygon key="lit" points={Q} fill={c.lit} fillOpacity={0.3} stroke={c.lit} strokeWidth={2.4} strokeLinejoin="round">{c.pulse && <animate attributeName="fill-opacity" values="0.2;0.45;0.2" dur="1.6s" repeatCount="indefinite" />}</polygon>)
   }
   curvedRings(c).forEach((rg, i) => {
-    const mid: V3 = [0, 0, rg.pts[0][2]]
-    const capSeen = rg.cap ? facesEye(S, mid, rg.cap) : false
-    const seen = rg.pts.map((p, j) => capSeen || facesEye(S, p, rg.side[j]))
-    const P = rg.pts.map(p => proj(S, p))
+    const mid = placeC(c, [0, 0, rg.pts[0][2]])
+    const capSeen = rg.cap ? facesEye(S, mid, placeN(c, rg.cap)) : false
+    const seen = rg.pts.map((p, j) => capSeen || facesEye(S, placeC(c, p), placeN(c, rg.side[j])))
+    const P = rg.pts.map(pr)
     // runs of seen and unseen points, each drawn as one path
     const n = P.length
     let start = 0
@@ -245,11 +270,20 @@ function CurvedView({ S, op }: { S: Scene; op: number }) {
   })
   // a cone's tip, marked
   if (c.tip && c.kind === "cone") {
-    const T = proj(S, [0, 0, c.h])
+    const T = pr([0, 0, c.h])
     out.push(<circle key="tip" cx={T[0]} cy={T[1]} r={10} fill="none" stroke={c.tip} strokeWidth={3} filter="url(#pl-soft)"><animate attributeName="r" values="7;15;7" dur="1.6s" repeatCount="indefinite" /><animate attributeName="stroke-opacity" values="0.9;0.3;0.9" dur="1.6s" repeatCount="indefinite" /></circle>)
     out.push(<circle key="tipd" cx={T[0]} cy={T[1]} r={4.5} fill={c.tip} />)
   }
-  return <g opacity={op}>{out}</g>
+  return <g opacity={c.op ?? 1}>{out}</g>
+}
+
+/** Water pouring: a curving stream from one point down into another. */
+function Stream({ S }: { S: Scene }) {
+  const st = S.stream
+  if (!st || st.op < 0.01) return null
+  const a = proj(S, st.from), b = proj(S, st.to)
+  const cx = (a[0] + b[0]) / 2, cy = Math.min(a[1], b[1]) - 30
+  return <path d={`M ${a[0].toFixed(1)} ${a[1].toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`} fill="none" stroke={st.col} strokeOpacity={0.75 * st.op} strokeWidth={6} strokeLinecap="round" />
 }
 
 /** A cylinder unrolling: the strips of its curved face and its two circles, drawn from the back forward. */

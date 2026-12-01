@@ -22,7 +22,7 @@ export const watch = (id: string, say0: string, enter: (S: Scene) => void, after
  * place (`${id}k0` the ones, `${id}k1` the tenths, `${id}pt` the point), so
  * the same place glides when the number changes.
  */
-export function numRow(id: string, s: string, o: { pulse?: (k: number | "pt") => boolean; col?: string; grab?: boolean } = {}): ENode {
+export function numRow(id: string, s: string, o: { pulse?: (k: number | "pt") => boolean; col?: string; grab?: boolean; dots?: number[]; more?: boolean } = {}): ENode {
   const [w, f = ""] = s.split(".")
   const items: ENode[] = []
   for (let i = 0; i < w.length; i++) {
@@ -30,7 +30,10 @@ export function numRow(id: string, s: string, o: { pulse?: (k: number | "pt") =>
     items.push(atom(`${id}k${k}`, w[i], { col: o.col ?? placeCol(k), pulse: o.pulse?.(k) }))
   }
   if (s.includes(".")) items.push(atom(`${id}pt`, ".", { col: o.col ?? CHALK, pulse: o.pulse?.("pt") }))
-  for (let i = 0; i < f.length; i++) items.push(atom(`${id}k${i + 1}`, f[i], { col: o.col ?? placeCol(i + 1), pulse: o.pulse?.(i + 1) }))
+  // a digit with a dot over it repeats for ever
+  for (let i = 0; i < f.length; i++) items.push(atom(`${id}k${i + 1}`, o.dots?.includes(i + 1) ? `\\dot{${f[i]}}` : f[i], { col: o.col ?? placeCol(i + 1), pulse: o.pulse?.(i + 1) }))
+  // it goes on: "…"
+  if (o.more) items.push(atom(`${id}more`, "\\ldots", { col: QUIET }))
   return row(items, 0.02)
 }
 
@@ -99,15 +102,24 @@ export function askFrac(id: string, text: string, board0: (S: Scene) => void, o:
   slips?: { v: string; say: string }[]
   walk: Walk
   then?: (S: Scene) => void
+  /** it must be in its lowest terms */
+  lowest?: boolean
+  /** the working so far, kept over the line asked about */
+  above?: (S: Scene) => ENode
+  /** the lead as a piece of working of its own (a fraction) instead of `lead` */
+  leadNode?: () => ENode
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { kind: "frac", answer: o.answer, typed: o.typed, slips: o.slips, onRight: S2 => o.then?.(S2) })
+      startInput(S, { kind: "frac", answer: o.answer, typed: o.typed, slips: o.slips, lowest: o.lowest, onRight: S2 => o.then?.(S2) })
       S.atomTaps = ["bt", "bb"]
       S.onAtomTap = (S2, k) => focusBox(S2, k === "bb" ? "bot" : "top")
-      S.eqFn = S2 => row([atom("ql", o.lead), op("eq", "="), fracBoxes(S2)])
+      S.eqFn = S2 => {
+        const line = row([o.leadNode ? o.leadNode() : atom("ql", o.lead), op("eq", "="), fracBoxes(S2)])
+        return o.above ? stack("work", o.above(S2), line) : line
+      }
       look(S, ["eq", "keypad"])
     },
     done: S => S.input?.state === "right",
@@ -159,13 +171,17 @@ export function pickBeat(id: string, text: string, board0: (S: Scene) => void, o
   }
 }
 
-/** Tap one digit of a number written in the working. */
+/** Tap one digit of a number written in the working (any of `want`, if it is a list). */
 export function tapDigit(id: string, text: string, board0: (S: Scene) => void, o: {
   num: string
-  want: number
+  want: number | number[]
   notes: Record<number, string>
   then?: (S: Scene) => void
+  /** the number goes on ("…" after it) */
+  more?: boolean
+  rightNote?: string
 }): Beat {
+  const wants = Array.isArray(o.want) ? o.want : [o.want]
   return {
     id, say: text,
     enter: S => {
@@ -179,11 +195,16 @@ export function tapDigit(id: string, text: string, board0: (S: Scene) => void, o
       S.onAtomTap = (S2, aid) => {
         if (S2.got.has("done")) return
         const k = Number(aid.slice(3))
-        if (k === o.want) { S2.got.add("done"); S2.vals.tapped = k; S2.note = null; S2.flashGood = 1; S2.touched = "eq"; o.then?.(S2); return }
+        if (wants.includes(k)) {
+          S2.got.add("done"); S2.vals.tapped = k; S2.note = null; S2.flashGood = 1; S2.touched = "eq"
+          o.then?.(S2)
+          if (o.rightNote) say(S2, o.rightNote, "calm", 600)
+          return
+        }
         S2.vals.wrong = k
         say(S2, o.notes[k] ?? "Not that one.", "wrong", 4.2)
       }
-      S.eqFn = S2 => numRow("td", o.num, { pulse: k => (S2.got.has("done") && k === o.want) })
+      S.eqFn = S2 => numRow("td", o.num, { more: o.more, pulse: k => (S2.got.has("done") && (k === S2.vals.tapped || (typeof k === "number" && wants.includes(k)))) })
       look(S, ["eq"])
     },
     done: S => S.got.has("done"),

@@ -6,7 +6,7 @@ import EquationView from "../EquationView"
 import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NLine, type Blocks, type Drawn, CHALK, YELLOW, GREEN, QUIET, ORANGE, BLUE, BG, PINK,
-  drawn, xOf, ticksOf, wholeRects, placeCol, ptScreen, lineOf, clamp, rectCorner,
+  drawn, xOf, ticksOf, wholeRects, placeCol, ptScreen, lineOf, clamp, rectCorner, tableFade, remBoxes, remDx,
 } from "./scene"
 
 /**
@@ -31,12 +31,14 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <Funnels S={S} D={D} />
           {S.blocks.map(b => <BlocksView key={b.id} S={S} D={D} b={b} />)}
           {S.lines.map(l => <LineView key={l.id} S={S} D={D} l={l} />)}
+          <FBarView S={S} D={D} />
           <TableView S={S} D={D} L={L} />
           <Handles S={S} D={D} />
         </g>
       </svg>
       <Labels S={S} />
       <EquationView B={S.eq} time={S.time} opacity={S.vis.eq.v} />
+      <Carried S={S} />
       {S.walkTex ? <div key={S.walkTex} className={`${styles.line} ${styles.walkLine}`} style={{ top: L.lineY - L.lineSize * 0.85, height: L.lineSize * 1.7, ["--line-size" as string]: `${L.lineSize}px` }}><Tex tex={S.walkTex} /></div> : null}
     </>
   )
@@ -167,8 +169,10 @@ function BlocksView({ S, D, b }: { S: Scene; D: Drawn; b: Blocks }) {
     out.push(<rect key={`bg${i}`} x={r.x0} y={r.y0} width={w} height={h} fill={CHALK} fillOpacity={0.04} />)
     if (b.cells) {
       out.push(...cellFills(b.cells.slice(i * 100, i * 100 + 100), r, i, S.time))
-    } else if (b.groups) {
+    } else if (b.groups && (b.groupsLit > 0 || lit <= 0.01)) {
       out.push(...groupFills(b, r, i))
+    } else if (b.runs) {
+      if (i === 0) out.push(...runFills(b.runs, r))
     } else if (whole) {
       out.push(<rect key={`w${i}`} x={r.x0} y={r.y0} width={w} height={h} fill={CHALK} fillOpacity={0.88}>{b.pulse === "whole" && breathe(0.6, 1, "1.4s")}</rect>)
     } else if (lit > 0.01 && b.rows.v < 0.5) {
@@ -224,17 +228,59 @@ function cellFills(cells: string, r: { x0: number; y0: number; x1: number; y1: n
   return out
 }
 
-/** The equal groups a square is cut into: 20 groups of 5 (each strip in two), or 25 groups of 4 (2 by 2). */
+/** The equal groups a square is cut into: 20 groups of 5 (each strip in two), 25 groups of 4 (2 by 2), or 50 groups of 2 (each strip in five). */
 function groupCells(b: Blocks, r: { x0: number; y0: number; x1: number; y1: number }): { x: number; y: number; w: number; h: number }[] {
   const w = r.x1 - r.x0, h = r.y1 - r.y0
   const out: { x: number; y: number; w: number; h: number }[] = []
   if (b.groups === "fives") for (let s = 0; s < 10; s++) for (let half = 0; half < 2; half++) out.push({ x: r.x0 + (s * w) / 10, y: r.y1 - ((half + 1) * h) / 2, w: w / 10, h: h / 2 })
   if (b.groups === "fours") for (let cx = 0; cx < 5; cx++) for (let cy = 0; cy < 5; cy++) out.push({ x: r.x0 + (cx * w) / 5, y: r.y1 - ((cy + 1) * h) / 5, w: w / 5, h: h / 5 })
+  if (b.groups === "twos") for (let s = 0; s < 10; s++) for (let g = 0; g < 5; g++) out.push({ x: r.x0 + (s * w) / 10, y: r.y1 - ((g + 1) * h) / 5, w: w / 10, h: h / 5 })
   return out
 }
 function groupFills(b: Blocks, r: { x0: number; y0: number; x1: number; y1: number }, i: number): React.ReactNode[] {
   if (i > 0) return []
-  return groupCells(b, r).slice(0, Math.max(0, Math.round(b.groupsLit))).map((g, j) => <rect key={`gf${j}`} x={g.x} y={g.y} width={g.w} height={g.h} fill={BLUE} fillOpacity={0.5} />)
+  return groupCells(b, r).slice(0, Math.max(0, Math.round(b.groupsLit))).map((g, j) => <rect key={`gf${j}`} x={g.x} y={g.y} width={g.w} height={g.h} fill={BLUE} fillOpacity={0.5}>{b.groupsPulse && breathe(0.3, 0.75, "1.4s")}</rect>)
+}
+
+/**
+ * Runs of small squares, each `size` long, strip by strip from the left
+ * (each strip from the bottom up), in two shades so each run shows; once
+ * every run that fits is shown, the squares left over are pink.
+ */
+function runFills(ru: NonNullable<Blocks["runs"]>, r: { x0: number; y0: number; x1: number; y1: number }): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  const cw = (r.x1 - r.x0) / 10, rh = (r.y1 - r.y0) / 10
+  const fit = Math.floor(100 / ru.size)
+  const shown = Math.min(fit, ru.shown)
+  const cell = (c: number, fill: string, op: number, key: string, pulse = false) =>
+    out.push(<rect key={key} x={r.x0 + Math.floor(c / 10) * cw} y={r.y1 - ((c % 10) + 1) * rh} width={cw} height={rh} fill={fill} fillOpacity={op}>{pulse && breathe(0.35, 0.9, "1.3s")}</rect>)
+  for (let c = 0; c < Math.floor(shown * ru.size + 1e-6); c++) cell(c, BLUE, Math.floor(c / ru.size) % 2 ? 0.28 : 0.62, `ru${c}`)
+  if (ru.left && ru.shown >= fit - 1e-6) for (let c = fit * ru.size; c < 100; c++) cell(c, PINK, 0.8, `rl${c}`, true)
+  return out
+}
+
+/**
+ * The fraction bar: one long bar, its lit part from the left, its parts'
+ * lines fading where parts have joined (and faint while they are packed
+ * close together).
+ */
+function FBarView({ S, D }: { S: Scene; D: Drawn }) {
+  const F = S.fbar, b = D.fbar
+  if (!F || !b || F.vis.v < 0.01) return null
+  const W = b.x1 - b.x0
+  const out: React.ReactNode[] = []
+  out.push(<rect key="bg" x={b.x0} y={b.y} width={W} height={b.h} fill={CHALK} fillOpacity={0.04} />)
+  out.push(<rect key="lit" x={b.x0} y={b.y} width={(W * F.lit) / F.n} height={b.h} fill={BLUE} fillOpacity={0.55}>{F.pulse && breathe(0.3, 0.75, "1.4s")}</rect>)
+  const close = clamp((W / F.n - 2.5) / 6, 0.18, 1)
+  for (let j = 1; j < F.n0; j++) {
+    const o = F.w[j] * close
+    if (o < 0.02) continue
+    const x = b.x0 + (W * j) / F.n0
+    out.push(<line key={`l${j}`} x1={x} y1={b.y} x2={x} y2={b.y + b.h} stroke={CHALK} strokeOpacity={0.6 * o} strokeWidth={1.2} />)
+  }
+  const flash = S.flashGood > 0 && S.touched === "fbar"
+  out.push(<rect key="o" x={b.x0} y={b.y} width={W} height={b.h} fill="none" stroke={flash ? GREEN : CHALK} strokeWidth={2.2} strokeLinejoin="round" />)
+  return <g opacity={F.vis.v}>{out}</g>
 }
 function groupLines(b: Blocks, r: { x0: number; y0: number; x1: number; y1: number }, i: number): React.ReactNode[] {
   if (i > 0) return []
@@ -248,22 +294,24 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
   const out: React.ReactNode[] = []
   const n = T.cols.length
   const width = n * tb.colW + tb.pointW
-  const sum = T.sum, dv = T.div
-  const nRows = T.rows.length + (sum || dv ? 1 : 0)
+  const sum = T.sum, dv = T.div, rec = T.rec
+  const nRows = T.rows.length + (sum || dv || rec ? 1 : 0)
   const body = tb.y + tb.headH + tb.carryH
-  const h = tb.headH + tb.carryH + nRows * tb.rowH + (sum ? 6 : 0)
+  const h = tb.headH + tb.carryH + nRows * tb.rowH + (sum || rec ? 6 : 0)
   const rowMid = (i: number) => body + (i + 0.5) * tb.rowH
   const colLeft = (k: number) => tb.x + T.cols.indexOf(k) * tb.colW + (k >= 1 ? tb.pointW : 0)
+  const dsz = tb.dsz
   const glowCol = sum && sum.at !== null ? sum.at : dv && dv.at !== null ? dv.at : T.glow
   if (glowCol !== null && T.cols.includes(glowCol)) {
     out.push(<rect key="glow" x={colLeft(glowCol) + 2} y={tb.y + 2} width={tb.colW - 4} height={h - 4} rx={8} fill={placeCol(glowCol)} fillOpacity={0.1} stroke={placeCol(glowCol)} strokeWidth={1.6}>{breathe(0.4, 1)}</rect>)
   }
-  out.push(<line key="hd" x1={tb.x} y1={tb.y + tb.headH} x2={tb.x + width} y2={tb.y + tb.headH} stroke={QUIET} strokeWidth={1.4} />)
+  if (T.head !== false) out.push(<line key="hd" x1={tb.x} y1={tb.y + tb.headH} x2={tb.x + width} y2={tb.y + tb.headH} stroke={QUIET} strokeWidth={1.4} />)
   T.cols.forEach((k, i) => {
     if (i === 0) return
     const x = colLeft(k) - (k === 1 ? tb.pointW : 0)
-    out.push(<line key={`v${k}`} x1={x} y1={tb.y + 4} x2={x} y2={tb.y + h - 4} stroke={QUIET} strokeOpacity={0.6} strokeWidth={1.2} />)
-    if (k === 1) out.push(<line key="v1b" x1={x + tb.pointW} y1={tb.y + 4} x2={x + tb.pointW} y2={tb.y + h - 4} stroke={QUIET} strokeOpacity={0.6} strokeWidth={1.2} />)
+    const o = 0.6 * tableFade(T, k)
+    out.push(<line key={`v${k}`} x1={x} y1={tb.y + 4} x2={x} y2={tb.y + h - 4} stroke={QUIET} strokeOpacity={o} strokeWidth={1.2} />)
+    if (k === 1) out.push(<line key="v1b" x1={x + tb.pointW} y1={tb.y + 4} x2={x + tb.pointW} y2={tb.y + h - 4} stroke={QUIET} strokeOpacity={o} strokeWidth={1.2} />)
   })
   // the point in each row (and the answer's), between ones and tenths
   const dotDy = L.compact ? 9 : 11
@@ -273,9 +321,68 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
       if (!Object.keys(r.digits).some(k => Number(k) >= 1)) return
       out.push(<circle key={`pt${i}`} cx={px} cy={rowMid(i + (dv ? 1 : 0)) + dotDy} r={L.compact ? 3 : 3.6} fill={CHALK} />)
     })
-    if (sum) out.push(<circle key="ptA" cx={px} cy={rowMid(T.rows.length) + 4 + dotDy} r={L.compact ? 3 : 3.6} fill={CHALK} />)
+    if (sum || (rec && Object.keys(rec.ans).some(k => Number(k) >= 1))) out.push(<circle key="ptA" cx={px} cy={rowMid(T.rows.length) + 4 + dotDy} r={L.compact ? 3 : 3.6} fill={CHALK} />)
     // in a short division the answer's point is straight over the number's
     if (dv) out.push(<circle key="ptD" cx={px} cy={rowMid(0) + 4 + dotDy} r={L.compact ? 3 : 3.6} fill={CHALK} />)
+  }
+  // two numbers taken from each other: the rule under the second
+  if (rec) {
+    const ry = body + T.rows.length * tb.rowH + 2
+    out.push(<line key="rrule" x1={tb.x - tb.signW + 4} y1={ry} x2={tb.x + width} y2={ry} stroke={CHALK} strokeWidth={2} strokeLinecap="round" />)
+  }
+  // lines joining the two rows' digits: green where they match, pink where they don't
+  if (T.links && T.rows.length >= 2) {
+    const [ra, rb] = T.rows
+    for (const k of T.cols) {
+      if (k < T.links.from || ra.digits[k] === undefined || rb.digits[k] === undefined) continue
+      const same = ra.digits[k] === rb.digits[k]
+      const cx = colLeft(k) + tb.colW / 2
+      // a column being struck out loses its link as its strike goes through
+      const gone = T.struck && k >= T.struck.from ? clamp(T.struck.n - T.cols.filter(c => c >= T.struck!.from).indexOf(k), 0, 1) : 0
+      const o = tableFade(T, k) * (1 - gone)
+      if (o < 0.02) continue
+      out.push(
+        <line key={`lk${k}`} x1={cx} y1={rowMid(0) + dsz * 0.42} x2={cx} y2={rowMid(1) - dsz * 0.42} stroke={same ? GREEN : PINK} strokeWidth={2.4} strokeLinecap="round" opacity={o}>
+          {T.links.pulse && breathe(0.35 * o, o, "1.4s")}
+        </line>,
+      )
+    }
+  }
+  // columns struck out, one after another: a line through each of their two digits
+  if (T.struck && T.rows.length >= 2) {
+    const { from, n } = T.struck
+    T.cols.filter(k => k >= from).forEach((k, i) => {
+      const part = clamp(n - i, 0, 1)
+      if (part <= 0) return
+      const cx = colLeft(k) + tb.colW / 2
+      const o = tableFade(T, k)
+      for (const ri of [0, 1]) {
+        const cy = rowMid(ri)
+        out.push(<line key={`sk${k}-${ri}`} x1={cx - dsz * 0.36} y1={cy + dsz * 0.3} x2={cx - dsz * 0.36 + dsz * 0.72 * part} y2={cy + dsz * 0.3 - dsz * 0.6 * part} stroke={PINK} strokeWidth={2.2} strokeLinecap="round" opacity={o} />)
+      }
+    })
+  }
+  // a remainder that has come back is ringed
+  if (dv?.rings) {
+    for (const k of dv.rings) {
+      if (!T.cols.includes(k) || !dv.rem[k]) continue
+      const cx = colLeft(k) + tb.colW / 2 - remDx(tb), cy = rowMid(1) - dsz * 0.36
+      out.push(<circle key={`rg${k}`} cx={cx} cy={cy} r={dsz * 0.4} fill="none" stroke={YELLOW} strokeWidth={1.8} opacity={tableFade(T, k)}>{breathe(0.3, 1, "1.4s")}</circle>)
+    }
+  }
+  // the remainder boxes: one for each remainder there can be; lit when it has come up
+  if (dv?.boxes) {
+    const bx = dv.boxes
+    const g = remBoxes(T, tb, bx)
+    g.boxes.forEach((b, j) => {
+      const lit = bx.lit.includes(j + 1), ring = bx.ring === j + 1
+      out.push(
+        <rect key={`rb${j}`} x={b.x} y={b.y} width={b.s} height={b.s} rx={6} fill={lit ? CHALK : "none"} fillOpacity={lit ? 0.14 : 0} stroke={ring ? YELLOW : lit ? CHALK : QUIET} strokeOpacity={lit || ring ? 1 : 0.6} strokeWidth={ring ? 2.4 : 1.6}>
+          {(ring || bx.pulse) && breathe(0.35, 1, "1.4s")}
+        </rect>,
+      )
+    })
+    if (g.zero) out.push(<rect key="rb0" x={g.zero.x} y={g.zero.y} width={g.zero.s} height={g.zero.s} rx={6} fill="none" stroke={QUIET} strokeWidth={1.6} strokeDasharray="5 4" />)
   }
   if (dv) {
     // the bracket: a line over the number and down its left side; a box over each digit for the answer
@@ -316,7 +423,6 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
       )
     }
     // a swapped top digit is struck out
-    const dsz = L.compact ? 26 : 32
     for (const ks of Object.keys(sum.swapped)) {
       const k = Number(ks)
       if (!T.cols.includes(k)) continue
@@ -427,6 +533,16 @@ function Handles({ S, D }: { S: Scene; D: Drawn }) {
 }
 
 const place = (p: Vec): React.CSSProperties => ({ transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)` })
+
+/** A piece of the working carried by the finger. */
+function Carried({ S }: { S: Scene }) {
+  const d = S.drag
+  if (!d || d.kind !== "atom") return null
+  const a = S.eq.atoms[d.id]
+  if (!a || a.node.k !== "a") return null
+  const tex = S.dragTex[d.id] ?? a.node.tex
+  return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.size * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
+}
 
 function Labels({ S }: { S: Scene }) {
   return (

@@ -145,9 +145,18 @@ export interface Blocks {
   /** what a drag fills by: 10 (strips) or 1 (small squares) */
   step: number
   drag: boolean
-  /** outlines in equal groups: 20 groups of 5, or 25 groups of 4 */
-  groups: "fives" | "fours" | null
+  /** outlines in equal groups: 20 groups of 5, 25 groups of 4, or 50 groups of 2 */
+  groups: "fives" | "fours" | "twos" | null
   groupsLit: number
+  /** the groups lit breathe */
+  groupsPulse?: boolean
+  /**
+   * Runs of `size` small squares, strip by strip from the left, each strip
+   * from the bottom up, filled in two shades so each run shows; `shown` of
+   * them (eased as it grows). Once all that fit are shown, what is left over
+   * is pink (`left`).
+   */
+  runs: { size: number; shown: number; left: boolean } | null
   label: string | null
   vis: Spring
   /** where it sits in a row of block sets (0 first) */
@@ -184,6 +193,26 @@ export interface Table {
   slide?: { rows: string[]; min: number; max: number; shift: number } | null
   /** worked as short division: the answer row over the number, the divisor beside the bracket */
   div?: DivSum | null
+  /** the words over the columns (false: none, for a long row of places) */
+  head?: boolean
+  /** the last this many columns fade out to the right, as digits that go on for ever */
+  fade?: number
+  /** rows ("ans" for the answer row) with "…" after their last column */
+  dots?: string[]
+  /** words or maths to the left of a row, by row id ("ans" for the answer row): 10x, x, 9x */
+  tags?: Record<string, string>
+  /** tags that breathe */
+  tagPulse?: string[]
+  /**
+   * Two numbers that go on for ever, the second taken from the first: a
+   * minus before the second row, a rule under it, and the answer row (its
+   * digits, and the places shown as faint zeros).
+   */
+  rec?: { ans: Record<number, string>; faint: number[] } | null
+  /** lines joining the two rows' digits after the point, from this place on: green where they match, pink where not */
+  links?: { from: number; pulse?: boolean } | null
+  /** columns struck out, from `from`, as many as `n` (eased, so they go one after another) */
+  struck?: { from: number; n: number } | null
 }
 
 /**
@@ -202,6 +231,16 @@ export interface DivSum {
   /** what was left over and carried into each place */
   rem: Record<number, number>
   wrongAt: number
+  /** remainders ringed (by the place they were carried into): the same one has come back */
+  rings?: number[]
+  /** answer digits that breathe */
+  lit?: number[]
+  /**
+   * A box for each remainder there can be (1 to n), under the working; a
+   * box lights when its remainder comes up, and `ring` rings one that comes
+   * up again. `zero` adds a dashed 0 box to the left.
+   */
+  boxes?: { n: number; lit: number[]; ring: number | null; zero: boolean; pulse: boolean } | null
 }
 
 /**
@@ -254,6 +293,10 @@ export interface DecInput {
   typed?: string
   /** the answer must be written with this many digits after the point (8.0, not 8) */
   places?: number
+  /** any number this takes is right (a number that goes into both, of several) */
+  accept?: (v: number) => boolean
+  /** a fraction must be in its lowest terms (45/100 is the right size, but not yet right) */
+  lowest?: boolean
   onRight?: (S: Scene) => void
   onWrong?: (S: Scene, v: number) => void
 }
@@ -267,6 +310,19 @@ export type Drag =
   | { kind: "row"; start: Vec; shift0: number; moved: number }
   | { kind: "corner"; id: string; moved: number }
   | { kind: "pan"; start: Vec; moved: number }
+  | { kind: "atom"; id: string; p: Vec; start: Vec; moved: number }
+
+/**
+ * A fraction bar: one long bar cut into n equal parts, `lit` of them lit.
+ * Dividing the top and the bottom by the same number joins the parts in
+ * that many (the lines between them fade), so the lit part never moves.
+ * The lines are kept for the first cut (`n0` parts), each with how
+ * strongly it shows (`w`).
+ */
+export interface FBar { n0: number; n: number; lit: number; w: number[]; vis: Spring; pulse: boolean }
+
+/** A piece of the working dragged over the = (cross.ts). */
+export interface CrossState { pulse: Set<string>; grab: Set<string>; crossed: boolean; stage: 0 | 1; done: boolean }
 
 export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean }
 
@@ -279,8 +335,14 @@ export interface Scene {
   lines: NLine[]
   blocks: Blocks[]
   table: Table | null
+  fbar: FBar | null
   /** words or maths anywhere: at a value on a line (above it), over a block set, or at a screen point */
   tags: Tag[]
+  /** pieces of the working that can be carried by the finger, what each looks like while carried, and what happens when one is let go */
+  dragAtoms: string[]
+  dragTex: Record<string, string>
+  onAtomDrop: ((S: Scene, id: string, at: Vec) => void) | null
+  cross: CrossState | null
 
   /** drawn positions of the board's parts (eased toward the layout) */
   dl: Record<string, number>
@@ -355,7 +417,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    lines: [], blocks: [], table: null, tags: [], dl: {},
+    lines: [], blocks: [], table: null, fbar: null, tags: [], dl: {}, dragAtoms: [], dragTex: {}, onAtomDrop: null, cross: null,
     eq: createBoard(), eqFn: null, eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, onLineTap: null, onRelease: null, onFill: null, onCellTap: null, colKey: null, onBlocksDrop: null, onBlockTap: null, onSlide: null, onRect: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, walkTex: null,
@@ -410,7 +472,7 @@ export function addCut(L: NLine, g0: number, g1: number, n: number, col: string,
  */
 export function blocks(S: Scene, id: string, n: number, o: {
   on?: string | null; square?: boolean; rows?: boolean; lit?: number; step?: number; drag?: boolean
-  groups?: Blocks["groups"]; groupsLit?: number; slot?: number; pulse?: Blocks["pulse"]; dragTo?: string | null; cells?: string | null; rect?: Blocks["rect"]
+  groups?: Blocks["groups"]; groupsLit?: number; groupsPulse?: boolean; runs?: Blocks["runs"]; slot?: number; pulse?: Blocks["pulse"]; dragTo?: string | null; cells?: string | null; rect?: Blocks["rect"]
 } = {}): Blocks {
   const was = S.blocks.find(b => b.id === id)
   const sqT = o.square ? 1 : 0, rowT = o.rows ? 1 : 0, lit = o.lit ?? 0
@@ -418,7 +480,7 @@ export function blocks(S: Scene, id: string, n: number, o: {
     id, n, on: o.on !== undefined ? o.on : was?.on ?? null,
     sq: was ? { v: was.sq.v, t: sqT } : spring(sqT), rows: was ? { v: was.rows.v, t: rowT } : spring(rowT),
     lit, litD: was ? was.litD : lit, step: o.step ?? 10, drag: !!o.drag,
-    groups: o.groups ?? null, groupsLit: o.groupsLit ?? 0, label: null, vis: was?.vis ?? spring(0), slot: o.slot ?? 0, pulse: o.pulse ?? null,
+    groups: o.groups ?? null, groupsLit: o.groupsLit ?? 0, groupsPulse: o.groupsPulse, runs: o.runs ?? null, label: null, vis: was?.vis ?? spring(0), slot: o.slot ?? 0, pulse: o.pulse ?? null,
     dragTo: o.dragTo ?? null, off: was ? was.off : [0, 0], cells: o.cells ?? null, rect: o.rect ?? null,
   }
   B.vis.t = 1
@@ -435,6 +497,19 @@ export function table(S: Scene, cols: number[], rows: TRow[], o: Partial<Pick<Ta
   S.table = { cols, rows, glow: o.glow ?? null, pulse: o.pulse ?? [], vis }
   return S.table
 }
+/**
+ * The fraction bar, first cut into n0 parts, now in n (lit of them lit). One
+ * that is there keeps its lines, so parts joining fade their lines out.
+ */
+export function fbar(S: Scene, n0: number, n: number, lit: number, o: { pulse?: boolean } = {}): FBar {
+  const was = S.fbar && S.fbar.n0 === n0 && S.fbar.vis.v > 0.05 ? S.fbar : null
+  const w = was ? was.w : Array.from({ length: n0 + 1 }, (_, j) => ((j * n) % n0 === 0 ? 1 : 0))
+  const vis = S.fbar?.vis ?? spring(0)
+  vis.t = 1
+  S.fbar = { n0, n, lit, w, vis, pulse: !!o.pulse }
+  return S.fbar
+}
+
 /** A number as table digits: "30.7" gives {−1: 3, 0: 0, 1: 7}. */
 export function digitsOf(s: string): Record<number, string> {
   const [w, f = ""] = s.split(".")
@@ -465,8 +540,10 @@ export interface Layout {
   lines: Record<string, LineBox>
   /** each block set as squares: the first square's top left and its side */
   sq: Record<string, { x: number; y: number; s: number; gap: number }>
-  /** the table: its left, its top, a column's width and a row's height */
-  table: { x: number; y: number; colW: number; rowH: number; headH: number; pointW: number; carryH: number; signW: number } | null
+  /** the table: its left, its top, a column's width and a row's height, and the size of its digits */
+  table: { x: number; y: number; colW: number; rowH: number; headH: number; pointW: number; carryH: number; signW: number; dsz: number } | null
+  /** the fraction bar: its ends, its top and its height */
+  fbar: { x0: number; x1: number; y: number; h: number } | null
 }
 
 const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
@@ -503,17 +580,24 @@ export function layout(S: Scene): Layout {
   const lineHs = lines.map(l => lineTop + lineBot + (barOn.has(l.id) ? barH : 0))
   const linesH = lineHs.reduce((s, x) => s + x, 0) + Math.max(0, lines.length - 1) * stackGap
 
-  const rowH = compact ? 42 : 52, headH = compact ? 24 : 30
+  const rowH = compact ? 42 : 52
+  const headH = S.table?.head === false ? (compact ? 8 : 10) : compact ? 24 : 30
   // a column sum has room over its top row for carried digits, and a row for the answer
   const carryH = tbl?.sum ? (compact ? 18 : 22) : 0
-  const tableH = tbl ? headH + carryH + (tbl.rows.length + (tbl.sum || tbl.div ? 1 : 0)) * rowH + (tbl.sum || tbl.div ? 12 : 6) : 0
+  const extraRow = tbl && (tbl.sum || tbl.div || tbl.rec) ? 1 : 0
+  // a row of remainder boxes under a short division
+  const boxH = tbl?.div?.boxes ? rowH * 1.25 : 0
+  const tableH = tbl ? headH + carryH + (tbl.rows.length + extraRow) * rowH + (extraRow ? 12 : 6) + boxH : 0
+
+  const fb = S.fbar && S.fbar.vis.t > 0.5 ? S.fbar : null
+  const fbarH = fb ? (compact ? 44 : 58) : 0
 
   const gap = compact ? 14 : 22
-  const parts = [linesH > 0, sets.length > 0, tableH > 0].filter(Boolean).length
+  const parts = [linesH > 0, sets.length > 0, fbarH > 0, tableH > 0].filter(Boolean).length
   const room = board.y1 - board.y0
   // room under the squares for the numbers written under them
   const labelRoom = sets.some(b => b.label) || S.tags.some(t => t.blocks && t.under) ? (compact ? 34 : 42) : 10
-  const fixedH = linesH + tableH + Math.max(0, parts - 1) * gap
+  const fixedH = linesH + fbarH + tableH + Math.max(0, parts - 1) * gap
   // squares: as big as fits (wholes side by side), but never huge
   const nSq = sets.reduce((s, b) => s + b.n, 0)
   // many squares in a row (a pile and six groups) sit closer together, and are never pushed off the screen
@@ -551,17 +635,28 @@ export function layout(S: Scene): Layout {
   }
   for (const b of S.blocks) if (!sq[b.id]) sq[b.id] = { x: S.dl[`bx-${b.id}`] ?? midX - 100, y: S.dl[`by-${b.id}`] ?? board.y0 + 40, s: S.dl[`bs-${b.id}`] ?? 200, gap: sqGap }
 
+  let fbBox: Layout["fbar"] = null
+  if (S.fbar) {
+    const fw = Math.min(board.x1 - board.x0 - (compact ? 8 : 60), 860)
+    fbBox = { x0: midX - fw / 2, x1: midX + fw / 2, y: fb ? top : S.dl["fy"] ?? top, h: fbarH || (compact ? 44 : 58) }
+    if (fb) top += fbarH + gap
+  }
+
   let tb: Layout["table"] = null
   if (S.table) {
-    const cols = S.table.cols
+    const T = S.table
+    const cols = T.cols
     const pointW = compact ? 14 : 18
-    // a sum's sign hangs off the left: room for it, and the two centred together
-    const signW = S.table.sum ? (compact ? 26 : 40) : S.table.div ? (compact ? 40 : 60) : 0
-    const colW = Math.min(compact ? 84 : 128, (board.x1 - board.x0 - pointW - signW) / cols.length)
+    // a sum's sign hangs off the left (or a row's tag, 10x): room for it, and the two centred together
+    const signW = T.tags ? (compact ? 70 : 104) : T.sum ? (compact ? 26 : 40) : T.div ? (compact ? 40 : 60) : 0
+    // room on the right for the "…" after a row that goes on for ever
+    const endW = T.dots?.length ? (compact ? 24 : 34) : 0
+    const colW = Math.min(T.head === false ? (compact ? 44 : 72) : compact ? 84 : 128, (board.x1 - board.x0 - pointW - signW - endW) / cols.length)
     const tw = colW * cols.length + pointW
-    tb = { x: midX - tw / 2 + signW / 2, y: tbl ? top : S.dl["ty"] ?? top, colW, rowH, headH, pointW, carryH, signW }
+    const dsz = Math.min(compact ? 26 : 32, colW * 0.92)
+    tb = { x: midX - tw / 2 + signW / 2 - endW / 2, y: tbl ? top : S.dl["ty"] ?? top, colW, rowH, headH, pointW, carryH, signW, dsz }
   }
-  return { compact, phraseBottom, board, eqY, eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 16 : 21, midX, lines: out, sq, table: tb }
+  return { compact, phraseBottom, board, eqY, eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 16 : 21, midX, lines: out, sq, table: tb, fbar: fbBox }
 }
 
 export function resize(S: Scene, w: number, h: number) { S.w = w; S.h = h }
@@ -571,6 +666,7 @@ export interface Drawn {
   lines: Record<string, LineBox>
   sq: Record<string, { x: number; y: number; s: number; gap: number }>
   table: Layout["table"]
+  fbar: Layout["fbar"]
 }
 export function drawn(S: Scene, L: Layout): Drawn {
   const g = (k: string, v: number) => S.dl[k] ?? v
@@ -579,7 +675,8 @@ export function drawn(S: Scene, L: Layout): Drawn {
   const sq: Drawn["sq"] = {}
   for (const [id, b] of Object.entries(L.sq)) sq[id] = { x: g(`bx-${id}`, b.x), y: g(`by-${id}`, b.y), s: g(`bs-${id}`, b.s), gap: b.gap }
   const table = L.table ? { ...L.table, x: g("tx", L.table.x), y: g("ty", L.table.y) } : null
-  return { lines, sq, table }
+  const fbar = L.fbar ? { ...L.fbar, y: g("fy", L.fbar.y) } : null
+  return { lines, sq, table, fbar }
 }
 
 /** The screen x of a value on a line, as drawn. */
@@ -683,6 +780,30 @@ export function ticksOf(l: NLine, D: Drawn, level: number): { vs: number[]; op: 
 /** The level of a value: 0 a whole number, 1 a tenth, 2 a hundredth, 3 a thousandth. */
 export const levelOf = (v: number) => placesOf(v)
 
+/** How strongly a table column shows: the last `fade` columns fade out to the right. */
+export function tableFade(T: Table, k: number): number {
+  if (!T.fade) return 1
+  const i = T.cols.indexOf(k), n = T.cols.length
+  const from = n - T.fade
+  return i < from ? 1 : 1 - (i - from + 1) / (T.fade + 1)
+}
+
+/** How far a remainder sits left of its column's middle: clear of the digit even when columns are narrow. */
+export const remDx = (tb: NonNullable<Layout["table"]>) => Math.max(tb.colW * 0.3, tb.dsz * 0.52)
+
+/** Where a short division's remainder boxes sit (under the working, centred), and the 0 box. */
+export function remBoxes(T: Table, tb: NonNullable<Layout["table"]>, bx: NonNullable<DivSum["boxes"]>) {
+  const s = Math.min(tb.colW * 0.9, tb.dsz * 1.35, 46)
+  const gap = s * 0.4
+  const width = T.cols.length * tb.colW + tb.pointW
+  const y = tb.y + tb.headH + tb.carryH + (T.rows.length + 1) * tb.rowH + 12 + (tb.rowH * 1.25 - s) / 2
+  const rowW = bx.n * s + (bx.n - 1) * gap
+  const x0 = tb.x + width / 2 - rowW / 2 + (bx.zero ? (s + gap * 2) / 2 : 0)
+  const boxes = Array.from({ length: bx.n }, (_, j) => ({ x: x0 + j * (s + gap), y, s }))
+  const zero = bx.zero ? { x: x0 - s - gap * 2, y, s } : null
+  return { boxes, zero }
+}
+
 function computeLabels(S: Scene, L: Layout, D: Drawn): Lab[] {
   const out: Lab[] = []
   const size = L.labelSize
@@ -748,30 +869,68 @@ function computeLabels(S: Scene, L: Layout, D: Drawn): Lab[] {
       return tb.x + i * tb.colW + afterPoint + tb.colW / 2
     }
     // the words over the columns, all one size, the longest fitting its column
-    const longest = Math.max(...T.cols.map(k => (PLACE_NAME[k] ?? "").length))
-    const hs = Math.min(L.compact ? 12.5 : 16, (tb.colW - 8) / (longest * 0.6))
-    for (const k of T.cols) {
-      out.push({ key: `H-${k}`, tex: PLACE_NAME[k] ?? "", words: true, col: placeCol(k), at: [colX(k), tb.y + tb.headH * 0.5], size: hs, op, pulse: T.glow === k })
+    if (T.head !== false) {
+      const longest = Math.max(...T.cols.map(k => (PLACE_NAME[k] ?? "").length))
+      const hs = Math.min(L.compact ? 12.5 : 16, (tb.colW - 8) / (longest * 0.6))
+      for (const k of T.cols) {
+        out.push({ key: `H-${k}`, tex: PLACE_NAME[k] ?? "", words: true, col: placeCol(k), at: [colX(k), tb.y + tb.headH * 0.5], size: hs, op, pulse: T.glow === k })
+      }
     }
     // a short division has its answer row first, over the number
     const base0 = T.div ? 1 : 0
     const rowY = (i: number) => tb.y + tb.headH + tb.carryH + (i + base0 + 0.5) * tb.rowH
-    const dsz = L.compact ? 26 : 32
+    const dsz = tb.dsz
+    // the last few columns fade out, as digits that go on for ever
+    const fadeOf = (k: number) => tableFade(T, k)
+    // struck columns (two numbers taken from each other) are greyed
+    const struckAt = (i: number, k: number) => !!T.struck && i <= 1 && k >= T.struck.from && k < T.struck.from + Math.floor(T.struck.n + 1e-6)
     T.rows.forEach((r, i) => {
       for (const [ks, d] of Object.entries(r.digits)) {
         const k = Number(ks)
         if (!T.cols.includes(k)) continue
         // a zero put in to line the points up breathes; a swapped digit is struck out (and greyed)
         const sw = T.sum && i === 0 && T.sum.swapped[k] !== undefined
-        out.push({ key: `T-${r.id}-${r.keys?.[k] ?? k}`, tex: d, col: sw ? QUIET : placeCol(k), at: [colX(k), rowY(i)], size: dsz, op, pulse: T.pulse.includes(`${r.id}:${k}`) || !!T.sum?.zeros.includes(`${r.id}:${k}`) || (T.sum?.lend === k && i === 0) })
+        const gone = struckAt(i, k)
+        out.push({ key: `T-${r.id}-${r.keys?.[k] ?? k}`, tex: d, col: sw ? QUIET : placeCol(k), at: [colX(k), rowY(i)], size: dsz, op: op * fadeOf(k) * (gone ? 0.35 : 1), pulse: T.pulse.includes(`${r.id}:${k}`) || !!T.sum?.zeros.includes(`${r.id}:${k}`) || (T.sum?.lend === k && i === 0) })
       }
     })
+    const last = T.cols[T.cols.length - 1]
+    const ansY = rowY(T.rows.length) + 4
+    // what each row is (10x, x, 9x), to its left; a minus before the second row
+    for (const [rid, tex] of Object.entries(T.tags ?? {})) {
+      const i = rid === "ans" ? T.rows.length : T.rows.findIndex(r => r.id === rid)
+      if (i < 0) continue
+      const ts = dsz * 0.92
+      out.push({ key: `TG-${rid}`, tex, col: CHALK, at: [tb.x - 12 - labelWidth(tex, ts) / 2, i === T.rows.length ? ansY : rowY(i)], size: ts, op, pulse: T.tagPulse?.includes(rid) })
+    }
+    if (T.rec) {
+      out.push({ key: "T-minus", tex: "-", col: CHALK, at: [tb.x - tb.signW + dsz * 0.3, rowY(1)], size: dsz, op })
+      for (const [ks, d] of Object.entries(T.rec.ans)) {
+        const k = Number(ks)
+        const faint = T.rec.faint.includes(k)
+        out.push({ key: `RA-${k}`, tex: d, col: faint ? QUIET : placeCol(k), at: [colX(k), ansY], size: dsz, op: op * fadeOf(k) * (faint ? 0.75 : 1) })
+      }
+    }
+    // "…" after a row that goes on for ever
+    for (const rid of T.dots ?? []) {
+      const i = rid === "ans" ? (T.div ? -1 : T.rows.length) : T.rows.findIndex(r => r.id === rid)
+      if (i < -1) continue
+      const y = rid === "ans" ? (T.div ? rowY(-1) + 4 : ansY) : rowY(i)
+      out.push({ key: `TD-${rid}`, tex: "\\ldots", col: QUIET, at: [colX(last) + tb.colW * 0.5 + dsz * 0.45, y + dsz * 0.12], size: dsz * 0.8, op })
+    }
     const dv = T.div
     if (dv) {
       const small = dsz * 0.58
       out.push({ key: "T-divisor", tex: String(dv.d), col: CHALK, at: [tb.x - tb.signW * 0.55, rowY(0)], size: dsz, op })
-      for (const [ks, d] of Object.entries(dv.ans)) out.push({ key: `A-${ks}`, tex: d, col: placeCol(Number(ks)), at: [colX(Number(ks)), rowY(-1) + 4], size: dsz, op })
-      for (const [ks, r] of Object.entries(dv.rem)) if (r) out.push({ key: `R-${ks}`, tex: String(r), col: placeCol(Number(ks)), at: [colX(Number(ks)) - tb.colW * 0.3, rowY(0) - dsz * 0.32], size: small, op })
+      for (const [ks, d] of Object.entries(dv.ans)) out.push({ key: `A-${ks}`, tex: d, col: placeCol(Number(ks)), at: [colX(Number(ks)), rowY(-1) + 4], size: dsz, op: op * fadeOf(Number(ks)), pulse: dv.lit?.includes(Number(ks)) })
+      for (const [ks, r] of Object.entries(dv.rem)) if (r) out.push({ key: `R-${ks}`, tex: String(r), col: placeCol(Number(ks)), at: [colX(Number(ks)) - remDx(tb), rowY(0) - dsz * 0.36], size: small, op: op * fadeOf(Number(ks)), pulse: dv.rings?.includes(Number(ks)) })
+      // the remainder boxes: their numbers
+      const bx = dv.boxes
+      if (bx) {
+        const g = remBoxes(T, tb, bx)
+        g.boxes.forEach((b, j) => out.push({ key: `RB-${j + 1}`, tex: String(j + 1), col: bx.lit.includes(j + 1) ? CHALK : QUIET, at: [b.x + b.s / 2, b.y + b.s / 2], size: dsz * 0.62, op }))
+        if (g.zero) out.push({ key: "RB-0", tex: "0", col: QUIET, at: [g.zero.x + g.zero.s / 2, g.zero.y + g.zero.s / 2], size: dsz * 0.62, op })
+      }
     }
     const sum = T.sum
     if (sum) {
@@ -883,6 +1042,13 @@ export function step(S: Scene, dt: number) {
     if (!(S.drag?.kind === "move" && S.drag.id === b.id)) { b.off = [b.off[0] * (1 - k(0.16)), b.off[1] * (1 - k(0.16))] }
   }
   if (S.table) { sp(S.table.vis, 0.12); if (S.table.vis.t === 0 && S.table.vis.v < 0.01) S.table = null }
+  if (S.fbar) {
+    const F = S.fbar
+    sp(F.vis, 0.12)
+    // a line stays while the parts it parts are still separate; joined parts lose theirs slowly
+    for (let j = 0; j <= F.n0; j++) { const t = (j * F.n) % F.n0 === 0 ? 1 : 0; F.w[j] += (t - F.w[j]) * k(0.05) }
+    if (F.vis.t === 0 && F.vis.v < 0.01) S.fbar = null
+  }
 
   const L = layout(S)
   // ease every place toward the layout
@@ -890,6 +1056,7 @@ export function step(S: Scene, dt: number) {
   for (const [id, b] of Object.entries(L.lines)) { ez(`ly-${id}`, b.y); ez(`lx0-${id}`, b.x0); ez(`lx1-${id}`, b.x1) }
   for (const [id, b] of Object.entries(L.sq)) { ez(`bx-${id}`, b.x); ez(`by-${id}`, b.y); ez(`bs-${id}`, b.s) }
   if (L.table) { ez("tx", L.table.x); ez("ty", L.table.y) }
+  if (L.fbar) ez("fy", L.fbar.y)
   const D = drawn(S, L)
 
   let node = S.eqFn ? S.eqFn(S) : null
@@ -944,7 +1111,12 @@ export function resetBeat(S: Scene) {
   for (const l of S.lines) l.vis.t = 0
   for (const b of S.blocks) b.vis.t = 0
   if (S.table) S.table.vis.t = 0
+  if (S.fbar) S.fbar.vis.t = 0
   S.tags = []
+  S.dragAtoms = []
+  S.dragTex = {}
+  S.onAtomDrop = null
+  S.cross = null
   S.eqFn = null
   S.eq.goneTo = {}
   S.choice = null
@@ -1000,6 +1172,11 @@ function hereD(S: Scene): Drawn { return drawn(S, layout(S)) }
 
 export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
   S.touch = touch
+  // a piece of the working to carry over the =
+  if (S.dragAtoms.length) {
+    const id = eqHit(S.eq, p, S.dragAtoms, touch ? 18 : 10)
+    if (id) { S.drag = { kind: "atom", id, p, start: p, moved: 0 }; return true }
+  }
   const D = hereD(S)
   // a point to drag along its line
   let best: { line: string; pt: string } | null = null, bd = Infinity
@@ -1065,6 +1242,7 @@ export function pointerMove(S: Scene, p: Vec) {
   const d = S.drag
   if (!d) return
   if (d.kind === "pan") { d.moved = Math.max(d.moved, dist(p, d.start)); return }
+  if (d.kind === "atom") { d.p = p; d.moved = Math.max(d.moved, dist(p, d.start)); return }
   const D = hereD(S)
   if (d.kind === "fill") {
     const b = blocksOf(S, d.id)
@@ -1111,6 +1289,7 @@ export function pointerUp(S: Scene) {
   if (!d) return
   S.drag = null
   if (d.kind === "pan") { if (d.moved <= 10) tapAt(S, d.start); return }
+  if (d.kind === "atom") { if (d.moved > 10) S.onAtomDrop?.(S, d.id, d.p); return }
   if (d.kind === "fill") { const b = blocksOf(S, d.id); if (b) S.onFill?.(S, b.id, b.lit, true); return }
   if (d.kind === "row") { const sl = S.table?.slide; if (sl) S.onSlide?.(S, sl.shift, true); return }
   if (d.kind === "corner") { const b = blocksOf(S, d.id); if (b?.rect) S.onRect?.(S, b.rect.w, b.rect.h, true); return }
@@ -1210,7 +1389,16 @@ function typeFrac(S: Scene, inp: DecInput, key: string) {
     if (f === "top" && inp.top && !inp.bot) { inp.focus = "bot"; return }
     if (!inp.top || !inp.bot) return
     const t = Number(inp.top), b = Number(inp.bot)
-    if (b !== 0 && Math.abs(t / b - inp.answer) < 1e-9) { right(S, inp); return }
+    if (b !== 0 && Math.abs(t / b - inp.answer) < 1e-9) {
+      if (!inp.lowest || gcd(t, b) === 1) { right(S, inp); return }
+      // the right size, but it can still go lower: say so (or what the beat says for this one), and the next key starts again
+      inp.state = "wrong"
+      inp.wrongAt = S.time
+      inp.tries++
+      const slip = inp.slips?.find(s => s.v === `${t}/${b}`)
+      say(S, slip?.say ?? `That's the right size, but not in its lowest terms yet. What goes into both $${t}$ and $${b}$?`, "calm", 4.6)
+      return
+    }
     wrong(S, inp, b ? t / b : NaN, `${t}/${b}`)
     return
   }
@@ -1259,7 +1447,7 @@ function checkNum(S: Scene, inp: DecInput) {
     inp.onRight?.(S)
     return
   }
-  if (Math.abs(v - inp.answer) < 1e-9) {
+  if (inp.accept ? inp.accept(v) : Math.abs(v - inp.answer) < 1e-9) {
     const had = inp.value.includes(".") ? inp.value.split(".")[1].length : 0
     if (inp.places !== undefined && had !== inp.places) {
       // the right size, written to the wrong number of places: say so, and the next key starts again
@@ -1272,6 +1460,13 @@ function checkNum(S: Scene, inp: DecInput) {
     return
   }
   wrong(S, inp, v, inp.value)
+}
+
+/** The biggest number that goes into both. */
+export function gcd(a: number, b: number): number {
+  a = Math.abs(Math.round(a)); b = Math.abs(Math.round(b))
+  while (b) [a, b] = [b, a % b]
+  return a
 }
 
 /** The keypad: digits and a point. */

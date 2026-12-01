@@ -38,6 +38,10 @@ import OrderDecimalsLesson from "./decimals/OrderLesson"
 import AddDecimalsLesson from "./decimals/AddLesson"
 import MulDecimalsLesson from "./decimals/MulLesson"
 import DivDecimalsLesson from "./decimals/DivLesson"
+import FracDecimalsLesson from "./decimals/FracLesson"
+import RecurringDecimalsLesson from "./decimals/RecLesson"
+import ConesLesson from "./three-d/ConesLesson"
+import CompoundLesson from "./three-d/CompoundLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -202,6 +206,18 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     topicHref: "/dashboard/maths/01/06",
     Lesson: DivDecimalsLesson,
   },
+  "fractions-and-decimals": {
+    title: "Fractions and decimals",
+    description: "Put a fraction in its lowest terms, turn any fraction into a decimal by dividing, see why it either stops or repeats, and write the dots of a recurring decimal.",
+    topicHref: "/dashboard/maths/01/04",
+    Lesson: FracDecimalsLesson,
+  },
+  "recurring-decimals": {
+    title: "Recurring decimals to fractions",
+    description: "Call the number x, slide a copy until the repeating digits line up, take them away, and find the fraction: 0.4̇, 0.2̇7̇ and the exam question 0.14̇.",
+    topicHref: "/dashboard/maths/01/04",
+    Lesson: RecurringDecimalsLesson,
+  },
   "units-of-measure": {
     title: "Units of measure",
     description: "Count the cm on a metre stick and the mm in a cm, split a square cm into mm squares, fill a litre with cm cubes, and convert length, mass, area and capacity.",
@@ -237,6 +253,18 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Open boxes and prisms out into nets, unroll a cylinder's curved face into a rectangle, and find the surface area of a tank with an open top.",
     topicHref: "/dashboard/maths/05/04",
     Lesson: SurfaceLesson,
+  },
+  "pyramids-cones-spheres": {
+    title: "Pyramids, cones and spheres",
+    description: "Pour three cones of water into a cylinder to see why a cone is a third, find a cone's slant height, and work with spheres and hemispheres.",
+    topicHref: "/dashboard/maths/05/04",
+    Lesson: ConesLesson,
+  },
+  "compound-solids": {
+    title: "Compound solids",
+    description: "Add the parts of a cone on a hemisphere and a cone on a cylinder, count only the outside for surface area, and take a small cone off to make a frustum.",
+    topicHref: "/dashboard/maths/05/05",
+    Lesson: CompoundLesson,
   },
   "symmetry-of-solids": {
     title: "Symmetry of solids",

@@ -204,6 +204,12 @@ export interface Scene {
   faceLit: Record<number, string>
   /** a solid with a curved surface, drawn smooth (null: none) */
   curved: Curved | null
+  /** more curved solids, each where it stands (a cone beside a cylinder, a cone on a hemisphere) */
+  curveds: Curved[]
+  /** any tap on the board (a screen point), for a beat that tests what was tapped itself (a curved solid) */
+  onTapAny: ((S: Scene, p: Vec) => void) | null
+  /** water pouring from one point to another (how much of the stream shows) */
+  stream: { from: V3; to: V3; op: number; col: string } | null
   /** a net, and how far it is folded: `t` where it is going, `tD` as drawn (0 flat, 1 closed); faces in a colour of their own */
   net: { def: Net; t: number; tD: number; cols?: Record<string, string>; glow?: string[] } | null
   /**
@@ -362,7 +368,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = { v: 0, t: 0 }
   return {
     w: 0, h: 0, time: 0, beatStart: 0, mode: "none",
-    P3: {}, D3: {}, names: {}, letterDir: {}, faces: null, faceLit: {}, curved: null, unroll: null, net: null, netEdit: null, onFloor: null, meter: null, sqGrids: [], cubes: [], water: null, ladder: null, ladders: [], splitBelow: false, ladderOn: false, sheet: null, edgeCol: {}, segs: {}, lens: {}, tris: [], rights: [], arcs: [], dots: [], ticks: [], vals: {}, keep: {}, glowPts: [], faceGlow: [], edgeGlow: {}, tags: [],
+    P3: {}, D3: {}, names: {}, letterDir: {}, faces: null, faceLit: {}, curved: null, curveds: [], stream: null, onTapAny: null, unroll: null, net: null, netEdit: null, onFloor: null, meter: null, sqGrids: [], cubes: [], water: null, ladder: null, ladders: [], splitBelow: false, ladderOn: false, sheet: null, edgeCol: {}, segs: {}, lens: {}, tris: [], rights: [], arcs: [], dots: [], ticks: [], vals: {}, keep: {}, glowPts: [], faceGlow: [], edgeGlow: {}, tags: [],
     stick: null, light: [], box: null, pyr: null, handles: [], floorGrid: 1,
     yaw: -32, pitch: 22, yawD: -32, pitchD: 22, spin: 0, fling: { yaw: 0, pitch: 0 }, lastTouch: -9, turned: 0, fitPts: null, fitRect: null, fitLeft: false, fit: null, fitD: null,
     flats: [], flatMem: {}, acts: [], act: null, split: { v: 0, t: 0 }, dim: { v: 0, t: 0 }, dimMax: 0.62, liftLit: null, picked: {}, hands: {}, regions: null, onRegion: null, regionLit: null, tapPoints: null, onPoint: null, joinFrom: null, onJoin: null,
@@ -1234,6 +1240,9 @@ export function resetBeat(S: Scene) {
   S.keyHint = []
   S.faceLit = {}
   S.curved = null
+  S.curveds = []
+  S.stream = null
+  S.onTapAny = null
   S.net = null
   S.unroll = null
   S.netEdit = null
@@ -1590,6 +1599,7 @@ export function pointerUp(S: Scene) {
 
 /** A tap (not a turn): what the beat is listening for. */
 function tapAt(S: Scene, p: Vec) {
+  if (S.onTapAny) { S.onTapAny(S, p); return }
   if (S.mode === "tapFloor") { const w = floorAt(S, p); if (w) S.onFloor?.(S, w); return }
   if (S.mode === "tapPoint" && S.tapPoints) {
     const n = pointAt(S, p, S.tapPoints)

@@ -27,10 +27,66 @@ export interface Curved {
   pulse?: boolean
   /** its flat circle ends filled in this colour (a cylinder's two, a cone's base, a frustum's two) */
   ends?: string
+  /** only these of its ends are filled (0 the bottom, 1 the top) */
+  endsAt?: number[]
   /** a cone's tip marked in this colour */
   tip?: string
   /** a frustum: the cone that was cut off its top, dashed */
   ghost?: boolean
+  /** where it stands (its base's middle; default the origin) */
+  at?: V3
+  /** upside down within its own height (a cone point down, a hemisphere as a bowl) */
+  flip?: boolean
+  /** turned about a line through its middle (front to back), in radians: π is upside down, and in between it tips over (to pour) */
+  turn?: number
+  /** how strongly it shows (it fades in or out) */
+  op?: number
+  /** water inside it, up to this height from its bottom */
+  fill?: { level: number; col: string }
+  /** its curved surface glows in this colour (the part a phrase is about) */
+  glow?: string
+}
+
+/** How tall a curved solid is. */
+export const heightOf = (c: Curved) => (c.kind === "sphere" ? 2 * c.r : c.kind === "hemisphere" ? c.r : c.h)
+/** A point of a curved solid (in its own frame) where it is: turned over if it is flipped, then moved to where it stands. */
+export function place(c: Curved, p: V3): V3 {
+  const a = c.at ?? [0, 0, 0]
+  const t = c.turn ?? (c.flip ? Math.PI : 0)
+  if (!t) return [p[0] + a[0], p[1] + a[1], p[2] + a[2]]
+  // turned about the line through its middle height, front to back
+  const m = heightOf(c) / 2, z = p[2] - m
+  const co = Math.cos(t), si = Math.sin(t)
+  return [p[0] * co + z * si + a[0], p[1] + a[1], -p[0] * si + z * co + m + a[2]]
+}
+/** A direction of a curved solid, where it is (turned with it). */
+export function placeN(c: Curved, n: V3): V3 {
+  const t = c.turn ?? (c.flip ? Math.PI : 0)
+  if (!t) return n
+  const co = Math.cos(t), si = Math.sin(t)
+  return [n[0] * co + n[2] * si, n[1], -n[0] * si + n[2] * co]
+}
+/** The points that bound a curved solid where it stands. */
+export const placedBounds = (c: Curved) => curvedBounds(c).map(p => place(c, p))
+
+/**
+ * The water in a solid, as a solid of its own: in a cylinder, a shorter
+ * cylinder; in a cone standing on its base, the frustum under the level; in
+ * a cone point down, a smaller cone.
+ */
+export function waterOf(c: Curved): Curved | null {
+  const f = c.fill
+  if (!f || f.level <= 0.001) return null
+  const L = Math.min(f.level, heightOf(c))
+  if (c.kind === "cylinder") return { kind: "cylinder", r: c.r * 0.985, h: L, at: c.at }
+  if (c.kind === "cone" && (c.flip || c.turn)) {
+    // a smaller cone at its point, turned with it: in its own frame it is the top part, from h − L up to the point
+    const t = c.turn ?? Math.PI
+    const shift = place(c, [0, 0, c.h - L]), base = place({ kind: "cone", r: 0, h: L, turn: t }, [0, 0, 0])
+    return { kind: "cone", r: (c.r * L) / c.h * 0.985, h: L, turn: t, at: [shift[0] - base[0], shift[1] - base[1], shift[2] - base[2]] }
+  }
+  if (c.kind === "cone") return L >= c.h - 0.001 ? { kind: "cone", r: c.r * 0.985, h: c.h, at: c.at } : { kind: "frustum", r: c.r * 0.985, r2: c.r * (1 - L / c.h) * 0.985, h: L, at: c.at }
+  return null
 }
 /** How tall the whole cone a frustum was cut from is. */
 export const frustumApex = (c: Curved) => (c.h * c.r) / (c.r - (c.r2 ?? c.r / 2))

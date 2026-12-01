@@ -14,7 +14,7 @@ import { divWant } from "./divsum"
 /** The decimals board (number lines, blocks, the place value table), for the shared runner (BeatRunner.tsx). */
 export const decimalsEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "pan" ? "grabbing" : S.onLineTap || S.atomTaps || S.blocks.some(b => b.drag) || S.lines.some(l => l.pts.some(p => p.drag)) ? "pointer" : "default"),
+  cursor: S => (S.drag && S.drag.kind !== "pan" ? "grabbing" : S.onLineTap || S.atomTaps || S.dragAtoms.length || S.table?.slide || S.blocks.some(b => b.drag) || S.lines.some(l => l.pts.some(p => p.drag)) ? "pointer" : "default"),
   keypadKeys: S => (S.input?.kind === "frac" || S.input?.kind === "cols" ? FRAC_KEYS : DEC_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: decKeyOf,

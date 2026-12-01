@@ -60,6 +60,8 @@ const PICKS = {
   "arcs-and-sectors": "major",
   "volume-of-prisms": "layers",
   "surface-area": "tank",
+  "pyramids-cones-spheres": "cone-third",
+  "compound-solids": "s25-out",
 }
 
 /** Figures whose lines run to the board's edges are cropped by hand (1280 × 800 page coordinates). */
