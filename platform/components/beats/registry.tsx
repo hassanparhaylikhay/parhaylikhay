@@ -214,7 +214,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "recurring-decimals": {
     title: "Recurring decimals to fractions",
-    description: "Call the number x, slide a copy until the repeating digits line up, take them away, and find the fraction: 0.4̇, 0.2̇7̇ and the exam question 0.14̇.",
+    description: "Call the number x, slide a copy until the repeating digits line up, take them away, and find the fraction: 0.4̇ and 0.2̇7̇, the shortcut over 9 or 99, and the exam question 0.14̇.",
     topicHref: "/dashboard/maths/01/04",
     Lesson: RecurringDecimalsLesson,
   },

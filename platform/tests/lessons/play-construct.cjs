@@ -172,7 +172,13 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (wrong !== undefined) { await openComp(wrong); await expect(/need/.test((await st()).note || ""), `no note for opening to ${wrong}`) }
     await openComp(len)
     await expect(Math.abs((await cst()).open - len) < 1e-6, `not opened to ${len} (${(await cst()).open})`)
+    const d0 = (await cst()).dir
     await carryComp(place)
+    // put down, they stay turned the way they were carried, unless the pencil would be off the screen
+    const g = await comp(), c = await cst(), vw = await page.evaluate(() => ({ width: window.__beatScene.w, height: window.__beatScene.h })), b = d0 * Math.PI / 180
+    const q = [g.P[0] + Math.sin(b) * c.open * g.u, g.P[1] - Math.cos(b) * c.open * g.u]
+    const seen = q[0] > 30 && q[0] < vw.width - 30 && q[1] > 130 && q[1] < vw.height - 30
+    if (seen) await expect(Math.abs(c.dir - d0) < 1e-6, `compasses turned on landing on ${place}: ${d0} to ${c.dir}`)
     await arcThrough(through)
   }
   const brgW = (p, q) => ((Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI) % 360 + 360) % 360
@@ -209,7 +215,7 @@ const { open, sleep } = require("./trig-lib.cjs")
       await next(); continue
     }
     if (id === "c-open") { await openComp(4); continue }
-    if (id === "c-draw") { await drawTo(10, 1); await said(/further/, "after an arc short of C"); await arcThrough(brgW([0, 0], C6)); continue }
+    if (id === "c-draw") { await expect(Math.abs((await cst()).dir - 90) < 1e-6, `pencil turned on landing: ${(await cst()).dir}`); await drawTo(70, -1); await said(/further/, "after an arc short of C"); await arcThrough(brgW([0, 0], C6)); continue }
     if (id === "c-b") { await compAll("B", 5, brgW([6, 0], C6), 4); continue }
     if (id === "c-tap") { await tapW(C6); continue }
     if (id === "s24-a") { await compAll("A", 5, brgW([0, 0], C24), 10); continue }

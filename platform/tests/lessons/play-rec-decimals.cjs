@@ -95,6 +95,9 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "r-frac7") { await slip("9\n7", /upside down/); await right("7\n9"); continue }
     if (id === "r-low27") { await slip("9\n33", /Smaller still/); await right("3\n11"); continue }
     if (id === "r-x10") { await slip("13\n9", /bottom/); await right("13\n90"); continue }
+    if (id === "s-2") { await slip("2\n10", /stops/); await right("2\n9"); continue }
+    if (id === "s-6") { await slip("6\n9", /lowest terms/); await right("2\n3"); continue }
+    if (id === "s-14") { await slip("14\n9", /99/); await right("14\n99"); continue }
     if (id === "r-36") { await slip("36\n99", /lowest terms/); await right("4\n11"); continue }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     await next()

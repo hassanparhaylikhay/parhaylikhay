@@ -5,13 +5,16 @@
  * x take away one x is 9x, so 9x = 4, and the 9 moves across: x = 4/9
  * (checked by 4 ÷ 9). The student does 0.7̇. For 0.2̇7̇ one place does not
  * line them up (a 2 over a 7); two places do (100x), and 27/99 goes down to
- * 3/11. Then the exam question w25_11 Q18: 0.14̇, slid until the 4s first
- * line up, 9x = 1.3, then × 10 top and bottom: 13/90. Last, 0.3̇6̇ alone.
+ * 3/11. Then the shortcut, found from those: one repeating digit goes over
+ * 9 (0.2̇ = 2/9, every digit in turn), two go over 99 (0.1̇4̇ = 14/99), with
+ * 0.6̇ and 0.3̇6̇ in their lowest terms. Last, the exam question w25_11 Q18:
+ * 0.14̇, where the 1 does not repeat, so no shortcut: slid until the 4s
+ * first line up, 9x = 1.3, then × 10 top and bottom: 13/90.
  */
 
 import { applyParts } from "../chapter"
 import { atom, row, op, frac, eqSlow, type ENode } from "../equation"
-import { type Scene, CHALK, PINK, digitsOf, table, fbar, resetBeat, say, later } from "./scene"
+import { type Scene, CHALK, PINK, digitsOf, table, fbar, resetBeat, say, later, placeCol } from "./scene"
 import { type Beat, look, watch, numRow, stack, ask, askFrac } from "./kit"
 import { divShown, runDiv } from "./divsum"
 import { type RecQ, type RecOpts, X, recBoard, recText, strikeAll, liftCopy, tagOf } from "./rec"
@@ -158,6 +161,35 @@ function crossBeat(id: string, text: string, q: RecQ, o: { shift: number; diff: 
     done: crossDone,
     advanceAfter: 2000,
   }
+}
+
+/** A number whose digits all repeat from just after the point: 0.2̇7̇ is pure("27"). */
+const pure = (rep: string): RecQ => ({ whole: "0", pre: "", rep })
+const nines = (rep: string) => "9".repeat(rep.length)
+
+/**
+ * The shortcut written out: 0.2̇7̇ = 27/99, each repeating digit in its own
+ * colour in both places. The pieces that change are keyed by the digits, so
+ * a new number fades in where the old one fades out.
+ */
+function shortLine(rep: string, id = "s", o: { pulse?: boolean } = {}): ENode {
+  const ds = rep.split("")
+  const digs = (pre: string, dot: boolean) => ds.map((c, i) => atom(`${id}${pre}${rep}-${i}`, dot && (i === 0 || i === ds.length - 1) ? `\\dot{${c}}` : c, { col: placeCol(i + 1), pulse: o.pulse }))
+  return row([
+    row([atom(`${id}0`, "0"), atom(`${id}pt`, "."), ...digs("d", true)], 0.02),
+    eqOp(`${id}e`),
+    frac(`${id}f`, row(digs("t", false), 0.02), atom(`${id}b${ds.length}`, nines(rep))),
+  ])
+}
+
+/** The worked board for one number after another (x, its copy, the take-away), with the shortcut line under it. */
+function cycle(S: Scene, reps: string[], shift: number, per = 1.15) {
+  const draw = (S2: Scene, r: string) => recBoard(S2, pure(r), { copy: shift, tags: true, links: true, minus: true, diff: r, struck: Infinity, ansTag: `${nines(r)}${X}` })
+  S.vals.ci = 0
+  draw(S, reps[0])
+  reps.forEach((r, k) => { if (k) later(S, per * k, S2 => { S2.vals.ci = k; draw(S2, r) }) })
+  S.eqFn = S2 => shortLine(reps[S2.vals.ci ?? 0])
+  look(S, ["eq"])
 }
 
 /** Watch the division that checks the answer run on by itself. */
@@ -309,13 +341,103 @@ const BEATS_LIST: Beat[] = [
     look(S, ["eq"])
   }, 2.8),
 
-  // ── 3. When the repeat starts later ──
+  // ── 3. A shortcut ──
+  watch("s-look", "Look at the two we found with one repeating digit.", S => {
+    resetBeat(S)
+    recBoard(S, Q7, { copy: 1, tags: true, links: true, minus: true, diff: "7", struck: Infinity, ansTag: `9${X}` })
+    S.eqFn = () => stack("sk", shortLine("4", "a", { pulse: true }), shortLine("7", "b", { pulse: true }))
+    look(S, ["eq"])
+  }, 2.6),
+  askFrac("s-2", "What do you think $0.\\dot{2}$ is as a fraction?", S => {
+    resetBeat(S)
+    recBoard(S, pure("2"), { tags: true })
+  }, {
+    answer: 2 / 9, lead: "0.\\dot{2}", typed: "2\n9",
+    // side by side, so the working stays short on a short screen
+    above: S => row([shortLine("4", "a", { pulse: !!S.vals.wa }), shortLine("7", "b")], 1.4),
+    slips: [
+      { v: "2/10", say: "That's $0.2$, which stops." },
+      { v: "9/2", say: "That's upside down." },
+    ],
+    walk: [
+      { say: "In $0.\\dot{4}$ the $4$ repeats, and $4$ went on top of $9$.", tex: "0.\\dot{4} = \\frac{4}{9}", show: S => { S.vals.wa = 1 } },
+      { say: "In $0.\\dot{2}$ the $2$ repeats.", tex: "0.\\dot{2} = \\frac{?}{9}", show: S => { S.vals.wa = 0; recBoard(S, pure("2"), { tags: true, pulseFrom: 1 }) } },
+    ],
+  }),
+  watch("s-all", "When one digit repeats, the fraction is that digit over $9$.", S => {
+    resetBeat(S)
+    cycle(S, ["1", "2", "3", "4", "5", "6", "7", "8"], 1)
+  }, 4),
+  askFrac("s-6", "Write $0.\\dot{6}$ as a fraction in its lowest terms.", S => {
+    resetBeat(S)
+    recBoard(S, pure("6"), { tags: true })
+  }, {
+    answer: 6 / 9, lead: "0.\\dot{6}", typed: "2\n3", lowest: true,
+    slips: [
+      { v: "6/10", say: "That's $0.6$, which stops." },
+      { v: "3/5", say: "That's $0.6$, which stops. $0.\\dot{6}$ goes over $9$." },
+    ],
+    walk: [
+      { say: "One digit repeats, so it goes over $9$.", tex: "0.\\dot{6} = \\frac{6}{9}", show: S => recBoard(S, pure("6"), { tags: true, pulseFrom: 1 }) },
+      { say: "$6$ and $9$ are both in the $3$ times table. Divide the top and the bottom by $3$.", tex: "\\frac{6 \\div 3}{9 \\div 3}", show: S => { fbar(S, 9, 9, 6, { pulse: true }); later(S, 1.1, S2 => fbar(S2, 9, 3, 2, { pulse: true })) } },
+    ],
+  }),
+  watch("s-look2", "With two repeating digits, we found $0.\\dot{2}\\dot{7} = \\frac{27}{99}$.", S => {
+    resetBeat(S)
+    recBoard(S, Q27, { copy: 2, tags: true, links: true, minus: true, diff: "27", struck: Infinity, ansTag: `99${X}` })
+    S.eqFn = () => shortLine("27", "c", { pulse: true })
+    look(S, ["eq"])
+  }, 2.6),
+  askFrac("s-14", "What do you think $0.\\dot{1}\\dot{4}$ is as a fraction?", S => {
+    resetBeat(S)
+    recBoard(S, pure("14"), { tags: true })
+  }, {
+    answer: 14 / 99, lead: "0.\\dot{1}\\dot{4}", typed: "14\n99",
+    above: S => shortLine("27", "c", { pulse: !!S.vals.wa }),
+    slips: [
+      { v: "14/100", say: "That's $0.14$, which stops." },
+      { v: "14/9", say: "Two digits repeat, so it goes over $99$." },
+      { v: "99/14", say: "That's upside down." },
+    ],
+    walk: [
+      { say: "In $0.\\dot{2}\\dot{7}$ the $27$ repeats, and $27$ went on top of $99$.", tex: "0.\\dot{2}\\dot{7} = \\frac{27}{99}", show: S => { S.vals.wa = 1 } },
+      { say: "In $0.\\dot{1}\\dot{4}$ the $14$ repeats.", tex: "0.\\dot{1}\\dot{4} = \\frac{?}{99}", show: S => { S.vals.wa = 0; recBoard(S, pure("14"), { tags: true, pulseFrom: 1 }) } },
+    ],
+  }),
+  watch("s-all2", "When two digits repeat, the fraction is those two digits over $99$.", S => {
+    resetBeat(S)
+    cycle(S, ["14", "67", "43", "65", "23", "17"], 2)
+  }, 4),
+  askFrac("r-36", "Write $0.\\dot{3}\\dot{6}$ as a fraction in its lowest terms.", S => {
+    resetBeat(S)
+    recBoard(S, Q36, { tags: true })
+  }, {
+    answer: 36 / 99, lead: "0.\\dot{3}\\dot{6}", typed: "4\n11", lowest: true,
+    slips: [
+      { v: "36/99", say: "That's the right size, but not in its lowest terms yet. What goes into both $36$ and $99$?" },
+      { v: "12/33", say: "Smaller still. $3$ goes into both $12$ and $33$." },
+      { v: "36/100", say: "That's $0.36$, which stops." },
+    ],
+    walk: [
+      { say: "Two digits repeat, so they go over $99$.", tex: "0.\\dot{3}\\dot{6} = \\frac{36}{99}", show: S => recBoard(S, Q36, { tags: true, pulseFrom: 1 }) },
+      { say: "$36$ and $99$ are both in the $9$ times table. Divide the top and the bottom by $9$.", tex: "\\frac{36 \\div 9}{99 \\div 9}", show: S => { fbar(S, 99, 99, 36, { pulse: true }); later(S, 1.1, S2 => fbar(S2, 99, 11, 4, { pulse: true })) } },
+    ],
+  }),
+
+  // ── 4. When the repeat starts later ──
   watch("w25-q18", "Write $0.1\\dot{4}$ as a fraction.", S => {
     resetBeat(S)
     recBoard(S, Q14, { tags: true })
     S.eqFn = () => xIs(Q14)
     look(S, ["eq"])
   }),
+  watch("r-not", "Here the $1$ does not repeat, so the shortcut doesn't work.", S => {
+    resetBeat(S)
+    const T = recBoard(S, Q14, { tags: true })
+    T.pulse = ["a:1"]
+    S.eqFn = () => row([numRow("n", "0.14", { dots: [2], pulse: k => k === 1 }), eqOp(), frac("f", atom("ft", "?", { col: PINK }), atom("fb", "?", { col: PINK }))])
+    look(S, ["eq"])
+  }, 2.6),
   slideBeat("r-slide14", "Only the $4$ repeats. Drag a copy left until the $4$s first line up.", Q14, { want: 1, max: 3, lift: true, tagCopy: true, links: true, sooner: true, rightNote: "The $4$s line up." }),
   subBeat("r-sub14", "Now take them away. What is left?", Q14, {
     shift: 1, diff: "1.3", top: "1.4444", bot: "0.1444",
@@ -345,26 +467,15 @@ const BEATS_LIST: Beat[] = [
     S.eqFn = () => row([numRow("n", "0.14", { dots: [2] }), eqOp(), fr("f", "13", "90")])
     look(S, ["eq"])
   }, 2.8),
-  askFrac("r-36", "Write $0.\\dot{3}\\dot{6}$ as a fraction in its lowest terms.", S => {
-    resetBeat(S)
-    recBoard(S, Q36, { tags: true })
-  }, {
-    answer: 36 / 99, lead: "0.\\dot{3}\\dot{6}", typed: "4\n11", lowest: true,
-    slips: [
-      { v: "36/99", say: "That's the right size, but not in its lowest terms yet. What goes into both $36$ and $99$?" },
-      { v: "12/33", say: "Smaller still. $3$ goes into both $12$ and $33$." },
-      { v: "36/100", say: "That's $0.36$, which stops." },
-    ],
-    walk: [
-      { say: "Two digits repeat, so slide a copy two places.", tex: `100${X} = 36.3636\\ldots`, show: S => recBoard(S, Q36, { copy: 2, tags: true, links: "pulse" }) },
-      { say: "Take $x$ away. The repeating digits go.", tex: `99${X} = 36`, show: S => recBoard(S, Q36, { copy: 2, tags: true, links: true, minus: true, diff: "36", struck: Infinity, ansTag: `99${X}`, tagPulse: ["ans"] }) },
-      { say: "Move the $99$ across, then put it in its lowest terms.", tex: `${X} = \\frac{36}{99}`, show: S => recBoard(S, Q36, { copy: 2, tags: true, links: true, minus: true, diff: "36", struck: Infinity, ansTag: `99${X}`, tagPulse: ["ans"] }) },
-    ],
-  }),
-
   // ── the end ──
+  watch("r-sum", "When every digit after the point repeats, use the shortcut.", S => {
+    resetBeat(S)
+    recBoard(S, pure("65"), { copy: 2, tags: true, links: true, minus: true, diff: "65", struck: Infinity, ansTag: `99${X}` })
+    S.eqFn = () => stack("sk", shortLine("5", "a"), shortLine("65", "b"))
+    look(S, ["eq"])
+  }, 2.6),
   {
-    id: "end", say: "Slide a copy until the repeating digits line up, then take away.",
+    id: "end", say: "When the repeat starts later, slide a copy and take away.",
     enter: S => {
       resetBeat(S)
       recBoard(S, Q14, { copy: 1, tags: true, links: true, minus: true, diff: "1.3", struck: Infinity, ansTag: `9${X}` })
@@ -378,6 +489,7 @@ const BEATS_LIST: Beat[] = [
 const PARTS: [string, string][] = [
   ["r-start", "One repeating digit"],
   ["r-27", "Two repeating digits"],
+  ["s-look", "A shortcut"],
   ["w25-q18", "When the repeat starts later"],
 ]
 applyParts(BEATS_LIST, PARTS)

@@ -8,7 +8,7 @@
 
 import type { Vec } from "../geometry"
 import { atom } from "../equation"
-import { type Scene, type PenArc, PINK, norm, brgOf, along, addSeg, say, arcsCover, dist, ptS, compGeom } from "./scene"
+import { type Scene, type PenArc, PINK, norm, diff, brgOf, along, addSeg, say, arcsCover, dist, ptS, compGeom } from "./scene"
 import { type Beat, type MapSpec, look, mapBoard, nameBetween, rulerRoom } from "./scale-kit"
 
 /** Where the circle round `a` (radius r1) crosses the circle round `b` (radius r2): none, or two points (the one on the left of a→b first). */
@@ -60,15 +60,32 @@ function trimArc(a: PenArc, w0: number, w1: number): PenArc | null {
   return null
 }
 
-/** If the pencil is off the screen (a phone, opened wide), turn it round the point, a little at a time, until it is on. */
+/** The bearing nearest the pencil's own (15° at a time either way) at which the pencil is on the screen. */
+function seenDir(S: Scene): number {
+  const C = S.comp!
+  const m = 30, d0 = C.dir
+  const seen = (d: number) => { C.dir = d; const G = compGeom(S); return G.Q[0] > m && G.Q[0] < S.w - m && G.Q[1] > m + 100 && G.Q[1] < S.h - m }
+  let out: number | null = null
+  for (let k = 0; k <= 12 && out === null; k++) for (const sgn of [1, -1]) { const d = norm(d0 + sgn * k * 15); if (seen(d)) { out = d; break } }
+  C.dir = d0
+  return out ?? d0
+}
+
+/**
+ * The compasses stay the way the student put them down. Only if the pencil
+ * is off the screen (a phone, opened wide) do they turn slowly round the
+ * point until it is on; a finger on them stops the turn.
+ */
 function onScreen(S: Scene) {
   const C = S.comp
   if (!C) return
-  const m = 30, seen = () => { const G = compGeom(S); return G.Q[0] > m && G.Q[0] < S.w - m && G.Q[1] > m + 100 && G.Q[1] < S.h - m }
-  const d0 = C.dir
-  for (let k = 0; k <= 12 && !seen(); k++) for (const sgn of [1, -1]) { C.dir = norm(d0 + sgn * k * 15); if (seen()) return }
-  if (!seen()) C.dir = d0
+  const d0 = C.dir, turn = diff(d0, seenDir(S))
+  if (Math.abs(turn) < 0.5) return
+  S.acts.push({ dur: 0.35 + Math.abs(turn) / 200, run: (S2, e) => { const K = S2.comp; if (K && !K.drawing && !S2.drag) K.dir = norm(d0 + turn * e) } })
 }
+
+/** Which way the student left the compasses turned, at this place and opening (a draw beat carries on from it). */
+const dirKey = (at: string, r: number) => `compDir-${at}-${r}`
 
 /** The compasses lying on the ruler where it rests, the point on its 0, opened a little. */
 function compOnRuler(S: Scene, M: MapSpec, open = 1.2) {
@@ -111,7 +128,8 @@ export function compBeat(id: string, say0: string, M: MapSpec, at: string, r: nu
       const C = S.comp!
       if (o.job === "open" || o.job === "all") { C.canOpen = true; C.openAt = r }
       if (o.job === "place") { C.move = true; C.goal = at }
-      if (o.job === "draw") { S.ruler = null; C.point = [...S.P[at]] as Vec; C.on = at; C.draw = true; C.dir = norm(o.startDir ?? (o.through?.length ? o.through[0] - 35 : 45)); S.timers.push({ at: S.time + 0.05, fn: onScreen }) }
+      // it carries on the way the student put the point down; opened cold, it starts just before where the arc must go
+      if (o.job === "draw") { S.ruler = null; C.point = [...S.P[at]] as Vec; C.on = at; C.draw = true; C.dir = S.keep[dirKey(at, r)] ?? norm(o.startDir ?? (o.through?.length ? o.through[0] - 35 : 45)); S.timers.push({ at: S.time + 0.05, fn: onScreen }) }
       const before = S.penArcs.length
       let stage = o.job === "all" ? "open" : o.job
       S.tick = S2 => {
@@ -129,11 +147,11 @@ export function compBeat(id: string, say0: string, M: MapSpec, at: string, r: nu
         }
         if (stage === "place") {
           if (K.on !== at) return
+          S2.keep[dirKey(at, r)] = K.dir
           if (o.job === "place") { S2.got.add("done"); return }
           stage = "draw"
           K.move = false; K.draw = true; K.goal = undefined
-          // the pencil swings round to just before where the arc must go (opened wide, it would be off the screen)
-          K.dir = norm(o.startDir ?? (o.through?.length ? o.through[0] - 35 : 45))
+          // the compasses stay the way the student put them down (turning slowly onto the screen only if the pencil is off it)
           onScreen(S2)
           S2.ruler = null
           say(S2, o.drawSay ?? "Now turn the pencil round to draw the arc.", "calm", 4)
