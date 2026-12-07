@@ -262,7 +262,7 @@ export interface Scene {
   onBrg: ((S: Scene, id: string) => void) | null
   tapSides: Corner[] | null
   onSide: ((S: Scene, c: Corner) => void) | null
-  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right"; wrongAt: number; guess: boolean; onPick?: (S: Scene, k: number, right: boolean) => void } | null
+  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right" | "guessed"; wrongAt: number; guess: boolean; onPick?: (S: Scene, k: number, right: boolean) => void } | null
 
   tick: ((S: Scene) => void) | null
   timers: { at: number; fn: (S: Scene) => void }[]
@@ -1358,7 +1358,7 @@ export function pick(S: Scene, k: number) {
     else say(S, ch.guess ? "Spot on." : "Yes.", "calm", 2.4)
     return
   }
-  if (ch.guess) { ch.state = "wrong"; say(S, "Let's see.", "calm", 2.4); return }
+  if (ch.guess) { ch.state = "guessed"; say(S, "Let's see.", "calm", 2.4); return }
   ch.state = "wrong"
   ch.wrongAt = S.time
   ch.onPick?.(S, k, false)

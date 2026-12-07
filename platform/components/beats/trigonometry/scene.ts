@@ -317,7 +317,7 @@ export interface Scene {
   /** the beat's own logic, run every frame */
   tick: ((S: Scene) => void) | null
   /** a few words to pick from */
-  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right"; wrongAt: number; guess: boolean } | null
+  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right" | "guessed"; wrongAt: number; guess: boolean } | null
   /** the five steps, written over the board: when they came up */
   stepsCard: number | null
   /** the steps it lists, when not finding a side */

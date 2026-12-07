@@ -37,8 +37,8 @@ export interface EAtom {
   from?: Vec
   /** seconds that flight takes (a slow, eased arc); without it the piece springs in */
   fly?: number
-  /** breathing: the student should look here */
-  pulse?: boolean
+  /** breathing: the student should look here ("bright": a stronger glow, for a piece as small as a decimal point) */
+  pulse?: boolean | "bright"
   /** glowing yellow: the student can drag this */
   grab?: boolean
   /** scene time it started being struck out (it cancels) */
@@ -87,6 +87,8 @@ export function ensureEqStyle() {
 .${ATOM_CLASS} .katex{font-size:1em}
 .pl-eq-pulse{animation:plEqPulse 1.4s ease-in-out infinite}
 @keyframes plEqPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.8) drop-shadow(0 0 7px currentColor)}}
+.pl-eq-bright{animation:plEqBright 1.4s ease-in-out infinite}
+@keyframes plEqBright{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor)}}
 .pl-eq-grab{animation:plEqGrab 1.8s ease-in-out infinite}
 @keyframes plEqGrab{0%,100%{filter:drop-shadow(0 0 0 rgba(255,240,103,0))}50%{filter:drop-shadow(0 0 9px rgba(255,240,103,.85))}}
 `

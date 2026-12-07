@@ -155,18 +155,23 @@ export function Stepper({ top, n, onStep }: { top: number; n: number; onStep: (d
 }
 
 /** A few words to pick from, for questions whose answer is a name. */
-export function Choices({ top, options, picked, state, wrongAt, onPick }: {
+export function Choices({ top, options, picked, state, wrongAt, onPick, answer }: {
   top: number
   options: string[]
   picked: number | null
-  state: "idle" | "wrong" | "right"
+  /** "guessed": a guess that was not right. It is never marked wrong, and never green: the right one lights up instead. */
+  state: "idle" | "wrong" | "right" | "guessed"
   wrongAt: number
   onPick: (k: number) => void
+  /** the right option, shown green after a guess that missed it */
+  answer?: number
 }) {
   return (
     <div className={styles.choices} style={{ top }}>
       {options.map((o, k) => {
-        const mark = picked === k ? (state === "right" ? styles.choiceRight : state === "wrong" ? styles.choiceWrong : "") : ""
+        const mark = picked === k
+          ? (state === "right" ? styles.choiceRight : state === "wrong" ? styles.choiceWrong : state === "guessed" ? styles.choiceGuess : "")
+          : state === "guessed" && k === answer ? styles.choiceReveal : ""
         return (
           <button key={picked === k ? `${k}-${wrongAt}` : k} type="button" className={`${styles.choice} ${mark}`}
             onPointerDown={e => { e.preventDefault(); onPick(k) }}>

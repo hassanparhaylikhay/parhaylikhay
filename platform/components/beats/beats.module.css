@@ -241,6 +241,10 @@
 @keyframes caret {
   50% { opacity: 0; }
 }
+/* nothing can be typed now (no keypad, or a Show me how step): no cursor inviting it */
+.stage[data-typing="0"] .boxCaret {
+  visibility: hidden;
+}
 .boxWrong {
   border-style: solid;
   border-color: #ff4670;
@@ -390,6 +394,18 @@
   border-color: #0fee89;
   color: #0fee89;
   background: rgba(15, 238, 137, 0.08);
+}
+/* a guess that missed: marked as picked, in no colour */
+.choiceGuess {
+  border-color: rgba(240, 238, 234, 0.6);
+}
+/* then the right one lights up green */
+.choiceReveal {
+  animation: choiceReveal 500ms ease-out 700ms both;
+}
+@keyframes choiceReveal {
+  from { border-color: rgba(240, 238, 234, 0.12); }
+  to { border-color: #0fee89; color: #0fee89; background: rgba(15, 238, 137, 0.08); }
 }
 @media (max-width: 420px) {
   .choice {

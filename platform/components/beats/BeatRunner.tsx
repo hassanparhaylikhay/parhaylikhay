@@ -254,6 +254,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const cta = S && !waiting ? ctaFor(beat, S, view?.doneAt ?? null, w, view?.walkSince ?? 0, fallback) : null
   const steps = beat.walk
   const walking = !!steps && w >= 0
+  // the box's cursor blinks only while something can be typed: the keypad is up and not held still by a Show me how step
+  const typing = !!S && !!S.input && S.vis.keypad.t > 0.5 && !(walking && w < (steps?.length ?? 0))
   const phrase = !S || waiting ? "" : walking && w < steps.length ? steps[w].say : walking ? TYPE_IT_IN : beat.say
   const { Stage } = engine
 
@@ -274,6 +276,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       <div
         ref={rootRef}
         className={styles.stage}
+        data-typing={typing ? "1" : "0"}
         style={{ cursor: S ? engine.cursor(S) : "default" }}
         onPointerDown={e => {
           if (engine.pointerDown(sceneRef.current!, local(e), e.pointerType !== "mouse")) e.currentTarget.setPointerCapture(e.pointerId)

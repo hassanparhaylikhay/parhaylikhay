@@ -350,14 +350,15 @@ export interface Scene {
   eq: EqBoard
   eqFn: ((S: Scene) => ENode | null) | null
   eqRoom: Spring
-  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right"; wrongAt: number; onPick?: (S: Scene, k: number, right: boolean) => void } | null
+  choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right" | "guessed"; wrongAt: number; guess?: boolean; onPick?: (S: Scene, k: number, right: boolean) => void } | null
   input: DecInput | null
   keyHint: string[]
 
   /** pieces of the working that can be tapped */
   atomTaps: string[] | null
   onAtomTap: ((S: Scene, id: string) => void) | null
-  onLineTap: ((S: Scene, line: string, v: number) => void) | null
+  /** a tap on a line: its value there, and how much value one pixel is (for a tap near a dot) */
+  onLineTap: ((S: Scene, line: string, v: number, perPx?: number) => void) | null
   onRelease: ((S: Scene, line: string, pt: string, v: number) => void) | null
   onFill: ((S: Scene, id: string, lit: number, ended: boolean) => void) | null
   /** a row of the table slid to a new shift (ended: let go) */
@@ -1029,7 +1030,8 @@ export function step(S: Scene, dt: number) {
   const held = S.drag?.kind === "pt" ? S.drag : null
   for (const l of S.lines) {
     sp(l.vis, 0.12)
-    if (!l.zooming) { l.aD += (l.a - l.aD) * k(0.1); l.bD += (l.b - l.bD) * k(0.1) }
+    // a line that moves to a new range between beats glides there gently, so the student can follow it
+    if (!l.zooming) { l.aD += (l.a - l.aD) * k(0.055); l.bD += (l.b - l.bD) * k(0.055) }
     for (const cu of l.cuts) cu.nD += (cu.n - cu.nD) * k(0.16)
     if (l.hops) l.hops.nD += (l.hops.n - l.hops.nD) * k(0.06)
     if (l.labelScale) { const ls = l.labelScale; ls.v += (ls.t - ls.v) * k(0.05); if (Math.abs(ls.t - ls.v) < 0.01) ls.v = ls.t }
@@ -1146,14 +1148,16 @@ export function resetBeat(S: Scene) {
   for (const l of S.lines) l.zooming = false
 }
 
-export function choose(S: Scene, options: string[], answer: number, onPick?: (S: Scene, k: number, right: boolean) => void) {
-  S.choice = { options, answer, picked: null, state: "idle", wrongAt: -9, onPick }
+/** Words to pick from (`answer` −1: any of them, a button). With `guess`, a pick that misses is "guessed", never wrong, and the right one lights up. */
+export function choose(S: Scene, options: string[], answer: number, onPick?: (S: Scene, k: number, right: boolean) => void, guess = false) {
+  S.choice = { options, answer, picked: null, state: "idle", wrongAt: -9, guess, onPick }
 }
 export function pick(S: Scene, k: number) {
   const ch = S.choice
-  if (!ch || ch.state === "right") return
+  if (!ch || ch.state === "right" || ch.state === "guessed") return
   ch.picked = k
   if (k === ch.answer || ch.answer < 0) { ch.state = "right"; ch.onPick?.(S, k, true); return }
+  if (ch.guess) { ch.state = "guessed"; ch.onPick?.(S, k, false); return }
   ch.state = "wrong"
   ch.wrongAt = S.time
   ch.onPick?.(S, k, false)
@@ -1337,7 +1341,7 @@ function tapAt(S: Scene, p: Vec) {
       if (p[0] < b.x0 - 10 || p[0] > b.x1 + 10) continue
       if (d < bd) { bd = d; best = l }
     }
-    if (best && bd < (S.touch ? 56 : 46)) S.onLineTap(S, best.id, vOf(S, D, best, p[0]))
+    if (best && bd < (S.touch ? 56 : 46)) S.onLineTap(S, best.id, vOf(S, D, best, p[0]), vOf(S, D, best, p[0] + 1) - vOf(S, D, best, p[0]))
   }
 }
 

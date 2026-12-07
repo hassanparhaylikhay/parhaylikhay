@@ -29,7 +29,8 @@ export function numRow(id: string, s: string, o: { pulse?: (k: number | "pt") =>
     const k = -(w.length - 1 - i)
     items.push(atom(`${id}k${k}`, w[i], { col: o.col ?? placeCol(k), pulse: o.pulse?.(k) }))
   }
-  if (s.includes(".")) items.push(atom(`${id}pt`, ".", { col: o.col ?? CHALK, pulse: o.pulse?.("pt") }))
+  // the point is tiny, so it glows brighter when it is the thing to look at
+  if (s.includes(".")) items.push(atom(`${id}pt`, ".", { col: o.col ?? CHALK, pulse: o.pulse?.("pt") ? "bright" : false }))
   // a digit with a dot over it repeats for ever
   for (let i = 0; i < f.length; i++) items.push(atom(`${id}k${i + 1}`, o.dots?.includes(i + 1) ? `\\dot{${f[i]}}` : f[i], { col: o.col ?? placeCol(i + 1), pulse: o.pulse?.(i + 1) }))
   // it goes on: "…"
@@ -146,7 +147,7 @@ export function pickBeat(id: string, text: string, board0: (S: Scene) => void, o
     enter: S => {
       board0(S)
       // `then` may redraw the whole board (which clears what the beat has noted), so it goes first
-      choose(S, o.options, o.guess ? -1 : o.answer, (S2, k, right) => {
+      choose(S, o.options, o.answer, (S2, k, right) => {
         const ch = S2.choice, before = S2.note
         if (o.guess) {
           o.then?.(S2, k)
@@ -163,7 +164,7 @@ export function pickBeat(id: string, text: string, board0: (S: Scene) => void, o
         else if (S2.note === before) S2.note = null
         S2.got.add("picked")
         S2.touched = "eq"
-      })
+      }, !!o.guess)
       look(S, ["chips", ...(S.eqFn ? (["eq"] as VisKey[]) : [])])
     },
     done: S => S.got.has("picked"),

@@ -25,7 +25,7 @@ export const trigEngine: BeatEngine<Scene, Layout> = {
   keypadKeys: () => CALC_KEYS,
   keyOf: calcKeyOf,
   controls: (S, L) => S.choice && S.vis.chips.t > 0.5 ? (
-    <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} onPick={k => pick(S, k)} />
+    <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} answer={S.choice.answer} onPick={k => pick(S, k)} />
   ) : null,
 }
 

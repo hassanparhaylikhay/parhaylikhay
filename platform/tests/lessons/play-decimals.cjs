@@ -91,8 +91,12 @@ const { open, sleep } = require("./trig-lib.cjs")
     }
     if (id === "count") {
       await tapAt("m", 2.65); await noteLike(/past the point/, "counted past")
-      await tapAt("m", 2.15); await noteLike(/Keep going/, "counted 2")
-      await tapAt("m", 2.35); await expect(await moved(id), "the count did not finish"); continue
+      // straight on the point lights one part only: the parts are counted one a tap
+      await tapAt("m", 2.4); await noteLike(/Keep going/, "tapped the point")
+      await expect((await page.evaluate(() => window.__beatScene.vals.counted)) === 1, "a tap on the point lit more than one part")
+      // the edge of the dot is the point, not past it
+      const q = await api("lineAt", "m", 2.4); await tap(q[0] + 9, q[1]); await noteLike(/Keep going/, "tapped the edge of the dot")
+      await tapAt("m", 2.15); await sleep(200); await tapAt("m", 2.35); await expect(await moved(id), "the count did not finish"); continue
     }
     if (id === "where-now") { await slip("7", /wholes first/); await slip("2.3", /from/); await right("2.7"); continue }
     if (id === "put-21") { await dragPt("m", 1.2); await noteLike(/1\.2/, "dropped at 1.2"); await dragPt("m", 2.1); await expect(await moved(id), "2.1 not taken"); continue }
@@ -105,11 +109,21 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "tap-tenths") { await tapAtom("tdk0"); await noteLike(/ones digit/, "tapped the ones"); await tapAtom("tdk1"); await expect(await moved(id), "tenths not taken"); continue }
     if (id === "read-307") { await slip("37", /ones place/); await right("30.7"); continue }
     if (id === "zoom-34") { await tapAt("m", 0.75); await noteLike(/between/, "tapped the wrong gap"); await tapAt("m", 0.35); await expect(await moved(id, 9000), "did not zoom"); continue }
-    if (id === "count-h") { await tapAt("m", 0.355); await noteLike(/past the point/, "counted past"); await tapAt("m", 0.335); await expect(await moved(id), "the count did not finish"); continue }
+    if (id === "count-h") {
+      await tapAt("m", 0.355); await noteLike(/past the point/, "counted past")
+      for (const v of [0.305, 0.315, 0.325, 0.335]) { await tapAt("m", v); await sleep(200) }
+      await expect(await moved(id), "the count did not finish"); continue
+    }
     if (id === "how-many") { await slip("10", /strips/); await right("100"); continue }
     if (id === "make-025") { await fill(52); await noteLike(/0\.52/, "made 0.52"); await fill(25); await expect(await moved(id), "0.25 not taken"); continue }
     if (id === "make-007") { await fill(70); await noteLike(/7\$? strips/, "made 0.7"); await fill(7); await expect(await moved(id, 9000), "0.07 not taken"); continue }
-    if (id === "07-007" || id === "05-050") { await pickIdx(0); await expect(await moved(id, 9000), "did not move on"); continue }
+    if (id === "07-007") {
+      // a wrong guess is never green: it is marked "guessed" and the right one lights up
+      await pickIdx(0)
+      await expect((await page.evaluate(() => window.__beatScene.choice && window.__beatScene.choice.state)) === "guessed", "a wrong guess looked right")
+      await expect(await moved(id, 9000), "did not move on"); continue
+    }
+    if (id === "05-050") { await pickIdx(0); await expect(await moved(id, 9000), "did not move on"); continue }
     if (id === "put-058") {
       await dragPt("m", 0.3); await noteLike(/between/, "dropped at 0.3")
       await dragPt("m", 0.5); await sleep(2600)

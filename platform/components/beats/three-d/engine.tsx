@@ -61,6 +61,6 @@ export const solidEngine: BeatEngine<Scene, Layout> = {
   keypadLit: S => (S.input?.shift ? ["SHIFT", ...S.keyHint] : S.keyHint),
   keyOf: mensKeyOf,
   controls: (S, L) => (S.choice && S.vis.chips.t > 0.5 ? (
-    <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} onPick={k => pick(S, k)} />
+    <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} answer={S.choice.answer} onPick={k => pick(S, k)} />
   ) : null),
 }

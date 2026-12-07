@@ -70,7 +70,7 @@ function piece(key: string, d: Drawn, op: number, time: number, size: number, ti
   }
   const col = n.id === "eq" && tilted ? PINK : n.col ?? CHALK
   const sc = n.scale ?? 1
-  const cls = `${ATOM_CLASS} ${n.pulse ? "pl-eq-pulse" : ""} ${n.grab ? "pl-eq-grab" : ""}`
+  const cls = `${ATOM_CLASS} ${n.pulse === "bright" ? "pl-eq-bright" : n.pulse ? "pl-eq-pulse" : ""} ${n.grab ? "pl-eq-grab" : ""}`
   const strike = n.strike !== undefined ? Math.min(1, Math.max(0, (time - n.strike) / 0.3)) : 0
   return (
     <div key={key}>

@@ -39,6 +39,6 @@ export const simEngine: BeatEngine<Scene, Layout> = {
   keypadKeys: S => S.keyRows ?? SIM_KEYS,
   keyOf: k => (/^\d$/.test(k) ? k : k === "." ? "." : k === "*" || k === "x" ? "×" : k === "/" ? "÷" : k === "+" ? "+" : k === "-" ? "−" : k === "r" ? "√" : k === "Backspace" ? "back" : k === "Enter" || k === "=" ? "go" : null),
   controls: (S, L) => (S.choice && S.vis.chips.t > 0.5 ? (
-    <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} onPick={k => pick(S, k)} />
+    <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} answer={S.choice.answer} onPick={k => pick(S, k)} />
   ) : null),
 }

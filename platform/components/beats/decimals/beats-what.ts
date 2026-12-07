@@ -75,24 +75,33 @@ function stackParts(S: Scene, o: { show?: number; t?: number; h?: number; k?: nu
 
 // ── beat makers ──────────────────────────────────────────────────────────
 
-/** Tap the parts from `from` up to the point: they light, counted 1, 2, 3 as they go. */
+/**
+ * Tap the parts from `from` up to the point, one part a tap: each tap lights
+ * the next part, counted 1, 2, 3 as they go, and the part after it breathes.
+ * A tap on the point itself (its edge too) counts as up to it.
+ */
 function countBeat(id: string, text: string, board0: (S: Scene) => void, o: { from: number; step: number; want: number; col: string }): Beat {
+  const part = (j: number) => ({ g0: o.from + j * o.step, g1: o.from + (j + 1) * o.step })
   return {
     id, say: text,
     enter: S => {
       board0(S)
       const l = lineOf(S, "m")!
-      l.gaps = [{ g0: o.from, g1: o.from + 10 * o.step }]
-      S.onLineTap = (S2, _id, v) => {
+      l.gaps = [part(0)]
+      S.vals.counted = 0
+      S.onLineTap = (S2, _id, v, perPx = 0) => {
         if (S2.got.has("done")) return
         const L2 = lineOf(S2, "m")!
-        const j = Math.ceil((v - o.from) / o.step - 1e-6)
-        if (j < 1) { say(S2, `Start counting from $${decTex(o.from)}$.`, "wrong", 3); return }
-        if (j > o.want) { say(S2, "That's past the point. Count only up to it.", "wrong", 3.4); return }
+        // the point is a dot, not a line: a tap anywhere on it is at the point
+        const slack = Math.abs(perPx) * (S2.touch ? 22 : 14)
+        if (v < o.from - slack) { say(S2, `Start counting from $${decTex(o.from)}$.`, "wrong", 3); return }
+        if (v > o.from + o.want * o.step + slack) { say(S2, "That's past the point. Count only up to it.", "wrong", 3.4); return }
+        const j = (S2.vals.counted ?? 0) + 1
+        S2.vals.counted = j
         band(L2, { id: "c", from: o.from, to: o.from + j * o.step, col: o.col, count: o.step }, L2.bands.find(b => b.id === "c")?.toD ?? o.from)
         S2.touched = "m"
         if (j === o.want) { S2.got.add("done"); L2.gaps = []; say(S2, `$${o.want}$ parts.`, "calm", 600) }
-        else say(S2, "Keep going, up to the point.", "calm", 2.6)
+        else { L2.gaps = [part(j)]; say(S2, "Keep going, one part at a time, up to the point.", "calm", 2.6) }
       }
       look(S)
     },
@@ -230,11 +239,14 @@ const BEATS_LIST: Beat[] = [
   }),
   watch("before-after", "Wholes go before the point. Parts go after it.", S => {
     const l = p1(S, { cut: 10 })
-    band(l, { id: "w", from: 0, to: 2, col: CHALK, op: 0.9, pulse: true })
-    band(l, { id: "c", from: 2, to: 2.4, col: BLUE, pulse: true })
-    S.eqFn = () => numRow("n", "2.4", { pulse: k => k !== "pt" })
+    band(l, { id: "w", from: 0, to: 2, col: CHALK, op: 0.9 })
+    band(l, { id: "c", from: 2, to: 2.4, col: BLUE })
+    // the wholes, then the parts, one at a time with the phrase
+    S.vals.side = 0
+    later(S, 1.9, S2 => { S2.vals.side = 1 })
+    S.eqFn = S2 => numRow("n", "2.4", { pulse: k => k === (S2.vals.side ? 1 : 0) })
     look(S, ["eq"])
-  }, 2.6),
+  }, 3.2),
   ask("where-now", "Where is the point now?", S => {
     p1(S, { a: 2, b: 3, cut: 10, q: 2.7 })
   }, {
@@ -350,7 +362,7 @@ const BEATS_LIST: Beat[] = [
   }),
   tapDigit("tap-tenths", "Tap the tenths digit in $46.8$.", S => { resetBeat(S) }, {
     num: "46.8", want: 1,
-    notes: { 0: "That's the ones digit. Tenths come right after the point.", [-1]: "That's the tens digit. Tenths come right after the point." },
+    notes: { 0: "That's the ones digit. Tenths are the first digit after the point.", [-1]: "That's the tens digit. Tenths are the first digit after the point." },
     then: S => { tableOf(S, [-1, 0, 1], "46.8", { glow: 1 }) },
   }),
   ask("read-307", "What number is this?", S => {
@@ -637,7 +649,7 @@ const BEATS_LIST: Beat[] = [
   }, 2.6),
   tapDigit("tap-h", "Tap the hundredths digit in $5.268$.", S => { resetBeat(S) }, {
     num: "5.268", want: 2,
-    notes: { 0: "That's the ones digit.", 1: "That's the tenths digit. Hundredths come second after the point.", 3: "That's the thousandths digit. Hundredths come second after the point." },
+    notes: { 0: "That's the ones digit.", 1: "That's the tenths digit. Hundredths are the second digit after the point.", 3: "That's the thousandths digit. Hundredths are the second digit after the point." },
     then: S => { tableOf(S, [0, 1, 2, 3], "5.268", { glow: 2 }) },
   }),
   ask("worth-6", "How much is the $6$ worth?", S => {
@@ -650,7 +662,7 @@ const BEATS_LIST: Beat[] = [
       { v: 6, say: "It's in the hundredths column, so it's worth less than $1$." },
       { v: 60, say: "It's in the hundredths column, so it's worth less than $1$." },
       { v: 0.6, say: "That's $6$ tenths. This $6$ is in the hundredths column." },
-      { v: 0.006, say: "That's $6$ thousandths. This $6$ is second after the point." },
+      { v: 0.006, say: "That's $6$ thousandths. This $6$ is the second digit after the point." },
     ],
     walk: [
       { say: "The $6$ is in the hundredths column.", show: S => { tableOf(S, [0, 1, 2, 3], "5.268", { glow: 2, pulse: ["a:2"] }) } },

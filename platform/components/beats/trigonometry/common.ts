@@ -162,7 +162,7 @@ export function pick(S: Scene, k: number) {
     say(S, ch.guess ? "Spot on." : "Yes.", "calm", 2.4)
     return
   }
-  if (ch.guess) { ch.state = "wrong"; say(S, "Let's see.", "calm", 2.4); return }
+  if (ch.guess) { ch.state = "guessed"; say(S, "Let's see.", "calm", 2.4); return }
   ch.state = "wrong"
   ch.wrongAt = S.time
 }
