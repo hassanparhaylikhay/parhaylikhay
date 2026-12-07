@@ -1,10 +1,10 @@
 /**
- * Short division in the place value table: the number under a bracket, the
+ * Short division, written as on an exam page: the number under a bracket, the
  * divisor to its left, the answer written over it one digit at a time from
  * the left. In each column: how many times does the divisor fit into what
  * is there (the digit, with what was left over from the column before)?
- * What is left over now is written small before the next digit. The
- * answer's point sits straight over the number's.
+ * What is left over now is written small before the next digit. Once the
+ * ones are written, the answer's point rises straight up over the number's.
  */
 
 import { type Scene, table, digitsOf, say, startInput, resetBeat } from "./scene"
@@ -21,10 +21,10 @@ export interface DivOpts {
 export function startDiv(S: Scene, num: string, d: number, o: DivOpts = {}) {
   const dg = digitsOf(num)
   const ks = Object.keys(dg).map(Number).sort((a, b) => a - b)
-  table(S, ks, [{ id: "a", digits: dg }], { pulse: (o.zeros ?? []).map(k => `a:${k}`) })
+  table(S, ks, [{ id: "a", digits: dg }], { pulse: (o.zeros ?? []).map(k => `a:${k}`), paper: true })
   const digits: Record<number, number> = Object.fromEntries(ks.map(k => [k, Number(dg[k])]))
   const last = o.stopAt ?? ks[ks.length - 1]
-  S.table!.div = { d, digits, ans: {}, at: ks[0], last, rem: {}, wrongAt: -9 }
+  S.table!.div = { d, digits, ans: {}, at: ks[0], last, rem: {}, wrongAt: -9, ptT: null }
   startInput(S, { kind: "cols", answer: Number(num) / d, typed: divTyping(num, d, last) })
   S.colKey = (S2, key) => typeDiv(S2, key, o)
 }
@@ -51,9 +51,21 @@ function typeDiv(S: Scene, key: string, o: DivOpts) {
   const k = dv.at
   dv.ans[k] = key
   S.note = null
+  // the ones are written: the point goes straight up
+  if (k === 0) dv.ptT = S.time
   // what is left over is written before the next digit (even past where the student stops)
   const nx = Object.keys(dv.digits).map(Number).sort((a, b) => a - b).find(x => x > k)
-  if (w.r && nx !== undefined) dv.rem[nx] = w.r
+  if (w.r && nx !== undefined) {
+    dv.rem[nx] = w.r
+    // the first time something is left over, say where it goes
+    if (!S.got.has("remNote")) {
+      S.got.add("remNote")
+      const times = w.q === 1 ? "once" : w.q === 2 ? "twice" : `$${w.q}$ times`
+      say(S, w.q === 0
+        ? `$${dv.d}$ doesn't go into $${w.value}$, so write $0$. The $${w.value}$ goes in front of the next digit.`
+        : `$${dv.d}$ goes into $${w.value}$ ${times}, with $${w.r}$ left over. The $${w.r}$ goes in front of the next digit.`, "calm", 6)
+    }
+  }
   const next = nx !== undefined && nx <= dv.last ? nx : undefined
   if (next === undefined) {
     dv.at = null
@@ -87,6 +99,9 @@ export function workTo(S: Scene, upto: number) {
   const ks = Object.keys(dv.digits).map(Number).sort((a, b) => a - b)
   dv.ans = {}
   dv.rem = {}
+  // past the ones, the answer has its point (rising now if this is the ones)
+  if (upto >= 0 && dv.ptT === null) dv.ptT = upto === 0 ? S.time : -9
+  if (upto < 0) dv.ptT = null
   let r = 0
   for (const k of ks) {
     if (k > upto) break
@@ -103,7 +118,7 @@ export function workTo(S: Scene, upto: number) {
  * `from` to place `to`. `each` runs after each column (to light a box).
  */
 export function runDiv(S: Scene, from: number, to: number, o: { per?: number; wait?: number; each?: (S: Scene, k: number) => void; then?: (S: Scene) => void } = {}) {
-  const per = o.per ?? 0.7
+  const per = o.per ?? 1.0
   S.acts.push({ dur: o.wait ?? 0.5 })
   for (let k = from; k <= to; k++) {
     S.acts.push({ dur: per, begin: S2 => { workTo(S2, k); const dv = S2.table?.div; if (dv) { dv.at = null; dv.last = Math.max(dv.last, k) } o.each?.(S2, k) } })

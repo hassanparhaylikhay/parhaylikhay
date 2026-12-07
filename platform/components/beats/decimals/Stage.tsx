@@ -7,6 +7,7 @@ import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NLine, type Blocks, type Drawn, CHALK, YELLOW, GREEN, QUIET, ORANGE, BLUE, BG, PINK,
   drawn, xOf, ticksOf, wholeRects, placeCol, ptScreen, lineOf, clamp, rectCorner, tableFade, remBoxes, remDx,
+  paperGeom, sumOff, sumRowBox, zeroShown, fxPart, SWAP_DUR,
 } from "./scene"
 
 /**
@@ -294,6 +295,7 @@ function groupLines(b: Blocks, r: { x0: number; y0: number; x1: number; y1: numb
 function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
   const T = S.table, tb = D.table
   if (!T || !tb || T.vis.v < 0.01) return null
+  if (T.paper) return <PaperView S={S} D={D} />
   const out: React.ReactNode[] = []
   const n = T.cols.length
   const width = n * tb.colW + tb.pointW
@@ -447,6 +449,144 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
 }
 
 /**
+ * A sum or a division written as on an exam page: no grid, the points in
+ * one straight line. The column being worked glows softly and a short bar
+ * waits where its digit goes. A sum's rule is drawn once its numbers are
+ * lined up; its answer's point drops straight down once the tenths are
+ * written. A division's bracket sits over the number, and its answer's
+ * point rises straight up once the ones are written.
+ */
+function PaperView({ S, D }: { S: Scene; D: Drawn }) {
+  const T = S.table!, tb = D.table!
+  const G = paperGeom(T, tb)
+  const { colLeft, colX, rowY, dotDy, pointX, tw } = G
+  const dsz = tb.dsz
+  const out: React.ReactNode[] = []
+  const sum = T.sum, dv = T.div
+  const e = (x: number) => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c) }
+  const dotR = Math.max(2.6, dsz * 0.085)
+  const wrongNow = (at: number) => S.time - at < 0.6
+  const shakeOf = (at: number) => (S.time - at < 0.4 ? Math.sin((S.time - at) * 60) * 4 : 0)
+  // the column being worked: a soft glow down it
+  const glowCol = sum ? sum.at : dv ? (dv.at ?? T.glow) : T.glow
+  if (glowCol !== null && glowCol !== undefined && T.cols.includes(glowCol)) {
+    const y0 = sum ? rowY(0) - tb.rowH * 0.5 - tb.carryH * 0.75 : rowY(0) - tb.rowH * 0.5
+    const y1 = sum ? G.ansY + tb.rowH * 0.5 : rowY(dv ? 1 : T.rows.length - 1) + tb.rowH * 0.5
+    const w = Math.min(tb.colW * 0.86, dsz * 1.02)
+    out.push(
+      <rect key="glow" x={colX(glowCol) - w / 2} y={y0} width={w} height={y1 - y0} rx={Math.min(w / 2, 18)} fill={placeCol(glowCol)} fillOpacity={0.045} stroke={placeCol(glowCol)} strokeOpacity={0.4} strokeWidth={1.4}>
+        <animate attributeName="stroke-opacity" values="0.22;0.55;0.22" dur="2.6s" repeatCount="indefinite" />
+      </rect>,
+    )
+  }
+  // where the typed digit goes: a short bar that breathes (pink and shaking after a wrong one)
+  const caret = (k: number, y: number, wrongAt: number) => {
+    const w = dsz * 0.62
+    const bad = wrongNow(wrongAt)
+    out.push(
+      <rect key="caret" x={colX(k) - w / 2 + shakeOf(wrongAt)} y={y + dsz * 0.5} width={w} height={3} rx={1.5} fill={bad ? PINK : YELLOW}>
+        {!bad && breathe(0.35, 1, "1.4s")}
+      </rect>,
+    )
+  }
+  const hasPlaces = (r: { id: string; digits: Record<number, string> }) => Object.keys(r.digits).some(k => Number(k) >= 1 && !sum?.zeros.includes(`${r.id}:${k}`))
+  if (sum) {
+    const off = sumOff(T)
+    const mv = sum.move
+    const lined = !mv || mv.done
+    const held = S.drag?.kind === "sumrow"
+    const zo = zeroShown(S, sum)
+    const fxT = sum.fx ? (S.time - sum.fx.t0) / SWAP_DUR : 2
+    // a gap to tap: a dashed place that breathes
+    if (sum.gap) {
+      const [rid, ks] = sum.gap.split(":")
+      const k = Number(ks), i = T.rows.findIndex(r => r.id === rid)
+      const s = dsz * 0.92
+      if (i >= 0 && T.cols.includes(k)) out.push(<rect key="gap" x={colX(k) - s * 0.4} y={rowY(i) - s * 0.55} width={s * 0.8} height={s * 1.1} rx={7} fill={YELLOW} fillOpacity={0.06} stroke={YELLOW} strokeWidth={1.8} strokeDasharray="5 4">{breathe(0.3, 1, "1.6s")}</rect>)
+    }
+    // the second number, waiting to be carried: a yellow outline that breathes
+    if (mv && !mv.done && !mv.locked && !held) {
+      const box = sumRowBox(T, tb)
+      if (box) out.push(<rect key="mv" x={box.x0 - 8} y={box.y0 - 4} width={box.x1 - box.x0 + 16} height={box.y1 - box.y0 + 8} rx={12} fill={YELLOW} fillOpacity={0.04} stroke={YELLOW} strokeWidth={1.8}>{breathe(0.2, 0.85, "2s")}</rect>)
+    }
+    // the points: each number's, in one straight line once lined up
+    const snapped = (held && off[0] === 0 && off[1] === 0) || (!!mv && mv.done && S.time - mv.doneT < 1.6)
+    if (pointX !== null) {
+      T.rows.forEach((r, i) => {
+        const o = hasPlaces(r) ? 1 : sum.zeros.some(z => z.startsWith(`${r.id}:`)) ? zo : 0
+        if (o <= 0) return
+        const cx = pointX + (i === 1 ? off[0] : 0), cy = rowY(i) + dotDy + (i === 1 ? off[1] : 0)
+        if (snapped) out.push(<circle key={`pth${i}`} cx={cx} cy={cy} r={dotR * 3.2} fill={GREEN} opacity={0.22} />)
+        // the points named in Show me how breathe in yellow
+        else if (T.pulse.includes("pt")) out.push(<circle key={`ptp${i}`} cx={cx} cy={cy} r={dotR * 3.4} fill={YELLOW} opacity={0.3}>{breathe(0.1, 0.45, "1.4s")}</circle>)
+        out.push(<circle key={`pt${i}`} cx={cx} cy={cy} r={dotR} fill={snapped ? GREEN : CHALK} opacity={o} />)
+      })
+      // the answer's point drops straight down once the tenths are written
+      if (sum.ptT !== null) {
+        const u = e((S.time - sum.ptT) / 0.8)
+        const y = rowY(1) + dotDy + (G.ansY - rowY(1)) * u
+        out.push(<circle key="ptA" cx={pointX} cy={y} r={dotR} fill={CHALK} />)
+      }
+    }
+    if (lined) {
+      // the rule, drawn from the left once the numbers are lined up
+      const x0 = tb.x - tb.signW * 0.95, x1 = tb.x + tw + dsz * 0.12
+      const u = mv ? e((S.time - mv.doneT - 0.2) / 0.7) : 1
+      if (u > 0) out.push(<line key="rule" x1={x0} y1={G.ruleY} x2={x0 + (x1 - x0) * u} y2={G.ruleY} stroke={CHALK} strokeWidth={2.2} strokeLinecap="round" />)
+    }
+    if (sum.at !== null && S.input) caret(sum.at, G.ansY, sum.wrongAt)
+    // a digit borrowed from is crossed out (with the small 1 in front of it, if it had one)
+    for (const ks of Object.keys(sum.swapped)) {
+      const k = Number(ks)
+      if (!T.cols.includes(k)) continue
+      const u = sum.fx?.kind === "swap" && sum.fx.from === k && fxT < 1 ? fxPart(fxT, 0, 0.2) : 1
+      const lx = colX(k) - dsz * (sum.got1[k] === "base" ? 0.62 : 0.34), rx = colX(k) + dsz * 0.34
+      const cy = rowY(0)
+      out.push(<line key={`st${k}`} x1={lx} y1={cy + dsz * 0.3} x2={lx + (rx - lx) * u} y2={cy + dsz * 0.3 - dsz * 0.6 * u} stroke={CHALK} strokeOpacity={0.8} strokeWidth={2} strokeLinecap="round" />)
+    }
+    // the digit to borrow from: a ring that breathes
+    if (sum.lend !== null && T.cols.includes(sum.lend)) out.push(<circle key="lend" cx={colX(sum.lend)} cy={rowY(0)} r={dsz * 0.6} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.25, 1, "1.4s")}</circle>)
+  }
+  if (dv) {
+    // the bracket: a line over the number, and down its left side
+    const ry = G.body + tb.rowH + 1
+    const x0 = tb.x - dsz * 0.12, x1 = tb.x + tw + (T.dots?.length ? dsz * 0.95 : dsz * 0.12)
+    out.push(<path key="bus" d={`M ${x1} ${ry} L ${x0} ${ry} Q ${x0 - dsz * 0.24} ${ry + tb.rowH * 0.5} ${x0} ${ry + tb.rowH * 0.92}`} fill="none" stroke={CHALK} strokeWidth={2.2} strokeLinecap="round" />)
+    if (pointX !== null && T.cols.includes(1)) {
+      const fade = tableFade(T, 0)
+      out.push(<circle key="ptN" cx={pointX} cy={rowY(1) + dotDy} r={dotR} fill={CHALK} opacity={fade} />)
+      // the answer's point rises straight up once the ones are written
+      if (dv.ptT !== null) {
+        const u = e((S.time - dv.ptT) / 0.8)
+        const y = rowY(1) + dotDy + (rowY(0) + tb.rowH * 0.04 - rowY(1)) * u
+        out.push(<circle key="ptD" cx={pointX} cy={y} r={dotR} fill={CHALK} />)
+      }
+    }
+    if (dv.at !== null && S.input) caret(dv.at, rowY(0) + tb.rowH * 0.04, dv.wrongAt)
+    // a remainder that has come back is ringed
+    for (const k of dv.rings ?? []) {
+      if (!T.cols.includes(k) || !dv.rem[k]) continue
+      out.push(<circle key={`rg${k}`} cx={colX(k) - remDx(tb)} cy={rowY(1) - dsz * 0.33} r={dsz * 0.3} fill="none" stroke={YELLOW} strokeWidth={1.8} opacity={tableFade(T, k)}>{breathe(0.3, 1, "1.4s")}</circle>)
+    }
+    if (dv.boxes) {
+      const bx = dv.boxes
+      const g = remBoxes(T, tb, bx)
+      g.boxes.forEach((b, j) => {
+        const lit = bx.lit.includes(j + 1), ring = bx.ring === j + 1
+        out.push(<rect key={`rb${j}`} x={b.x} y={b.y} width={b.s} height={b.s} rx={6} fill={lit ? CHALK : "none"} fillOpacity={lit ? 0.14 : 0} stroke={ring ? YELLOW : lit ? CHALK : QUIET} strokeOpacity={lit || ring ? 1 : 0.6} strokeWidth={ring ? 2.4 : 1.6}>{(ring || bx.pulse) && breathe(0.35, 1, "1.4s")}</rect>)
+      })
+      if (g.zero) out.push(<rect key="rbzero" x={g.zero.x} y={g.zero.y} width={g.zero.s} height={g.zero.s} rx={6} fill="none" stroke={QUIET} strokeWidth={1.6} strokeDasharray="5 4" />)
+    }
+  }
+  // numbers written one under another: each one's point
+  if (!sum && !dv && pointX !== null) {
+    T.rows.forEach((r, i) => { if (hasPlaces(r)) out.push(<circle key={`pt${i}`} cx={pointX} cy={rowY(i) + dotDy} r={dotR} fill={CHALK} />) })
+  }
+  void colLeft
+  return <g opacity={T.vis.v}>{out}</g>
+}
+
+/**
  * Ten small pieces of one place and the one piece of the next place they
  * make. A carry: ten gather into one under the column, which then rises
  * and moves left to the carry's place. A swap: one leaves the column on the
@@ -552,9 +692,12 @@ function Labels({ S }: { S: Scene }) {
     <>
       {S.labs.map(l => {
         const p = S.labD[l.key] ?? l.at
-        if (l.op < 0.01) return null
+        // a new one fades in as it settles into place
+        const born = S.labBorn[l.key] ?? S.time
+        const op = l.op * (l.fade ? clamp((S.time - born) / l.fade, 0, 1) : 1)
+        if (op < 0.01) return null
         return (
-          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: l.op, ...(l.words ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
+          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: op, ...(l.words ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
             {l.words ? <span>{l.tex}</span> : <Tex tex={l.tex} />}
           </div>
         )

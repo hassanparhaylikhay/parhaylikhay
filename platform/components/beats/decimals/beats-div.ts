@@ -1,9 +1,10 @@
 /**
  * Dividing decimals (1.6). ÷ 10, 100, 1000 moves the digits right (the
- * student drags them). ÷ a whole number is sharing: 6 strips into 3
- * groups; for 1.8 ÷ 6 the whole breaks into 10 strips first. Short
- * division with the point straight up (s23_11 Q1(a) 1234.4 ÷ 8), zeros
- * added to keep going (3 ÷ 8), and 1 ÷ 3 that never ends. ÷ a decimal:
+ * student drags them; the column words only on the first tables). ÷ a
+ * whole number: short division written as in the exam, a worked example
+ * first (6.9 ÷ 3, slowly, the point going straight up), then the student's
+ * own (s23_11 Q1(a) 1234.4 ÷ 8), zeros added to keep going (3 ÷ 8), and
+ * 1 ÷ 3 that never ends. ÷ a decimal:
  * how many 0.2s fit into 6, then the whole line made ten times bigger with
  * the hops unchanged, so 6 ÷ 0.2 = 60 ÷ 2. Exam questions: s14_11 Q2(b),
  * s06 Q1(b), w10_12 Q2(a), w21_12 Q6(a), w22_12 Q1(a), s14_12 Q1(b),
@@ -12,9 +13,9 @@
 
 import { applyParts } from "../chapter"
 import { atom, row, op, frac, type ENode } from "../equation"
-import { type Scene, BLUE, CHALK, line, lineOf, blocks, blocksOf, table, resetBeat, say, later, over, shifted, choose } from "./scene"
-import { type Beat, type Walk, look, watch, numRow, stack, ask } from "./kit"
-import { startDiv } from "./divsum"
+import { type Scene, BLUE, CHALK, line, lineOf, table, resetBeat, say, later, shifted, choose  } from "./scene"
+import { type Beat, type Walk, look, watch, numRow, stack, ask  } from "./kit"
+import { startDiv, runDiv } from "./divsum"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -28,7 +29,7 @@ function colsFor(nums: string[], shifts: number[]): number[] {
   return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
 }
 /** Rows of the table, each number moved `shift` places left (negative: right), zeros filled in breathing. */
-function slidRows(S: Scene, nums: string[], shift: number, cols: number[], o: { glow?: number | null } = {}) {
+function slidRows(S: Scene, nums: string[], shift: number, cols: number[], o: { glow?: number | null; head?: boolean } = {}) {
   const pulse: string[] = []
   const rows = nums.map((n, i) => {
     const id = "ab"[i]
@@ -36,22 +37,22 @@ function slidRows(S: Scene, nums: string[], shift: number, cols: number[], o: { 
     for (const k of sh.zeros) pulse.push(`${id}:${k}`)
     return { id, digits: sh.digits, keys: sh.keys }
   })
-  table(S, cols, rows, { glow: o.glow ?? null, pulse })
+  table(S, cols, rows, { glow: o.glow ?? null, pulse, head: o.head ?? false })
 }
 const fmt = (v: number) => { for (let p = 0; p <= 6; p++) if (Math.abs(v * 10 ** p - Math.round(v * 10 ** p)) < 1e-6) return (Math.round(v * 10 ** p) / 10 ** p).toFixed(p); return String(v) }
 
 /** Drag a number's digits right (whole columns) until it has been divided as asked. */
-function slideRight(id: string, text: string, num: string, by: number, o: { rightNote?: string; after?: number } = {}): Beat {
+function slideRight(id: string, text: string, num: string, by: number, o: { rightNote?: string; after?: number; head?: boolean } = {}): Beat {
   const cols = colsFor([num], [0, -by, -Math.min(3, by + 1)])
   return {
     id, say: text,
     enter: S => {
       resetBeat(S)
-      slidRows(S, [num], 0, cols)
+      slidRows(S, [num], 0, cols, { head: o.head })
       S.table!.slide = { rows: ["a"], min: -Math.min(3, by + 1), max: 0, shift: 0 }
       S.onSlide = (S2, shift, ended) => {
         if (S2.got.has("done")) return
-        slidRows(S2, [num], shift, cols)
+        slidRows(S2, [num], shift, cols, { head: o.head })
         if (S2.table) S2.table.slide = { rows: ["a"], min: -Math.min(3, by + 1), max: 0, shift }
         if (!ended) return
         if (shift === -by) {
@@ -68,22 +69,6 @@ function slideRight(id: string, text: string, num: string, by: number, o: { righ
     done: S => S.got.has("done"),
     advanceAfter: o.after ?? 2600,
   }
-}
-
-/** Cells for n wholes: strips per whole (a list), the rest empty. */
-const stripsCells = (per: number[]) => per.map(s => "t".repeat(s * 10).padEnd(100, ".")).join("")
-/** Deal `total` strips from the pile into `groups` groups, one at a time round the groups. */
-function deal(S: Scene, total: number, groups: number, pileWholes: number, dur = 3.2) {
-  const each = total / groups
-  over(S, dur, (S2, e) => {
-    const given = Math.round(e * total)
-    const per = Array.from({ length: groups }, (_, g) => Math.floor(given / groups) + (g < given % groups ? 1 : 0))
-    const pile = blocksOf(S2, "p"), gs = blocksOf(S2, "g")
-    const left = total - given
-    if (pile) pile.cells = stripsCells(Array.from({ length: pileWholes }, (_, w) => Math.max(0, Math.min(10, left - w * 10))))
-    if (gs) gs.cells = stripsCells(per)
-    void each
-  }, 0.5)
 }
 
 /** A short division to work, one digit at a time from the left. */
@@ -150,12 +135,12 @@ const BEATS_LIST: Beat[] = [
   // ── 1. ÷ 10, 100, 1000 ──
   watch("d10", "Dividing by $10$ moves every digit one column to the right.", S => {
     resetBeat(S)
-    slidRows(S, ["3"], 0, [-1, 0, 1, 2])
-    later(S, 1.0, S2 => slidRows(S2, ["3"], -1, [-1, 0, 1, 2]))
+    slidRows(S, ["3"], 0, [-1, 0, 1, 2], { head: true })
+    later(S, 1.2, S2 => slidRows(S2, ["3"], -1, [-1, 0, 1, 2], { head: true }))
     S.eqFn = () => divLine("3", "10", "0.3")
     look(S, ["eq"])
   }, 2.6),
-  slideRight("d10-drag", "Drag the digits of $45.6$ one column to the right.", "45.6", 1),
+  slideRight("d10-drag", "Drag the digits of $45.6$ one column to the right.", "45.6", 1, { head: true }),
   slideRight("d100-drag", "Now divide $7$ by $100$.", "7", 2, { rightNote: "The empty places get zeros: $0.07$.", after: 3200 }),
   ask("d1000", "Work out $52 \\div 1000$.", S => { resetBeat(S); slidRows(S, ["52"], 0, colsFor(["52"], [0, -3])) }, {
     answer: 0.052,
@@ -167,87 +152,27 @@ const BEATS_LIST: Beat[] = [
     ],
   }),
 
-  // ── 2. Sharing ──
-  watch("share-6", "$0.6 \\div 3$ means sharing $6$ strips between $3$ groups.", S => {
+  // ── 2. Short division ──
+  watch("bus", "To divide by a whole number, use short division.", S => {
     resetBeat(S)
-    blocks(S, "p", 1, { square: true, rows: false, cells: stripsCells([6]), slot: 0 })
-    blocks(S, "g", 3, { square: true, rows: false, cells: stripsCells([0, 0, 0]), slot: 1 })
-    deal(S, 6, 3, 1)
-    S.eqFn = () => divLine("0.6", "3")
+    startDiv(S, "6.9", 3)
+    S.input = null
+    S.colKey = null
+    if (S.table?.div) S.table.div.at = null
+    S.eqFn = () => divLine("6.9", "3")
     look(S, ["eq"])
-  }, 4.2),
-  ask("share-6-ask", "Each group has $2$ strips. So what is $0.6 \\div 3$?", S => {
+  }, 2.4),
+  watch("bus-demo", "Divide each digit by $3$, from the left. The point goes straight up.", S => {
     resetBeat(S)
-    blocks(S, "p", 1, { square: true, rows: false, cells: stripsCells([0]), slot: 0 })
-    blocks(S, "g", 3, { square: true, rows: false, cells: stripsCells([2, 2, 2]), slot: 1 })
-  }, {
-    answer: 0.2,
-    form: (_S, box) => row([numRow("x", "0.6"), op("o", "\\div"), atom("y", "3"), op("eq", "="), box]),
-    slips: [{ v: 2, say: "Each group has $2$ strips, and a strip is a tenth." }, { v: 0.02, say: "A strip is a tenth, not a hundredth." }],
-    walk: [
-      { say: "Look at one group: $2$ strips.", show: S => { const g = blocksOf(S, "g"); if (g) g.pulse = "strips" } },
-      { say: "A strip is one tenth.", tex: "2 \\times 0.1", show: S => { const g = blocksOf(S, "g"); if (g) g.pulse = "strips" } },
-    ],
-  }),
-  watch("share-18", "Now let's work out $1.8 \\div 6$. There is $1$ whole and $8$ strips to share.", S => {
-    resetBeat(S)
-    blocks(S, "p", 2, { square: true, rows: false, lit: 180, slot: 0 })
-    S.eqFn = () => divLine("1.8", "6")
-    look(S, ["eq"])
-  }),
-  {
-    id: "break-whole", say: "Tap the whole square to break it into $10$ strips.",
-    enter: S => {
-      resetBeat(S)
-      blocks(S, "p", 2, { square: true, rows: false, lit: 180, slot: 0, pulse: "whole" })
-      S.onBlockTap = (S2, _id, whole) => {
-        if (S2.got.has("done")) return
-        if (whole !== 0) { say(S2, "Tap the white square: the whole one.", "wrong", 2.6); return }
-        S2.got.add("done")
-        const p = blocksOf(S2, "p")!
-        p.pulse = null
-        p.cells = stripsCells([10, 8])
-        S2.touched = "p"
-        say(S2, "$1$ whole is $10$ tenths, so now there are $18$ strips.", "calm", 600)
-      }
-      S.eqFn = () => divLine("1.8", "6")
-      look(S, ["eq"])
-    },
-    done: S => S.got.has("done"),
-    advanceAfter: 2800,
-  },
-  watch("share-18-deal", "Now share the $18$ strips between $6$ groups.", S => {
-    resetBeat(S)
-    blocks(S, "p", 2, { square: true, rows: false, cells: stripsCells([10, 8]), slot: 0 })
-    blocks(S, "g", 6, { square: true, rows: false, cells: stripsCells([0, 0, 0, 0, 0, 0]), slot: 1 })
-    deal(S, 18, 6, 2, 4.2)
-    S.eqFn = () => divLine("1.8", "6")
+    startDiv(S, "6.9", 3)
+    S.input = null
+    S.colKey = null
+    if (S.table?.div) S.table.div.at = null
+    runDiv(S, 0, 1, { per: 1.9, wait: 0.9 })
+    S.eqFn = () => divLine("6.9", "3", "2.3")
     look(S, ["eq"])
   }, 5.2),
-  ask("share-18-ask", "So what is $1.8 \\div 6$?", S => {
-    resetBeat(S)
-    blocks(S, "p", 2, { square: true, rows: false, cells: stripsCells([0, 0]), slot: 0 })
-    blocks(S, "g", 6, { square: true, rows: false, cells: stripsCells([3, 3, 3, 3, 3, 3]), slot: 1 })
-  }, {
-    answer: 0.3,
-    form: (_S, box) => row([numRow("x", "1.8"), op("o", "\\div"), atom("y", "6"), op("eq", "="), box]),
-    slips: [{ v: 3, say: "Each group has $3$ strips, and a strip is a tenth." }, { v: 0.03, say: "A strip is a tenth, not a hundredth." }],
-    walk: [
-      { say: "$18$ tenths shared between $6$ groups.", tex: "18 \\div 6 = 3", show: S => { const g = blocksOf(S, "g"); if (g) g.pulse = null } },
-      { say: "Each group has $3$ strips, and a strip is a tenth.", show: S => { const g = blocksOf(S, "g"); if (g) g.pulse = "strips" } },
-    ],
-  }),
-
-  // ── 3. Short division ──
-  watch("bus", "For bigger numbers, use short division. The answer's point goes straight up.", S => {
-    resetBeat(S)
-    startDiv(S, "8.4", 4)
-    S.input = null
-    if (S.table?.div) S.table.div.at = null
-    S.eqFn = () => divLine("8.4", "4")
-    look(S, ["eq"])
-  }, 2.6),
-  divBeat("bus-84", "Work out $8.4 \\div 4$, one digit at a time from the left.", "8.4", 4),
+  divBeat("bus-84", "Now work out $8.4 \\div 4$.", "8.4", 4),
   divBeat("bus-75", "Now work out $7.5 \\div 3$.", "7.5", 3),
   divBeat("s23-q1", "Work out $1234.4 \\div 8$.", "1234.4", 8),
   watch("pad", "For $3 \\div 8$, write $3$ as $3.000$. The extra zeros let us keep going.", S => {
@@ -429,7 +354,6 @@ void frac
 
 const PARTS: [string, string][] = [
   ["d10", "Dividing by $10$, $100$ and $1000$"],
-  ["share-6", "Sharing"],
   ["bus", "Short division"],
   ["fit", "Dividing by a decimal"],
   ["div-first", "More exam questions"],

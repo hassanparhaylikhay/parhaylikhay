@@ -6,7 +6,7 @@ import { eqCentre } from "../equation"
 import Stage from "./Stage"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  DEC_KEYS, FRAC_KEYS, decKeyOf, drawn, xOf, lineOf, blocksOf, wholeRects, ptOf, cellCentre, rectCorner,
+  DEC_KEYS, FRAC_KEYS, decKeyOf, drawn, xOf, lineOf, blocksOf, wholeRects, ptOf, cellCentre, rectCorner, sumRowBox,
 } from "./scene"
 import { wantAt } from "./colsum"
 import { divWant } from "./divsum"
@@ -14,7 +14,7 @@ import { divWant } from "./divsum"
 /** The decimals board (number lines, blocks, the place value table), for the shared runner (BeatRunner.tsx). */
 export const decimalsEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "pan" ? "grabbing" : S.onLineTap || S.atomTaps || S.dragAtoms.length || S.table?.slide || S.blocks.some(b => b.drag) || S.lines.some(l => l.pts.some(p => p.drag)) ? "pointer" : "default"),
+  cursor: S => (S.drag && S.drag.kind !== "pan" ? "grabbing" : S.onLineTap || S.atomTaps || S.dragAtoms.length || S.table?.slide || (S.table?.sum?.move && !S.table.sum.move.done && !S.table.sum.move.locked) || S.blocks.some(b => b.drag) || S.lines.some(l => l.pts.some(p => p.drag)) ? "pointer" : "default"),
   keypadKeys: S => (S.input?.kind === "frac" || S.input?.kind === "cols" ? FRAC_KEYS : DEC_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: decKeyOf,
@@ -57,6 +57,20 @@ export const decimalsEngine: BeatEngine<Scene, Layout> = {
       return w ? w.d : null
     },
     labAt: (S: Scene, key: string) => S.labD[key] ?? null,
+    /** for the walk test: a sum waiting to be lined up is lined up, as if the student had carried it in */
+    prepWalk: (S: Scene) => {
+      const mv = S.table?.sum?.move
+      if (!mv || mv.done || mv.locked) return
+      mv.off = [0, 0]
+      S.onSumDrop?.(S, true, 0, 0)
+    },
+    /** the middle of a column sum's second number now, or (with `cols`) where it would be that many columns from its place in its row */
+    sumRowAt: (S: Scene, cols?: number) => {
+      const T = S.table, tb = drawn(S, layout(S)).table
+      if (!T || !tb) return null
+      const r = cols === undefined ? sumRowBox(T, tb) : sumRowBox(T, tb, [cols * tb.colW, 0])
+      return r ? [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2] : null
+    },
     /** where a block set's rectangle corner would be for a w by h rectangle (tenths) */
     cornerAt: (S: Scene, id: string, w: number, h: number) => {
       const b = blocksOf(S, id)

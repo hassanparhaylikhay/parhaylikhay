@@ -1,9 +1,10 @@
 // Scripted play-through of "Multiplying decimals": digits dragged across the
 // table (too far first, or not far enough), the rectangle's corner dragged
 // (the wrong size first), a guess, typed answers with a slip first, and the
-// column sums inside "multiply first" worked a digit at a time with a wrong
-// digit first. FROM=n starts at beat n.
+// written sums inside "multiply first" lined up (a wrong drop first) and
+// worked a digit at a time with a wrong digit first. FROM=n starts at beat n.
 const { open, sleep } = require("./trig-lib.cjs")
+const sumKit = require("./decsum.cjs")
 
 ;(async () => {
   const T = await open("multiplying-decimals", "play-mul-decimals")
@@ -72,23 +73,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     await drag(a, b, 18)
     await sleep(700)
   }
-  /** Work a column sum through, a wrong digit first; "sK" taps the top digit in place K. */
-  const work = async () => {
-    const typed = (await st()).typed
-    if (!typed) return fail("no working for the sum")
-    const w = await api("colWant")
-    await key(String(w === null ? 5 : (w + 1) % 10))
-    await expect(!!(await st()).note, "no note for a wrong digit")
-    for (const tok of typed.split(" ")) {
-      if (tok.startsWith("s")) {
-        const p = await api("cellAt", 0, Number(tok.slice(1)))
-        if (!p) { fail("no cell to swap"); continue }
-        await tap(p[0], p[1]); await sleep(1500)
-      } else await key(tok)
-      await sleep(900)
-    }
-    await expect((await st()).input === "right", "the sum was not finished")
-  }
+  const { lineUp, work } = sumKit({ api, drag, tap, key, st, expect, fail })
 
   const FROM = +(process.env.FROM || 1)
   for (const id of beats.slice(FROM - 1)) {
@@ -113,9 +98,8 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "s18-q1") { await slip("0.099", /4/); await right("0.0099"); continue }
     if (id === "w13-q2") { await slip("0.602", /4/); await right("0.0602"); continue }
     if (id === "w12-a") { await slip("0.27", /first/); await right("0.06"); continue }
-    if (id === "w12-b") { await slip("0.13", /points/); await right("0.76"); continue }
     if (id === "w20-a") { await slip("3.6", /2/); await right("0.36"); continue }
-    if (id === "w20-b" || id === "s16-a") { await work(); await expect(await moved(id, 9000), "did not move on"); continue }
+    if (["w12-b", "w20-b", "s16-a"].includes(id)) { await lineUp(); await work(); await expect(await moved(id, 9000), "did not move on"); continue }
     if (id === "s16-b") { await slip("6.9", /3/); await right("0.69"); continue }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     // a watching beat

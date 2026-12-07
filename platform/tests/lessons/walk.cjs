@@ -37,6 +37,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   let first = true
   for (const q of qs) {
     await open(q.n)
+    // a beat whose question comes after a first step (a sum lined up first): the lesson's debug hook does that step
+    if (await page.evaluate(() => !window.__beatScene.input && !!window.__beatApi.prepWalk)) {
+      await page.evaluate(() => window.__beatApi.prepWalk(window.__beatScene))
+      for (let i = 0; i < 30 && !(await page.evaluate(() => !!window.__beatScene.input)); i++) await sleep(200)
+      await sleep(600)
+    }
     const answer = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.answer)
     // what answers it, when that is a calculation rather than the answer's digits
     const typed = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.typed)

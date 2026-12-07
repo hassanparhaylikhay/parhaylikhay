@@ -1,10 +1,11 @@
-// Scripted play-through of "Adding and taking away decimals": blocks carried
-// onto blocks (let go short of them first, so they go back), a strip broken
-// by a tap, typed answers with a slip first, and every column sum worked a
-// digit at a time with a wrong digit first; take-aways also try a digit
-// before the swap they need, then tap the digit to the left to swap.
-// FROM=n starts at beat n.
+// Scripted play-through of "Adding and taking away decimals", written as in
+// the exam: the second number carried under the first (let go with the ends
+// lined up, or a column out, first: not taken, with a note), a gap tapped to
+// fill it with 0 (the wrong place first), every sum worked a digit at a time
+// with a wrong digit first, and borrowing by tapping the digit to the left
+// (a wrong digit first). FROM=n starts at beat n.
 const { open, sleep } = require("./trig-lib.cjs")
+const sumKit = require("./decsum.cjs")
 
 ;(async () => {
   const T = await open("adding-decimals", "play-add-decimals")
@@ -13,8 +14,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   const st = () => page.evaluate(() => {
     const s = window.__beatScene
     const note = s.note && s.note.text.replace(/\\color\{[^}]*\}/g, "").replace(/[{}$]/g, "")
-    const sum = s.table && s.table.sum
-    return { note, got: [...s.got], input: s.input && s.input.state, input2: s.input && s.input.typed, at: sum ? sum.at : null }
+    return { note, got: [...s.got], input: s.input && s.input.state, typed: s.input && s.input.typed }
   })
   const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
@@ -38,69 +38,21 @@ const { open, sleep } = require("./trig-lib.cjs")
     return false
   }
   const key = async ch => { if (TOUCH) await tapSel(`button[aria-label="${ch}"]`); else await page.keyboard.press(ch); await sleep(600) }
-  const type = async str => {
-    for (const ch of str) await key(ch)
-    if (TOUCH) await tapSel('button[aria-label="Check"]'); else await page.keyboard.press("Enter")
-    await sleep(700)
-  }
-  const right = async str => { await type(str); await expect((await st()).input === "right", `"${str}" not taken`) }
-  const slip = async (str, re) => {
-    await type(str)
-    const s = await st()
-    await expect(s.input === "wrong", `"${str}" was taken`)
-    if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`)
-  }
   const noteLike = async (re, what) => { const s = await st(); await expect(re.test(s.note || ""), `${what}: no note like ${re} (${s.note})`) }
-  const blockMid = async id => {
-    const p = await api("blockAt", id, 55)
-    return p
-  }
-  /** Carry the second square onto the first: let go short of it once, then all the way. */
-  const carry = async () => {
-    const a = await blockMid("b2"), b = await blockMid("b")
-    if (!a || !b) return fail("no blocks to carry")
-    await drag(a, [a[0], a[1] + 60], 10)
-    await sleep(900)
-    const s = await st()
-    await expect(!s.got.includes("done"), "a short carry was taken")
-    const a2 = await blockMid("b2")
-    await drag(a2, b, 24)
-    await sleep(600)
-  }
-  /** Work a column sum through, a wrong digit first; "sK" taps the top digit in place K. */
-  const work = async () => {
-    const typed = (await st()).input2
-    if (!typed) return fail("no working for the sum")
-    // a wrong digit (or a digit before a swap that is needed)
-    const w = await api("colWant")
-    await key(String(w === null ? 5 : (w + 1) % 10))
-    await expect(!!(await st()).note, "no note for a wrong digit")
-    for (const tok of typed.split(" ")) {
-      if (tok.startsWith("s")) {
-        const p = await api("cellAt", 0, Number(tok.slice(1)))
-        if (!p) { fail("no cell to swap"); continue }
-        await tap(p[0], p[1]); await sleep(1500)
-      } else await key(tok)
-      await sleep(900)
-    }
-    await expect((await st()).input === "right", "the sum was not finished")
-  }
+  const { lineUp, work } = sumKit({ api, drag, tap, key, st, expect, fail })
+  const tapCell = async k => { const p = await api("cellAt", 0, k); if (!p) return fail(`no digit in place ${k}`); await tap(p[0], p[1]); await sleep(900) }
 
   const FROM = +(process.env.FROM || 1)
   for (const id of beats.slice(FROM - 1)) {
     if (!(await at(id))) break
     if (process.env.VERBOSE) console.log("beat", id)
-    if (id === "add-35" || id === "add-67" || id === "add-2513") { await carry(); await expect(await moved(id), "the carry was not taken"); continue }
-    if (id === "add-35-type") { await slip("8", /less than/); await right("0.8"); continue }
-    if (id === "take-83-type") { await slip("1.1", /adds/); await right("0.5"); continue }
-    if (id === "break") {
-      const p = await api("blockAt", "b", 75)
-      await tap(p[0], p[1]); await noteLike(/blue strips/, "tapped an empty strip")
-      const q = await api("blockAt", "b", 25)
-      await tap(q[0], q[1]); await expect(await moved(id), "the strip did not break"); continue
-    }
-    if (id === "take-27-type") { await slip("0.32", /wrong way/); await right("0.23"); continue }
-    if (id.startsWith("col-") || id.startsWith("w10-") || id.startsWith("w16-")) { await work(); await expect(await moved(id, 9000), "did not move on"); continue }
+    // 0.25 let go with its 5 under the 5 of 0.5: the ends, not the points
+    if (id === "l-drag") { await lineUp({ wrongCols: -1, wrongNote: /not the ends/ }); await expect(await moved(id), "did not move on"); continue }
+    if (["c-q", "t-527"].includes(id)) { await lineUp(); await expect(await moved(id), "did not move on"); continue }
+    if (id === "l-zero") { await tapCell(1); await noteLike(/empty place/, "tapped the 5"); await tapCell(2); await expect(await moved(id), "the gap was not filled"); continue }
+    if (id === "t-borrow") { await tapCell(0); await noteLike(/Tap the 5/, "tapped the 0"); await tapCell(1); await expect(await moved(id), "the borrow was not taken"); continue }
+    if (["l-add", "c-rest", "t-83", "t-finish"].includes(id)) { await work(); await expect(await moved(id, 9000), "did not move on"); continue }
+    if (["c-36", "c-12", "t-62", "w10-q1", "w16-a", "w16-b"].includes(id)) { await lineUp(); await work(); await expect(await moved(id, 9000), "did not move on"); continue }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     // a watching beat
     await next()

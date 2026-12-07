@@ -1,31 +1,32 @@
 /**
- * Multiplying decimals (1.6). × 10, 100, 1000: ten lots of 3 strips make 3
+ * Multiplying decimals (1.6). × 10, 100, 1000: ten lots of 3 tenths are 3
  * wholes, and in the table every digit moves left (the student drags them;
- * empty places fill with 0). × a whole number: hops along the line, the
+ * empty places fill with 0; the column words only on the first tables). × a whole number: hops along the line, the
  * digits of 3 × 4 with one place after the point (w23_11 Q1(b) 40 × 0.3).
  * × a decimal: 0.3 × 0.3 is the area of a rectangle in the unit square, 9
  * small squares, smaller than both; then the shortcut (multiply the digits,
  * count the places after the points, slide the answer that many places).
  * Exam questions: w14_11 Q2(b), w11_11 Q1(b), s11_12 Q1(b), s20_12 Q1(a),
  * w10_11 Q1(b), s23_11 Q1(b), s18_12 Q1(b), w13_12 Q2(b); then multiply
- * first: w12_11 Q2(a), w20_11 Q1(b), s16_12 Q1(a).
+ * first: w12_11 Q2(a), w20_11 Q1(b), s16_12 Q1(a), their adding and taking
+ * away written as column sums.
  */
 
 import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
-import { type Scene, BLUE, ORANGE, PINK, CHALK, line, lineOf, blocks, blocksOf, table, digitsOf, resetBeat, say, later, over, shifted } from "./scene"
+import { type Scene, BLUE, line, lineOf, blocks, blocksOf, table, digitsOf, resetBeat, say, later, shifted } from "./scene"
 import { type Beat, type Walk, look, watch, numRow, stack, ask, pickBeat, decTex } from "./kit"
-import { startSum } from "./colsum"
+import { sumBeat } from "./sumkit"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
 const COLS = [-3, -2, -1, 0, 1, 2, 3]
 /** A product written in the working: `a × b`, and `= ans` once known. */
 const mulLine = (a: string, b: string, ans?: string): ENode => row([numRow("x", a), op("o", "\\times"), numRow("y", b), ...(ans ? [op("eq", "="), numRow("z", ans)] : [])])
-/** The table with one number, its digits moved `shift` places left (zeros filled in breathe). */
-function slid(S: Scene, num: string, shift: number, cols = COLS, o: { glow?: number | null } = {}) {
+/** The table with one number, its digits moved `shift` places left (zeros filled in breathe). Column words only on the first tables (`head`). */
+function slid(S: Scene, num: string, shift: number, cols = COLS, o: { glow?: number | null; head?: boolean } = {}) {
   const sh = shifted(num, shift)
-  table(S, cols, [{ id: "a", digits: sh.digits, keys: sh.keys }], { glow: o.glow ?? null, pulse: sh.zeros.map(k => `a:${k}`) })
+  table(S, cols, [{ id: "a", digits: sh.digits, keys: sh.keys }], { glow: o.glow ?? null, pulse: sh.zeros.map(k => `a:${k}`), head: o.head ?? false })
 }
 /** Columns wide enough for a number moved `shift` places (and the ones). */
 function colsFor(num: string, shifts: number[]): number[] {
@@ -43,17 +44,17 @@ const dpOf = (s: string) => (s.includes(".") ? s.split(".")[1].length : 0)
  * Drag a number's digits left in the table (whole columns at a time) until
  * it has been multiplied as asked. The point stays where it is.
  */
-function slideBeat(id: string, text: string, num: string, want: number, o: { rightNote?: string; after?: number } = {}): Beat {
+function slideBeat(id: string, text: string, num: string, want: number, o: { rightNote?: string; after?: number; head?: boolean } = {}): Beat {
   const cols = colsFor(num, [0, want, Math.min(3, want + 1)])
   return {
     id, say: text,
     enter: S => {
       resetBeat(S)
-      slid(S, num, 0, cols)
+      slid(S, num, 0, cols, { head: o.head })
       S.table!.slide = { rows: ["a"], min: 0, max: Math.min(3, want + 1), shift: 0 }
       S.onSlide = (S2, shift, ended) => {
         if (S2.got.has("done")) return
-        slid(S2, num, shift, cols)
+        slid(S2, num, shift, cols, { head: o.head })
         if (S2.table) S2.table.slide = { rows: ["a"], min: 0, max: Math.min(3, want + 1), shift }
         if (!ended) return
         if (shift === want) {
@@ -120,7 +121,7 @@ function factorsTable(S: Scene, a: string, b: string, pulseDp = false) {
   const cols = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
   const pulse: string[] = []
   if (pulseDp) for (const [id, n] of [["a", a], ["b", b]] as const) for (let k = 1; k <= dpOf(n); k++) pulse.push(`${id}:${k}`)
-  table(S, cols, [{ id: "a", digits: digitsOf(a) }, { id: "b", digits: digitsOf(b) }], { pulse })
+  table(S, cols, [{ id: "a", digits: digitsOf(a) }, { id: "b", digits: digitsOf(b) }], { pulse, head: false, paper: true })
 }
 
 /**
@@ -149,28 +150,20 @@ function mulAsk(id: string, text: string, a: string, b: string, o: { slips?: { v
 
 const BEATS_LIST: Beat[] = [
   // ── 1. × 10, 100, 1000 ──
-  watch("x10-lots", "$0.3 \\times 10$ means $10$ lots of $0.3$.", S => {
+  watch("x10-q", "$10$ lots of $3$ tenths make $30$ tenths, which is $3$.", S => {
     resetBeat(S)
-    blocks(S, "b", 3, { square: true, rows: false, lit: 30 })
-    S.vals.lots = 1
-    over(S, 3.4, (S2, e) => { const j = Math.max(1, Math.round(e * 10)); S2.vals.lots = j; const b = blocksOf(S2, "b"); if (b) b.lit = 30 * j }, 0.6)
-    S.eqFn = S2 => row([atom("n", String(S2.vals.lots ?? 1)), op("o", "\\times"), numRow("y", "0.3")])
-    look(S, ["eq"])
-  }, 4.4),
-  watch("x10-is-3", "$30$ strips make $3$ wholes, so $0.3 \\times 10 = 3$.", S => {
-    resetBeat(S)
-    blocks(S, "b", 3, { square: true, rows: false, lit: 300, pulse: "whole" })
+    slid(S, "0.3", 0, [-1, 0, 1, 2], { head: true })
     S.eqFn = () => mulLine("0.3", "10", "3")
     look(S, ["eq"])
-  }),
+  }, 3.0),
   watch("x10-table", "In the table, the $3$ moves one column to the left. The point stays.", S => {
     resetBeat(S)
-    slid(S, "0.3", 0, [-1, 0, 1, 2])
-    later(S, 1.0, S2 => slid(S2, "0.3", 1, [-1, 0, 1, 2]))
+    slid(S, "0.3", 0, [-1, 0, 1, 2], { head: true })
+    later(S, 1.2, S2 => slid(S2, "0.3", 1, [-1, 0, 1, 2], { head: true }))
     S.eqFn = () => mulLine("0.3", "10", "3")
     look(S, ["eq"])
-  }, 2.6),
-  slideBeat("x10-drag", "Drag the digits of $2.45$ one column to the left.", "2.45", 1),
+  }, 3.0),
+  slideBeat("x10-drag", "Drag the digits of $2.45$ one column to the left.", "2.45", 1, { head: true }),
   slideBeat("x100-drag", "To multiply by $100$, drag $3.7$ two columns.", "3.7", 2, { rightNote: "The empty ones place gets a $0$, so it's $370$.", after: 3200 }),
   slideBeat("x1000-drag", "Now multiply $0.052$ by $1000$.", "0.052", 3, { rightNote: "Three columns to the left: $52$.", after: 3000 }),
   ask("x100-ask", "Work out $4.06 \\times 100$.", S => { resetBeat(S); slid(S, "4.06", 0, colsFor("4.06", [0, 2])) }, {
@@ -335,47 +328,16 @@ const BEATS_LIST: Beat[] = [
     look(S, ["eq"])
   }),
   mulAsk("w12-a", "Work out $0.7 + 0.2 \\times 0.3$. First, work out $0.2 \\times 0.3$.", "0.2", "0.3", { digits: "6", slips: [{ v: 0.6, say: "Count the digits after both points: $1 + 1 = 2$." }, { v: 0.27, say: "That adds first. Work out $0.2 \\times 0.3$ first." }] }),
-  ask("w12-b", "Now add $0.7 + 0.06$.", S => { resetBeat(S); table(S, [0, 1, 2], [{ id: "a", digits: digitsOf("0.70") }, { id: "b", digits: digitsOf("0.06") }], { pulse: ["a:2"] }) }, {
-    answer: 0.76,
-    above: () => row([numRow("x", "0.2"), op("o", "\\times"), numRow("y", "0.3"), op("e0", "="), numRow("z", "0.06")]),
-    form: (_S, box) => row([numRow("p", "0.7"), op("pl", "+"), numRow("q", "0.06"), op("eq", "="), box]),
-    slips: [{ v: 0.13, say: "Line up the points: $0.70 + 0.06$." }, { v: 0.706, say: "Line up the points: $0.70 + 0.06$." }],
-    walk: [
-      { say: "Line up the points, and fill the gap with $0$.", show: S => table(S, [0, 1, 2], [{ id: "a", digits: digitsOf("0.70") }, { id: "b", digits: digitsOf("0.06") }], { pulse: ["a:2"] }) },
-      { say: "Add each column from the right.", show: S => table(S, [0, 1, 2], [{ id: "a", digits: digitsOf("0.70") }, { id: "b", digits: digitsOf("0.06") }], { glow: 2 }) },
-    ],
+  sumBeat("w12-b", "Now add $0.7 + 0.06$. Write it in columns.", "+", "0.7", "0.06", {
+    drag: true,
+    above: () => row([numRow("u", "0.2"), op("uo", "\\times"), numRow("v", "0.3"), op("ue", "="), numRow("w", "0.06")]),
   }),
   mulAsk("w20-a", "Work out $2 - 1.2 \\times 0.3$. First, work out $1.2 \\times 0.3$.", "1.2", "0.3", { digits: "36", slips: [{ v: 3.6, say: "Count the digits after both points: $1 + 1 = 2$." }, { v: 0.24, say: "That takes away first. Work out $1.2 \\times 0.3$ first." }] }),
-  {
-    id: "w20-b", say: "Now work out $2 - 0.36$.",
-    enter: S => {
-      resetBeat(S)
-      startSum(S, "−", "2", "0.36")
-      S.eqFn = S2 => stack("ab", row([numRow("x", "1.2"), op("o", "\\times"), numRow("y", "0.3"), op("e0", "="), numRow("z", "0.36")]), row([atom("p", "2"), op("mi", "-"), numRow("q", "0.36"), ...(S2.input?.state === "right" ? [op("eq", "="), numRow("r", "1.64")] : [])]))
-      look(S, ["eq", "keypad"])
-    },
-    done: S => S.input?.state === "right",
-    advanceAfter: 2400,
-    walk: [
-      { say: "$2$ is $2.00$, so the points line up.", show: S => { const sm = S.table?.sum; if (sm) { sm.at = null; S.table!.pulse = [...sm.zeros] } } },
-      { say: "Start on the right. Swap from the left when the top digit is too small.", show: S => { const sm = S.table?.sum; if (sm) { sm.at = 2; S.table!.pulse = []; sm.lend = 1 } } },
-    ],
-  },
-  {
-    id: "s16-a", say: "Work out $(2.05 + 1.4) \\times 0.2$. First, work out the bracket.",
-    enter: S => {
-      resetBeat(S)
-      startSum(S, "+", "2.05", "1.4")
-      S.eqFn = S2 => row([numRow("p", "2.05"), op("pl", "+"), numRow("q", "1.4"), ...(S2.input?.state === "right" ? [op("eq", "="), numRow("r", "3.45")] : [])])
-      look(S, ["eq", "keypad"])
-    },
-    done: S => S.input?.state === "right",
-    advanceAfter: 2400,
-    walk: [
-      { say: "$1.4$ is $1.40$, so the points line up.", show: S => { const sm = S.table?.sum; if (sm) { sm.at = null; S.table!.pulse = [...sm.zeros] } } },
-      { say: "Add each column, starting on the right.", show: S => { const sm = S.table?.sum; if (sm) { sm.at = 2; S.table!.pulse = [] } } },
-    ],
-  },
+  sumBeat("w20-b", "Now work out $2 - 0.36$. Write it in columns.", "−", "2", "0.36", {
+    drag: true,
+    above: () => row([numRow("u", "1.2"), op("uo", "\\times"), numRow("v", "0.3"), op("ue", "="), numRow("w", "0.36")]),
+  }),
+  sumBeat("s16-a", "Work out $(2.05 + 1.4) \\times 0.2$. First, work out the bracket.", "+", "2.05", "1.4", { drag: true }),
   mulAsk("s16-b", "Now work out $3.45 \\times 0.2$.", "3.45", "0.2", { digits: "690", slips: [{ v: 6.9, say: "Count the digits after both points: $2 + 1 = 3$." }, { v: 0.069, say: "$345 \\times 2 = 690$, and $3$ places gives $0.690$." }] }),
   {
     id: "end", say: "Multiply the digits, then give the answer as many digits after the point as the question has.",
@@ -388,12 +350,9 @@ const BEATS_LIST: Beat[] = [
     cta: "Finish", ctaAfter: 3, close: true,
   },
 ]
-void PINK
-void ORANGE
-void CHALK
 
 const PARTS: [string, string][] = [
-  ["x10-lots", "Multiplying by $10$, $100$ and $1000$"],
+  ["x10-q", "Multiplying by $10$, $100$ and $1000$"],
   ["hops-4", "Times a whole number"],
   ["guess-033", "Times a decimal"],
   ["rule-1", "The quick way"],

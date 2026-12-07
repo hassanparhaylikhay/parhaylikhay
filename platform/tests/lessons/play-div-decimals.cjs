@@ -1,8 +1,8 @@
 // Scripted play-through of "Dividing decimals": digits dragged right (too far
-// or not far enough first), the whole square tapped to break it (the other
-// square first), short divisions worked a digit at a time with a wrong digit
-// first, × 10 tapped until the divisor is whole, and typed answers with a
-// slip first. FROM=n starts at beat n.
+// or not far enough first), short divisions worked a digit at a time with a
+// wrong digit first (the first remainder gets its note), × 10 tapped until
+// the divisor is whole, and typed answers with a slip first. FROM=n starts
+// at beat n.
 const { open, sleep } = require("./trig-lib.cjs")
 
 ;(async () => {
@@ -57,6 +57,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     await drag(a, [a[0] - cols * cw, a[1]], 18)
     await sleep(700)
   }
+  let seenRem = false
   /** Work a short division through, a wrong digit first. */
   const work = async () => {
     const typed = (await st()).typed
@@ -64,7 +65,12 @@ const { open, sleep } = require("./trig-lib.cjs")
     const w = await api("colWant")
     await key(String(w === null ? 5 : (w + 1) % 10))
     await expect(!!(await st()).note, "no note for a wrong digit")
-    for (const tok of typed.split(" ")) { await key(tok); await sleep(700) }
+    for (const tok of typed.split(" ")) {
+      await key(tok); await sleep(700)
+      // the first time something is left over, a note says where it goes
+      const s = await st()
+      if (s.got.includes("remNote") && !seenRem) { seenRem = true; await expect(/left over|doesn't go/.test(s.note || ""), `no note for the first remainder (${s.note})`) }
+    }
     await expect((await st()).input === "right", "the division was not finished")
   }
   /** Tap × 10 until it is done. */
@@ -86,12 +92,6 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "d10-drag") { await slideBy(-2); await noteLike(/too far/, "dragged 2"); await slideBy(1); await expect(await moved(id), "÷10 not taken"); continue }
     if (id === "d100-drag") { await slideBy(-1); await noteLike(/Keep going/, "dragged 1"); await slideBy(-1); await expect(await moved(id), "÷100 not taken"); continue }
     if (id === "d1000") { await slip("0.52", /3/); await right("0.052"); continue }
-    if (id === "share-6-ask") { await slip("2", /tenth/); await right("0.2"); continue }
-    if (id === "break-whole") {
-      const p = await api("blockAt", "p", 155); await tap(p[0], p[1]); await noteLike(/white square/, "tapped the strips")
-      const q = await api("blockAt", "p", 50); await tap(q[0], q[1]); await expect(await moved(id), "the whole did not break"); continue
-    }
-    if (id === "share-18-ask") { await slip("3", /tenth/); await right("0.3"); continue }
     if (["bus-84", "bus-75", "s23-q1", "bus-38", "w21-q6", "s14b-q1"].includes(id)) { await work(); await expect(await moved(id, 9000), "did not move on"); continue }
     if (id.endsWith("-scale")) { await scale(); await expect(await moved(id, 9000), "the scaling did not finish"); continue }
     if (id === "s14-q2") { await slip("9", /Half/); await right("90"); continue }

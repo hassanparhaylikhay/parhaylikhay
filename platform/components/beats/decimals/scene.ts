@@ -213,6 +213,12 @@ export interface Table {
   links?: { from: number; pulse?: boolean } | null
   /** columns struck out, from `from`, as many as `n` (eased, so they go one after another) */
   struck?: { from: number; n: number } | null
+  /**
+   * Written as on an exam page (a column sum, a short division): no grid,
+   * big digits close together, the points in one straight line. The column
+   * words show only when `head` is true.
+   */
+  paper?: boolean
 }
 
 /**
@@ -241,6 +247,8 @@ export interface DivSum {
    * up again. `zero` adds a dashed 0 box to the left.
    */
   boxes?: { n: number; lit: number[]; ring: number | null; zero: boolean; pulse: boolean } | null
+  /** when the answer's point went straight up over the number's (null: not yet; it rises once the ones digit is written) */
+  ptT: number | null
 }
 
 /**
@@ -267,12 +275,26 @@ export interface ColSum {
   swapped: Record<number, string>
   /** the answer's box that shook, and when */
   wrongAt: number
-  /** a column that should be tapped to swap one of its pieces for ten (breathes) */
+  /** a top digit to tap to borrow from (it breathes) */
   lend: number | null
-  /** pieces moving: ten joining into one and moving left (a carry), or one breaking into ten and moving right (a swap) */
+  /** what is moving now: a carried 1 lifting from under the sum to the top of the next column, or a borrowed 1 sliding across */
   fx: { from: number; to: number; t0: number; kind: "carry" | "swap" } | null
   /** the digits filled with 0 to line the points up ("a:2") */
   zeros: string[]
+  /** top digits that were given a borrowed 1, written small in front of the digit (or of the digit written over it, if it had been borrowed from first) */
+  got1: Record<number, "base" | "above">
+  /**
+   * The second number, carried by the finger until its point is under the
+   * first number's point. `off` is how far it is from its place (pixels),
+   * `home` where it waits. Once `done`, the sign and the rule are written.
+   */
+  move: { off: Vec; home: Vec; done: boolean; misses: number; doneT: number; rest?: Vec | null; locked?: boolean } | null
+  /** when the zeros were written in (they fade in then); null: written from the start, Infinity: not yet */
+  zeroT: number | null
+  /** when the answer's point dropped straight down (null: not yet) */
+  ptT: number | null
+  /** a gap the student taps to fill with 0 ("a:2"): it breathes */
+  gap: string | null
 }
 
 /** A number typed: one box, a fraction's two (top first; Enter moves to the bottom), or a column sum's digits one by one. */
@@ -313,6 +335,7 @@ export type Drag =
   | { kind: "corner"; id: string; moved: number }
   | { kind: "pan"; start: Vec; moved: number }
   | { kind: "atom"; id: string; p: Vec; start: Vec; moved: number }
+  | { kind: "sumrow"; start: Vec; off0: Vec; moved: number }
 
 /**
  * A fraction bar: one long bar cut into n equal parts, `lit` of them lit.
@@ -326,7 +349,13 @@ export interface FBar { n0: number; n: number; lit: number; w: number[]; vis: Sp
 /** A piece of the working dragged over the = (cross.ts). */
 export interface CrossState { pulse: Set<string>; grab: Set<string>; crossed: boolean; stage: 0 | 1; done: boolean }
 
-export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean }
+/**
+ * A number or word on the board. A new one starts `enter` away from its
+ * place and fades in over `fade` seconds; `ease` is how quickly it follows
+ * its place (per frame at 60 fps), `exact` follows it exactly (an animation
+ * that sets the place itself).
+ */
+export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
 
 export interface Scene {
   w: number
@@ -375,6 +404,8 @@ export interface Scene {
   onCellTap: ((S: Scene, row: string, k: number) => void) | null
   /** keys for a column sum (colsum.ts) */
   colKey: ((S: Scene, key: string) => void) | null
+  /** a column sum's second number let go: lined up by the points (true), or not (where it was let go, in columns and rows from its place) */
+  onSumDrop: ((S: Scene, lined: boolean, cols: number, rows: number) => void) | null
 
   acts: Act[]
   act: { a: Act; t0: number } | null
@@ -383,6 +414,8 @@ export interface Scene {
   vis: Record<VisKey, Spring>
   labs: Lab[]
   labD: Record<string, Vec>
+  /** when each label first showed (for fading in) */
+  labBorn: Record<string, number>
   walkTex: string | null
   drag: Drag | null
   touch: boolean
@@ -422,8 +455,8 @@ export function createScene(): Scene {
     w: 0, h: 0, time: 0, beatStart: 0,
     lines: [], blocks: [], table: null, fbar: null, tags: [], dl: {}, dragAtoms: [], dragTex: {}, onAtomDrop: null, cross: null,
     eq: createBoard(), eqFn: null, eqRoom: spring(), choice: null, input: null, keyHint: [],
-    atomTaps: null, onAtomTap: null, onLineTap: null, onRelease: null, onFill: null, onCellTap: null, colKey: null, onBlocksDrop: null, onBlockTap: null, onSlide: null, onRect: null,
-    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, walkTex: null,
+    atomTaps: null, onAtomTap: null, onLineTap: null, onRelease: null, onFill: null, onCellTap: null, colKey: null, onSumDrop: null, onBlocksDrop: null, onBlockTap: null, onSlide: null, onRect: null,
+    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null,
   }
 }
@@ -494,10 +527,10 @@ export function blocks(S: Scene, id: string, n: number, o: {
 export const blocksOf = (S: Scene, id: string) => S.blocks.find(b => b.id === id)
 
 /** The table, with these columns and rows. */
-export function table(S: Scene, cols: number[], rows: TRow[], o: Partial<Pick<Table, "glow" | "pulse">> = {}): Table {
+export function table(S: Scene, cols: number[], rows: TRow[], o: Partial<Pick<Table, "glow" | "pulse" | "head" | "paper">> = {}): Table {
   const vis = S.table?.vis ?? spring(0)
   vis.t = 1
-  S.table = { cols, rows, glow: o.glow ?? null, pulse: o.pulse ?? [], vis }
+  S.table = { cols, rows, glow: o.glow ?? null, pulse: o.pulse ?? [], vis, head: o.head, paper: o.paper }
   return S.table
 }
 /**
@@ -583,14 +616,20 @@ export function layout(S: Scene): Layout {
   const lineHs = lines.map(l => lineTop + lineBot + (barOn.has(l.id) ? barH : 0))
   const linesH = lineHs.reduce((s, x) => s + x, 0) + Math.max(0, lines.length - 1) * stackGap
 
-  const rowH = compact ? 42 : 52
-  const headH = S.table?.head === false ? (compact ? 8 : 10) : compact ? 24 : 30
+  // a written sum or division: its own sizes, big digits close together
+  // its height is worked out as if the keypad were up, so the digits never change size when it comes
+  const paperH = h - phraseBottom - 10 - (compact ? 80 : 94) - (KEY_ROWS * 46 + 22) - Math.max(eqSize * 2.4, S.eqRoom.t) - 16
+  const paper = S.table?.paper ? paperDims(S.table, board.x1 - board.x0, paperH, compact, w < 400) : null
+  const rowH = paper ? paper.rowH : compact ? 42 : 52
+  const headH = paper ? paper.headH : S.table?.head === false ? (compact ? 8 : 10) : compact ? 24 : 30
   // a column sum has room over its top row for carried digits, and a row for the answer
-  const carryH = tbl?.sum ? (compact ? 18 : 22) : 0
+  const carryH = paper ? paper.carryH : tbl?.sum ? (compact ? 18 : 22) : 0
   const extraRow = tbl && (tbl.sum || tbl.div || tbl.rec) ? 1 : 0
   // a row of remainder boxes under a short division
   const boxH = tbl?.div?.boxes ? rowH * 1.25 : 0
-  const tableH = tbl ? headH + carryH + (tbl.rows.length + extraRow) * rowH + (extraRow ? 12 : 6) + boxH : 0
+  // room under a sum for its second number waiting to be carried into place
+  const moveH = paper && tbl?.sum?.move ? rowH * 0.4 : 0
+  const tableH = tbl ? headH + carryH + (tbl.rows.length + extraRow) * rowH + (extraRow ? 12 : 6) + boxH + moveH : 0
 
   const fb = S.fbar && S.fbar.vis.t > 0.5 ? S.fbar : null
   const fbarH = fb ? (compact ? 44 : 58) : 0
@@ -646,7 +685,13 @@ export function layout(S: Scene): Layout {
   }
 
   let tb: Layout["table"] = null
-  if (S.table) {
+  if (S.table && paper) {
+    const P = paper
+    const tw = P.colW * S.table.cols.length + P.pointW
+    // the sign (or the divisor) hangs off the left and a waiting number off the right: all of it centred
+    const x = midX - (tw + P.signW + P.moveW + P.endW) / 2 + P.signW
+    tb = { x, y: tbl ? top : S.dl["ty"] ?? top, colW: P.colW, rowH, headH, pointW: P.pointW, carryH, signW: P.signW, dsz: P.dsz }
+  } else if (S.table) {
     const T = S.table
     const cols = T.cols
     const pointW = compact ? 14 : 18
@@ -663,6 +708,55 @@ export function layout(S: Scene): Layout {
 }
 
 export function resize(S: Scene, w: number, h: number) { S.w = w; S.h = h }
+
+/**
+ * A written sum's or division's sizes: digits big and close together, as a
+ * student writes them, shrunk until the whole fits the width. The first
+ * sum of a lesson has the column words over it, so its columns are wide
+ * enough for them.
+ */
+function paperDims(T: Table, availW: number, availH: number, compact: boolean, narrow: boolean) {
+  const n = T.cols.length
+  const head = T.head === true
+  const hs = compact ? 11 : 14
+  const longest = head ? Math.max(...T.cols.map(k => (PLACE_NAME[k] ?? "").length)) : 0
+  const wordsW = head ? longest * hs * 0.6 + 12 : 0
+  const divW = T.div ? String(T.div.d).length : 0
+  const dims = (d: number) => {
+    const colW = Math.max(d * (T.div ? 1.3 : 1.12), wordsW)
+    const pointW = d * 0.42
+    const signW = T.sum ? d * 1.05 : T.div ? d * (0.62 * divW + 0.75) : 0
+    const moveW = T.sum?.move ? d * 1.8 : 0
+    const endW = T.dots?.length ? d * 0.95 : 0
+    // every sum keeps room for a waiting number in its fit, so a sum is the same size whether or not it was carried in
+    return { colW, pointW, signW, moveW, endW, w: n * colW + pointW + signW + (T.sum ? d * 1.8 : 0) + endW }
+  }
+  const headH = head ? (compact ? 22 : 28) : 6
+  // its height for a digit size: the rows, room over a sum for carries, and room for a number waiting to be carried
+  const rows = T.rows.length + (T.sum || T.div ? 1 : 0)
+  const tall = (d: number) => headH + 12 + d * ((T.sum ? 0.82 + 0.57 : 0) + rows * 1.42) + (T.div?.boxes ? d * 1.42 * 1.25 : 0)
+  let dsz = compact ? (narrow ? 36 : 40) : 54
+  while (dsz > 20 && (dims(dsz).w > availW - 8 || tall(dsz) > availH)) dsz -= 1
+  return { dsz, ...dims(dsz), rowH: dsz * 1.42, headH, carryH: T.sum ? dsz * 0.82 : 0, hs }
+}
+
+/** Where things are in a written sum or division (its rows top to bottom: a division's answer row first). */
+export function paperGeom(T: Table, tb: NonNullable<Layout["table"]>) {
+  const colLeft = (k: number) => tb.x + T.cols.indexOf(k) * tb.colW + (k >= 1 ? tb.pointW : 0)
+  const colX = (k: number) => colLeft(k) + tb.colW / 2
+  const body = tb.y + tb.headH + tb.carryH
+  const rowY = (i: number) => body + (i + 0.5) * tb.rowH
+  // the point sits on the digits' baseline, between the ones and the tenths
+  const dotDy = tb.dsz * 0.3
+  const pointX = T.cols.includes(1) ? colLeft(1) - tb.pointW / 2 : T.cols.includes(0) ? colLeft(0) + tb.colW + tb.pointW / 2 : null
+  const tw = T.cols.length * tb.colW + tb.pointW
+  // a sum's answer sits just under its rule
+  const ansY = rowY(2) + tb.rowH * 0.06
+  const ruleY = body + 2 * tb.rowH + 1
+  return { colLeft, colX, body, rowY, dotDy, pointX, tw, ansY, ruleY }
+}
+/** How far a column sum's second number is from its place (pixels). */
+export const sumOff = (T: Table): Vec => T.sum?.move ? T.sum.move.off : [0, 0]
 
 /** Where everything is drawn this frame: the layout's places, eased. */
 export interface Drawn {
@@ -864,7 +958,8 @@ function computeLabels(S: Scene, L: Layout, D: Drawn): Lab[] {
   }
   // the table: words over its columns, digits in its cells
   const T = S.table, tb = D.table
-  if (T && tb) {
+  if (T && tb && T.paper) paperLabels(S, L, T, tb, out)
+  else if (T && tb) {
     const op = T.vis.v * S.vis.board.v
     const colX = (k: number) => {
       const i = T.cols.indexOf(k)
@@ -970,6 +1065,150 @@ function computeLabels(S: Scene, L: Layout, D: Drawn): Lab[] {
   return out
 }
 
+/** How long a carried 1 takes to lift into place, and a borrowed 1 to slide across (seconds). */
+export const CARRY_DUR = 1.8
+export const SWAP_DUR = 1.9
+const ease3 = (x: number) => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c) }
+/** How far a timed move has got (0 to 1, eased), from `a` to `b` of its time. */
+export const fxPart = (t: number, a: number, b: number) => ease3((t - a) / (b - a))
+
+/** A zero put in to line the points up: how written in it is (0 to 1). */
+export function zeroShown(S: Scene, sum: ColSum): number {
+  if (sum.zeroT === null) return 1
+  if (!Number.isFinite(sum.zeroT)) return 0
+  return clamp((S.time - sum.zeroT) / 0.9, 0, 1)
+}
+
+/**
+ * A written sum or division's numbers and words: digits in their places'
+ * colours, carried and borrowed 1s written small, answers dropping into
+ * place as they are typed.
+ */
+function paperLabels(S: Scene, L: Layout, T: Table, tb: NonNullable<Layout["table"]>, out: Lab[]) {
+  const op = T.vis.v * S.vis.board.v
+  const G = paperGeom(T, tb)
+  const { colX, rowY } = G
+  const dsz = tb.dsz
+  const small = dsz * 0.54
+  const fadeOf = (k: number) => tableFade(T, k)
+  if (T.head === true) {
+    const hs = L.compact ? 11 : 14
+    for (const k of T.cols) out.push({ key: `H-${k}`, tex: PLACE_NAME[k] ?? "", words: true, col: placeCol(k), at: [colX(k), tb.y + tb.headH * 0.42], size: hs, op: op * 0.75, pulse: T.glow === k })
+  }
+  const sum = T.sum, dv = T.div
+  if (sum) {
+    const off = sumOff(T)
+    const fxT = sum.fx ? (S.time - sum.fx.t0) / (sum.fx.kind === "carry" ? CARRY_DUR : SWAP_DUR) : 2
+    const lined = !sum.move || sum.move.done
+    T.rows.forEach((r, i) => {
+      const dx = i === 1 ? off[0] : 0, dy = i === 1 ? off[1] : 0
+      for (const [ks, d] of Object.entries(r.digits)) {
+        const k = Number(ks)
+        if (!T.cols.includes(k)) continue
+        const zero = sum.zeros.includes(`${r.id}:${k}`)
+        const zo = zero ? zeroShown(S, sum) : 1
+        if (zo <= 0) continue
+        // a top digit that was borrowed from is struck out and greyed
+        const gave = i === 0 && sum.swapped[k] !== undefined
+        out.push({
+          key: `T-${r.id}-${k}`, tex: d, col: gave ? QUIET : placeCol(k), at: [colX(k) + dx, rowY(i) + dy], size: dsz, op: op * zo * fadeOf(k),
+          pulse: T.pulse.includes(`${r.id}:${k}`) || (sum.lend === k && i === 0), exact: i === 1 && !!sum.move, ...(zero ? { enter: [0, -dsz * 0.3] as Vec, fade: 0.8 } : {}),
+        })
+      }
+    })
+    // the sign, written once the numbers are lined up
+    if (lined) out.push({ key: "T-sign", tex: sum.op === "+" ? "+" : "-", col: CHALK, at: [tb.x - tb.signW * 0.55, rowY(1)], size: dsz, op, fade: 0.6 })
+    // help after two misses: where the second number goes, faint
+    if (sum.move && !sum.move.done && sum.move.misses >= 2) {
+      for (const [ks, d] of Object.entries(T.rows[1]?.digits ?? {})) {
+        const k = Number(ks)
+        if (sum.zeros.includes(`b:${k}`)) continue
+        out.push({ key: `GH-${k}`, tex: d, col: placeCol(k), at: [colX(k), rowY(1)], size: dsz, op: op * 0.28, fade: 0.6 })
+      }
+    }
+    // a borrowed 1, written small in front of its digit (or of the digit written over it)
+    for (const [ks, where] of Object.entries(sum.got1)) {
+      const k = Number(ks)
+      const restAt: Vec = where === "above" ? [colX(k) - dsz * 0.2, rowY(0) - dsz * 1.02] : [colX(k) - dsz * 0.46, rowY(0) - dsz * 0.16]
+      const struck = where === "base" && sum.swapped[k] !== undefined
+      let at = restAt, o = 1
+      const moving = sum.fx?.kind === "swap" && sum.fx.to === k && fxT < 1
+      if (moving) {
+        // it leaves the digit it was borrowed from and slides across
+        const from: Vec = [colX(k - 1) + dsz * 0.05, rowY(0) - dsz * 0.5]
+        const u = fxPart(fxT, 0.42, 0.95)
+        at = [from[0] + (restAt[0] - from[0]) * u, from[1] + (restAt[1] - from[1]) * u - Math.sin(u * Math.PI) * dsz * 0.35]
+        o = fxPart(fxT, 0.36, 0.46)
+      }
+      if (o > 0) out.push({ key: `G1-${k}`, tex: "1", col: struck ? QUIET : placeCol(k), at, size: where === "above" ? small * 0.9 : small, op: op * o, exact: moving })
+    }
+    // what a digit that was borrowed from reads now, written over it
+    for (const [ks, t] of Object.entries(sum.swapped)) {
+      const k = Number(ks)
+      const moving = sum.fx?.kind === "swap" && sum.fx.from === k && fxT < 1
+      const o = moving ? fxPart(fxT, 0.18, 0.42) : 1
+      if (o > 0) out.push({ key: `W-${k}`, tex: t, col: placeCol(k), at: [colX(k) + (sum.got1[k] === "above" ? dsz * 0.1 : 0), rowY(0) - dsz * 1.02 + (1 - o) * dsz * 0.25], size: small, op: op * o, exact: moving })
+    }
+    // carried 1s: written small over the next column. A carry being made starts
+    // in the answer row beside the digit just typed (the "1" of 12) and lifts up
+    for (const [ks, c0] of Object.entries(sum.carry)) {
+      if (!c0) continue
+      const k = Number(ks)
+      const restAt: Vec = [colX(k), rowY(0) - dsz * 1.02]
+      const moving = sum.fx?.kind === "carry" && sum.fx.to === k && fxT < 1
+      let at = restAt, size = small, o = 1
+      if (moving) {
+        const from: Vec = [colX(k), G.ansY]
+        const u = fxPart(fxT, 0.34, 1)
+        // it rises in the gap beside its column (a curve that leaves sideways and comes back over the top), so it never crosses a digit
+        // out into the gap on the left, up the gap, then across over the top of its column
+        const side = -tb.colW * 0.5
+        const out = fxPart(u, 0, 0.25) * (1 - fxPart(u, 0.66, 1))
+        at = [from[0] + side * out, from[1] + (restAt[1] - from[1]) * fxPart(u, 0.12, 0.66)]
+        size = dsz + (small - dsz) * fxPart(u, 0, 0.3)
+        o = fxPart(fxT, 0, 0.12)
+      }
+      if (o > 0) out.push({ key: `K-${k}`, tex: String(c0), col: placeCol(k), at, size, op: op * o, exact: moving })
+    }
+    // the answer, a digit at a time, each dropping into place
+    for (const [ks, d] of Object.entries(sum.ans)) out.push({ key: `A-${ks}`, tex: d, col: placeCol(Number(ks)), at: [colX(Number(ks)), G.ansY], size: dsz, op, enter: [0, -dsz * 0.6], fade: 0.35, ease: 0.14 })
+    return
+  }
+  if (dv) {
+    out.push({ key: "T-divisor", tex: String(dv.d), col: CHALK, at: [tb.x - tb.signW * 0.52, rowY(1)], size: dsz, op })
+    const r0 = T.rows[0]
+    if (r0) for (const [ks, d] of Object.entries(r0.digits)) {
+      const k = Number(ks)
+      if (!T.cols.includes(k)) continue
+      out.push({ key: `T-${r0.id}-${r0.keys?.[k] ?? k}`, tex: d, col: placeCol(k), at: [colX(k), rowY(1)], size: dsz, op: op * fadeOf(k), pulse: T.pulse.includes(`${r0.id}:${k}`) })
+    }
+    // the answer over the number, each digit dropping into place
+    for (const [ks, d] of Object.entries(dv.ans)) out.push({ key: `A-${ks}`, tex: d, col: placeCol(Number(ks)), at: [colX(Number(ks)), rowY(0) + tb.rowH * 0.04], size: dsz, op: op * fadeOf(Number(ks)), pulse: dv.lit?.includes(Number(ks)), enter: [0, -dsz * 0.5], fade: 0.35, ease: 0.14 })
+    // what is left over, written small before the next digit: it comes across from the column before
+    for (const [ks, r] of Object.entries(dv.rem)) if (r) out.push({ key: `R-${ks}`, tex: String(r), col: placeCol(Number(ks)), at: [colX(Number(ks)) - remDx(tb), rowY(1) - dsz * 0.33], size: small, op: op * fadeOf(Number(ks)), pulse: dv.rings?.includes(Number(ks)), enter: [-tb.colW * 0.6, -dsz * 0.2], fade: 0.5, ease: 0.12 })
+    for (const rid of T.dots ?? []) {
+      const y = rid === "ans" ? rowY(0) : rowY(1)
+      const last = T.cols[T.cols.length - 1]
+      out.push({ key: `TD-${rid}`, tex: "\\ldots", col: QUIET, at: [colX(last) + tb.colW * 0.5 + dsz * 0.45, y + dsz * 0.12], size: dsz * 0.8, op })
+    }
+    const bx = dv.boxes
+    if (bx) {
+      const g = remBoxes(T, tb, bx)
+      g.boxes.forEach((b, j) => out.push({ key: `RB-${j + 1}`, tex: String(j + 1), col: bx.lit.includes(j + 1) ? CHALK : QUIET, at: [b.x + b.s / 2, b.y + b.s / 2], size: dsz * 0.62, op }))
+      if (g.zero) out.push({ key: "RB-0", tex: "0", col: QUIET, at: [g.zero.x + g.zero.s / 2, g.zero.y + g.zero.s / 2], size: dsz * 0.62, op })
+    }
+    return
+  }
+  // numbers written one under another, lined up by their points
+  T.rows.forEach((r, i) => {
+    for (const [ks, d] of Object.entries(r.digits)) {
+      const k = Number(ks)
+      if (!T.cols.includes(k)) continue
+      out.push({ key: `T-${r.id}-${r.keys?.[k] ?? k}`, tex: d, col: placeCol(k), at: [colX(k), rowY(i)], size: dsz, op: op * fadeOf(k), pulse: T.pulse.includes(`${r.id}:${k}`) })
+    }
+  })
+}
+
 export const snapTo = (v: number, step: number) => Math.round(Math.round(v / step) * step * 1e6) / 1e6
 
 // ── animation ────────────────────────────────────────────────────────────
@@ -1046,6 +1285,18 @@ export function step(S: Scene, dt: number) {
     if (!(S.drag?.kind === "move" && S.drag.id === b.id)) { b.off = [b.off[0] * (1 - k(0.16)), b.off[1] * (1 - k(0.16))] }
   }
   if (S.table) { sp(S.table.vis, 0.12); if (S.table.vis.t === 0 && S.table.vis.v < 0.01) S.table = null }
+  // a sum's second number not held: it settles into its place once lined up, or glides slowly back to where it waits
+  const mv = S.table?.sum?.move
+  if (mv && S.drag?.kind !== "sumrow") {
+    const tbL = layout(S).table
+    if (tbL) mv.home = [tbL.dsz * 1.8, tbL.rowH * 1.3]
+    // a cold open puts it where it waits at once
+    if (!mv.done && S.time - S.beatStart < 0.06 && !mv.rest) mv.off = [mv.home[0], mv.home[1]]
+    const to = mv.done ? [0, 0] : mv.rest ?? mv.home
+    const f = k(mv.done ? 0.2 : 0.08)
+    mv.off = [mv.off[0] + (to[0] - mv.off[0]) * f, mv.off[1] + (to[1] - mv.off[1]) * f]
+    if (Math.abs(mv.off[0] - to[0]) < 0.3 && Math.abs(mv.off[1] - to[1]) < 0.3) mv.off = [to[0], to[1]]
+  }
   if (S.fbar) {
     const F = S.fbar
     sp(F.vis, 0.12)
@@ -1078,14 +1329,17 @@ export function step(S: Scene, dt: number) {
   eqStep(S.eq, dt)
 
   S.labs = computeLabels(S, L, D)
-  const fl = k(0.3)
+  // numbers follow their places gently (quicker while a finger is moving something)
+  const flBase = S.drag && S.drag.kind !== "pan" ? 0.3 : 0.2
   const keep = new Set<string>()
   for (const l of S.labs) {
     keep.add(l.key)
     const dd = S.labD[l.key]
-    S.labD[l.key] = dd ? [dd[0] + (l.at[0] - dd[0]) * fl, dd[1] + (l.at[1] - dd[1]) * fl] : [l.at[0], l.at[1]]
+    const fl = k(l.ease ?? flBase)
+    if (S.labBorn[l.key] === undefined) S.labBorn[l.key] = S.time
+    S.labD[l.key] = l.exact ? [l.at[0], l.at[1]] : dd ? [dd[0] + (l.at[0] - dd[0]) * fl, dd[1] + (l.at[1] - dd[1]) * fl] : [l.at[0] + (l.enter?.[0] ?? 0), l.at[1] + (l.enter?.[1] ?? 0)]
   }
-  for (const key of Object.keys(S.labD)) if (!keep.has(key)) delete S.labD[key]
+  for (const key of Object.keys(S.labD)) if (!keep.has(key)) { delete S.labD[key]; delete S.labBorn[key] }
 
   if (S.timers.length) {
     const due = S.timers.filter(t => S.time >= t.at)
@@ -1137,6 +1391,7 @@ export function resetBeat(S: Scene) {
   S.onSlide = null
   S.onRect = null
   S.colKey = null
+  S.onSumDrop = null
   S.acts = []
   S.act = null
   S.tick = null
@@ -1201,6 +1456,17 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const c0 = rectCorner(S, D, b)
     if (c0 && dist(p, c0) < tol(S) + 16) { S.drag = { kind: "corner", id: b.id, moved: 0 }; return true }
   }
+  // a column sum's second number, to carry under the first
+  const mv = S.table?.sum?.move
+  if (mv && !mv.done && !mv.locked && S.table?.paper && D.table) {
+    const box = sumRowBox(S.table, D.table)
+    const pad = touch ? 26 : 14
+    if (box && p[0] > box.x0 - pad && p[0] < box.x1 + pad && p[1] > box.y0 - pad && p[1] < box.y1 + pad) {
+      S.drag = { kind: "sumrow", start: p, off0: [mv.off[0], mv.off[1]], moved: 0 }
+      mv.rest = null
+      return true
+    }
+  }
   // a row of digits to slide
   const sl = S.table?.slide
   if (sl && S.table) {
@@ -1257,6 +1523,17 @@ export function pointerMove(S: Scene, p: Vec) {
     fillTo(S, b, litAt(S, D, b, p), false)
     return
   }
+  if (d.kind === "sumrow") {
+    const mv = S.table?.sum?.move, tb = D.table
+    if (!mv || !tb) return
+    d.moved = Math.max(d.moved, dist(p, d.start))
+    const off: Vec = [d.off0[0] + p[0] - d.start[0], d.off0[1] + p[1] - d.start[1]]
+    // it clicks into place when its point comes near the other point
+    const near = Math.abs(off[0]) < tb.colW * 0.45 && Math.abs(off[1]) < tb.rowH * 0.5
+    mv.off = near ? [0, 0] : off
+    S.touched = "table"
+    return
+  }
   if (d.kind === "row") {
     const sl = S.table?.slide, tb = D.table
     if (!sl || !tb) return
@@ -1298,6 +1575,13 @@ export function pointerUp(S: Scene) {
   if (d.kind === "atom") { if (d.moved > 10) S.onAtomDrop?.(S, d.id, d.p); return }
   if (d.kind === "fill") { const b = blocksOf(S, d.id); if (b) S.onFill?.(S, b.id, b.lit, true); return }
   if (d.kind === "row") { const sl = S.table?.slide; if (sl) S.onSlide?.(S, sl.shift, true); return }
+  if (d.kind === "sumrow") {
+    const mv = S.table?.sum?.move, tb = hereD(S).table
+    if (!mv || !tb || d.moved < 8) return
+    const lined = mv.off[0] === 0 && mv.off[1] === 0
+    S.onSumDrop?.(S, lined, Math.round(mv.off[0] / tb.colW), Math.round(mv.off[1] / tb.rowH))
+    return
+  }
   if (d.kind === "corner") { const b = blocksOf(S, d.id); if (b?.rect) S.onRect?.(S, b.rect.w, b.rect.h, true); return }
   if (d.kind === "move") {
     const b = blocksOf(S, d.id), to = b?.dragTo ? blocksOf(S, b.dragTo) : null
@@ -1345,6 +1629,18 @@ function tapAt(S: Scene, p: Vec) {
     }
     if (best && bd < (S.touch ? 56 : 46)) S.onLineTap(S, best.id, vOf(S, D, best, p[0]), vOf(S, D, best, p[0] + 1) - vOf(S, D, best, p[0]))
   }
+}
+
+/** Where a column sum's second number is drawn now (its digits' box on the screen). */
+export function sumRowBox(T: Table, tb: NonNullable<Layout["table"]>, off: Vec = sumOff(T)): Rect | null {
+  const r = T.rows[1]
+  if (!r) return null
+  const ks = Object.keys(r.digits).map(Number).filter(k => !T.sum?.zeros.includes(`b:${k}`))
+  if (!ks.length) return null
+  const G = paperGeom(T, tb)
+  const x0 = G.colLeft(Math.min(...ks)) + off[0], x1 = G.colLeft(Math.max(...ks)) + tb.colW + off[0]
+  const y = G.rowY(1) + off[1]
+  return { x0, x1, y0: y - tb.rowH * 0.42, y1: y + tb.rowH * 0.42 }
 }
 
 /** The table cell under a screen point (a row's id and a place), or null. */

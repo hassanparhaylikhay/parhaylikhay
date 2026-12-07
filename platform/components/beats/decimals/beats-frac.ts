@@ -319,10 +319,10 @@ const BEATS_LIST: Beat[] = [
     then: S => {
       const dv = divShown(S, "2.000000", 3, 3, { rings: [1, 2, 3, 4], fade: true })
       S.eqFn = () => divLine("2", "3")
-      runDiv(S, 4, 6, { per: 0.55, wait: 0.6, each: (S2, k) => { const d = S2.table?.div; if (d) d.rings = Array.from({ length: k + 1 }, (_, i) => i + 1) }, then: S2 => { if (S2.table) S2.table.dots = ["a", "ans"] } })
+      runDiv(S, 4, 6, { per: 0.85, wait: 0.7, each: (S2, k) => { const d = S2.table?.div; if (d) d.rings = Array.from({ length: k + 1 }, (_, i) => i + 1) }, then: S2 => { if (S2.table) S2.table.dots = ["a", "ans"] } })
       void dv
     },
-    after: 3600,
+    after: 4400,
   }),
   watch("d-23-ever", "It is $2$ left over every time, so the $6$s never stop.", S => {
     divShown(S, "2.000000", 3, 6, { rings: [1, 2, 3, 4, 5, 6], more: true })

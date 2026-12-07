@@ -190,7 +190,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "adding-decimals": {
     title: "Adding and taking away decimals",
-    description: "Join blocks of tenths and hundredths, see why the points must line up, then add and take away in columns, carrying and swapping one for ten.",
+    description: "Write the numbers in columns with the points lined up, fill the gaps with zeros, then add and take away the way you do in the exam, carrying and borrowing.",
     topicHref: "/dashboard/maths/01/06",
     Lesson: AddDecimalsLesson,
   },
@@ -202,7 +202,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "dividing-decimals": {
     title: "Dividing decimals",
-    description: "Slide digits right to divide by 10, 100 and 1000, share strips into groups, use short division with the point straight up, and divide by a decimal by making it whole.",
+    description: "Slide digits right to divide by 10, 100 and 1000, use short division with the point straight up, and divide by a decimal by making it whole.",
     topicHref: "/dashboard/maths/01/06",
     Lesson: DivDecimalsLesson,
   },

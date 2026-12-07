@@ -198,10 +198,10 @@ function checkBeat(id: string, text: string, num: string, d: number, eq: () => E
     const dv = divShown(S, num, d, -1, { fade: true })
     dv.ans = {}
     dv.rem = {}
-    runDiv(S, 0, 6, { per: 0.55, wait: 0.9, then: S2 => { if (S2.table) S2.table.dots = ["a", "ans"] } })
+    runDiv(S, 0, 6, { per: 0.8, wait: 0.9, then: S2 => { if (S2.table) S2.table.dots = ["a", "ans"] } })
     S.eqFn = eq
     look(S, ["eq"])
-  }, 5.6)
+  }, 7.0)
 }
 
 // ── the beats ────────────────────────────────────────────────────────────
