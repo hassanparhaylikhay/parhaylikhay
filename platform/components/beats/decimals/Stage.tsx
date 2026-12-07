@@ -239,13 +239,16 @@ function groupCells(b: Blocks, r: { x0: number; y0: number; x1: number; y1: numb
 }
 function groupFills(b: Blocks, r: { x0: number; y0: number; x1: number; y1: number }, i: number): React.ReactNode[] {
   if (i > 0) return []
-  return groupCells(b, r).slice(0, Math.max(0, Math.round(b.groupsLit))).map((g, j) => <rect key={`gf${j}`} x={g.x} y={g.y} width={g.w} height={g.h} fill={BLUE} fillOpacity={0.5}>{b.groupsPulse && breathe(0.3, 0.75, "1.4s")}</rect>)
+  return groupCells(b, r).slice(0, Math.max(0, Math.round(b.groupsLit))).map((g, j) => <rect key={`gf${j}`} x={g.x} y={g.y} width={g.w} height={g.h} fill={groupCol(j)} fillOpacity={0.78}>{b.groupsPulse && breathe(0.3, 0.75, "1.4s")}</rect>)
 }
+/** Each group its own colour, in turn, so the groups can be told apart and counted (no two side by side the same). */
+const GROUP_COLS = [BLUE, ORANGE, GREEN, YELLOW]
+const groupCol = (j: number) => GROUP_COLS[j % GROUP_COLS.length]
 
 /**
  * Runs of small squares, each `size` long, strip by strip from the left
- * (each strip from the bottom up), in two shades so each run shows; once
- * every run that fits is shown, the squares left over are pink.
+ * (each strip from the bottom up), each run its own colour; once every run
+ * that fits is shown, the squares left over are pink.
  */
 function runFills(ru: NonNullable<Blocks["runs"]>, r: { x0: number; y0: number; x1: number; y1: number }): React.ReactNode[] {
   const out: React.ReactNode[] = []
@@ -254,7 +257,7 @@ function runFills(ru: NonNullable<Blocks["runs"]>, r: { x0: number; y0: number; 
   const shown = Math.min(fit, ru.shown)
   const cell = (c: number, fill: string, op: number, key: string, pulse = false) =>
     out.push(<rect key={key} x={r.x0 + Math.floor(c / 10) * cw} y={r.y1 - ((c % 10) + 1) * rh} width={cw} height={rh} fill={fill} fillOpacity={op}>{pulse && breathe(0.35, 0.9, "1.3s")}</rect>)
-  for (let c = 0; c < Math.floor(shown * ru.size + 1e-6); c++) cell(c, BLUE, Math.floor(c / ru.size) % 2 ? 0.28 : 0.62, `ru${c}`)
+  for (let c = 0; c < Math.floor(shown * ru.size + 1e-6); c++) cell(c, groupCol(Math.floor(c / ru.size)), 0.78, `ru${c}`)
   if (ru.left && ru.shown >= fit - 1e-6) for (let c = fit * ru.size; c < 100; c++) cell(c, PINK, 0.8, `rl${c}`, true)
   return out
 }
@@ -382,7 +385,7 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
         </rect>,
       )
     })
-    if (g.zero) out.push(<rect key="rb0" x={g.zero.x} y={g.zero.y} width={g.zero.s} height={g.zero.s} rx={6} fill="none" stroke={QUIET} strokeWidth={1.6} strokeDasharray="5 4" />)
+    if (g.zero) out.push(<rect key="rbzero" x={g.zero.x} y={g.zero.y} width={g.zero.s} height={g.zero.s} rx={6} fill="none" stroke={QUIET} strokeWidth={1.6} strokeDasharray="5 4" />)
   }
   if (dv) {
     // the bracket: a line over the number and down its left side; a box over each digit for the answer
@@ -466,16 +469,16 @@ function fxPieces(fx: { from: number; to: number; kind: "carry" | "swap" }, t: n
   }
   const one = (cx: number, cy: number, op: number, key: string) => out.push(<rect key={key} x={cx - s * 0.55} y={cy - s * 2.2} width={s * 1.1} height={s * 4.4} rx={2} fill={big} opacity={op} />)
   if (fx.kind === "carry") {
-    if (t < 0.45) ten(xFrom, yFrom - s * 3, e(t / 0.45), 1, "c")
+    if (t < 0.45) ten(xFrom, yFrom - s * 3, e(t / 0.45), 1, "fxc")
     else {
       const u = e((t - 0.45) / 0.55)
-      one(xFrom + (xTo - xFrom) * u, yFrom - s * 3 + (yTop - (yFrom - s * 3)) * u - Math.sin(u * Math.PI) * s * 4, 1 - 0.6 * u, "c1")
+      one(xFrom + (xTo - xFrom) * u, yFrom - s * 3 + (yTop - (yFrom - s * 3)) * u - Math.sin(u * Math.PI) * s * 4, 1 - 0.6 * u, "fxc-one")
     }
   } else {
     if (t < 0.55) {
       const u = e(t / 0.55)
-      one(xFrom + (xTo - xFrom) * u, yFrom - s * 4 - Math.sin(u * Math.PI) * s * 3, 1, "s1")
-    } else ten(xTo, yFrom - s * 4, 1 - e((t - 0.55) / 0.45), 1 - e((t - 0.85) / 0.15), "s")
+      one(xFrom + (xTo - xFrom) * u, yFrom - s * 4 - Math.sin(u * Math.PI) * s * 3, 1, "fxs-one")
+    } else ten(xTo, yFrom - s * 4, 1 - e((t - 0.55) / 0.45), 1 - e((t - 0.85) / 0.15), "fxs")
   }
   return out
 }

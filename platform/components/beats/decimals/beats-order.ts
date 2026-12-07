@@ -287,7 +287,7 @@ const BEATS_LIST: Beat[] = [
     S.eqFn = () => row([numRow("x", "2.7"), op("to", "\\to"), atom("y", "3", { col: "#0fee89" })])
     look(S, ["eq"])
   }),
-  watch("half", "$2.5$ is exactly halfway. We round halfway up, to $3$.", S => {
+  watch("half", "$2.5$ is exactly halfway. When it is halfway, we round it up, to $3$.", S => {
     const l = roundBoard(S, 2, 2.5)
     band(l, { id: "a", from: 2, to: 2.5, col: ORANGE, op: 0.55 }, 2)
     band(l, { id: "b", from: 2.5, to: 3, col: BLUE }, 2.5)
@@ -304,10 +304,10 @@ const BEATS_LIST: Beat[] = [
   }),
   ask("r35", "Round $3.5$ to the nearest whole number.", S => { roundBoard(S, 3, 3.5) }, {
     answer: 4,
-    slips: [{ v: 3, say: "$3.5$ is exactly halfway, and halfway rounds up." }],
+    slips: [{ v: 3, say: "$3.5$ is exactly halfway. When it is halfway, you round it up." }],
     walk: [
       { say: "$3.5$ is exactly halfway between $3$ and $4$.", show: S => { const l = lineOf(S, "m")!; band(l, { id: "a", from: 3, to: 3.5, col: ORANGE, op: 0.55 }, 3); band(l, { id: "b", from: 3.5, to: 4, col: BLUE }, 3.5) } },
-      { say: "Halfway rounds up.", show: S => { const l = lineOf(S, "m")!; band(l, { id: "b", from: 3.5, to: 4, col: BLUE, pulse: true }) } },
+      { say: "When it is exactly halfway, you round it up.", show: S => { const l = lineOf(S, "m")!; band(l, { id: "b", from: 3.5, to: 4, col: BLUE, pulse: true }) } },
     ],
   }),
   ask("r981", "Round $9.81$ to the nearest whole number.", S => { roundBoard(S, 9, 9.81) }, {
@@ -361,13 +361,13 @@ const BEATS_LIST: Beat[] = [
     look(S, ["eq"])
     rowsOf(S, [0, 1, 2], ["3.47"], { pulse: ["a:2"] })
   }),
-  watch("five-up", "If it is $5$ or more, the digit you keep goes up by $1$.", S => {
+  watch("five-up", "If it is $5$ or more, you round it up. The digit you keep goes up by $1$.", S => {
     resetBeat(S)
     rowsOf(S, [0, 1, 2], ["3.47"], { pulse: ["a:2"] })
     S.eqFn = () => row([cutRow("c", "3.47", 1), op("to", "\\to"), numRow("r", "3.5")])
     look(S, ["eq"])
   }),
-  watch("less-stays", "If it is less than $5$, the digit you keep stays the same.", S => {
+  watch("less-stays", "If it is less than $5$, you round it down. The digit you keep stays the same.", S => {
     resetBeat(S)
     rowsOf(S, [0, 1, 2], ["4.62"], { pulse: ["a:2"] })
     S.eqFn = () => row([cutRow("c", "4.62", 1), op("to", "\\to"), numRow("r", "4.6")])
@@ -376,7 +376,7 @@ const BEATS_LIST: Beat[] = [
   ask("r085", "Round $0.85$ to $1$ decimal place.", S => { resetBeat(S); rowsOf(S, [0, 1, 2], ["0.85"]) }, {
     answer: 0.9, places: 1,
     above: () => cutRow("c", "0.85", 1),
-    slips: [{ v: 0.8, say: "The next digit is $5$, and $5$ or more goes up." }, { v: 0.85, say: "That's $2$ decimal places. Keep just $1$." }, { v: 1, say: "That's the nearest whole number. Keep $1$ digit after the point." }],
+    slips: [{ v: 0.8, say: "The next digit is $5$. If it is $5$ or more, you round it up." }, { v: 0.85, say: "That's $2$ decimal places. Keep just $1$." }, { v: 1, say: "That's the nearest whole number. Keep $1$ digit after the point." }],
     walk: [
       { say: "Keep $1$ digit after the point: the $8$.", show: S => rowsOf(S, [0, 1, 2], ["0.85"], { glow: 1 }) },
       { say: "The next digit is $5$, so the $8$ goes up by $1$.", show: S => rowsOf(S, [0, 1, 2], ["0.85"], { glow: 2, pulse: ["a:2"] }) },
@@ -385,7 +385,7 @@ const BEATS_LIST: Beat[] = [
   ask("r796", "Round $7.96$ to $1$ decimal place.", S => { resetBeat(S); rowsOf(S, [0, 1, 2], ["7.96"]) }, {
     answer: 8, places: 1, shown: "8.0",
     above: () => cutRow("c", "7.96", 1),
-    slips: [{ v: 7.9, say: "The next digit is $6$, so the $9$ goes up." }, { v: 7.1, say: "One more than $9$ tenths is $10$ tenths, which is $1$ whole." }, { v: 7.10, say: "One more than $9$ tenths is $10$ tenths, which is $1$ whole." }],
+    slips: [{ v: 7.9, say: "The next digit is $6$, so you round it up. The $9$ goes up by $1$." }, { v: 7.1, say: "One more than $9$ tenths is $10$ tenths, which is $1$ whole." }, { v: 7.10, say: "One more than $9$ tenths is $10$ tenths, which is $1$ whole." }],
     walk: [
       { say: "The next digit is $6$, so the $9$ tenths go up by $1$.", show: S => rowsOf(S, [0, 1, 2], ["7.96"], { glow: 1, pulse: ["a:2"] }) },
       { say: "$10$ tenths make $1$ whole, so $7$ becomes $8$ and the tenths become $0$.", tex: "7.9 + 0.1 = 8.0", show: S => rowsOf(S, [0, 1, 2], ["8.0"], { glow: 1, pulse: ["a:0", "a:1"] }) },
@@ -395,7 +395,7 @@ const BEATS_LIST: Beat[] = [
     answer: 0.05, places: 2,
     above: () => cutRow("c", "0.047852", 2),
     slips: [
-      { v: 0.04, say: "The next digit is $7$, and $5$ or more goes up." },
+      { v: 0.04, say: "The next digit is $7$. If it is $5$ or more, you round it up." },
       { v: 0.048, say: "That's $3$ decimal places. Keep just $2$." },
       { v: 0.0, say: "Keep $2$ digits after the point: the $0$ and the $4$." },
     ],
@@ -405,7 +405,7 @@ const BEATS_LIST: Beat[] = [
     ],
   }),
   {
-    id: "end", say: "To round, look at the next digit. $5$ or more goes up.",
+    id: "end", say: "To round, look at the next digit. If it is $5$ or more, you round it up.",
     enter: S => {
       resetBeat(S)
       rowsOf(S, [0, 1, 2], ["3.47", "4.62"], { pulse: ["a:2", "b:2"] })

@@ -106,7 +106,14 @@ const { open, sleep } = require("./trig-lib.cjs")
       continue
     }
     if (id === "w11-end") { await expect((await st()).ch === 3, `the student's way was not kept (${(await st()).ch} steps)`); await next(); continue }
-    if (id === "w12-q1") { await slip("6\n100", /lowest terms/); await slip("6\n10", /0\.6/); await right("3\n50"); continue }
+    if (id === "w12-q1") {
+      await slip("6\n10", /0\.6/)
+      // the right size but not lowest is never wrong: it is divided down from there
+      await type("6\n100"); await expect((await st()).input !== "wrong", "6/100 was marked wrong")
+      await sleep(1200); await noteLike(/right size/, "6/100 typed")
+      await slip("4", /not into 6/); await right("2")
+      await expect(await moved(id), "6/100 was not divided down to 3/50"); continue
+    }
     if (["d-58-div", "d-23-div", "d-711-div", "d-16-div"].includes(id)) { await work(); await expect(await moved(id, 9000), "did not move on"); continue }
     if (id === "d-23-next") { await pickIdx(1); await noteLike(/six times/, "picked 0"); await pickIdx(0); await expect(await moved(id, 9000), "did not move on"); continue }
     if (id === "d-16-tap") { await tapAtom("tdk1"); await noteLike(/only once/, "tapped the 1"); await tapAtom("tdk4"); await expect(await moved(id), "the 6 not taken"); continue }

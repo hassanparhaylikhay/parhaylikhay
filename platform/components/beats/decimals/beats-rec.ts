@@ -325,8 +325,6 @@ const BEATS_LIST: Beat[] = [
     answer: 27 / 99, lead: "", typed: "3\n11", lowest: true,
     leadNode: () => fr("lf", "27", "99"),
     slips: [
-      { v: "9/33", say: "Smaller still. $3$ goes into both $9$ and $33$." },
-      { v: "27/99", say: "That's the right size, but not in its lowest terms yet. What goes into both $27$ and $99$?" },
     ],
     walk: [
       { say: "$27$ and $99$ are both in the $9$ times table.", tex: "\\frac{27 \\div 9}{99 \\div 9}", show: S => { if (S.fbar) S.fbar.pulse = true } },
@@ -414,8 +412,6 @@ const BEATS_LIST: Beat[] = [
   }, {
     answer: 36 / 99, lead: "0.\\dot{3}\\dot{6}", typed: "4\n11", lowest: true,
     slips: [
-      { v: "36/99", say: "That's the right size, but not in its lowest terms yet. What goes into both $36$ and $99$?" },
-      { v: "12/33", say: "Smaller still. $3$ goes into both $12$ and $33$." },
       { v: "36/100", say: "That's $0.36$, which stops." },
     ],
     walk: [

@@ -93,9 +93,9 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "r35") { await slip("3", /halfway/); await right("4"); continue }
     if (id === "r981") { await slip("9", /nearer to 10/); await right("10"); continue }
     if (id === "r347") { await tapAt("m", 3.405); await noteLike(/7 small parts/, "tapped 3.4"); await tapAt("m", 3.495); await expect(await moved(id), "3.5 not taken"); continue }
-    if (id === "r085") { await slip("0.8", /goes up/); await slip("0.90", /Right size/); await right("0.9"); continue }
-    if (id === "r796") { await slip("7.9", /goes up/); await slip("8", /Right size/); await right("8.0"); continue }
-    if (id === "s11-q19") { await slip("0.04", /goes up/); await right("0.05"); continue }
+    if (id === "r085") { await slip("0.8", /round it up/); await slip("0.90", /Right size/); await right("0.9"); continue }
+    if (id === "r796") { await slip("7.9", /round it up/); await slip("8", /Right size/); await right("8.0"); continue }
+    if (id === "s11-q19") { await slip("0.04", /round it up/); await right("0.05"); continue }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     // a watching beat
     await next()

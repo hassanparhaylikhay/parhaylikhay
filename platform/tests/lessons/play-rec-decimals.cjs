@@ -93,12 +93,16 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "r-cross27") { await carry(70, 160); await noteLike(/over the/, "let go well below the line"); await carry(70); await pickIdx(1); await noteLike(/undo/, "picked minus"); await pickIdx(0); await expect(await moved(id), "the move across did not finish"); continue }
     if (id === "r-cross14") { await carry(60); await pickIdx(0); await expect(await moved(id), "the move across did not finish"); continue }
     if (id === "r-frac7") { await slip("9\n7", /upside down/); await right("7\n9"); continue }
-    if (id === "r-low27") { await slip("9\n33", /Smaller still/); await right("3\n11"); continue }
+    if (id === "r-low27") { await type("9\n33"); await sleep(1200); await noteLike(/right size/, "9/33 typed"); await type("3"); await expect(await moved(id), "9/33 not divided down"); continue }
     if (id === "r-x10") { await slip("13\n9", /bottom/); await right("13\n90"); continue }
     if (id === "s-2") { await slip("2\n10", /stops/); await right("2\n9"); continue }
-    if (id === "s-6") { await slip("6\n9", /lowest terms/); await right("2\n3"); continue }
+    if (id === "s-6") { await type("6\n9"); await sleep(1200); await noteLike(/right size/, "6/9 typed"); await type("3"); await expect(await moved(id), "6/9 not divided down"); continue }
     if (id === "s-14") { await slip("14\n9", /99/); await right("14\n99"); continue }
-    if (id === "r-36") { await slip("36\n99", /lowest terms/); await right("4\n11"); continue }
+    if (id === "r-36") {
+      await type("36\n99"); await sleep(1200); await noteLike(/right size/, "36/99 typed")
+      await type("3"); await sleep(2600); await noteLike(/still goes into both/, "12/33 not lowest yet")
+      await type("3"); await expect(await moved(id), "36/99 not divided down"); continue
+    }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     await next()
   }

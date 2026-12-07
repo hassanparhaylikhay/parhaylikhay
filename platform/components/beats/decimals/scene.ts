@@ -299,6 +299,8 @@ export interface DecInput {
   lowest?: boolean
   onRight?: (S: Scene) => void
   onWrong?: (S: Scene, v: number) => void
+  /** a fraction the right size but not in its lowest terms: taken as a good first step, and the beat carries on from it */
+  onNotLowest?: (S: Scene, top: number, bot: number) => void
 }
 
 export interface Act { dur: number; begin?: (S: Scene) => void; run?: (S: Scene, e: number, t: number) => void; end?: (S: Scene) => void }
@@ -1395,6 +1397,8 @@ function typeFrac(S: Scene, inp: DecInput, key: string) {
     const t = Number(inp.top), b = Number(inp.bot)
     if (b !== 0 && Math.abs(t / b - inp.answer) < 1e-9) {
       if (!inp.lowest || gcd(t, b) === 1) { right(S, inp); return }
+      // the right size: never marked wrong; the beat goes on to make it smaller
+      if (inp.onNotLowest) { inp.state = "right"; S.note = null; S.touched = "eq"; inp.onNotLowest(S, t, b); return }
       // the right size, but it can still go lower: say so (or what the beat says for this one), and the next key starts again
       inp.state = "wrong"
       inp.wrongAt = S.time

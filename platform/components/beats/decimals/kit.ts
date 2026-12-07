@@ -8,7 +8,7 @@ import type { BeatOf } from "../beat"
 import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, type ENode } from "../equation"
 import {
-  type Scene, type VisKey, type NLine, CHALK, PINK, GREEN, QUIET, show, say, startInput, choose, decTex, placeCol, focusBox, lineOf, blocksOf, addPt,
+  type Scene, type VisKey, type NLine, CHALK, PINK, GREEN, QUIET, ORANGE, show, say, later, gcd, startInput, choose, decTex, placeCol, focusBox, lineOf, blocksOf, addPt,
 } from "./scene"
 
 export type Beat = BeatOf<Scene>
@@ -94,7 +94,98 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   }
 }
 
-/** A fraction to type, top then bottom: `lead = [ ]/[ ]`. Any fraction equal to `answer` is right. */
+// ── making a fraction smaller, one step at a time ────────────────────────
+
+type Pair = [number, number]
+/** The fractions so far in a beat (the first is the one the student typed), kept in `S.vals`. */
+export function chainPairs(S: Scene): Pair[] {
+  return Array.from({ length: S.vals.cn ?? 0 }, (_, i) => [S.vals[`ct${i}`], S.vals[`cb${i}`]] as Pair)
+}
+function pushPair(S: Scene, [t, b]: Pair) {
+  const n = S.vals.cn ?? 0
+  S.vals[`ct${n}`] = t
+  S.vals[`cb${n}`] = b
+  S.vals.cn = n + 1
+}
+/**
+ * A fraction divided down: each one joined to the next by what both were
+ * divided by (orange), and two boxes after the last for the next number.
+ * Only the last `keep` fractions show, so it fits a phone.
+ */
+export function chainRow(pairs: Pair[], o: { boxes?: [ENode, ENode]; keep?: number; pulseLast?: boolean } = {}): ENode {
+  const items: ENode[] = []
+  const from = Math.max(0, pairs.length - (o.keep ?? 3))
+  pairs.forEach(([t, b], i) => {
+    if (i < from) return
+    if (i > from) {
+      const by = pairs[i - 1][0] / t
+      items.push(stack(`cdv${i}`, atom(`cdvt${i}`, `\\div ${by}`, { col: ORANGE, scale: 0.72 }), atom(`cdvb${i}`, `\\div ${by}`, { col: ORANGE, scale: 0.72 })))
+      items.push(op(`ce${i}`, "="))
+    }
+    const last = i === pairs.length - 1 && !!o.pulseLast
+    items.push(frac(`cf${i}`, atom(`cft${i}`, String(t), { pulse: last }), atom(`cfb${i}`, String(b), { pulse: last })))
+  })
+  if (o.boxes) items.push(stack("cdq", row([op("cdqt", "\\div"), o.boxes[0]]), row([op("cdqb", "\\div"), o.boxes[1]])))
+  return row(items)
+}
+/** What to say about a number that does not go into both. */
+export function notBoth(v: number, t: number, b: number): string {
+  if (!Number.isInteger(v)) return "Use a whole number."
+  if (v === 1) return "$1$ goes into every number, so it changes nothing. Find a bigger one."
+  if (v === 0) return "Nothing can be divided by $0$."
+  if (t % v && b % v) return `$${v}$ doesn't go into $${t}$ or $${b}$.`
+  if (t % v) return `$${v}$ goes into $${b}$, but not into $${t}$.`
+  return `$${v}$ goes into $${t}$, but not into $${b}$.`
+}
+export const smallestBoth = (t: number, b: number) => { for (let v = 2; v <= Math.min(t, b); v++) if (t % v === 0 && b % v === 0) return v; return 1 }
+
+/**
+ * The next step down: type a number that goes into both the top and the
+ * bottom of the last fraction (both boxes fill together); both are divided
+ * by it and the new fraction joins the working. When nothing else goes into
+ * both, it is in its lowest terms and the beat is done.
+ */
+function divideStep(S: Scene, then?: (S: Scene) => void) {
+  const pairs = chainPairs(S)
+  const [t, b] = pairs[pairs.length - 1]
+  if (gcd(t, b) === 1) {
+    S.got.add("fracDone")
+    S.input = null
+    S.flashGood = 1
+    S.touched = "eq"
+    S.vals.cpulse = 1
+    say(S, `Nothing else goes into both $${t}$ and $${b}$, so it is in its lowest terms.`, "calm", 600)
+    look(S, ["eq"])
+    then?.(S)
+    return
+  }
+  S.vals.cpush = 0
+  startInput(S, {
+    // the biggest number that goes into both: the numbers just above it go into only one of them, so a test's wrong guesses are wrong
+    answer: gcd(t, b), typed: String(smallestBoth(t, b)),
+    accept: v => Number.isInteger(v) && v > 1 && t % v === 0 && b % v === 0,
+    onWrong: (S2, v) => say(S2, notBoth(v, t, b), "wrong", 4.6),
+    onRight: S2 => {
+      const v = Number(S2.input!.value)
+      S2.note = null
+      later(S2, 0.7, S3 => {
+        pushPair(S3, [t / v, b / v])
+        S3.vals.cpush = 1
+        eqSlow(S3.eq, 1.3)
+        later(S3, 1.6, S4 => divideStep(S4, then))
+      })
+    },
+  })
+  say(S, pairs.length === 1 ? `That's the right size. Now make it smaller: what number goes into both $${t}$ and $${b}$?` : `Something still goes into both $${t}$ and $${b}$. Which number?`, "calm", 600)
+  look(S, ["eq", "keypad"])
+}
+
+/**
+ * A fraction to type, top then bottom: `lead = [ ]/[ ]`. Any fraction equal
+ * to `answer` is right. With `lowest`, one that is the right size but can go
+ * lower is a good first step, never wrong: the student then divides it down,
+ * a number that goes into both at a time, until it is in its lowest terms.
+ */
 export function askFrac(id: string, text: string, board0: (S: Scene) => void, o: {
   answer: number
   lead: string
@@ -114,17 +205,27 @@ export function askFrac(id: string, text: string, board0: (S: Scene) => void, o:
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { kind: "frac", answer: o.answer, typed: o.typed, slips: o.slips, lowest: o.lowest, onRight: S2 => o.then?.(S2) })
+      S.vals.cn = 0
+      startInput(S, {
+        kind: "frac", answer: o.answer, typed: o.typed, slips: o.slips, lowest: o.lowest,
+        onRight: S2 => { S2.got.add("fracDone"); o.then?.(S2) },
+        onNotLowest: (S2, t, b) => later(S2, 0.9, S3 => { S3.vals.cn = 0; pushPair(S3, [t, b]); eqSlow(S3.eq, 1.1); divideStep(S3, o.then) }),
+      })
       S.atomTaps = ["bt", "bb"]
       S.onAtomTap = (S2, k) => focusBox(S2, k === "bb" ? "bot" : "top")
       S.eqFn = S2 => {
-        const line = row([o.leadNode ? o.leadNode() : atom("ql", o.lead), op("eq", "="), fracBoxes(S2)])
+        const lead = [o.leadNode ? o.leadNode() : atom("ql", o.lead), op("eq", "=")]
+        const pairs = chainPairs(S2)
+        const tail = pairs.length
+          ? chainRow(pairs, { boxes: S2.vals.cpush || S2.got.has("fracDone") ? undefined : [boxNode(S2, "box"), boxNode(S2, "box2")], pulseLast: !!S2.vals.cpulse })
+          : fracBoxes(S2)
+        const line = row([...lead, tail])
         return o.above ? stack("work", o.above(S2), line) : line
       }
       look(S, ["eq", "keypad"])
     },
-    done: S => S.input?.state === "right",
-    advanceAfter: 1900,
+    done: S => S.got.has("fracDone"),
+    advanceAfter: 2600,
     walk: o.walk,
   }
 }

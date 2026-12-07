@@ -6,15 +6,15 @@
  * (w12_12 Q1(b)). Fraction to decimal: 8 groups don't fit in 100 squares,
  * so the line means divide: 5 ÷ 8 stops; 2 ÷ 3 leaves 2 every time and the
  * 6s never stop (recurring, the dot); 7 ÷ 11 repeats a block (dots on its
- * first and last digit); 1 ÷ 6 repeats only the 6. Why it must repeat:
- * 1 ÷ 7 lights a box for each remainder until one comes back. Reading and
- * writing the dots.
+ * first and last digit); 1 ÷ 6 repeats only the 6. Reading and writing
+ * the dots. A fraction typed the right size but not in its lowest terms is
+ * divided down step by step (kit.ts askFrac).
  */
 
 import { applyParts } from "../chapter"
 import { atom, row, op, frac, eqSlow, type ENode } from "../equation"
 import { type Scene, CHALK, ORANGE, blocks, blocksOf, table, fbar, resetBeat, say, later, over, choose, startInput, gcd } from "./scene"
-import { type Beat, type Walk, look, watch, numRow, stack, ask, askFrac, pickBeat, tapDigit, boxNode, decTex } from "./kit"
+import { type Beat, type Walk, look, watch, numRow, stack, ask, askFrac, pickBeat, tapDigit, boxNode, decTex, notBoth, smallestBoth } from "./kit"
 import { startDiv, runDiv, divShown } from "./divsum"
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -82,17 +82,6 @@ function chainNode(c: Pair[], o: { boxes?: [ENode, ENode]; pulseLast?: boolean }
   if (o.boxes) items.push(stack("dvq", row([op("dqt", "\\div"), o.boxes[0]]), row([op("dqb", "\\div"), o.boxes[1]])))
   return row(items)
 }
-/** What to say about a number that does not go into both. */
-function notBoth(v: number, t: number, b: number): string {
-  if (!Number.isInteger(v)) return "Use a whole number."
-  if (v === 1) return "$1$ goes into every number, so it changes nothing. Find a bigger one."
-  if (v === 0) return "Nothing can be divided by $0$."
-  if (t % v && b % v) return `$${v}$ doesn't go into $${t}$ or $${b}$.`
-  if (t % v) return `$${v}$ goes into $${b}$, but not into $${t}$.`
-  return `$${v}$ goes into $${t}$, but not into $${b}$.`
-}
-const smallestBoth = (t: number, b: number) => { for (let v = 2; v <= Math.min(t, b); v++) if (t % v === 0 && b % v === 0) return v; return 1 }
-
 /**
  * Type a number that goes into both the top and the bottom of the last
  * fraction: both are divided by it (the two boxes fill together), the bar's
@@ -278,9 +267,8 @@ const BEATS_LIST: Beat[] = [
   askFrac("w12-q1", "Write $0.06$ as a fraction in its lowest terms.", S => { sqBoard(S, { lit: 6 }) }, {
     answer: 0.06, lead: decTex("0.06"), typed: "3\n50", lowest: true,
     slips: [
-      { v: "6/100", say: "That's the right size, but not in its lowest terms yet. What goes into both $6$ and $100$?" },
-      { v: "6/10", say: "That's $0.6$. $0.06$ has $2$ digits after the point." },
-      { v: "3/5", say: "That's $0.6$. Look at the bottom again." },
+      { v: "6/10", say: "$\\frac{6}{10}$ is $0.6$. $0.06$ is $6$ hundredths, so it goes over $100$." },
+      { v: "3/5", say: "$\\frac{3}{5}$ is $0.6$. $0.06$ is $6$ hundredths, so start from $\\frac{6}{100}$." },
       { v: "3/100", say: "Divide the top and the bottom by the same number." },
     ],
     walk: [
@@ -375,42 +363,7 @@ const BEATS_LIST: Beat[] = [
     look(S, ["eq"])
   }),
 
-  // ── 3. Why it always repeats ──
-  watch("w7-watch", "Let's watch $1 \\div 7$.", S => {
-    const dv = divShown(S, "1.00000000", 7, -1, { fade: true })
-    dv.ans = {}
-    dv.rem = {}
-    dv.boxes = { n: 6, lit: [], ring: null, zero: false, pulse: false }
-    S.eqFn = () => divLine("1", "7")
-    // each remainder lights its box; the one carried past the sixth step waits for later
-    runDiv(S, 0, 6, { per: 0.95, wait: 0.8, each: (S2, k) => { const d = S2.table?.div; if (!d?.boxes) return; if (k === 6) { delete d.rem[7]; return } const r = d.rem[k + 1]; if (r && !d.boxes.lit.includes(r)) d.boxes = { ...d.boxes, lit: [...d.boxes.lit, r] } } })
-    look(S, ["eq"])
-  }, 8.2),
-  watch("w7-less", "A remainder is always less than $7$. It can only be $1$ to $6$.", S => {
-    const dv = sevenTo(S, 6)
-    dv.boxes!.pulse = true
-  }, 2.6),
-  watch("w7-zero", "If $0$ comes up, the division stops, like $\\frac{5}{8}$.", S => {
-    const dv = sevenTo(S, 6)
-    later(S, 0.7, S2 => { const d = S2.table?.div; if (d?.boxes) d.boxes = { ...d.boxes, zero: true } })
-    void dv
-  }, 2.6),
-  watch("w7-back", "If not, after six steps one must come back.", S => {
-    const dv = sevenTo(S, 6)
-    dv.boxes!.zero = true
-    later(S, 1.0, S2 => { const d = S2.table?.div; if (!d?.boxes) return; d.rem = { ...d.rem, 7: 1 }; d.rings = [1, 7]; d.boxes = { ...d.boxes, ring: 1 } })
-  }, 3),
-  watch("w7-again", "Then the same digits come again. $\\frac{1}{7} = 0.\\dot{1}4285\\dot{7}$.", S => {
-    const dv = sevenTo(S, 6)
-    dv.boxes!.zero = true
-    dv.boxes!.ring = 1
-    dv.rem = { ...dv.rem, 7: 1 }
-    dv.lit = [1, 2, 3, 4, 5, 6]
-    runDiv(S, 7, 8, { per: 0.8, wait: 0.6, then: S2 => { if (S2.table) S2.table.dots = ["a", "ans"]; const d = S2.table?.div; if (d) d.lit = [1, 2, 3, 4, 5, 6] } })
-    S.eqFn = () => row([fr("f", "1", "7"), eqOp(), numRow("w", "0.142857", { dots: [1, 6] })])
-  }, 3.4),
-
-  // ── 4. The dots ──
+  // ── 3. The dots ──
   pickBeat("dots-312", "What does $0.3\\dot{1}\\dot{2}$ mean?", S => {
     resetBeat(S)
     digitsRow(S, cellsOf("0.312", [2, 3]))
@@ -484,20 +437,9 @@ const BEATS_LIST: Beat[] = [
   },
 ]
 
-/** 1 ÷ 7 worked to place `upto`, every remainder up to it in its box. */
-function sevenTo(S: Scene, upto: number) {
-  const dv = divShown(S, "1.00000000", 7, upto, { fade: true })
-  delete dv.rem[upto + 1]
-  dv.boxes = { n: 6, lit: [1, 3, 2, 6, 4, 5], ring: null, zero: false, pulse: false }
-  S.eqFn = () => divLine("1", "7")
-  look(S, ["eq"])
-  return dv
-}
-
 const PARTS: [string, string][] = [
   ["l-045", "Lowest terms"],
   ["easy-1320", "Fractions to decimals"],
-  ["w7-watch", "Why it always repeats"],
   ["dots-312", "The dots"],
 ]
 applyParts(BEATS_LIST, PARTS)
