@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 // Built once, so the pictures in public/learn are checked at build time.
 export const dynamic = "force-static"
 
-type Card = { slug: string; code: string; title: string; description: string; cover: boolean }
+type Card = { slug: string; code: string; title: string; cover: boolean }
 type Group = { slug: string; title: string; color: string; lessons: Card[] }
 
 /** Lessons by unit, in syllabus order (a topic's lessons keep the registry's order). */
@@ -43,7 +43,6 @@ function units(): Group[] {
       slug,
       code: topic?.code ?? "",
       title: entry.title,
-      description: entry.description,
       cover: fs.existsSync(path.join(process.cwd(), "public", "learn", `${slug}.webp`)),
     })
   }
@@ -111,8 +110,7 @@ export default function LessonsPage() {
                       )}
                       <div className={styles.body}>
                         <p className="font-mono text-[12px]" style={{ color: u.color }}>{l.code}</p>
-                        <h3 className="mt-1 text-[16px] sm:text-[17px] leading-snug tracking-[-0.01em] text-[#f0eeea] font-medium">{l.title}</h3>
-                        <p className={`mt-1.5 sm:mt-2 text-[13.5px] sm:text-[14px] leading-[1.55] text-[#c8c6be]/80 ${styles.blurb}`}>{l.description}</p>
+                        <h3 className="mt-1.5 text-[19px] sm:text-[22px] leading-[1.25] tracking-[-0.015em] text-[#f0eeea] font-medium">{l.title}</h3>
                         <p className={`mt-auto pt-4 text-[14px] font-medium ${styles.start}`}>
                           Start <span className={styles.arrow} aria-hidden>→</span>
                         </p>

@@ -26,6 +26,13 @@ const HOST = (process.env.HOST || "http://localhost:3124").replace(/\/$/, "")
 
 /** Lesson slug → the beat whose figure is its picture. */
 const PICKS = {
+  decimals: "034-sq",
+  "ordering-decimals": "table4",
+  "adding-decimals": "end",
+  "multiplying-decimals": "smaller",
+  "dividing-decimals": "bus-demo",
+  "fractions-and-decimals": "d-711-dots",
+  "recurring-decimals": "s-all2",
   angles: "copies",
   "angles-in-a-triangle": "rule",
   "angles-in-polygons": "equal-turns",
@@ -71,6 +78,15 @@ const BY_HAND = {
   "measuring-angles": [330, 140, 960, 420],
   "constructing-triangles": [360, 90, 920, 560],
   "surface-area": [200, 175, 1080, 725],
+  "dividing-decimals": [400, 240, 920, 720],
+  "recurring-decimals": [190, 200, 1090, 700],
+}
+
+/** Beats that play out slowly get longer before the picture is taken (ms; 3200 otherwise). */
+const WAIT = {
+  "dividing-decimals": 7000,
+  "fractions-and-decimals": 6000,
+  "recurring-decimals": 6000,
 }
 
 const W = 1280, H = 800, SCALE = 2
@@ -126,7 +142,9 @@ for (const slug of slugs) {
   if (!n) { console.log(`${slug}: no beat "${id}"`); continue }
   await page.goto(`${HOST}/learn/${slug}?debug&beat=${n}`, { waitUntil: "load" })
   await page.waitForFunction(() => document.querySelector("svg"))
-  await sleep(3200)
+  await sleep(WAIT[slug] ?? 3200)
+  // no buttons in a picture (the next arrow can sit just under a figure)
+  await page.evaluate(() => document.querySelectorAll("button").forEach(b => { b.style.visibility = "hidden" }))
   const png = await page.screenshot()
   const box = BY_HAND[slug] ? BY_HAND[slug].map(v => v * SCALE) : await figureBox(png)
   const file = path.join(OUT, `${slug}.webp`)
