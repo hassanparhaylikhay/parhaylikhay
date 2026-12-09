@@ -1011,6 +1011,18 @@ export function pageRect(S: Scene, L = layout(S)): { x0: number; y0: number; x1:
     const C = toScreen(S, pr.c), R = protPx(S) + 8
     r.x0 = Math.min(r.x0, C[0] - R); r.x1 = Math.max(r.x1, C[0] + R); r.y0 = Math.min(r.y0, C[1] - R); r.y1 = Math.max(r.y1, C[1] + R)
   }
+  // an angle at a place stays on the paper with its label and the place's name pushed out past it, and the
+  // scale printed below them (the 320° at B ran off the page and B sat on the scale, Dec 2026)
+  const bottom = r.y1
+  for (const a of S.arcs) {
+    if (!S.P[a.at]) continue
+    const C = toScreen(S, S.P[a.at]), R = L.arcPx * (a.r ?? 1) + L.labelSize * 2
+    for (let k = 0; k <= 24; k++) {
+      const d = dirS(a.from + (a.sweep * k) / 24), x = C[0] + R * d[0], y = C[1] + R * d[1]
+      r.x0 = Math.min(r.x0, x); r.x1 = Math.max(r.x1, x); r.y0 = Math.min(r.y0, y); r.y1 = Math.max(r.y1, y)
+    }
+  }
+  if (pg.caption && r.y1 > bottom) r.y1 += L.labelSize * 1.3
   return r
 }
 

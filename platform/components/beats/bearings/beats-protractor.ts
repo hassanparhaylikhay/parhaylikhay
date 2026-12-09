@@ -15,7 +15,7 @@
 import { applyParts } from "../chapter"
 import { row, op, atom } from "../equation"
 import type { Vec } from "../geometry"
-import { type Scene, BLUE, ORANGE, along, addSeg } from "./scene"
+import { type Scene, BLUE, YELLOW, along, addSeg } from "./scene"
 import {
   type Beat, type MapSpec, look, mapBoard, withProt, watch, askNum, protBeat, markBeat, crossBeat, protWalk, pulseArcs,
   brgArc, leftArc, slideOn, nameBetween, S25, S25_C, W22, W22_C, S23, S24,
@@ -27,9 +27,9 @@ function line(S: Scene, at: string, brg: number, far: number) {
   addSeg(S, at, `${at}${brg}`, { col: BLUE })
 }
 
-/** The coloured sum under a full turn: the blue part, the orange part, and 360°. */
-const fullTurn = (blue: string, orange: string) =>
-  row([atom("fb", blue, { col: BLUE }), op("fp", "+"), atom("fo", orange, { col: ORANGE }), op("fe", "="), atom("f360", "360^\\circ")])
+/** The coloured sum under a full turn: the blue part, the yellow part, and 360°. */
+const fullTurn = (blue: string, yellow: string) =>
+  row([atom("fb", blue, { col: BLUE }), op("fp", "+"), atom("fo", yellow, { col: YELLOW }), op("fe", "="), atom("f360", "360^\\circ")])
 
 /** Read a bearing on a protractor already in place: the row from North lit, the crossing glowing. */
 function readBeat(id: string, say0: string, M: MapSpec, on: string, rot: 0 | 180, brg: number, o: {
@@ -116,8 +116,8 @@ const PART_B: Beat[] = [
     ],
     above: () => fullTurn("?", "120^\\circ"),
     walk: [
-      { say: "The blue part and the orange part make $360^\\circ$.", show: S => pulseArcs(S, "b-A", "l-A") },
-      { say: "So take the orange part from $360^\\circ$.", tex: "360 - 120", show: S => pulseArcs(S, "l-A") },
+      { say: "The blue part and the yellow part make $360^\\circ$.", show: S => pulseArcs(S, "b-A", "l-A") },
+      { say: "So take the yellow part from $360^\\circ$.", tex: "360 - 120", show: S => pulseArcs(S, "l-A") },
     ],
     then: S => { S.arcs = S.arcs.map(a => (a.id === "b-A" ? { ...a, tex: "240^\\circ" } : a)) },
   }),
@@ -157,7 +157,7 @@ const PART_C: Beat[] = [
     ],
     above: () => fullTurn("320^\\circ", "?"),
     walk: [
-      { say: "The blue part and the orange part make $360^\\circ$.", show: S => pulseArcs(S, "b-B", "l-B") },
+      { say: "The blue part and the yellow part make $360^\\circ$.", show: S => pulseArcs(S, "b-B", "l-B") },
       { say: "So take the blue part from $360^\\circ$.", tex: "360 - 320", show: S => pulseArcs(S, "b-B") },
     ],
     then: S => { S.arcs = S.arcs.map(a => (a.id === "l-B" ? { ...a, tex: "40^\\circ" } : a)) },
@@ -205,7 +205,7 @@ const PART_X: Beat[] = [
     slips: [{ v: 72, say: "That's $252^\\circ - 180^\\circ$. The two angles make $360^\\circ$." }, { v: 252, say: "That's the bearing. The angle on the left is the rest of the full turn." }],
     above: () => fullTurn("252^\\circ", "?"),
     walk: [
-      { say: "The blue part and the orange part make $360^\\circ$.", show: S => pulseArcs(S, "b-B", "l-B") },
+      { say: "The blue part and the yellow part make $360^\\circ$.", show: S => pulseArcs(S, "b-B", "l-B") },
       { say: "So take the blue part from $360^\\circ$.", tex: "360 - 252", show: S => pulseArcs(S, "b-B") },
     ],
     then: S => { S.arcs = S.arcs.map(a => (a.id === "l-B" ? { ...a, tex: "108^\\circ" } : a)) },

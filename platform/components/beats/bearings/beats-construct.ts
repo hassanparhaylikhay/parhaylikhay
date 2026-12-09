@@ -16,7 +16,7 @@
 
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
-import { type Scene, BLUE, GREEN, PINK, ORANGE, along, addSeg, say, dist, add, sub, mul, brgOf, norm } from "./scene"
+import { type Scene, BLUE, GREEN, PINK, YELLOW, along, addSeg, say, dist, add, sub, mul, brgOf, norm } from "./scene"
 import { type Beat, type MapSpec, look, watch, askNum, mapBoard, S24, layBeat, withRuler, readWalk } from "./scale-kit"
 import { fig, angleProtBeat, readAngleBeat, markAngleBeat, penBeat, angArcTo } from "./angle-kit"
 import { circlesCross, keepArcs, compBeat, tapCrossBeat, type ArcSpec } from "./compass-kit"
@@ -355,7 +355,7 @@ const PART_5: Beat[] = [
     S.P.Bx = RB
     S.P.Dx = RD
     addSeg(S, "A", "Bx", { col: BLUE, dash: true }); addSeg(S, "Bx", "C", { col: BLUE, dash: true })
-    addSeg(S, "A", "Dx", { col: ORANGE, dash: true }); addSeg(S, "Dx", "C", { col: ORANGE, dash: true })
+    addSeg(S, "A", "Dx", { col: YELLOW, dash: true }); addSeg(S, "Dx", "C", { col: YELLOW, dash: true })
     look(S)
   }, 3.0),
   compBeat("rh-a", "Draw an arc of $5$ cm from $A$, above $AC$.", RH, "A", 5, { job: "all", through: [brgOf([0, 0], RB)] }),

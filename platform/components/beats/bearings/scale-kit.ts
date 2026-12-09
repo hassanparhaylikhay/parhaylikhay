@@ -10,7 +10,7 @@ import type { WalkStep } from "../walk"
 import { row, op, atom, frac, type ENode } from "../equation"
 import type { Vec } from "../geometry"
 import {
-  type Scene, type VisKey, BLUE, GREEN, ORANGE, PINK,
+  type Scene, type VisKey, BLUE, GREEN, PINK, YELLOW,
   resetBeat, show, later, say, places, along, addSeg, startInput, boxNode, dirW, brgText, dist, ptS, toWorld, protGeom,
 } from "./scene"
 
@@ -365,10 +365,10 @@ const ARC_R = 1.6
 export function brgArc(S: Scene, at: string, brg: number, tex: string, o: { id?: string; col?: string; grow?: boolean; pulse?: boolean; r?: number } = {}) {
   S.arcs.push({ id: o.id ?? `b-${at}`, at, from: 0, sweep: brg, col: o.col ?? BLUE, tex, r: o.r ?? ARC_R, pulse: o.pulse, grow: o.grow ? { v: 0, t: 1 } : undefined })
 }
-/** The angle on the left of North: from the line round to North (orange; it and the bearing make a full turn). */
+/** The angle on the left of North: from the line round to North (yellow; it and the bearing make a full turn). */
 export function leftArc(S: Scene, at: string, brg: number, tex: string, o: { grow?: boolean; pulse?: boolean } = {}) {
   // the same circle as the bearing's: the two make one full turn, in two colours
-  S.arcs.push({ id: `l-${at}`, at, from: brg, sweep: 360 - brg, col: ORANGE, tex, r: ARC_R, pulse: o.pulse, grow: o.grow ? { v: 0, t: 1 } : undefined })
+  S.arcs.push({ id: `l-${at}`, at, from: brg, sweep: 360 - brg, col: YELLOW, tex, r: ARC_R, pulse: o.pulse, grow: o.grow ? { v: 0, t: 1 } : undefined })
 }
 
 /**

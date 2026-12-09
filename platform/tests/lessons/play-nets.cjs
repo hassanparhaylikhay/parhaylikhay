@@ -73,7 +73,7 @@ const { open, sleep } = require("./trig-lib.cjs")
       continue
     }
     if (id === "w25-blue") { await slip("7.7", null); await right("14.1"); continue }
-    if (id === "w25-orange") { await right("24.44"); continue }
+    if (id === "w25-yellow") { await right("24.44"); continue }
     if (id === "w25-pink") { await right("15.6"); continue }
     if (id === "w25-total") { await slip("54.14", /two of each/); await right("108"); continue }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }

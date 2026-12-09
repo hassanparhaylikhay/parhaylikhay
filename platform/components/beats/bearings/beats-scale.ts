@@ -260,7 +260,7 @@ const PART_A: Beat[] = [
 
 /** Map to real (and back), as a card. */
 const MAP_REAL = "\\text{Map} \\xrightarrow{\\;\\textcolor{#00abfa}{\\times 5}\\;} \\text{Real}"
-const BOTH_WAYS = "\\begin{array}{l}\\text{Map} \\xrightarrow{\\;\\textcolor{#00abfa}{\\times 5}\\;} \\text{Real} \\\\[4pt] \\text{Real} \\xrightarrow{\\;\\textcolor{#ff822c}{\\div 5}\\;} \\text{Map}\\end{array}"
+const BOTH_WAYS = "\\begin{array}{l}\\text{Map} \\xrightarrow{\\;\\textcolor{#00abfa}{\\times 5}\\;} \\text{Real} \\\\[4pt] \\text{Real} \\xrightarrow{\\;\\textcolor{#fff067}{\\div 5}\\;} \\text{Map}\\end{array}"
 
 /** The road on the map: 3.4 cm, its whole centimetres marked. */
 function roadPage(S: Scene) {

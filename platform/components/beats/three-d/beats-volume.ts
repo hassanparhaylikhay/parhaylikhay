@@ -16,7 +16,7 @@
  * on its face, a volume in its middle) and carried into the next ask.
  *
  * Colours: the cross-section (a layer, the end, the circle) blue, the length
- * or height orange, a result green, an unknown pink, what can be dragged
+ * or height yellow, a result green, an unknown pink, what can be dragged
  * yellow.
  */
 
@@ -25,7 +25,7 @@ import type { WalkStep } from "../walk"
 import type { ENode } from "../equation"
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
-import { type Scene, type V3, BLUE, ORANGE, GREEN, PINK, CHALK, segKey, addSeg, goodView, resetBeat, say, type CrossState } from "./scene"
+import { type Scene, type V3, BLUE, YELLOW, GREEN, PINK, CHALK, segKey, addSeg, goodView, resetBeat, say, type CrossState } from "./scene"
 import { type Beat, look, watch, askBeat, crossBeat, lens, num, c, boxBoard, solidBoard } from "./kit"
 import { curvedBounds } from "./solids"
 
@@ -66,7 +66,7 @@ function cubeBox(S: Scene, l: number, w: number, h: number, o: { n?: number; len
   boxBoard(S, { l, w, h, letters: false })
   if (o.n !== undefined) S.cubes = [{ o: [-l / 2, -w / 2, 0], s: 1, nx: l, ny: w, nz: h, count: o.n, col: BLUE }]
   if (o.lens) {
-    const cols = o.cols ?? [BLUE, BLUE, ORANGE]
+    const cols = o.cols ?? [BLUE, BLUE, YELLOW]
     S.lens[LEN] = lens(o.lens[0], cols[0])
     S.lens[WID] = lens(o.lens[1], cols[1])
     S.lens[HGT] = lens(o.lens[2], cols[2])
@@ -76,7 +76,7 @@ function cubeBox(S: Scene, l: number, w: number, h: number, o: { n?: number; len
   // fitted to the view it is seen from, so the areas and volumes written on it have room
   S.fitRect = S.w >= 560 ? SIDE : null
 }
-const volLine = (l: string, w: string, h: string, v?: string) => row([atom("v", "\\text{Volume}"), op("e", "="), atom("l", l, { col: BLUE }), op("x1", "\\times"), atom("w", w, { col: BLUE }), op("x2", "\\times"), atom("h", h, { col: ORANGE }), ...(v ? [op("e2", "="), atom("t", v, { col: GREEN })] : [])])
+const volLine = (l: string, w: string, h: string, v?: string) => row([atom("v", "\\text{Volume}"), op("e", "="), atom("l", l, { col: BLUE }), op("x1", "\\times"), atom("w", w, { col: BLUE }), op("x2", "\\times"), atom("h", h, { col: YELLOW }), ...(v ? [op("e2", "="), atom("t", v, { col: GREEN })] : [])])
 const glowEdges = (S: Scene, edges: [string, string][]) => { S.edgeGlow = Object.fromEntries(edges) }
 
 // ── prisms ───────────────────────────────────────────────────────────────
@@ -119,7 +119,7 @@ function s23Board(S: Scene, o: { lit?: boolean; area?: boolean } = {}) {
   prismBoard(S, S23, 8, { lit: o.lit })
   S.lens[segKey("F0", "F1")] = lens("3\\text{ cm}", o.lit ? BLUE : CHALK)
   S.lens[segKey("F0", "F2")] = lens("3\\text{ cm}", o.lit ? BLUE : CHALK)
-  S.lens[segKey("F1", "K1")] = lens("8\\text{ cm}", ORANGE)
+  S.lens[segKey("F1", "K1")] = lens("8\\text{ cm}", YELLOW)
   S.rights = [{ at: "F0", a: "F1", b: "F2" }]
   if (o.area) tag(S, "area", frontMid(S23, 8), "4.5\\text{ cm}^2")
 }
@@ -131,7 +131,7 @@ function w25Board(S: Scene, o: { height?: boolean; lit?: boolean; hLab?: string;
   S.lens[segKey("F0", "F1")] = lens("10", BLUE)
   S.lens[segKey("F0", "F2")] = lens("13")
   S.lens[segKey("F1", "F2")] = lens("13")
-  S.lens[segKey("F1", "K1")] = lens("3", ORANGE)
+  S.lens[segKey("F1", "K1")] = lens("3", YELLOW)
   if (o.height) {
     S.P3.FM = [0, -1.5, 0]
     addSeg(S, "F2", "FM", { col: PINK, grown: true })
@@ -159,7 +159,7 @@ function cylBoard(S: Scene, r: number, h: number, o: { lit?: boolean; pulse?: bo
   S.faces = null
   if (o.rLab) { addSeg(S, "O", "R", { col: BLUE, grown: true }); S.lens[segKey("O", "R")] = lens(o.rLab, BLUE) }
   if (o.dLab) { addSeg(S, "RL", "R", { col: BLUE, grown: true }); S.lens[segKey("RL", "R")] = lens(o.dLab, BLUE) }
-  if (o.hLab) S.lens[segKey("R", "B0")] = lens(o.hLab, ORANGE)
+  if (o.hLab) S.lens[segKey("R", "B0")] = lens(o.hLab, YELLOW)
   if (o.vol) tag(S, "vol", [0, 0, h * 0.45], o.vol)
   goodView(S, -30, 22)
   // fitted to the view it is seen from: the barrel's 32 000π cm³ was as wide as the barrel
@@ -200,7 +200,7 @@ const PART_1: Beat[] = [
     say: "There are $2$ layers, so the volume is $12 \\times 2 = 24$ cm$^3$.",
     enter: S => {
       cubeBox(S, 4, 3, 2, { n: 12, lens: ["4", "3", "2"] })
-      glowEdges(S, [[HGT, ORANGE]])
+      glowEdges(S, [[HGT, YELLOW]])
       over(S, 1.2, (S2, e) => { if (S2.cubes[0]) S2.cubes[0].count = Math.round(12 + 12 * e) }, 0.8)
       S.eqFn = () => volLine("4", "3", "2", "24\\text{ cm}^3")
       look(S, ["eq"])
@@ -227,7 +227,7 @@ const PART_1: Beat[] = [
         S2.cubes = [{ o: [-b.l / 2, -b.w / 2, 0], s: 1, nx: b.l, ny: b.w, nz: b.h, count: b.l * b.w * b.h, col: BLUE }]
         S2.lens[LEN] = lens(String(b.l), BLUE)
         S2.lens[WID] = lens(String(b.w), BLUE)
-        S2.lens[HGT] = lens(String(b.h), ORANGE)
+        S2.lens[HGT] = lens(String(b.h), YELLOW)
         const v = b.l * b.w * b.h
         if (v === 36 && !S2.drag && !S2.got.has(`b${b.l}${b.w}${b.h}`)) {
           S2.got.add(`b${b.l}${b.w}${b.h}`)
@@ -245,7 +245,7 @@ const PART_1: Beat[] = [
     say: "Volume of a cuboid $=$ length $\\times$ width $\\times$ height.",
     enter: S => {
       cubeBox(S, 4, 3, 2, { n: 24, lens: ["\\text{length}", "\\text{width}", "\\text{height}"] })
-      inTurn(S, [[0.6, S2 => glowEdges(S2, [[LEN, BLUE]])], [0.9, S2 => glowEdges(S2, [[WID, BLUE]])], [0.9, S2 => glowEdges(S2, [[HGT, ORANGE]])], [0.9, S2 => glowEdges(S2, [])]])
+      inTurn(S, [[0.6, S2 => glowEdges(S2, [[LEN, BLUE]])], [0.9, S2 => glowEdges(S2, [[WID, BLUE]])], [0.9, S2 => glowEdges(S2, [[HGT, YELLOW]])], [0.9, S2 => glowEdges(S2, [])]])
       S.eqFn = () => volLine("\\text{length}", "\\text{width}", "\\text{height}")
       look(S, ["eq"])
     },
@@ -257,7 +257,7 @@ const PART_1: Beat[] = [
     slips: [{ v: 27, say: "That adds them. Volume multiplies length, width and height." }],
     walk: [
       { say: "One layer of cubes on the floor is $10 \\times 8 = 80$.", tex: "10 \\times 8 = 80", show: S => { S.cubes = [{ o: [-5, -4, 0], s: 1, nx: 10, ny: 8, nz: 9, count: 80, col: BLUE }]; glowEdges(S, [[LEN, BLUE], [WID, BLUE]]) } },
-      { say: "There are $9$ layers, up to the top.", tex: "80 \\times 9", show: S => { over(S, 1.4, (S2, e) => { if (S2.cubes[0]) S2.cubes[0].count = Math.round(80 + 640 * e) }, 0.2); glowEdges(S, [[HGT, ORANGE]]) } },
+      { say: "There are $9$ layers, up to the top.", tex: "80 \\times 9", show: S => { over(S, 1.4, (S2, e) => { if (S2.cubes[0]) S2.cubes[0].count = Math.round(80 + 640 * e) }, 0.2); glowEdges(S, [[HGT, YELLOW]]) } },
     ],
     then: S => tag(S, "vol", [1.5, 0, 4.5], "720\\text{ cm}^3"),
   }),
@@ -275,31 +275,31 @@ const PART_1: Beat[] = [
   }),
   // 4024/21/M/J/22 Q4(a)
   watch("s22", "A cuboid is $x$ by $x$ by $10$, and its volume is $62.5$ cm$^3$. So $x^2 \\times 10 = 62.5$.", S => {
-    cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, ORANGE] })
+    cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] })
     tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3")
     inTurn(S, [[0.6, S2 => { S2.faceLit = { [TOP]: PINK }; S2.faceGlow = [TOP] }]])
-    S.eqFn = () => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times"), atom("ten", "10", { col: ORANGE }), op("eq", "="), atom("v", "62.5", { col: GREEN })])
+    S.eqFn = () => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times"), atom("ten", "10", { col: YELLOW }), op("eq", "="), atom("v", "62.5", { col: GREEN })])
     look(S, ["eq"])
   }, 3.2),
-  crossBeat("s22-cross", "Move the $10$ across the $=$.", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, ORANGE] }); tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3") }, {
+  crossBeat("s22-cross", "Move the $10$ across the $=$.", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] }); tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3") }, {
     ids: ["x", "ten"], label: "\\times\\,10", from: "left",
     options: ["$\\div\\,10$", "$-\\,10$"], answer: 0,
     notes: { 1: "It was multiplying, so it comes across dividing." },
-    before: st => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times", g(st, "x")), atom("ten", "10", { col: ORANGE, ...g(st, "ten") }), op("eq", "="), atom("v", "62.5", { col: GREEN })]),
-    after: () => row([atom("xx", "x^2", { col: PINK }), op("eq", "="), atom("v", "62.5", { col: GREEN }), op("dv", "\\div"), atom("ten", "10", { col: ORANGE })]),
+    before: st => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times", g(st, "x")), atom("ten", "10", { col: YELLOW, ...g(st, "ten") }), op("eq", "="), atom("v", "62.5", { col: GREEN })]),
+    after: () => row([atom("xx", "x^2", { col: PINK }), op("eq", "="), atom("v", "62.5", { col: GREEN }), op("dv", "\\div"), atom("ten", "10", { col: YELLOW })]),
   }),
-  ask("s22-x2", "So what is $x^2$?", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, ORANGE] }); tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3") }, {
+  ask("s22-x2", "So what is $x^2$?", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] }); tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3") }, {
     lead: "x^2", col: PINK, answer: 6.25,
-    above: () => row([atom("xx0", "x^2", { col: PINK }), op("e0", "="), atom("v0", "62.5", { col: GREEN }), op("d0", "\\div"), atom("t0", "10", { col: ORANGE })]),
+    above: () => row([atom("xx0", "x^2", { col: PINK }), op("e0", "="), atom("v0", "62.5", { col: GREEN }), op("d0", "\\div"), atom("t0", "10", { col: YELLOW })]),
     slips: [{ v: 625, say: "That multiplies. The $10$ came across dividing." }],
     walk: [
       { say: "$x^2$ is the area of the square on top, $x$ by $x$.", show: S => { S.faceLit = { [TOP]: PINK }; S.faceGlow = [TOP] } },
       // x² = 62.5 ÷ 10 is already above the box, from the beat before
-      { say: "Volume $\\div$ height gives that area.", show: S => { S.faceGlow = []; glowEdges(S, [[HGT, ORANGE]]) } },
+      { say: "Volume $\\div$ height gives that area.", show: S => { S.faceGlow = []; glowEdges(S, [[HGT, YELLOW]]) } },
     ],
     then: S => { S.faceLit = { [TOP]: PINK }; tag(S, "top", [0, 0, 11.2], "x^2 = 6.25", PINK) },
   }),
-  ask("s22-x", "So what is $x$?", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, ORANGE] }); S.faceLit = { [TOP]: PINK }; tag(S, "top", [0, 0, 11.2], "x^2 = 6.25", PINK) }, {
+  ask("s22-x", "So what is $x$?", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] }); S.faceLit = { [TOP]: PINK }; tag(S, "top", [0, 0, 11.2], "x^2 = 6.25", PINK) }, {
     lead: "x", col: PINK, unit: "cm", answer: 2.5,
     slips: [{ v: 3.125, say: "That halves it. $x$ times itself is $6.25$: take the square root." }, { v: 6.25, say: "That's $x^2$. Take the square root." }],
     walk: [
@@ -320,9 +320,9 @@ const PART_2: Beat[] = [
   },
   watch("p-formula", "Volume of a prism $=$ area of the cross-section $\\times$ length.", S => {
     prismBoard(S, S23, 8, { lit: true })
-    S.lens[segKey("F1", "K1")] = lens("\\text{length}", ORANGE)
-    inTurn(S, [[0.5, S2 => { S2.faceGlow = [0] }], [1.2, S2 => { S2.faceGlow = []; glowEdges(S2, [[segKey("F1", "K1"), ORANGE]]) }]])
-    S.eqFn = () => row([atom("v", "\\text{Volume}"), op("e", "="), atom("a", "\\text{area}", { col: BLUE }), op("x", "\\times"), atom("l", "\\text{length}", { col: ORANGE })])
+    S.lens[segKey("F1", "K1")] = lens("\\text{length}", YELLOW)
+    inTurn(S, [[0.5, S2 => { S2.faceGlow = [0] }], [1.2, S2 => { S2.faceGlow = []; glowEdges(S2, [[segKey("F1", "K1"), YELLOW]]) }]])
+    S.eqFn = () => row([atom("v", "\\text{Volume}"), op("e", "="), atom("a", "\\text{area}", { col: BLUE }), op("x", "\\times"), atom("l", "\\text{length}", { col: YELLOW })])
     look(S, ["eq"])
   }, 3),
   watch("cuboid-prism", "A cuboid is a prism too. Its cross-section is a rectangle.", S => {
@@ -345,7 +345,7 @@ const PART_2: Beat[] = [
     slips: [{ v: 72, say: "That used the whole square. Use the triangle's area, $4.5$." }, { v: 12.5, say: "That adds. Multiply the area by the length." }],
     walk: [
       { say: "The cross-section is $4.5$ cm$^2$.", show: S => { S.faceGlow = [0]; pulseTag(S, "area") } },
-      { say: "Times the length, $8$.", tex: `${c(BLUE, "4.5")} \\times ${c(ORANGE, "8")}`, show: S => { S.faceGlow = []; pulseTag(S, ""); glowEdges(S, [[segKey("F1", "K1"), ORANGE]]) } },
+      { say: "Times the length, $8$.", tex: `${c(BLUE, "4.5")} \\times ${c(YELLOW, "8")}`, show: S => { S.faceGlow = []; pulseTag(S, ""); glowEdges(S, [[segKey("F1", "K1"), YELLOW]]) } },
     ],
   }),
   // 4024/11/O/N/25 Q17(a)
@@ -354,7 +354,7 @@ const PART_2: Beat[] = [
     say: "This prism's cross-section is a triangle with sides $13$, $13$ and $10$. It is $3$ cm long.",
     enter: S => {
       w25Board(S, { lit: true })
-      inTurn(S, [[0.6, S2 => { S2.faceGlow = [0] }], [1.6, S2 => { S2.faceGlow = []; glowEdges(S2, [[segKey("F1", "K1"), ORANGE]]) }]])
+      inTurn(S, [[0.6, S2 => { S2.faceGlow = [0] }], [1.6, S2 => { S2.faceGlow = []; glowEdges(S2, [[segKey("F1", "K1"), YELLOW]]) }]])
       look(S)
     },
     cta: "", ctaAfter: 3.6,
@@ -363,7 +363,9 @@ const PART_2: Beat[] = [
     lead: "\\text{height}", col: PINK, unit: "cm", answer: 12,
     slips: [{ v: 13, say: "That's the sloping side. The height is shorter." }, { v: 8, say: "Use Pythagoras: square, take away, then square root." }, { v: Math.sqrt(194), say: "Take away: the sloping side is the longest." }],
     walk: [
-      { say: "The height cuts the triangle in two. This half has a base of $5$ and a longest side of $13$.", tex: "13^2 = 5^2 + h^2", show: S => { S.tris = [{ id: "half", pts: ["F0", "FM", "F2"], col: PINK, pulse: true }]; glowEdges(S, [[segKey("F0", "F2"), CHALK], [segKey("F0", "FM"), BLUE]]) } },
+      { say: "The height cuts the triangle in two.", show: S => { S.tris = [{ id: "half", pts: ["F0", "FM", "F2"], col: PINK, pulse: true }]; glowEdges(S, [[segKey("FM", "F2"), PINK]]) } },
+      { say: "This half has a base of $5$.", show: S => { S.tris = [{ id: "half", pts: ["F0", "FM", "F2"], col: PINK }]; glowEdges(S, [[segKey("F0", "FM"), BLUE]]) } },
+      { say: "Its longest side is $13$.", tex: "13^2 = 5^2 + h^2", show: S => { S.tris = [{ id: "half", pts: ["F0", "FM", "F2"], col: PINK }]; glowEdges(S, [[segKey("F0", "F2"), CHALK]]) } },
       { say: "Take $5^2$ away from $13^2$, then square root.", tex: "\\sqrt{13^2 - 5^2}", show: S => glowEdges(S, [[segKey("FM", "F2"), PINK]]) },
     ],
   }),
@@ -381,7 +383,7 @@ const PART_2: Beat[] = [
     slips: [{ v: 63, say: "That adds. Multiply the area by the length." }],
     walk: [
       { say: "The cross-section is $60$ cm$^2$.", show: S => { S.faceGlow = [0]; pulseTag(S, "area") } },
-      { say: "Times the length, $3$.", tex: `${c(BLUE, "60")} \\times ${c(ORANGE, "3")}`, show: S => { S.faceGlow = []; pulseTag(S, ""); glowEdges(S, [[segKey("F1", "K1"), ORANGE]]) } },
+      { say: "Times the length, $3$.", tex: `${c(BLUE, "60")} \\times ${c(YELLOW, "3")}`, show: S => { S.faceGlow = []; pulseTag(S, ""); glowEdges(S, [[segKey("F1", "K1"), YELLOW]]) } },
     ],
   }),
 ]
@@ -399,8 +401,8 @@ const PART_3: Beat[] = [
     say: "So its volume is $\\pi r^2 \\times h$.",
     enter: S => {
       cylBoard(S, 2, 4, { lit: true, rLab: "r", hLab: "h" })
-      inTurn(S, [[0.5, S2 => litTop(S2, true)], [1.3, S2 => { litTop(S2, false); glowEdges(S2, [[segKey("R", "B0"), ORANGE]]) }]])
-      S.eqFn = () => row([atom("v", "\\text{Volume}"), op("e", "="), atom("a", "\\pi r^2", { col: BLUE }), op("x", "\\times"), atom("h", "h", { col: ORANGE })])
+      inTurn(S, [[0.5, S2 => litTop(S2, true)], [1.3, S2 => { litTop(S2, false); glowEdges(S2, [[segKey("R", "B0"), YELLOW]]) }]])
+      S.eqFn = () => row([atom("v", "\\text{Volume}"), op("e", "="), atom("a", "\\pi r^2", { col: BLUE }), op("x", "\\times"), atom("h", "h", { col: YELLOW })])
       look(S, ["eq"])
     },
     cta: "", ctaAfter: 3,
@@ -414,7 +416,8 @@ const PART_3: Beat[] = [
     ],
     walk: [
       { say: "The radius is half the diameter.", tex: `${c(BLUE, "r")} = 3.5`, show: S => { S.P3.O = [0, 0, 2.75]; addSeg(S, "O", "R", { col: BLUE, grown: true }); S.lens[segKey("O", "R")] = lens("3.5", BLUE); glowEdges(S, [[segKey("O", "R"), BLUE]]) } },
-      { say: "The circle's area is $\\pi r^2$. Times the height, $11$.", tex: `\\pi \\times ${c(BLUE, "3.5")}^2 \\times ${c(ORANGE, "11")}`, show: S => { litTop(S, true); glowEdges(S, [[segKey("R", "B0"), ORANGE]]) } },
+      { say: "The circle's area is $\\pi r^2$.", tex: `\\pi \\times ${c(BLUE, "3.5")}^2`, show: S => { litTop(S, true); glowEdges(S, []) } },
+      { say: "Times the height, $11$.", tex: `\\pi \\times ${c(BLUE, "3.5")}^2 \\times ${c(YELLOW, "11")}`, show: S => { litTop(S, true); glowEdges(S, [[segKey("R", "B0"), YELLOW]]) } },
     ],
   }),
   // 4024/21/M/J/22 Q4(c)
@@ -423,7 +426,7 @@ const PART_3: Beat[] = [
     slips: [{ v: 3200 * Math.PI, say: "Square the radius: $20^2 = 400$." }, { v: 1600 * Math.PI, say: "That's $\\pi r^2$, one circle. Multiply by the height." }],
     walk: [
       { say: "The circle on top is $\\pi \\times 20^2 = 400\\pi$.", tex: `\\pi \\times ${c(BLUE, "20")}^2 = 400\\pi`, show: S => { litTop(S, true); glowEdges(S, [[segKey("O", "R"), BLUE]]) } },
-      { say: "Times the height, $80$.", tex: `400\\pi \\times ${c(ORANGE, "80")}`, show: S => { litTop(S, false); glowEdges(S, [[segKey("R", "B0"), ORANGE]]) } },
+      { say: "Times the height, $80$.", tex: `400\\pi \\times ${c(YELLOW, "80")}`, show: S => { litTop(S, false); glowEdges(S, [[segKey("R", "B0"), YELLOW]]) } },
     ],
     then: S => tag(S, "vol", [0, 0, 3.6], "32\\,000\\pi\\text{ cm}^3"),
   }),
@@ -524,7 +527,7 @@ const PART_4: Beat[] = [
     say: "Volume of a prism $=$ area of the cross-section $\\times$ length. For a cylinder, that's $\\pi r^2 h$.",
     enter: S => {
       cylBoard(S, 2, 4, { lit: true, pulse: true, rLab: "r", hLab: "h" })
-      S.eqFn = () => row([atom("v", "V"), op("e", "="), atom("a", "\\text{area}", { col: BLUE }), op("x", "\\times"), atom("l", "\\text{length}", { col: ORANGE }), op("sp", "\\qquad"), atom("v2", "V"), op("e2", "="), atom("a2", "\\pi r^2", { col: BLUE }), atom("h", "h", { col: ORANGE })])
+      S.eqFn = () => row([atom("v", "V"), op("e", "="), atom("a", "\\text{area}", { col: BLUE }), op("x", "\\times"), atom("l", "\\text{length}", { col: YELLOW }), op("sp", "\\qquad"), atom("v2", "V"), op("e2", "="), atom("a2", "\\pi r^2", { col: BLUE }), atom("h", "h", { col: YELLOW })])
       look(S, ["eq"])
     },
     cta: "Finish", ctaAfter: 3, close: true,

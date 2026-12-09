@@ -64,7 +64,7 @@ const PICKS = {
   "units-of-measure": "thousand",
   "perimeter-and-area": "pg-rect",
   circles: "strip-a",
-  "arcs-and-sectors": "major",
+  "arcs-and-sectors": "same-frac",
   "volume-of-prisms": "layers",
   "surface-area": "tank",
   "pyramids-cones-spheres": "cone-third",
@@ -76,7 +76,8 @@ const BY_HAND = {
   angles: [290, 215, 990, 653],
   "circle-theorems-2": [200, 150, 1080, 700],
   "measuring-angles": [330, 140, 960, 420],
-  "constructing-triangles": [360, 90, 920, 560],
+  "constructing-triangles": [340, 150, 940, 680],
+  "arcs-and-sectors": [380, 180, 900, 700],
   "surface-area": [200, 175, 1080, 725],
   "dividing-decimals": [400, 240, 920, 720],
   "recurring-decimals": [190, 200, 1090, 700],
@@ -84,6 +85,8 @@ const BY_HAND = {
 
 /** Beats that play out slowly get longer before the picture is taken (ms; 3200 otherwise). */
 const WAIT = {
+  "arcs-and-sectors": 4500,
+  "surface-area": 6000,
   "dividing-decimals": 7000,
   "fractions-and-decimals": 6000,
   "recurring-decimals": 6000,

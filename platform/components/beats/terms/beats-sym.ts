@@ -18,10 +18,7 @@ import type { Vec } from "../geometry"
 import type { WalkStep } from "../walk"
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
-import {
-  type Scene, type VisKey, BLUE, GREEN, PINK, CHALK, ORANGE,
-  P, place, resetBeat, show, say, choose, startInput, boxNode, ptS, inPoly, add, mul, sub, RAD,
-} from "./scene"
+import { type Scene, type VisKey, BLUE, GREEN, PINK, CHALK, YELLOW, P, place, resetBeat, show, say, choose, startInput, boxNode, ptS, inPoly, add, mul, sub, RAD } from "./scene"
 import { type Item, reflect, rotate, fits, axesOf, orderOf } from "./sym"
 
 type Beat = BeatOf<Scene>
@@ -268,7 +265,7 @@ function turnSteps(f: Fig, n: number): WalkStep<Scene>[] {
     S.acts.push({ dur: 1.0, run: (S2, e) => moveFig(S2, f, "f", p => rotate(p, f.c, from + (to - from) * e)), end: S2 => { if (count) { S2.vals.wn = count; S2.flashGood = 1; S2.touched = "f0" } } })
   return [
     // one corner is marked, so a turn onto itself can still be seen
-    { say: "It fits its outline where it starts.", show: S => { clearKey(S, "out"); drawFig(S, f, "out", { ghost: true }); moveFig(S, f, "f", p => p); S.dots = [{ pt: "f0_0", col: ORANGE, r: 7 }]; S.vals.wn = 1; S.flashGood = 1; S.touched = "f0" } },
+    { say: "It fits its outline where it starts.", show: S => { clearKey(S, "out"); drawFig(S, f, "out", { ghost: true }); moveFig(S, f, "f", p => p); S.dots = [{ pt: "f0_0", col: YELLOW, r: 7 }]; S.vals.wn = 1; S.flashGood = 1; S.touched = "f0" } },
     ...Array.from({ length: n - 1 }, (_, i): WalkStep<Scene> => ({
       say: `Turned $${Math.round((360 * (i + 1)) / n)}^\\circ$, it fits again.`,
       show: S => turn(S, (360 * i) / n, (360 * (i + 1)) / n, i + 2),

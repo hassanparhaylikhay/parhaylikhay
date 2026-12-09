@@ -21,12 +21,7 @@ import type { BeatOf } from "../beat"
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
 import { atom } from "../equation"
-import {
-  type Scene, type VisKey, type Tap, BLUE, ORANGE, GREEN, CHALK,
-  P, PD, place, resetBeat, show, later, say, choose, onCircle, angleOn, onArc, ptS, toScreen, unitPx,
-  quadName, triName, simpleShape, numText, distToSeg, inPoly,
-  add, sub, mul, dot, cross, dist, lerpV, unit, len, RAD, DEG,
-} from "./scene"
+import { type Scene, type VisKey, type Tap, BLUE, PINK, YELLOW, GREEN, CHALK, P, PD, place, resetBeat, show, later, say, choose, onCircle, angleOn, onArc, ptS, toScreen, unitPx, quadName, triName, simpleShape, numText, distToSeg, inPoly, add, sub, mul, dot, cross, dist, lerpV, unit, len, RAD, DEG } from "./scene"
 
 type Beat = BeatOf<Scene>
 
@@ -418,7 +413,7 @@ function s20Board(S: Scene, lit: string[] = []) {
 }
 const SIDE_ENDS: Record<string, [string, string]> = { PQ: ["Pp", "Qp"], QR: ["Qp", "Rp"], RS: ["Rp", "Sp"], SP: ["Sp", "Pp"] }
 
-/** The four special shapes for 4024/12/M/J/20 Q2(b), each with its lines of symmetry (blue, dashed) and diagonals (orange). */
+/** The four special shapes for 4024/12/M/J/20 Q2(b), each with its lines of symmetry (blue, dashed) and diagonals (yellow). */
 const SYM: Record<string, { pts: Vec[]; lines: [Vec, Vec][]; right: boolean }> = {
   square: { pts: [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]], lines: [[[0, 2.2], [0, -2.2]], [[2.2, 0], [-2.2, 0]], [[2.1, 2.1], [-2.1, -2.1]], [[-2.1, 2.1], [2.1, -2.1]]], right: true },
   rectangle: { pts: [[-2, -1.3], [2, -1.3], [2, 1.3], [-2, 1.3]], lines: [[[0, 1.9], [0, -1.9]], [[2.6, 0], [-2.6, 0]]], right: false },
@@ -437,8 +432,8 @@ function symShape(S: Scene, key: string, at: Vec, o: { lines?: boolean; diags?: 
   place(S, pts)
   S.polys.push({ id: key, pts: [0, 1, 2, 3].map(i => `${key}${i}`) })
   if (o.diags !== false) {
-    S.segs.push({ id: `${key}d1`, a: `${key}0`, b: `${key}2`, col: ORANGE, w: 2 }, { id: `${key}d2`, a: `${key}1`, b: `${key}3`, col: ORANGE, w: 2 })
-    if (sh.right) S.squares.push({ at: `${key}x`, a: `${key}1`, b: `${key}2`, col: ORANGE })
+    S.segs.push({ id: `${key}d1`, a: `${key}0`, b: `${key}2`, col: YELLOW, w: 2 }, { id: `${key}d2`, a: `${key}1`, b: `${key}3`, col: YELLOW, w: 2 })
+    if (sh.right) S.squares.push({ at: `${key}x`, a: `${key}1`, b: `${key}2`, col: YELLOW })
   }
   if (o.lines !== false) sh.lines.forEach((_, i) => S.segs.push({ id: `${key}l${i}`, a: `${key}s${i}a`, b: `${key}s${i}b`, col: BLUE, w: 2, dash: true }))
 }
@@ -750,7 +745,7 @@ const PART_5: Beat[] = [
   watch("seg", "A chord cuts the circle into two *segments*.", S => {
     circBoard(S, { chord: true })
     const [m1, m2] = minorArc(S)
-    S.shades = [{ id: "minor", kind: "segment", a1: m1, a2: m2, col: BLUE, op: 0.3 }, { id: "major", kind: "segment", a1: m2, a2: m1, col: ORANGE, op: 0.07 }]
+    S.shades = [{ id: "minor", kind: "segment", a1: m1, a2: m2, col: BLUE, op: 0.3 }, { id: "major", kind: "segment", a1: m2, a2: m1, col: PINK, op: 0.07 }]
     look(S)
   }, 2.6),
   tapBeat("seg-tap", "Tap the smaller segment.", S => {
@@ -767,13 +762,13 @@ const PART_5: Beat[] = [
   watch("arcs", "The chord's ends split the edge into two arcs.", S => {
     circBoard(S, { chord: true })
     const [m1, m2] = minorArc(S)
-    S.arcs = [{ id: "minor", a1: m1, a2: m2, col: BLUE, w: 4.5 }, { id: "major", a1: m2, a2: m1, col: ORANGE, w: 4.5 }]
+    S.arcs = [{ id: "minor", a1: m1, a2: m2, col: BLUE, w: 4.5 }, { id: "major", a1: m2, a2: m1, col: YELLOW, w: 4.5 }]
     look(S)
   }, 2.6),
   watch("arc-names", "The short one is the *minor arc*. The long one is the *major arc*.", S => {
     circBoard(S, { chord: true })
     const [m1, m2] = minorArc(S)
-    S.arcs = [{ id: "minor", a1: m1, a2: m2, col: BLUE, w: 4.5 }, { id: "major", a1: m2, a2: m1, col: ORANGE, w: 4.5 }]
+    S.arcs = [{ id: "minor", a1: m1, a2: m2, col: BLUE, w: 4.5 }, { id: "major", a1: m2, a2: m1, col: YELLOW, w: 4.5 }]
     look(S)
   }, 3.2),
   tapBeat("arc-tap", "Tap the major arc.", S => {
@@ -789,7 +784,7 @@ const PART_5: Beat[] = [
     ]
   }, {
     want: "major", notes: { minor: "That's the minor arc, the short one." }, wrong: "Tap on the edge of the circle.",
-    then: S => { const [m1, m2] = minorArc(S); S.arcs = [{ id: "major", a1: m2, a2: m1, col: ORANGE, w: 4.5, glow: true }] },
+    then: S => { const [m1, m2] = minorArc(S); S.arcs = [{ id: "major", a1: m2, a2: m1, col: YELLOW, w: 4.5, glow: true }] },
   }),
   watch("sector", "Two radii cut off a *sector*.", S => {
     circBoard(S)

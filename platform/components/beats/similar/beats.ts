@@ -12,7 +12,7 @@
  * 4024/22/O/N/24 Q8(a)(b), 4024/21/M/J/24 Q3(b), 4024/12/M/J/24 Q15.
  *
  * Colours: the pair of sides that gives the scale factor is blue, the pair
- * that gives the length is orange, an unknown pink, what can be dragged or
+ * that gives the length is yellow, an unknown pink, what can be dragged or
  * tapped yellow, a right answer green.
  */
 
@@ -21,10 +21,7 @@ import type { WalkStep } from "../walk"
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
 import { op, row, atom, frac, type ENode } from "../equation"
-import {
-  type Scene, type VisKey, type Shape, type Pose, type Mark, type SideLab, BLUE, ORANGE, PINK, GREEN, CHALK,
-  pose, setShapes, resetBeat, show, later, say, startInput, boxNode, choose, shapeOf, angleAt, sideLen, numText, sideKey, at,
-} from "./scene"
+import { type Scene, type VisKey, type Shape, type Pose, type Mark, type SideLab, BLUE, YELLOW, PINK, GREEN, CHALK, pose, setShapes, resetBeat, show, later, say, startInput, boxNode, choose, shapeOf, angleAt, sideLen, numText, sideKey, at } from "./scene"
 
 export type Beat = BeatOf<Scene>
 const RAD = Math.PI / 180
@@ -367,7 +364,7 @@ export function w25Board(S: Scene, o: { k?: boolean; pr?: string; col1?: boolean
   if (o.pr) labs.push({ sh: "PQR", a: "A", b: "C", tex: o.pr, col: o.pr === "?" ? PINK : GREEN, pulse: o.pr === "?" })
   S.sideLabs = labs
   if (o.col1) { S.sideCol[sideKey("ABC", "A", "B")] = BLUE; S.sideCol[sideKey("PQR", "A", "B")] = BLUE }
-  if (o.col2) { S.sideCol[sideKey("ABC", "A", "C")] = ORANGE; S.sideCol[sideKey("PQR", "A", "C")] = ORANGE }
+  if (o.col2) { S.sideCol[sideKey("ABC", "A", "C")] = YELLOW; S.sideCol[sideKey("PQR", "A", "C")] = YELLOW }
 }
 const W25_SIDES = ["ABC:AB", "ABC:BC", "ABC:CA", "PQR:AB", "PQR:BC", "PQR:CA"]
 
@@ -404,8 +401,8 @@ const PART_2: Beat[] = [
       { say: "How many times bigger is it? Divide the big side by the small side.", tex: "9 \\div 6", show: S => { S.sideGlow = new Set([sideKey("ABC", "A", "B"), sideKey("PQR", "A", "B")]) } },
     ],
   }),
-  tapSides("w25-ac", "Which side of $PQR$ matches $AC$? Tap it.", S => { w25Board(S, { col1: true }); S.sideCol[sideKey("ABC", "A", "C")] = ORANGE }, {
-    want: ["PQR:CA"], among: ["PQR:AB", "PQR:BC", "PQR:CA"], col: ORANGE,
+  tapSides("w25-ac", "Which side of $PQR$ matches $AC$? Tap it.", S => { w25Board(S, { col1: true }); S.sideCol[sideKey("ABC", "A", "C")] = YELLOW }, {
+    want: ["PQR:CA"], among: ["PQR:AB", "PQR:BC", "PQR:CA"], col: YELLOW,
     notes: { "PQR:AB": "$PQ$ already matches $AB$.", "PQR:BC": "Match the corners: $A$ goes with $P$, and $C$ goes with $R$." },
     wrong: "Match the corners: $A$ goes with $P$, and $C$ goes with $R$.",
   }),
@@ -434,8 +431,8 @@ const STEPS = [
   "\\begin{array}{rl}",
   `${c(BLUE, "1")} & \\text{Find two matching sides you know.} \\\\`,
   `${c(BLUE, "2")} & \\text{Scale factor} = \\text{big side} \\div \\text{small side} \\\\`,
-  `${c(ORANGE, "3")} & \\text{Find the side that matches the one you want.} \\\\`,
-  `${c(ORANGE, "4")} & \\text{Multiply it by the scale factor.}`,
+  `${c(YELLOW, "3")} & \\text{Find the side that matches the one you want.} \\\\`,
+  `${c(YELLOW, "4")} & \\text{Multiply it by the scale factor.}`,
   "\\end{array}",
 ].join(" ")
 
@@ -466,7 +463,7 @@ export function w22Board(S: Scene, o: { turned?: boolean; col1?: boolean; col2?:
   if (o.ac) labs.push({ sh: "ABC", a: "C", b: "A", tex: o.ac, col: o.ac === "?" ? PINK : GREEN, pulse: o.ac === "?" })
   S.sideLabs = labs
   if (o.col1) { S.sideCol[sideKey("ABC", "A", "B")] = BLUE; S.sideCol[sideKey("DEC", "A", "B")] = BLUE }
-  if (o.col2) { S.sideCol[sideKey("ABC", "C", "A")] = ORANGE; S.sideCol[sideKey("DEC", "C", "A")] = ORANGE }
+  if (o.col2) { S.sideCol[sideKey("ABC", "C", "A")] = YELLOW; S.sideCol[sideKey("DEC", "C", "A")] = YELLOW }
   if (o.handle) S.handles = [{ id: "turn", sh: "DEC", at: "A", kind: "turn", snap: [(R + 360) % 360], lock: true }]
 }
 
@@ -496,8 +493,8 @@ const PART_3: Beat[] = [
       { say: "How many times bigger? Divide the big side by the small side.", tex: "12 \\div 3", show: S => pulseSides(S, ["ABC", "A", "B"]) },
     ],
   }),
-  tapSides("w22-cd", "Which side of triangle $ABC$ matches $CD$? Tap it.", S => { w22Board(S, { turned: true, col1: true }); S.sideCol[sideKey("DEC", "C", "A")] = ORANGE }, {
-    want: ["ABC:CA"], among: ["ABC:AB", "ABC:BC", "ABC:CA"], col: ORANGE,
+  tapSides("w22-cd", "Which side of triangle $ABC$ matches $CD$? Tap it.", S => { w22Board(S, { turned: true, col1: true }); S.sideCol[sideKey("DEC", "C", "A")] = YELLOW }, {
+    want: ["ABC:CA"], among: ["ABC:AB", "ABC:BC", "ABC:CA"], col: YELLOW,
     notes: { "ABC:AB": "$AB$ already matches $DE$.", "ABC:BC": "$BC$ matches $EC$. Match the corners: $D$ goes with $A$." },
     wrong: "Match the corners: $D$ goes with $A$.",
   }),
@@ -513,7 +510,7 @@ const PART_3: Beat[] = [
   }),
   watch("w22-letters", "The order of the letters says which corners match.", S => {
     w22Board(S, { turned: true, pulse: true })
-    S.eqFn = () => atom("ord", `\\text{Triangle } ${c(BLUE, "A")}${c(ORANGE, "B")}C \\text{ is similar to triangle } ${c(BLUE, "D")}${c(ORANGE, "E")}C`)
+    S.eqFn = () => atom("ord", `\\text{Triangle } ${c(BLUE, "A")}${c(YELLOW, "B")}C \\text{ is similar to triangle } ${c(BLUE, "D")}${c(YELLOW, "E")}C`)
     look(S, ["eq"])
   }, 3.0),
 ]
@@ -708,11 +705,11 @@ function bars(S: Scene, which: "D" | "E", known: boolean) {
   const [small, big, extra, v] = which === "D" ? ["AD", "AB", "BD", "2.7"] : ["AE", "AC", "CE", "3.9"]
   S.bars = [
     { label: small, parts: [{ w: 1, col: BLUE, tex: small }] },
-    { label: big, parts: [{ w: 1, col: BLUE, tex: small }, { w: 0.75, col: ORANGE, tex: known ? `${extra} = ${v}` : `0.75 \\times ${small}` }] },
+    { label: big, parts: [{ w: 1, col: BLUE, tex: small }, { w: 0.75, col: YELLOW, tex: known ? `${extra} = ${v}` : `0.75 \\times ${small}` }] },
   ]
   if (known) {
     const key = which === "D" ? sideKey("DBCE", "D", "B") : sideKey("DBCE", "C", "E")
-    S.sideCol[key] = ORANGE
+    S.sideCol[key] = YELLOW
     S.sideGlow = new Set([key])
   }
 }
@@ -733,7 +730,7 @@ function s24Board(S: Scene, o: { col1?: boolean; col2?: boolean; bd?: string; le
   S.sideLabs = [{ sh: "ABC", a: "A", b: "B", tex: "5" }, { sh: "ABC", a: "C", b: "A", tex: "7" }, { sh: "ABC", a: "B", b: "C", tex: "8" }]
   if (o.bd) S.sideLabs.push({ sh: "CBD", a: "B", b: "D", tex: o.bd, col: o.bd === "?" ? PINK : GREEN, pulse: o.bd === "?" })
   if (o.col1) { S.sideCol[sideKey("ABC", "A", "B")] = BLUE; S.sideCol[sideKey("CBD", "C", "B")] = BLUE }
-  if (o.col2) { S.sideCol[sideKey("ABC", "B", "C")] = ORANGE; S.sideCol[sideKey("CBD", "B", "D")] = ORANGE }
+  if (o.col2) { S.sideCol[sideKey("ABC", "B", "C")] = YELLOW; S.sideCol[sideKey("CBD", "B", "D")] = YELLOW }
 }
 
 const PART_X: Beat[] = [
@@ -779,7 +776,7 @@ const PART_X: Beat[] = [
   watch("x2", "Triangle $ABC$ is similar to triangle $CBD$.", S => { s24Board(S); look(S) }, 2.4),
   watch("x2-letters", "The letters match in order: $A$ with $C$, $B$ with $B$, $C$ with $D$.", S => {
     s24Board(S, { letters: true })
-    S.eqFn = () => atom("ord", `\\text{Triangle } ${c(BLUE, "A")}${c(ORANGE, "B")}C \\text{ is similar to triangle } ${c(BLUE, "C")}${c(ORANGE, "B")}D`)
+    S.eqFn = () => atom("ord", `\\text{Triangle } ${c(BLUE, "A")}${c(YELLOW, "B")}C \\text{ is similar to triangle } ${c(BLUE, "C")}${c(YELLOW, "B")}D`)
     look(S, ["eq"])
   }, 3.2),
   tapSides("x2-ab", "Which side of triangle $CBD$ matches $AB$? Tap it.", S => { s24Board(S); S.sideCol[sideKey("ABC", "A", "B")] = BLUE }, {
@@ -795,8 +792,8 @@ const PART_X: Beat[] = [
       { say: "Divide the big side by the small side.", tex: "8 \\div 5", show: S => { S.sideGlow = new Set([sideKey("CBD", "C", "B")]) } },
     ],
   }),
-  tapSides("x2-bd", "Which side of triangle $CBD$ matches $BC$? Tap it.", S => { s24Board(S, { col1: true }); S.sideCol[sideKey("ABC", "B", "C")] = ORANGE }, {
-    want: ["CBD:BD"], among: ["CBD:CB", "CBD:BD", "CBD:DC"], col: ORANGE,
+  tapSides("x2-bd", "Which side of triangle $CBD$ matches $BC$? Tap it.", S => { s24Board(S, { col1: true }); S.sideCol[sideKey("ABC", "B", "C")] = YELLOW }, {
+    want: ["CBD:BD"], among: ["CBD:CB", "CBD:BD", "CBD:DC"], col: YELLOW,
     notes: { "CBD:CB": "$CB$ already matches $AB$.", "CBD:DC": "Match the letters: $B$ with $B$, $C$ with $D$. So $BC$ goes with $BD$." },
     wrong: "Match the letters: $B$ with $B$, $C$ with $D$.",
   }),

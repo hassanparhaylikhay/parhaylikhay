@@ -12,17 +12,14 @@
 import type { WalkStep } from "../walk"
 import { atom, row, op } from "../equation"
 import { applyParts } from "../chapter"
-import {
-  type Scene, type V3, BLUE, ORANGE, PINK, GREEN, YELLOW,
-  boxPts, BOX_FACES, pyramidPts, PYRAMID_FACES, resetBeat, say, startInput, boxNode, segKey, edgesOf, faceFront,
-} from "./scene"
+import { type Scene, type V3, BLUE, YELLOW, PINK, GREEN, boxPts, BOX_FACES, pyramidPts, PYRAMID_FACES, resetBeat, say, startInput, boxNode, segKey, edgesOf, faceFront } from "./scene"
 import { type Beat, look, watch, turnBeat as turnIt, solidBoard } from "./kit"
 import { type Curved, type Net, curvedBounds, netBounds, foldNet, cubeNet, cuboidNet, pyramidNet, prismNet, frustumApex } from "./solids"
 
 /** Turn the solid: the arrow comes once it has been turned this far. */
 const turnBeat = (id: string, text: string, enter: (S: Scene) => void, degrees = 60): Beat => turnIt(id, text, S => { enter(S); look(S) }, degrees)
 
-const LIT = [BLUE, ORANGE, PINK, GREEN, YELLOW, "#c9c7bf", "#97958e"]
+const LIT = [BLUE, YELLOW, PINK, GREEN, YELLOW, "#c9c7bf", "#97958e"]
 
 // ── the solids ───────────────────────────────────────────────────────────
 
@@ -112,7 +109,7 @@ function countBeat(id: string, text: string, d: Def, what: What, total: number):
       } else if (what === "edges") {
         S.mode = "tapSeg"
         S.tapSegs = edgesOf(S).map(([a, b]) => segKey(a, b))
-        S.onSeg = (S2, k) => hit(S2, k, () => { S2.edgeCol[k] = ORANGE })
+        S.onSeg = (S2, k) => hit(S2, k, () => { S2.edgeCol[k] = YELLOW })
       } else {
         S.mode = "tapPoint"
         S.tapPoints = vertsOf(d)
@@ -130,7 +127,7 @@ function countBeat(id: string, text: string, d: Def, what: What, total: number):
 function allLit(S: Scene, d: Def, what: What) {
   board(S, d)
   if (what === "faces") d.faces.forEach((_, i) => { S.faceLit[i] = LIT[i % LIT.length] })
-  if (what === "edges") for (const [a, b] of edgesOf(S)) S.edgeCol[segKey(a, b)] = ORANGE
+  if (what === "edges") for (const [a, b] of edgesOf(S)) S.edgeCol[segKey(a, b)] = YELLOW
   if (what === "vertices") S.glowPts = vertsOf(d)
   S.vals.count = what === "faces" ? d.faces.length : what === "edges" ? edgesOf(S).length : vertsOf(d).length
   countLine(S, what, S.vals.count)
@@ -212,7 +209,7 @@ const PART_1: Beat[] = [
   watch("face", "Each flat surface is a *face*.", S => { board(S, CUBE); S.faceLit[2] = BLUE; look(S) }, 2.2),
   countBeat("faces-tap", "Tap each face once. Turn it to find them all.", CUBE, "faces", 6),
   watch("faces-6", "A cube has $6$ faces.", S => { allLit(S, CUBE, "faces"); look(S, ["eq"]) }, 2.0),
-  watch("edge", "Where two faces meet is an *edge*.", S => { board(S, CUBE); S.faceLit[2] = BLUE; S.faceLit[3] = PINK; S.edgeCol[segKey("H", "D")] = ORANGE; look(S) }, 2.4),
+  watch("edge", "Where two faces meet is an *edge*.", S => { board(S, CUBE); S.faceLit[2] = BLUE; S.faceLit[3] = PINK; S.edgeCol[segKey("H", "D")] = YELLOW; look(S) }, 2.4),
   countBeat("edges-tap", "Tap each edge once.", CUBE, "edges", 12),
   watch("edges-12", "A cube has $12$ edges.", S => { allLit(S, CUBE, "edges"); look(S, ["eq"]) }, 2.0),
   {
@@ -246,7 +243,7 @@ const PART_2: Beat[] = [
     slips: [{ v: 6, say: "A cube has $6$. Count this one: its two ends, then its sides." }, { v: 3, say: "That's the sides. Add the two ends." }, { v: 2, say: "That's the ends. Add the sides." }],
     walk: [
       { say: "It has two triangle ends.", show: lightFaces([0, 1], BLUE) },
-      { say: "And three rectangle sides.", show: lightFaces([2, 3, 4], ORANGE) },
+      { say: "And three rectangle sides.", show: lightFaces([2, 3, 4], YELLOW) },
     ],
   }),
   askCount("prism-e", "How many edges does it have?", PRISM, "edges", {
@@ -254,7 +251,7 @@ const PART_2: Beat[] = [
     slips: [{ v: 6, say: "That's the edges round the two ends. Add the ones that run along it." }, { v: 12, say: "A cube has $12$. Count this one." }],
     walk: [
       { say: "Each triangle end has $3$ edges.", show: lightEdges([["P1", "P2"], ["P2", "P3"], ["P3", "P1"], ["Q1", "Q2"], ["Q2", "Q3"], ["Q3", "Q1"]], BLUE) },
-      { say: "And $3$ edges run along it, from one end to the other.", show: lightEdges([["P1", "Q1"], ["P2", "Q2"], ["P3", "Q3"]], ORANGE) },
+      { say: "And $3$ edges run along it, from one end to the other.", show: lightEdges([["P1", "Q1"], ["P2", "Q2"], ["P3", "Q3"]], YELLOW) },
     ],
   }),
   askCount("prism-v", "How many vertices does it have?", PRISM, "vertices", {
@@ -271,7 +268,7 @@ const PART_2: Beat[] = [
     slips: [{ v: 4, say: "That's the triangles. Add the square at the bottom." }],
     walk: [
       { say: "The square at the bottom is one face.", show: lightFaces([0], BLUE) },
-      { say: "Then the triangles round it.", show: lightFaces([1, 2, 3, 4], ORANGE) },
+      { say: "Then the triangles round it.", show: lightFaces([1, 2, 3, 4], YELLOW) },
     ],
   }),
   askCount("pyr-e", "How many edges does it have?", PYRAMID, "edges", {
@@ -279,7 +276,7 @@ const PART_2: Beat[] = [
     slips: [{ v: 4, say: "That's round the bottom. Add the edges up to the top." }, { v: 5, say: "That's the faces. Edges are where faces meet." }],
     walk: [
       { say: "$4$ edges go round the square.", show: lightEdges([["A", "B"], ["B", "C"], ["C", "D"], ["D", "A"]], BLUE) },
-      { say: "And $4$ go up to the top.", show: lightEdges([["A", "E"], ["B", "E"], ["C", "E"], ["D", "E"]], ORANGE) },
+      { say: "And $4$ go up to the top.", show: lightEdges([["A", "E"], ["B", "E"], ["C", "E"], ["D", "E"]], YELLOW) },
     ],
   }),
   askCount("pyr-v", "How many vertices does it have?", PYRAMID, "vertices", {
@@ -300,7 +297,7 @@ const FRUSTUM: Curved = { kind: "frustum", r: 1.5, h: 1.6, r2: 0.8 }
 
 const PART_3: Beat[] = [
   turnBeat("cyl", "This is a *cylinder*. Its two ends are circles.", S => curvedBoard(S, { ...CYL, ends: BLUE, pulse: true }), 60),
-  turnBeat("cone", "This is a *cone*. It has a circle at the bottom and a point at the top.", S => curvedBoard(S, { ...CONE, ends: BLUE, pulse: true, tip: ORANGE }), 60),
+  turnBeat("cone", "This is a *cone*. It has a circle at the bottom and a point at the top.", S => curvedBoard(S, { ...CONE, ends: BLUE, pulse: true, tip: YELLOW }), 60),
   watch("sphere", "This is a *sphere*. It is round like a ball.", S => { curvedBoard(S, SPHERE); S.spin = 18; look(S) }, 2.4),
   turnBeat("hemi", "Half a sphere is a *hemisphere*.", S => curvedBoard(S, HEMI), 60),
   turnBeat("frustum", "A cone with its top cut off is a *frustum*.", S => { curvedBoard(S, { ...FRUSTUM, ghost: true }); S.P3._apex = [0, 0, frustumApex(FRUSTUM)]; S.fitPts = Object.keys(S.P3) }, 60),

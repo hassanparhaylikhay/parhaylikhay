@@ -19,9 +19,7 @@
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
 import { op, row, atom, frac, type ENode } from "../equation"
-import {
-  type Scene, type SideLab, BLUE, ORANGE, PINK, GREEN, CHALK, setShapes, resetBeat, shapeOf, sideLen, numText, sideKey,
-} from "./scene"
+import { type Scene, type SideLab, BLUE, YELLOW, PINK, GREEN, CHALK, setShapes, resetBeat, shapeOf, sideLen, numText, sideKey } from "./scene"
 import { type Beat, type ShapeSpec, askNum, watch, look, tall, c, tri, tapSides, w25Board, w22Board } from "./beats"
 
 const sq = (tex: string) => `${tex}\\text{ cm}^2`
@@ -143,17 +141,17 @@ const PART_1: Beat[] = [
   ]),
   watch("sq-x4", "Scale factor $2$: the area is multiplied by $4$.", S => {
     growBoard(S, { k: 2, grid: true, area: sq("4") })
-    S.eqFn = () => row([atom("a", c(BLUE, "2") + " \\times " + c(BLUE, "2")), op("e", "="), atom("b", c(ORANGE, "4"))])
+    S.eqFn = () => row([atom("a", c(BLUE, "2") + " \\times " + c(BLUE, "2")), op("e", "="), atom("b", c(YELLOW, "4"))])
     look(S, ["eq"])
   }, 2.6),
   watch("sq-x9", "Scale factor $3$: the area is multiplied by $9$.", S => {
     growBoard(S, { k: 3, grid: true, area: sq("9") })
-    S.eqFn = () => row([atom("a", c(BLUE, "3") + " \\times " + c(BLUE, "3")), op("e", "="), atom("b", c(ORANGE, "9"))])
+    S.eqFn = () => row([atom("a", c(BLUE, "3") + " \\times " + c(BLUE, "3")), op("e", "="), atom("b", c(YELLOW, "9"))])
     look(S, ["eq"])
   }, 2.6),
   watch("af", "The area is multiplied by the scale factor squared. This is the *area factor*.", S => {
     growBoard(S, { k: 3, grid: true, area: sq("9") })
-    S.eqFn = () => row([atom("a", `\\text{Area factor}`, { col: ORANGE }), op("e", "="), atom("b", `(\\text{scale factor})^2`, { col: BLUE })])
+    S.eqFn = () => row([atom("a", `\\text{Area factor}`, { col: YELLOW }), op("e", "="), atom("b", `(\\text{scale factor})^2`, { col: BLUE })])
     look(S, ["eq"])
   }, 3.2),
   {
@@ -233,7 +231,8 @@ const PART_2: Beat[] = [
       { v: 7.11, say: "That's $16 \\div 2.25$. $PQR$ is the big one, so multiply." },
     ],
     walk: [
-      { say: "$ABC$'s area is $16$. $PQR$ is the big one, so its area is bigger.", tex: "16 \\to {?}", show: S => { glowAll(S, "PQR", ["A", "B", "C"]); pulseIn(S, "ABC") } },
+      { say: "$ABC$'s area is $16$.", tex: "16", show: S => { S.sideGlow = new Set(); pulseIn(S, "ABC") } },
+      { say: "$PQR$ is the big one, so its area is bigger.", tex: "16 \\to {?}", show: S => { glowAll(S, "PQR", ["A", "B", "C"]); pulseIn(S) } },
       { say: "Multiply by the area factor.", tex: "16 \\times 2.25", show: S => pulseIn(S, "PQR") },
     ],
     then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "PQR" ? { ...l, tex: sq("36"), col: GREEN, pulse: false } : l)) },
@@ -270,7 +269,8 @@ const PART_2: Beat[] = [
       { v: 40, say: "That's $160 \\div 4$, the scale factor. An area uses the area factor, $16$." },
     ],
     walk: [
-      { say: "$ABC$'s area is $160$. $DEC$ is the small one, so its area is smaller.", tex: "160 \\to {?}", show: S => { glowAll(S, "DEC", ["A", "B", "C"]); pulseIn(S, "ABC") } },
+      { say: "$ABC$'s area is $160$.", tex: "160", show: S => { S.sideGlow = new Set(); pulseIn(S, "ABC") } },
+      { say: "$DEC$ is the small one, so its area is smaller.", tex: "160 \\to {?}", show: S => { glowAll(S, "DEC", ["A", "B", "C"]); pulseIn(S) } },
       { say: "Divide by the area factor.", tex: "160 \\div 16", show: S => pulseIn(S, "DEC") },
     ],
     then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "DEC" ? { ...l, tex: sq("10"), col: GREEN, pulse: false } : l)) },
@@ -307,7 +307,10 @@ const PART_2: Beat[] = [
     lead: "\\text{Area of } PQRS", answer: 48, unit: "cm^2",
     above: () => lines(bigArea(), row([atom("afl", "\\text{Area factor}"), op("afe", "="), atom("afv", "2.25")])),
     slips: [{ v: 243, say: "That's $108 \\times 2.25$. $PQRS$ is the small one, so divide." }, { v: 72, say: "That's $108 \\div 1.5$, the scale factor. An area uses the area factor." }],
-    walk: [{ say: "$ABCD$ is $108$. $PQRS$ is the small one, so divide.", tex: "108 \\div 2.25", show: S => { glowAll(S, "PQRS", ["P", "Q", "R", "S"]); pulseIn(S, "PQRS") } }],
+    walk: [
+      { say: "$ABCD$ is $108$.", tex: "108", show: S => { S.sideGlow = new Set(); pulseIn(S, "ABCD") } },
+      { say: "$PQRS$ is the small one, so divide by the area factor.", tex: "108 \\div 2.25", show: S => { glowAll(S, "PQRS", ["P", "Q", "R", "S"]); pulseIn(S, "PQRS") } },
+    ],
     then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "PQRS" ? { ...l, tex: sq("48"), col: GREEN, pulse: false } : l)) },
   }),
   askNum("s23-shade", "So what is the shaded area?", S => s23Board(S, { col1: true, small: "48", pulse: true }), {
@@ -336,17 +339,17 @@ const PART_3: Beat[] = [
   ]),
   watch("cube-x8", "Scale factor $2$: the volume is multiplied by $8$.", S => {
     growBoard(S, { k: 2, cube: true, cubes: 8 })
-    S.eqFn = () => row([atom("a", `${c(BLUE, "2")} \\times ${c(BLUE, "2")} \\times ${c(BLUE, "2")}`), op("e", "="), atom("b", c(ORANGE, "8"))])
+    S.eqFn = () => row([atom("a", `${c(BLUE, "2")} \\times ${c(BLUE, "2")} \\times ${c(BLUE, "2")}`), op("e", "="), atom("b", c(YELLOW, "8"))])
     look(S, ["eq"])
   }, 2.6),
   watch("cube-x27", "Scale factor $3$: the volume is multiplied by $27$.", S => {
     growBoard(S, { k: 3, cube: true, cubes: 27 })
-    S.eqFn = () => row([atom("a", `${c(BLUE, "3")} \\times ${c(BLUE, "3")} \\times ${c(BLUE, "3")}`), op("e", "="), atom("b", c(ORANGE, "27"))])
+    S.eqFn = () => row([atom("a", `${c(BLUE, "3")} \\times ${c(BLUE, "3")} \\times ${c(BLUE, "3")}`), op("e", "="), atom("b", c(YELLOW, "27"))])
     look(S, ["eq"])
   }, 2.6),
   watch("vf", "The volume is multiplied by the scale factor cubed. This is the *volume factor*.", S => {
     growBoard(S, { k: 3, cube: true, cubes: 27 })
-    S.eqFn = () => row([atom("a", `\\text{Volume factor}`, { col: ORANGE }), op("e", "="), atom("b", `(\\text{scale factor})^3`, { col: BLUE })])
+    S.eqFn = () => row([atom("a", `\\text{Volume factor}`, { col: YELLOW }), op("e", "="), atom("b", `(\\text{scale factor})^3`, { col: BLUE })])
     look(S, ["eq"])
   }, 3.2),
   watch("both", "Lengths use the scale factor. Areas use it squared. Volumes use it cubed.", S => {
@@ -462,7 +465,7 @@ const PART_4: Beat[] = [
   }),
   watch("mug-64", "$640 \\div 270$ is the same as $64 \\div 27$.", S => {
     mugBoard(S, { ml: true })
-    S.eqFn = () => row([atom("vfl", "\\text{Volume factor}"), op("vfe", "="), frac("f1", atom("n1", "640"), atom("d1", "270")), op("e2", "="), frac("f2", atom("n2", "64", { col: ORANGE }), atom("d2", "27", { col: ORANGE }))])
+    S.eqFn = () => row([atom("vfl", "\\text{Volume factor}"), op("vfe", "="), frac("f1", atom("n1", "640"), atom("d1", "270")), op("e2", "="), frac("f2", atom("n2", "64", { col: YELLOW }), atom("d2", "27", { col: YELLOW }))])
     look(S, ["eq"])
   }, 3.0),
   askNum("mug-4", "Which number cubed makes $64$?", S => mugBoard(S, { ml: true }), {
@@ -490,7 +493,8 @@ const PART_4: Beat[] = [
       { v: 3.38, say: "That's $8 \\div 2.37$, the volume factor. A width uses the scale factor." },
     ],
     walk: [
-      { say: "$w$ matches the large mug's $8$ cm. It's on the small mug, so divide.", tex: "8 \\div \\tfrac{4}{3}", show: S => { glowS(S, ["M1", "A", "B"], ["M2", "A", "B"]); pulseS(S, ["M2", "A", "B"]) } },
+      { say: "$w$ matches the large mug's $8$ cm.", tex: "8", show: S => { glowS(S, ["M2", "A", "B"]); pulseS(S, ["M2", "A", "B"]) } },
+      { say: "$w$ is on the small mug, so divide.", tex: "8 \\div \\tfrac{4}{3}", show: S => { glowS(S, ["M1", "A", "B"]); pulseS(S, ["M1", "A", "B"]) } },
       { say: "Dividing by $\\tfrac{4}{3}$ is the same as $\\div 4$, then $\\times 3$.", tex: "8 \\div 4 \\times 3", show: S => pulseS(S, ["M1", "A", "B"]) },
     ],
     then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "M1" ? { ...l, tex: "6\\text{ cm}", col: GREEN, pulse: false } : l)) },
@@ -528,7 +532,10 @@ const PART_4: Beat[] = [
       { v: 125, say: "That's $50 \\times 2.5$. $B$ is the small one, so divide." },
       { v: 8, say: "That's $50 \\div 6.25$, the area factor. A length uses the scale factor." },
     ],
-    walk: [{ say: "$A$ is $50$ cm long. $B$ is the small one, so divide.", tex: "50 \\div 2.5", show: S => { glowS(S, ["PA", "C", "C'"], ["PB", "C", "C'"]); pulseS(S, ["PA", "C", "C'"]) } }],
+    walk: [
+      { say: "$A$ is $50$ cm long.", tex: "50", show: S => { glowS(S, ["PA", "C", "C'"]); pulseS(S, ["PA", "C", "C'"]) } },
+      { say: "$B$ is the small one, so divide.", tex: "50 \\div 2.5", show: S => { glowS(S, ["PB", "C", "C'"]); pulseS(S, ["PB", "C", "C'"]) } },
+    ],
     then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "PB" ? { ...l, tex: "20\\text{ cm}", col: GREEN, pulse: false } : l)) },
   }),
 

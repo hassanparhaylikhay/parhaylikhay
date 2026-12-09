@@ -338,8 +338,8 @@ function NetView({ S, op }: { S: Scene; op: number }) {
     <g opacity={op}>
       {order.map(([id, P]) => {
         const col = n.cols?.[id]
-        // orange and pink go muddy over the dark board when filled strongly: their edges carry the colour
-        const op = !col ? 0.1 : col === ORANGE || col === PINK ? 0.05 : 0.28
+        // orange, pink and yellow go muddy over the dark board when filled strongly: their edges carry the colour
+        const op = !col ? 0.1 : col === ORANGE || col === PINK || col === YELLOW ? 0.05 : 0.28
         const Q = poly(P.map(p => proj(S, p)))
         // a face a phrase is about breathes: a soft edge and a fill that comes and goes
         if (n.glow?.includes(id)) {
@@ -347,7 +347,8 @@ function NetView({ S, op }: { S: Scene; op: number }) {
           return (
             <g key={id}>
               <polygon points={Q} fill={g} fillOpacity={op} stroke={g} strokeWidth={7} strokeLinejoin="round" filter="url(#pl-soft)"><animate attributeName="stroke-opacity" values="0.15;0.75;0.15" dur="1.6s" repeatCount="indefinite" /></polygon>
-              <polygon points={Q} fill={g} fillOpacity={op} stroke={g} strokeWidth={3} strokeLinejoin="round"><animate attributeName="fill-opacity" values={`${op};${Math.max(0.3, op * 2)};${op}`} dur="1.6s" repeatCount="indefinite" /></polygon>
+              {/* a light colour breathes its fill only a little: strongly, yellow over a blue face turned green */}
+              <polygon points={Q} fill={g} fillOpacity={op} stroke={g} strokeWidth={3} strokeLinejoin="round"><animate attributeName="fill-opacity" values={`${op};${op < 0.1 ? 0.13 : Math.max(0.3, op * 2)};${op}`} dur="1.6s" repeatCount="indefinite" /></polygon>
             </g>
           )
         }
@@ -545,7 +546,7 @@ function Rungs({ D, size }: { D: Ladder; size: number }) {
           {i < D.units.length - 1 && (
             <div style={{ display: "flex", gap: size * 0.9, alignItems: "center", margin: `${size * 0.12}px 0`, fontSize: size * 0.62 }}>
               <span style={{ color: BLUE, opacity: !lit ? 0.9 : on(i) && down ? 1 : 0.25, display: "flex", alignItems: "center", gap: 6 }}><Tex tex={`\\times ${D.factors[i]} \\;\\downarrow`} /></span>
-              <span style={{ color: ORANGE, opacity: !lit ? 0.9 : on(i) && !down ? 1 : 0.25, display: "flex", alignItems: "center", gap: 6 }}><Tex tex={`\\uparrow\\; \\div ${D.factors[i]}`} /></span>
+              <span style={{ color: YELLOW, opacity: !lit ? 0.9 : on(i) && !down ? 1 : 0.25, display: "flex", alignItems: "center", gap: 6 }}><Tex tex={`\\uparrow\\; \\div ${D.factors[i]}`} /></span>
             </div>
           )}
         </div>

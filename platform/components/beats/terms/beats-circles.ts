@@ -11,14 +11,15 @@
  * π, or with the π key to 3 significant figures. Questions from
  * 4024/11/M/J/10 Q3(b), 4024/22/O/N/14 Q5(a) and 4024/11/O/N/25 Q10.
  *
- * Colours: the diameter blue, the radius orange, the circumference (the
- * edge) green, an unknown pink, what can be dragged yellow.
+ * Colours: the diameter blue, the radius pink, the circumference (the edge,
+ * and the line it rolls out) yellow, an unknown pink, an area worked out
+ * green.
  */
 
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
-import { type Scene, type CrossState, BLUE, ORANGE, GREEN, PINK, CHALK, place, startCross, crossDone, lerpV, RAD, DEG } from "./scene"
+import { type Scene, type CrossState, BLUE, PINK, YELLOW, GREEN, CHALK, place, startCross, crossDone, lerpV, RAD, DEG } from "./scene"
 import { type Beat, look, watch, c, board, ask, glide, over, keys, glowOn, pulseLabs, pulseShades, putLab } from "./kit"
 
 const TAU = 2 * Math.PI
@@ -37,16 +38,16 @@ function circleBoard(S: Scene, r: number, o: { d?: string; dCol?: string; r?: st
     S.freeLabs.push({ key: "d", at: [0, 0], tex: o.d, col: o.dCol ?? BLUE, dy: 20, dx: 18 })
   }
   if (o.radii) {
-    S.segs.push({ id: "r1", a: "E1", b: "O", col: ORANGE, w: 3.4 }, { id: "r2", a: "O", b: "E2", col: ORANGE, w: 3.4 })
-    S.freeLabs.push({ key: "r1", at: [-r / 2, 0], tex: "r", col: ORANGE, dy: -18 }, { key: "r2", at: [r / 2, 0], tex: "r", col: ORANGE, dy: -18 })
+    S.segs.push({ id: "r1", a: "E1", b: "O", col: PINK, w: 3.4 }, { id: "r2", a: "O", b: "E2", col: PINK, w: 3.4 })
+    S.freeLabs.push({ key: "r1", at: [-r / 2, 0], tex: "r", col: PINK, dy: -18 }, { key: "r2", at: [r / 2, 0], tex: "r", col: PINK, dy: -18 })
   }
   if (o.r !== undefined) {
-    S.segs.push({ id: "r", a: "O", b: "R", col: ORANGE, w: 3.4 })
-    S.freeLabs.push({ key: "r", at: [r * 0.5 * Math.cos(40 * RAD), r * 0.5 * Math.sin(40 * RAD)], tex: o.r, col: ORANGE, dx: -16, dy: -16 })
+    S.segs.push({ id: "r", a: "O", b: "R", col: PINK, w: 3.4 })
+    S.freeLabs.push({ key: "r", at: [r * 0.5 * Math.cos(40 * RAD), r * 0.5 * Math.sin(40 * RAD)], tex: o.r, col: PINK, dx: -16, dy: -16 })
   }
   if (o.rim !== undefined) {
-    S.arcs.push({ id: "rim", a1: 0, a2: 360, col: o.rimCol ?? GREEN, w: 4 })
-    S.freeLabs.push({ key: "rim", at: [(r + 0.2) * Math.cos(135 * RAD), (r + 0.2) * Math.sin(135 * RAD)], tex: o.rim, col: o.rimCol ?? GREEN, dx: -22, dy: -14 })
+    S.arcs.push({ id: "rim", a1: 0, a2: 360, col: o.rimCol ?? YELLOW, w: 3 })
+    S.freeLabs.push({ key: "rim", at: [(r + 0.2) * Math.cos(135 * RAD), (r + 0.2) * Math.sin(135 * RAD)], tex: o.rim, col: o.rimCol ?? YELLOW, dx: -22, dy: -14 })
   }
 }
 
@@ -73,10 +74,10 @@ function rollBoard(S: Scene, s: number, o: { roll?: boolean } = {}) {
       ...S2.segs.filter(g => !["ground", "spoke", "paint"].includes(g.id)),
       { id: "ground", a: "G1", b: "G2", col: CHALK, w: 1.6 },
       { id: "spoke", a: "O", b: "K", col: CHALK, w: 1.4 },
-      ...(rolled ? [{ id: "paint", a: "Z", b: "P0", col: GREEN, w: 4.5 }] : []),
+      ...(rolled ? [{ id: "paint", a: "Z", b: "P0", col: YELLOW, w: 3.4 }] : []),
     ]
-    S2.arcs = [...S2.arcs.filter(a => a.id !== "rim"), ...(rolled ? [{ id: "rim", c: "O", r: R0, a1: k, a2: -90, col: GREEN, w: 4.5 }] : [])]
-    S2.dots = [{ pt: "Z", col: CHALK, r: 3.5 }, { pt: "K", col: ORANGE, r: 5 }]
+    S2.arcs = [...S2.arcs.filter(a => a.id !== "rim"), ...(rolled ? [{ id: "rim", c: "O", r: R0, a1: k, a2: -90, col: YELLOW, w: 3.4 }] : [])]
+    S2.dots = [{ pt: "Z", col: CHALK, r: 3.5 }, { pt: "K", col: CHALK, r: 5 }]
   }
 }
 
@@ -108,21 +109,21 @@ function trackBoard(S: Scene, o: { join?: boolean; joined?: boolean; whole?: boo
   board(S, [-TR - 0.8, -1.4, 10 + TR + 0.8, TD + 1.4])
   place(S, { T1: [0, 0], T2: [10, 0], T3: [10, TD], T4: [0, TD], LC: [0, TR], RC: [o.joined ? 0 : 10, TR] })
   S.segs = [{ id: "bot", a: "T1", b: "T2", col: CHALK }, { id: "top", a: "T4", b: "T3", col: CHALK }, { id: "d", a: "T2", b: "T3", col: PINK, dash: true, w: 2 }]
-  S.arcs = [{ id: "l", c: "LC", r: TR, a1: 90, a2: 270, col: GREEN, w: 4 }, { id: "rt", c: "RC", r: TR, a1: -90, a2: 90, col: GREEN, w: 4 }]
+  S.arcs = [{ id: "l", c: "LC", r: TR, a1: 90, a2: 270, col: YELLOW, w: 3 }, { id: "rt", c: "RC", r: TR, a1: -90, a2: 90, col: YELLOW, w: 3 }]
   S.freeLabs = [
     { key: "top", at: [5, TD], tex: "100\\text{ m}", col: CHALK, dy: -18 },
     { key: "d", at: [10, TR], tex: "d", col: PINK, dx: -16 },
     // inside each curved end, so they stay on a phone's screen
-    { key: "l", at: [-TR * 0.5, TR], tex: "100\\text{ m}", col: GREEN },
-    { key: "rt", at: [10 + TR * 0.5, TR], tex: "100\\text{ m}", col: GREEN },
+    { key: "l", at: [-TR * 0.5, TR], tex: "100\\text{ m}", col: YELLOW },
+    { key: "rt", at: [10 + TR * 0.5, TR], tex: "100\\text{ m}", col: YELLOW },
   ]
   // joined, each half keeps its own 100 m (the student adds them); `whole`: the circle's 200 m, once found
   const halves = (S2: Scene) => {
     S2.freeLabs = S2.freeLabs.filter(f => f.key !== "l" && f.key !== "rt")
-    S2.freeLabs.push({ key: "l", at: [-TR * 0.5, TR], tex: "100\\text{ m}", col: GREEN }, { key: "rt", at: [TR * 0.5, TR], tex: "100\\text{ m}", col: GREEN })
+    S2.freeLabs.push({ key: "l", at: [-TR * 0.5, TR], tex: "100\\text{ m}", col: YELLOW }, { key: "rt", at: [TR * 0.5, TR], tex: "100\\text{ m}", col: YELLOW })
   }
   if (o.joined) halves(S)
-  if (o.whole) S.freeLabs = S.freeLabs.filter(f => f.key !== "l" && f.key !== "rt").concat({ key: "c", at: [0, TR], tex: "200\\text{ m}", col: GREEN })
+  if (o.whole) S.freeLabs = S.freeLabs.filter(f => f.key !== "l" && f.key !== "rt").concat({ key: "c", at: [0, TR], tex: "200\\text{ m}", col: YELLOW })
   if (o.join) {
     // the right-hand end glides over onto the left-hand one: a whole circle, its label riding with it
     glide(S, 1.6, e => ({ RC: [10 - 10 * e, TR] }), 0.9, S2 => { halves(S2); S2.flashGood = 1 })
@@ -144,7 +145,7 @@ const stripX0 = (n: number) => SC[0] - (Math.PI * SR + (Math.PI * SR) / n) / 2
 /** π d = 28 (a pie chart's circumference), with π (and its ×) to carry across. */
 const piD = (st: CrossState) => {
   const g = (id: string) => ({ grab: st.grab.has(id) || undefined, pulse: st.pulse.has(id) || undefined })
-  return row([atom("pi", "\\pi", g("pi")), op("x", "\\times", g("x")), atom("d", "d", { col: PINK }), op("eq", "="), atom("n28", "28", { col: GREEN })])
+  return row([atom("pi", "\\pi", g("pi")), op("x", "\\times", g("x")), atom("d", "d", { col: PINK }), op("eq", "="), atom("n28", "28", { col: YELLOW })])
 }
 
 // ── the lesson ───────────────────────────────────────────────────────────
@@ -160,7 +161,7 @@ const PART_1: Beat[] = [
     done: S => S.locked.has("roll"),
     advanceAfter: 1800,
   },
-  watch("unrolled", "The green line is as long as the circumference.", S => { rollBoard(S, TAU * R0); look(S) }, 2.4),
+  watch("unrolled", "The yellow line is as long as the circumference.", S => { rollBoard(S, TAU * R0); look(S) }, 2.4),
   {
     id: "three-d",
     say: "Let's lay diameters along it. Three fit, with a little left over.",
@@ -170,17 +171,17 @@ const PART_1: Beat[] = [
   watch("pi", "So the circumference is about $3.14$ diameters. That number is $\\pi$.", S => {
     rollBoard(S, TAU * R0)
     laidDiameters(S, false)
-    S.eqFn = () => row([atom("pi", "\\pi", { col: GREEN }), op("e", "="), atom("v", "3.14159\\ldots")])
+    S.eqFn = () => row([atom("pi", "\\pi"), op("e", "="), atom("v", "3.14159\\ldots")])
     look(S, ["eq"])
   }, 3),
   watch("c-pid", "Circumference $= \\pi \\times$ diameter.", S => {
     circleBoard(S, 2, { d: "d", rim: "C" })
-    S.eqFn = () => row([atom("cc", "C", { col: GREEN }), op("e", "="), atom("pi", "\\pi"), op("x", "\\times"), atom("dd", "d", { col: BLUE })])
+    S.eqFn = () => row([atom("cc", "C", { col: YELLOW }), op("e", "="), atom("pi", "\\pi"), op("x", "\\times"), atom("dd", "d", { col: BLUE })])
     look(S, ["eq"])
   }, 2.6),
   watch("c-2pir", "A diameter is two radii, so it's also $2\\pi r$.", S => {
     circleBoard(S, 2, { radii: true, rim: "C" })
-    S.eqFn = () => row([atom("cc", "C", { col: GREEN }), op("e", "="), atom("two", "2"), atom("pi", "\\pi"), atom("rr", "r", { col: ORANGE })])
+    S.eqFn = () => row([atom("cc", "C", { col: YELLOW }), op("e", "="), atom("two", "2"), atom("pi", "\\pi"), atom("rr", "r", { col: PINK })])
     look(S, ["eq"])
   }, 2.6),
 ]
@@ -202,7 +203,7 @@ const PART_2: Beat[] = [
         options: ["$\\div\\,\\pi$", "$-\\,\\pi$"], answer: 0,
         notes: { 1: "It was multiplying, so it comes across dividing." },
         before: st => piD(st),
-        after: () => row([atom("d", "d", { col: PINK }), op("eq", "="), atom("n28", "28", { col: GREEN }), op("dv", "\\div"), atom("pi", "\\pi")]),
+        after: () => row([atom("d", "d", { col: PINK }), op("eq", "="), atom("n28", "28", { col: YELLOW }), op("dv", "\\div"), atom("pi", "\\pi")]),
       })
       look(S, ["eq", "chips"])
     },
@@ -211,11 +212,12 @@ const PART_2: Beat[] = [
   },
   ask("s10-d", "So what is $d$? Keep $\\pi$ in your answer.", S => circleBoard(S, 2, { d: "d", dCol: PINK, rim: "28\\text{ cm}" }), {
     lead: "d", leadCol: PINK, unit: "cm", answer: 28 / Math.PI, shown: "\\dfrac{28}{\\pi}", typed: "28/p", piForm: true,
-    above: () => row([atom("d0", "d", { col: PINK }), op("e0", "="), atom("n0", "28", { col: GREEN }), op("v0", "\\div"), atom("p0", "\\pi")]),
+    above: () => row([atom("d0", "d", { col: PINK }), op("e0", "="), atom("n0", "28", { col: YELLOW }), op("v0", "\\div"), atom("p0", "\\pi")]),
     slips: [{ v: 28 * Math.PI, say: "That multiplies by $\\pi$. Moving across, it divides." }],
     walk: [
       // the student's own d = 28 ÷ π is already on the board, above the box
-      { say: "The circumference is $28$, and the $\\pi$ came across dividing.", show: S => { glowOn(S, "rim", "d"); pulseLabs(S, "rim") } },
+      { say: "The circumference is $28$.", show: S => { glowOn(S, "rim"); pulseLabs(S, "rim") } },
+      { say: "The $\\pi$ came across dividing.", tex: `${c(PINK, "d")} = 28 \\div \\pi`, show: S => { glowOn(S, "d"); pulseLabs(S, "d") } },
       { say: "Type $28$, then $\\div$, then the $\\pi$ key.", show: S => { glowOn(S); pulseLabs(S); keys(S, "2", "8", "÷", "π") } },
     ],
   }),
@@ -223,13 +225,14 @@ const PART_2: Beat[] = [
   // 4024/22/O/N/14 Q5(a)
   watch("track-join", "Put the two ends together and they make a whole circle.", S => { trackBoard(S, { join: true }); look(S) }, 3.2),
   ask("track-c", "What is the circumference of the whole circle?", S => trackBoard(S, { joined: true }), {
-    lead: "C", leadCol: GREEN, unit: "m", answer: 200,
+    lead: "C", leadCol: YELLOW, unit: "m", answer: 200,
     slips: [{ v: 100, say: "That's one end. The circle is both ends together." }],
     walk: [
       { say: "This half of the circle is one curved end, $100$ m.", show: S => { glowOn(S, "l"); pulseLabs(S, "l") } },
-      { say: "This half is the other end, $100$ m. Together they go all the way round.", tex: "100 + 100", show: S => { glowOn(S, "rt"); pulseLabs(S, "rt") } },
+      { say: "This half is the other end, $100$ m.", show: S => { glowOn(S, "rt"); pulseLabs(S, "rt") } },
+      { say: "Together they go all the way round.", tex: "100 + 100", show: S => { glowOn(S, "l", "rt"); pulseLabs(S, "l", "rt") } },
     ],
-    then: S => { S.freeLabs = S.freeLabs.filter(f => f.key !== "l" && f.key !== "rt"); putLab(S, { key: "c", at: [0, TR], tex: "200\\text{ m}", col: GREEN }) },
+    then: S => { S.freeLabs = S.freeLabs.filter(f => f.key !== "l" && f.key !== "rt"); putLab(S, { key: "c", at: [0, TR], tex: "200\\text{ m}", col: YELLOW }) },
   }),
   ask("track-d", "Now find $d$, to $3$ significant figures.", S => trackBoard(S, { joined: true, whole: true }), {
     lead: "d", leadCol: PINK, unit: "m", answer: 200 / Math.PI, sf: 3, typed: "200/p",
@@ -240,8 +243,10 @@ const PART_2: Beat[] = [
       { v: 63.6, say: "Nearly. $63.66\\ldots$ rounds up to $63.7$." },
     ],
     walk: [
-      { say: "The circle goes $200$ m round, and circumference $= \\pi d$.", tex: `\\pi \\times ${c(PINK, "d")} = 200`, show: S => { glowOn(S, "l", "rt"); pulseLabs(S, "c") } },
-      { say: "Move the $\\pi$ across: it divides. Type $200$, then $\\div$, then the $\\pi$ key.", tex: `${c(PINK, "d")} = 200 \\div \\pi`, show: S => { glowOn(S, "d"); pulseLabs(S, "d"); keys(S, "÷", "π") } },
+      { say: "The circle goes $200$ m round.", tex: "200", show: S => { glowOn(S, "l", "rt"); pulseLabs(S, "c") } },
+      { say: "Circumference $= \\pi d$.", tex: `\\pi \\times ${c(PINK, "d")} = 200`, show: S => { glowOn(S, "d"); pulseLabs(S, "d") } },
+      { say: "Move the $\\pi$ across: it divides.", tex: `${c(PINK, "d")} = 200 \\div \\pi`, show: S => { glowOn(S, "d"); pulseLabs(S, "d") } },
+      { say: "Type $200$, then $\\div$, then the $\\pi$ key.", show: S => { glowOn(S); pulseLabs(S); keys(S, "2", "0", "0", "÷", "π") } },
     ],
   }),
 ]
@@ -270,25 +275,25 @@ const PART_3: Beat[] = [
     sliceBoard(S, 32, 1)
     const x = stripX0(32) + (Math.PI * SR) / 32
     place(S, { H1: [x, 0], H2: [x, SR] })
-    S.segs = [{ id: "h", a: "H1", b: "H2", col: ORANGE, w: 3.4 }]
-    S.freeLabs = [{ key: "h", at: [x, SR / 2], tex: "r", col: ORANGE, dx: -16 }]
+    S.segs = [{ id: "h", a: "H1", b: "H2", col: PINK, w: 3.4 }]
+    S.freeLabs = [{ key: "h", at: [x, SR / 2], tex: "r", col: PINK, dx: -16 }]
     look(S)
   }, 2.4),
   watch("strip-l", "Along the bottom is half the circumference, which is $\\pi r$.", S => {
     sliceBoard(S, 32, 1)
     const x0 = stripX0(32)
     place(S, { B1: [x0, -0.12], B2: [x0 + Math.PI * SR, -0.12] })
-    S.segs = [{ id: "b", a: "B1", b: "B2", col: GREEN, w: 4 }]
-    S.freeLabs = [{ key: "b", at: [x0 + (Math.PI * SR) / 2, -0.12], tex: "\\pi r", col: GREEN, dy: 20 }]
+    S.segs = [{ id: "b", a: "B1", b: "B2", col: YELLOW, w: 4 }]
+    S.freeLabs = [{ key: "b", at: [x0 + (Math.PI * SR) / 2, -0.12], tex: "\\pi r", col: YELLOW, dy: 20 }]
     look(S)
   }, 2.8),
   watch("strip-a", "So the area is $\\pi r \\times r$, which is $\\pi r^2$.", S => {
     sliceBoard(S, 32, 1)
     const x0 = stripX0(32), x = x0 + (Math.PI * SR) / 32
     place(S, { B1: [x0, -0.12], B2: [x0 + Math.PI * SR, -0.12], H1: [x, 0], H2: [x, SR] })
-    S.segs = [{ id: "b", a: "B1", b: "B2", col: GREEN, w: 4 }, { id: "h", a: "H1", b: "H2", col: ORANGE, w: 3.4 }]
-    S.freeLabs = [{ key: "b", at: [x0 + (Math.PI * SR) / 2, -0.12], tex: "\\pi r", col: GREEN, dy: 20 }, { key: "h", at: [x, SR / 2], tex: "r", col: ORANGE, dx: -16 }]
-    S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pr", "\\pi r", { col: GREEN }), op("x", "\\times"), atom("rr", "r", { col: ORANGE }), op("e2", "="), atom("t", "\\pi r^2", { col: BLUE })])
+    S.segs = [{ id: "b", a: "B1", b: "B2", col: YELLOW, w: 4 }, { id: "h", a: "H1", b: "H2", col: PINK, w: 3.4 }]
+    S.freeLabs = [{ key: "b", at: [x0 + (Math.PI * SR) / 2, -0.12], tex: "\\pi r", col: YELLOW, dy: 20 }, { key: "h", at: [x, SR / 2], tex: "r", col: PINK, dx: -16 }]
+    S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pr", "\\pi r", { col: YELLOW }), op("x", "\\times"), atom("rr", "r", { col: PINK }), op("e2", "="), atom("t", "\\pi r^2", { col: BLUE })])
     look(S, ["eq"])
   }, 3),
   {
@@ -301,10 +306,10 @@ const PART_3: Beat[] = [
         place(S2, { O: SC, R: [SC[0] + SR * Math.cos(40 * RAD), SC[1] + SR * Math.sin(40 * RAD)] })
         S2.circle = { c: "O", r: SR }
         S2.shades = [{ id: "in", kind: "ring", c: "O", r1: 0, r2: SR, a1: 0, a2: 360, col: BLUE, op: 0.18 }]
-        S2.segs = [{ id: "r", a: "O", b: "R", col: ORANGE, w: 3.4 }]
-        S2.freeLabs = [{ key: "r", at: lerpV(SC, S2.pts.R.p, 0.5), tex: "r", col: ORANGE, dx: -14, dy: -14 }]
+        S2.segs = [{ id: "r", a: "O", b: "R", col: PINK, w: 3.4 }]
+        S2.freeLabs = [{ key: "r", at: lerpV(SC, S2.pts.R.p, 0.5), tex: "r", col: PINK, dx: -14, dy: -14 }]
       })
-      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pi", "\\pi"), atom("rr", "r^2", { col: ORANGE })])
+      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pi", "\\pi"), atom("rr", "r^2", { col: PINK })])
       look(S, ["eq"])
     },
     cta: "", ctaAfter: 3,
@@ -314,7 +319,7 @@ const PART_3: Beat[] = [
 const PART_4: Beat[] = [
   watch("in-pi", "With $r = 5$, the area is $\\pi \\times 5^2 = 25\\pi$. That's the area in terms of $\\pi$.", S => {
     circleBoard(S, 2, { r: "5", fill: true })
-    S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pi", "\\pi"), op("x", "\\times"), atom("r", "5^2", { col: ORANGE }), op("e2", "="), atom("t", "25\\pi", { col: GREEN })])
+    S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pi", "\\pi"), op("x", "\\times"), atom("r", "5^2", { col: PINK }), op("e2", "="), atom("t", "25\\pi", { col: GREEN })])
     look(S, ["eq"])
   }, 3.2),
   watch("pi-key", "On a calculator paper, press the $\\pi$ key: $25\\pi = 78.5$ to $3$ significant figures.", S => {
@@ -331,8 +336,8 @@ const PART_4: Beat[] = [
       { v: 6 * Math.PI, say: "Square the radius: $6^2$." },
     ],
     walk: [
-      { say: "The radius is half the diameter, $6$ cm.", tex: `${c(ORANGE, "r")} = 6`, show: S => { S.segs = [{ id: "r1", a: "E1", b: "O", col: ORANGE, w: 3.4, glow: true }]; S.freeLabs = [{ key: "r1", at: [-1, 0], tex: "6", col: ORANGE, dy: -18, pulse: true }] } },
-      { say: "The area inside is $\\pi r^2$.", tex: `\\pi \\times ${c(ORANGE, "6")}^2`, show: S => { glowOn(S); pulseLabs(S); pulseShades(S, "in") } },
+      { say: "The radius is half the diameter, $6$ cm.", tex: `${c(PINK, "r")} = 6`, show: S => { S.segs = [{ id: "r1", a: "E1", b: "O", col: PINK, w: 3.4, glow: true }]; S.freeLabs = [{ key: "r1", at: [-1, 0], tex: "6", col: PINK, dy: -18, pulse: true }] } },
+      { say: "The area inside is $\\pi r^2$.", tex: `\\pi \\times ${c(PINK, "6")}^2`, show: S => { glowOn(S); pulseLabs(S); pulseShades(S, "in") } },
     ],
     then: S => putLab(S, { key: "area", at: [0, -1], tex: "36\\pi\\text{ cm}^2", col: GREEN }),
   }),
@@ -349,7 +354,7 @@ const PART_4: Beat[] = [
     say: "Circumference $= \\pi d$, and area $= \\pi r^2$.",
     enter: S => {
       circleBoard(S, 2, { d: "d", r: "r", rim: "C", fill: true })
-      S.eqFn = () => row([atom("cc", "C", { col: GREEN }), op("e", "="), atom("pi", "\\pi"), atom("dd", "d", { col: BLUE }), op("sp", "\\qquad"), atom("a", "A"), op("e2", "="), atom("pi2", "\\pi"), atom("rr", "r^2", { col: ORANGE })])
+      S.eqFn = () => row([atom("cc", "C", { col: YELLOW }), op("e", "="), atom("pi", "\\pi"), atom("dd", "d", { col: BLUE }), op("sp", "\\qquad"), atom("a", "A"), op("e2", "="), atom("pi2", "\\pi"), atom("rr", "r^2", { col: PINK })])
       look(S, ["eq"])
     },
     cta: "Finish", ctaAfter: 3, close: true,

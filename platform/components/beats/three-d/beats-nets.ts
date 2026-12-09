@@ -9,12 +9,12 @@
  * (the total surface area of a cuboid from its net, face by face in pairs).
  *
  * Colours: the net chalk, faces that clash pink, the pairs of equal faces
- * blue, orange and pink, a net that folds green; where a face can go yellow.
+ * blue, yellow and pink, a net that folds green; where a face can go yellow.
  */
 
 import type { WalkStep } from "../walk"
 import { applyParts } from "../chapter"
-import { type Scene, type V3, BLUE, ORANGE, PINK, GREEN, resetBeat, say, goodView, segKey } from "./scene"
+import { type Scene, type V3, BLUE, YELLOW, PINK, GREEN, resetBeat, say, goodView, segKey } from "./scene"
 import { type Beat, look, watch, askBeat, lens } from "./kit"
 import { type Net, netFromCells, clashes, w25Net, foldNet } from "./solids"
 import { type NetLab, netBoard, glowFaces, glowEdges, tagFaces, addLab, unfold } from "./netkit"
@@ -186,7 +186,7 @@ function elevenNet(): Net {
 // ── 4024/21/O/N/25 Q3: the cuboid's net, its faces in pairs ──────────────
 
 /** The net's faces in their pairs (3 by 4.7, 5.2 by 4.7, 3 by 5.2), coloured. */
-const BLUES = { mid: BLUE, end: BLUE }, ORANGES = { right: ORANGE, left: ORANGE }, PINKS = { top: PINK, bottom: PINK }
+const BLUES = { mid: BLUE, end: BLUE }, ORANGES = { right: YELLOW, left: YELLOW }, PINKS = { top: PINK, bottom: PINK }
 const PAIRS: Record<string, string> = { ...BLUES, ...ORANGES, ...PINKS }
 /** Its lengths as the paper writes them: 3 across the top face's top, 5.2 down its side, 4.7 down the right-hand face. */
 const PAPER: NetLab[] = [
@@ -195,8 +195,8 @@ const PAPER: NetLab[] = [
   { key: "ph", face: "right", i: 1, j: 2, tex: "4.7" },
 ]
 /** The areas found so far, written on their faces. */
-const FOUND = { blue: ["mid", "end"], orange: ["right", "left"], pink: ["top", "bottom"] } as const
-const AREAS = { blue: "14.1", orange: "24.44", pink: "15.6" }
+const FOUND = { blue: ["mid", "end"], yellow: ["right", "left"], pink: ["top", "bottom"] } as const
+const AREAS = { blue: "14.1", yellow: "24.44", pink: "15.6" }
 /** The cuboid's net flat on squared paper, its pairs coloured as far as asked, the areas found so far on their faces. */
 function w25Board(S: Scene, cols: Record<string, string> = {}, found: (keyof typeof FOUND)[] = []) {
   const tags: Record<string, string> = {}
@@ -305,32 +305,33 @@ const PART_3: Beat[] = [
       { say: "And as tall as the face beside it: $4.7$.", tex: "3 \\times 4.7", show: S => { glowEdges(S, ["ph"], BLUE); addLab(S, { key: "mh", face: "mid", i: 3, j: 0, tex: "4.7", col: BLUE }) } },
     ],
   }),
-  pairAsk("w25-orange", "And one orange face?", "orange", {
-    cols: { ...BLUES, ...ORANGES }, found: ["blue"], col: ORANGE, answer: 24.44, typed: "5.2*4.7", sf: 4,
+  pairAsk("w25-yellow", "And one yellow face?", "yellow", {
+    cols: { ...BLUES, ...ORANGES }, found: ["blue"], col: YELLOW, answer: 24.44, typed: "5.2*4.7", sf: 4,
     slips: [{ v: 9.9, say: "That adds the sides. Area is length times width." }],
     walk: [
-      { say: "An orange face is $4.7$ tall, written on its side.", show: S => { glowFaces(S, ["right", "left"]); glowEdges(S, ["ph"], ORANGE) } },
-      { say: "It's as wide as the top face's side: $5.2$.", tex: "5.2 \\times 4.7", show: S => { glowEdges(S, ["pb"], ORANGE); addLab(S, { key: "ow", face: "right", i: 0, j: 1, tex: "5.2", col: ORANGE }) } },
+      { say: "A yellow face is $4.7$ tall, written on its side.", show: S => { glowFaces(S, ["right", "left"]); glowEdges(S, ["ph"], YELLOW) } },
+      { say: "It's as wide as the top face's side: $5.2$.", tex: "5.2 \\times 4.7", show: S => { glowEdges(S, ["pb"], YELLOW); addLab(S, { key: "ow", face: "right", i: 0, j: 1, tex: "5.2", col: YELLOW }) } },
     ],
   }),
   pairAsk("w25-pink", "And one pink face?", "pink", {
-    cols: PAIRS, found: ["blue", "orange"], col: PINK, answer: 15.6, typed: "3*5.2", sf: 3,
+    cols: PAIRS, found: ["blue", "yellow"], col: PINK, answer: 15.6, typed: "3*5.2", sf: 3,
     slips: [{ v: 8.2, say: "That adds the sides. Area is length times width." }],
     walk: [{ say: "The top face is pink. Its sides are written on it: $3$ by $5.2$.", tex: "3 \\times 5.2", show: S => { glowFaces(S, ["top", "bottom"]); glowEdges(S, ["pa", "pb"], PINK) } }],
   }),
-  askBeat("w25-total", "So what is the total surface area of the cuboid?", S => { w25Board(S, PAIRS, ["blue", "orange", "pink"]); S.keyRows = 3; look(S, ["eq", "keypad"]) }, {
+  askBeat("w25-total", "So what is the total surface area of the cuboid?", S => { w25Board(S, PAIRS, ["blue", "yellow", "pink"]); S.keyRows = 3; look(S, ["eq", "keypad"]) }, {
     name: "\\text{Total}", col: GREEN, answer: 108.28, shown: "108.28\\text{ cm}^2", typed: "2*14.1+2*24.44+2*15.6", sf: 3, after: "\\text{ cm}^2",
     slips: [{ v: 54.14, say: "That's one of each. There are two of each colour." }, { v: 54.1, say: "That's one of each. There are two of each colour." }],
     walk: [
       { say: "Two blue faces, $14.1$ each.", show: S => glowFaces(S, ["mid", "end"]) },
-      { say: "Two orange faces, $24.44$ each.", show: S => glowFaces(S, ["right", "left"]) },
-      { say: "Two pink faces, $15.6$ each. Add all six.", tex: "2 \\times 14.1 + 2 \\times 24.44 + 2 \\times 15.6", show: S => glowFaces(S, ["top", "bottom"]) },
+      { say: "Two yellow faces, $24.44$ each.", show: S => glowFaces(S, ["right", "left"]) },
+      { say: "Two pink faces, $15.6$ each.", tex: "2 \\times 15.6", show: S => glowFaces(S, ["top", "bottom"]) },
+      { say: "Add all six.", tex: "2 \\times 14.1 + 2 \\times 24.44 + 2 \\times 15.6", show: S => glowFaces(S, ["top", "bottom", "mid", "end", "right", "left"]) },
     ],
   }),
   {
     id: "end",
     say: "In summary, a net is the faces of a solid laid flat. Its total area is the solid's surface area.",
-    enter: S => { w25Board(S, PAIRS, ["blue", "orange", "pink"]); look(S) },
+    enter: S => { w25Board(S, PAIRS, ["blue", "yellow", "pink"]); look(S) },
     cta: "Finish", ctaAfter: 3, close: true,
   },
 ]

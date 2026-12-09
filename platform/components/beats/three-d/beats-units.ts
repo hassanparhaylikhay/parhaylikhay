@@ -11,7 +11,7 @@
  * 4024/23/M/J/25 Q5.
  *
  * Colours: what is being counted blue, a length read off the stick pink, a
- * total green; down the ladder (×) blue, up it (÷) orange.
+ * total green; down the ladder (×) blue, up it (÷) yellow.
  */
 
 import { applyParts } from "../chapter"
@@ -279,8 +279,10 @@ const PART_3: Beat[] = [
       { v: 25, say: "That's $\\div 10$. A litre is $1000$ cm$^3$." },
     ],
     walk: [
-      { say: "cm$^3$ is the same as ml. Up the ladder to litres: divide by $1000$.", tex: "250 \\div 1000", show: S => { if (S.ladder) S.ladder = { ...S.ladder, lit: { from: 2, to: 1 } } } },
-      { say: "The cube is a litre, $1000$ cm$^3$. $250$ cm$^3$ fills a quarter of it.", show: S => { S.tags = [{ key: "l", at: [5, 5, 10], tex: "1\\text{ litre}", col: GREEN }, { key: "w", at: [5, 5, 1.25], tex: "250\\text{ cm}^3", col: BLUE, pulse: true }] } },
+      { say: "cm$^3$ is the same as ml.", tex: "250\\text{ cm}^3 = 250\\text{ ml}", show: S => { if (S.ladder) S.ladder = { ...S.ladder, lit: { from: 2, to: 2 } } } },
+      { say: "Up the ladder to litres: divide by $1000$.", tex: "250 \\div 1000", show: S => { if (S.ladder) S.ladder = { ...S.ladder, lit: { from: 2, to: 1 } } } },
+      { say: "The cube is a litre, $1000$ cm$^3$.", show: S => { S.tags = [{ key: "l", at: [5, 5, 10], tex: "1\\text{ litre}", col: GREEN, pulse: true }] } },
+      { say: "$250$ cm$^3$ fills a quarter of it.", show: S => { S.tags = [{ key: "l", at: [5, 5, 10], tex: "1\\text{ litre}", col: GREEN }, { key: "w", at: [5, 5, 1.25], tex: "250\\text{ cm}^3", col: BLUE, pulse: true }] } },
     ],
   }),
   // 4024/23/M/J/25 Q5(b)
@@ -300,7 +302,8 @@ const PART_3: Beat[] = [
     name: "175 : 2500 = 7", sep: ":", col: BLUE, answer: 100, shown: "100", typed: "100", exact: true,
     slips: [{ v: 2500, say: "Both parts must be divided by the same number." }],
     walk: [
-      { say: "$175$ became $7$: it was divided by $25$. Divide the $2500$ by $25$ too.", tex: "175 \\div 25 = 7, \\quad 2500 \\div 25", show: S => { S.tags = S.tags.map(t => ({ ...t, pulse: true })) } },
+      { say: "$175$ became $7$: it was divided by $25$.", tex: "175 \\div 25 = 7", show: S => { S.tags = S.tags.map(t => ({ ...t, pulse: false })) } },
+      { say: "Divide the $2500$ by $25$ too.", tex: "2500 \\div 25", show: S => { S.tags = S.tags.map(t => ({ ...t, pulse: true })) } },
     ],
   }),
   {
