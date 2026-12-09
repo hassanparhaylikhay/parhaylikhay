@@ -132,6 +132,8 @@ const BEATS: Beat[] = [
   }),
   ask("s25-vc", "Calculate the volume of the cone.", S => s25(S, { r: true, coneH: true, glowCone: true }), {
     lead: "\\text{Cone}", unit: "cm3", answer: (Math.PI * 49 * 17) / 3, sf: 3, typed: "p*7^*17/3",
+    // a reminder of the cone's volume, kept above the box
+    above: () => row([atom("cv", "V"), op("cve", "="), atom("cvf", "\\tfrac{1}{3}"), atom("cvp", "\\pi"), atom("cvr", "r^2", { col: BLUE }), atom("cvh", "h", { col: ORANGE })]),
     slips: [{ v: Math.PI * 49 * 17, say: "That's a cylinder. A cone is a third of it." }],
     then: S => s25Tags(S, ["vc"]),
     walk: [

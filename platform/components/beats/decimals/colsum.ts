@@ -221,6 +221,7 @@ function typeCol(S: Scene, key: string, o: SumOpts) {
     return
   }
   sum.ans[k] = key
+  sum.okAt = { k, t: S.time }
   S.note = null
   // the tenths are written: the answer's point drops straight down
   if (k === 1) sum.ptT = S.time

@@ -237,6 +237,8 @@ export interface DivSum {
   /** what was left over and carried into each place */
   rem: Record<number, number>
   wrongAt: number
+  /** the digit just typed right, and when (a green ring blooms round it) */
+  okAt?: { k: number; t: number }
   /** remainders ringed (by the place they were carried into): the same one has come back */
   rings?: number[]
   /** answer digits that breathe */
@@ -275,6 +277,8 @@ export interface ColSum {
   swapped: Record<number, string>
   /** the answer's box that shook, and when */
   wrongAt: number
+  /** the digit just typed right, and when (a green ring blooms round it) */
+  okAt?: { k: number; t: number }
   /** a top digit to tap to borrow from (it breathes) */
   lend: number | null
   /** what is moving now: a carried 1 lifting from under the sum to the top of the next column, or a borrowed 1 sliding across */

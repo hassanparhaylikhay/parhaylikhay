@@ -85,12 +85,12 @@ export default function ClickToIdentify({ config, onComplete, onDismissAlt, onSh
                 borderColor: isCorrectPick || isRevealedHit
                   ? COLOR.green
                   : isWrongPick
-                  ? COLOR.pink
+                  ? "rgba(240,238,234,0.38)"
                   : COLOR.border,
                 background: isCorrectPick || isRevealedHit
                   ? "rgba(15,238,137,0.06)"
                   : isWrongPick
-                  ? "rgba(255,70,112,0.04)"
+                  ? "rgba(240,238,234,0.03)"
                   : COLOR.card,
                 cursor: isLocked && !isCorrectPick ? "default" : "pointer",
               }}
@@ -107,7 +107,7 @@ export default function ClickToIdentify({ config, onComplete, onDismissAlt, onSh
                   color: isCorrectPick || isRevealedHit
                     ? COLOR.green
                     : isWrongPick
-                    ? COLOR.pink
+                    ? "#9a978f"
                     : COLOR.text,
                 }}
               >

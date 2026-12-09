@@ -75,6 +75,9 @@ function coneBoard(S: Scene, o: { r?: number; h?: number; rLab?: string; hLab?: 
 }
 
 /** The paper's cone (4024/22/M/J/10 Q12): AC = 9, BC = 12, AB to find (or found). */
+/** A cone's volume, for the first time it is worked out: r and h in the figure's colours. */
+const coneVol = () => row([atom("cv", "V"), op("cve", "="), atom("cvf", "\\tfrac{1}{3}"), atom("cvp", "\\pi"), atom("cvr", "r^2", { col: BLUE }), atom("cvh", "h", { col: ORANGE })])
+
 const s10 = (S: Scene, o: { ab?: string; glow?: string; base?: boolean; glowSeg?: "r" | "h" | "l" } = {}) =>
   coneBoard(S, { r: 1.8, h: 2.4, rLab: "9", hLab: "12", lLab: o.ab ?? "?", lCol: o.ab && o.ab !== "?" ? GREEN : PINK, letters: true, right: true, glow: o.glow, base: o.base, glowSeg: o.glowSeg })
 
@@ -303,6 +306,8 @@ const BEATS: Beat[] = [
   }),
   ask("s10-vol", "Calculate the volume of the cone.", S => s10(S, { ab: "15" }), {
     lead: "\\text{Volume}", unit: "cm3", answer: (Math.PI * 81 * 12) / 3, sf: 3, typed: "p*9^*12/3",
+    // the first cone volume to work out: its formula stays on the board above the box
+    above: () => coneVol(),
     slips: [{ v: Math.PI * 81 * 12, say: "That's the whole cylinder. A cone is a third of it." }, { v: (Math.PI * 81 * 15) / 3, say: "The volume uses the height, $12$, not the slant height." }],
     walk: [
       { say: "The base is $\\pi \\times 9^2$, and the height is $12$.", tex: `\\pi \\times ${c(BLUE, "9")}^2 \\times ${c(ORANGE, "12")}`, show: S => { S.edgeGlow = { [segKey("O", "T")]: ORANGE, [segKey("O", "R")]: BLUE } } },

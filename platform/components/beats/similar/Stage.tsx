@@ -230,7 +230,14 @@ function mugParts(S: Scene, sh: Shape, P: Vec[], op: number): React.ReactNode[] 
 /** Angle marks: one, two or three arcs, as the papers mark matching angles; a square for a right angle. */
 function Marks({ S }: { S: Scene }) {
   const out: React.ReactNode[] = []
-  for (const m of S.marks) {
+  // an angle tapped right is green (and marked, if it had no mark), with a small swell
+  const good = S.angGood
+  const marks = good && !S.marks.some(m => `${m.sh}:${m.at}` === good.key)
+    ? [...S.marks, { sh: good.key.split(":")[0], at: good.key.split(":")[1], count: 1 }]
+    : S.marks
+  for (const m0 of marks) {
+    const lit = !!good && `${m0.sh}:${m0.at}` === good.key
+    const m = lit ? { ...m0, col: GREEN } : m0
     const sh = shapeOf(S, m.sh)
     if (!sh || sh.ghost) continue
     const i = sh.order.indexOf(m.at), k = sh.order.length
@@ -254,7 +261,11 @@ function Marks({ S }: { S: Scene }) {
       return pts
     }
     const wedge = [C, ...arc(r0)]
-    out.push(<polygon key={`w${m.sh}${m.at}`} points={poly(wedge)} fill={col} fillOpacity={0.12 * op} stroke="none" />)
+    out.push(<polygon key={`w${m.sh}${m.at}`} points={poly(wedge)} fill={col} fillOpacity={(lit ? 0.3 : 0.12) * op} stroke="none" />)
+    if (lit && good) {
+      const u = Math.min(1, (S.time - good.at) / 0.6), swell = Math.sin(Math.PI * Math.min(1, u * 1.2)) * (1 - u * 0.4)
+      out.push(<polygon key={`g${m.sh}${m.at}`} points={poly([C, ...arc(r0 + 3 + 7 * swell)])} fill={GREEN} fillOpacity={0.22 + 0.2 * swell} filter="url(#pl-soft)" />)
+    }
     if (m.pulse) out.push(<polygon key={`p${m.sh}${m.at}`} points={poly([C, ...arc(r0 + 4)])} fill={col} fillOpacity={0.3} filter="url(#pl-soft)"><animate attributeName="opacity" values="0.15;1;0.15" dur="1.4s" repeatCount="indefinite" /></polygon>)
     for (let j = 0; j < Math.max(1, m.count); j++) {
       out.push(<polyline key={`a${m.sh}${m.at}${j}`} points={poly(arc(r0 + j * 5))} fill="none" stroke={col} strokeOpacity={op} strokeWidth={2} strokeLinecap="round" />)

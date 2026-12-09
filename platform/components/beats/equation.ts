@@ -91,6 +91,11 @@ export function ensureEqStyle() {
 @keyframes plEqBright{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor)}}
 .pl-eq-grab{animation:plEqGrab 1.8s ease-in-out infinite}
 @keyframes plEqGrab{0%,100%{filter:drop-shadow(0 0 0 rgba(255,240,103,0))}50%{filter:drop-shadow(0 0 9px rgba(255,240,103,.85))}}
+.pl-eq-bloom{animation:plEqBloom .75s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes plEqBloom{0%{scale:.72;filter:drop-shadow(0 0 0 rgba(15,238,137,0))}40%{scale:1.16;filter:drop-shadow(0 0 12px rgba(15,238,137,.9))}100%{scale:1;filter:drop-shadow(0 0 3px rgba(15,238,137,.35))}}
+.pl-eq-ring{border:2px solid #0fee89;border-radius:.3em;pointer-events:none;animation:plEqRing .9s cubic-bezier(.16,1,.3,1) both}
+@keyframes plEqRing{0%{scale:1;opacity:.9}100%{scale:1.35 1.8;opacity:0}}
+@media (prefers-reduced-motion:reduce){.pl-eq-bloom,.pl-eq-ring{animation-duration:1ms}}
 `
   document.head.appendChild(s)
 }
@@ -239,6 +244,8 @@ export interface Drawn {
   /** where it belonged last frame, to notice it being given a new place */
   tx?: number
   ty?: number
+  /** when it bloomed in: a right answer taking the place of its box */
+  bloom?: number
 }
 export interface DBar { x: number; y: number; w: number; op: number; col: string }
 /** A pair of brackets as drawn (screen): eased toward where they belong. */
@@ -319,6 +326,8 @@ export function eqStep(B: EqBoard, dt: number) {
   }
   B.gone = B.gone.filter(g => g.life > 0)
   const seen = new Set<string>()
+  // green pieces new this frame: if the answer box leaves as they come, they are its right answer
+  const bornGreen: string[] = []
   const seenBars = new Set<string>()
   const seenParens = new Set<string>()
   if (B.node) {
@@ -338,7 +347,8 @@ export function eqStep(B: EqBoard, dt: number) {
         if (from && !B.snap) {
           B.atoms[a.id] = { x: from[0] - a.w / 2, y: from[1] - a.h / 2 + a.base, w: a.w, base: a.base, h: a.h, op: fly ? 1 : 0.35, node: a.node }
           if (fly) B.atoms[a.id].flight = { from: [from[0] - a.w / 2, from[1] - a.h / 2 + a.base], t0: B.time, dur: fly }
-        } else B.atoms[a.id] = { x: tx, y: ty + (B.snap ? 0 : 0.35 * B.size), w: a.w, base: a.base, h: a.h, op: B.snap ? 1 : 0, node: a.node }
+        } else B.atoms[a.id] = { x: tx, y: ty + (B.snap ? 0 : 0.35 * B.size), w: a.w, base: a.base, h: a.h, op: B.snap ? 1 : 0, node: a.node, tx, ty }
+        if (!B.snap && a.node.k === "a" && (a.node.col ?? "").toLowerCase() === "#0fee89") bornGreen.push(a.id)
         continue
       }
       d.node = a.node
@@ -408,11 +418,15 @@ export function eqStep(B: EqBoard, dt: number) {
       d.col = q.col
     }
   }
-  for (const id of Object.keys(B.atoms)) {
-    if (seen.has(id)) continue
-    B.gone.push({ d: B.atoms[id], to: B.goneTo[id] ?? null, life: 1 })
+  const leaving = Object.keys(B.atoms).filter(id => !seen.has(id))
+  const boxLeft = leaving.some(id => B.atoms[id].node.k === "box")
+  for (const id of leaving) {
+    // a box giving way to its answer goes at once, with what stood beside it (its unit): nothing fades over the answer
+    B.gone.push({ d: B.atoms[id], to: B.goneTo[id] ?? null, life: boxLeft && bornGreen.length ? 0.25 : 1 })
     delete B.atoms[id]
   }
+  // the right answer takes the box's place: it blooms in where it belongs, with a small pop and a ring
+  if (boxLeft) for (const id of bornGreen) { const d = B.atoms[id]; if (d && !d.flight) { d.bloom = B.time; d.y = d.ty ?? d.y; d.op = 0.6 } }
   for (const id of Object.keys(B.bars)) {
     if (seenBars.has(id)) continue
     const d = B.bars[id]

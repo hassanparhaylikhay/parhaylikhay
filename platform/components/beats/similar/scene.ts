@@ -157,6 +157,10 @@ export interface Scene {
   onSide: ((S: Scene, key: string) => void) | null
   tapAngles: string[] | null
   onAngle: ((S: Scene, key: string) => void) | null
+  /** the angle just tapped right ("shape:corner"), lit green until the beat ends */
+  angGood: { key: string; at: number } | null
+  /** which way each shared corner's letter sits (kept, so it never jumps between two equal gaps) */
+  letterDir: Record<string, number>
 
   eq: EqBoard
   eqFn: ((S: Scene) => ENode | null) | null
@@ -191,7 +195,7 @@ export function createScene(): Scene {
     w: 0, h: 0, time: 0, beatStart: 0, mode: "none",
     shapes: [], marks: [], sideLabs: [], inLabs: [], sideCol: {}, sideGlow: new Set(), arrows: [], lines: [], bars: null, handles: [],
     snapped: null, locked: new Set(), frame: null, fit: null, fitD: null, holdFit: false,
-    tapSides: null, onSide: null, tapAngles: null, onAngle: null,
+    tapSides: null, onSide: null, tapAngles: null, onAngle: null, angGood: null, letterDir: {},
     eq: createBoard(), eqFn: null, eqRoom: { v: 0, t: 0 }, input: null, choice: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, walkTex: null,
     drag: null, touch: false, moved: 0, got: new Set(), vals: {}, keyRows: null, touched: null, flashGood: 0, note: null,
@@ -439,13 +443,29 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
         if (!tex) continue
         const p = atS(S, sh, n)
         let d = sub(p, mid)
-        // a corner two shapes share (C, where ABC and DEC meet): out from one shape's middle lands in the
-        // other's angle, on its sides, so the letter takes the widest gap between all the sides that meet there
+        // a corner two shapes share (C, where ABC and DEC meet; E, where two diagonals cross): out from one
+        // shape's middle lands in the other's angle, on its sides, so the letter takes a gap between all the
+        // sides that meet there: one with no angle mark in it, the widest, and the one it had (no jumping
+        // between two equal gaps, as vertically opposite angles are)
         const meet = edgesAt(S, p)
         if (meet.length > 2) {
+          // the same letter at the same place is written once
+          if (out.some(o => o.key.startsWith("L-") && o.tex === tex && Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) < size * 3)) continue
           const a = meet.sort((x, y) => x - y)
-          let best = 0, gap = -1
-          a.forEach((x, i) => { const y = i + 1 < a.length ? a[i + 1] : a[0] + 2 * Math.PI; if (y - x > gap) { gap = y - x; best = x + (y - x) / 2 } })
+          const marked = [...S.marks.map(m => `${m.sh}:${m.at}`), ...(S.tapAngles ?? []), ...(S.angGood ? [S.angGood.key] : [])]
+            .filter(k => { const [id2, v2] = k.split(":"); const s2 = shapeOf(S, id2); return !!s2 && !s2.ghost && Math.hypot(...sub(atS(S, s2, v2), p)) < 2 })
+            .map(k => { const q = angleSpot(S, k); return Math.atan2(q[1] - p[1], q[0] - p[0]) })
+          const inGap = (t: number, x: number, y: number) => { let u = t; while (u < x) u += 2 * Math.PI; return u < y }
+          const prev = S.letterDir[`${sh.id}:${n}`]
+          let best = 0, score = -Infinity
+          a.forEach((x, i) => {
+            const y = i + 1 < a.length ? a[i + 1] : a[0] + 2 * Math.PI
+            const m = x + (y - x) / 2
+            let sc = y - x - (marked.some(t => inGap(t, x, y)) ? 10 : 0)
+            if (prev !== undefined && Math.abs(Math.atan2(Math.sin(m - prev), Math.cos(m - prev))) < 0.3) sc += 0.25
+            if (sc > score) { score = sc; best = m }
+          })
+          S.letterDir[`${sh.id}:${n}`] = best
           d = [Math.cos(best), Math.sin(best)]
         }
         const l = Math.hypot(d[0], d[1]) || 1
@@ -598,6 +618,7 @@ export function resetBeat(S: Scene) {
   S.onSide = null
   S.tapAngles = null
   S.onAngle = null
+  S.angGood = null
   S.eqFn = null
   S.eq.goneTo = {}
   S.eq.goneFade = {}
@@ -794,7 +815,11 @@ function tapAt(S: Scene, p: Vec) {
       const dd = Math.min(distToSeg(p, atS(S, sh, ab[0]), atS(S, sh, ab[1])), S.labD[`S-${sideKey(id, ab[0], ab[1])}`] ? dist(p, S.labD[`S-${sideKey(id, ab[0], ab[1])}`]) : Infinity)
       if (dd < bd) { bd = dd; best = key }
     }
-    if (best && bd < tol(S)) S.onSide?.(S, best)
+    if (!best || bd >= tol(S)) return
+    // a right tap: the side glows at once
+    const was = S.flashGood
+    S.onSide?.(S, best)
+    if (S.flashGood > was) { const [id, ab] = best.split(":"); S.sideGlow = new Set([...S.sideGlow, sideKey(id, ab[0], ab[1])]) }
     return
   }
   if (S.mode === "tapAngle" && S.tapAngles) {
@@ -803,7 +828,11 @@ function tapAt(S: Scene, p: Vec) {
       const dd = Math.min(dist(p, angleSpot(S, key)), S.labD[`A-${key}`] ? dist(p, S.labD[`A-${key}`]) : Infinity)
       if (dd < bd) { bd = dd; best = key }
     }
-    if (best && bd < tol(S) + 16) S.onAngle?.(S, best)
+    if (!best || bd >= tol(S) + 16) return
+    // a right tap: the angle lights green at once
+    const was = S.flashGood
+    S.onAngle?.(S, best)
+    if (S.flashGood > was) S.angGood = { key: best, at: S.time }
   }
 }
 

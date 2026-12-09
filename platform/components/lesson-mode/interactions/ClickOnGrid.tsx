@@ -298,7 +298,7 @@ export default function ClickOnGrid({ config, onComplete, onAdvance, onShowMeUse
           {/* student's pick */}
           {pick && (() => {
             const [px, py] = toPx(pick.x, pick.y)
-            const col = pick.correct ? COLOR.green : COLOR.pink
+            const col = pick.correct ? COLOR.green : "rgba(240,238,234,0.55)"
             return (
               <g key={`pick-${wrongFlashId}`} className={pick.correct ? "" : "pl-shake"}>
                 <circle cx={px} cy={py} r={8} fill={col} fillOpacity={pick.correct ? 0.30 : 0.22} stroke={col} strokeWidth={1.8}>

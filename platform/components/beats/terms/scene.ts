@@ -79,7 +79,13 @@ export type Handle =
   | { id: string; kind: "draw"; from: string; accept: (S: Scene, end: Vec) => { ok: boolean; note?: string; to?: Vec }; then: (S: Scene, to: Vec) => void }
 
 /** Something to tap: how far a screen point is from it (Infinity: a miss), and where a test should tap it. */
-export interface Tap { id: string; hit: (S: Scene, p: Vec) => number; spot: (S: Scene) => Vec }
+export interface Tap {
+  id: string
+  hit: (S: Scene, p: Vec) => number
+  spot: (S: Scene) => Vec
+  /** its shape on screen, lit green the moment it is tapped right (2 points: a line; more: a closed shape) */
+  outline?: (S: Scene) => Vec[]
+}
 
 export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean }
 /**
@@ -148,6 +154,8 @@ export interface Scene {
   locked: Set<string>
   taps: Tap[] | null
   onTap: ((S: Scene, id: string) => void) | null
+  /** the target just tapped right, lit until the beat ends */
+  tapGood: { id: string; at: number } | null
 
   eq: EqBoard
   eqFn: ((S: Scene) => ENode | null) | null
@@ -193,7 +201,7 @@ export function createScene(): Scene {
     w: 0, h: 0, time: 0, beatStart: 0,
     pts: {}, names: {}, nameFrom: {}, polys: [], segs: [], circle: null, arcs: [], shades: [], slices: null, dots: [], cells: [], squares: [], freeLabs: [], grid: null,
     frame: { x0: -5, y0: -4, x1: 5, y1: 4 }, fit: null, fitD: null,
-    handles: [], snapped: null, locked: new Set(), taps: null, onTap: null,
+    handles: [], snapped: null, locked: new Set(), taps: null, onTap: null, tapGood: null,
     eq: createBoard(), eqFn: null, eqRoom: { v: 0, t: 0 }, choice: null, stepper: null, input: null,
     keyRows: 2, keyHint: [], solve: null, dragAtoms: [], onAtomDrop: null, dragTex: {},
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, walkTex: null,
@@ -568,6 +576,7 @@ export function resetBeat(S: Scene) {
   S.locked = new Set()
   S.taps = null
   S.onTap = null
+  S.tapGood = null
   S.eqFn = null
   S.eq.goneTo = {}
   S.choice = null
@@ -761,7 +770,11 @@ function tapAt(S: Scene, p: Vec) {
     const d = t.hit(S, p)
     if (d < bd) { bd = d; best = t.id }
   }
-  if (best !== null && bd < tol(S)) S.onTap(S, best)
+  if (best === null || bd >= tol(S)) return
+  // a handler that was pleased (it set the green flash) lights what was tapped, at once
+  const was = S.flashGood
+  S.onTap(S, best)
+  if (S.flashGood > was) S.tapGood = { id: best, at: S.time }
 }
 
 // ── typed answers ────────────────────────────────────────────────────────

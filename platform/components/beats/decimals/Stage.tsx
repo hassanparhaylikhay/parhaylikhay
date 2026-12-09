@@ -49,6 +49,9 @@ const TICK_H = [24, 16, 12, 9]
 const breathe = (lo: number, hi: number, dur = "1.8s") => <animate attributeName="opacity" values={`${lo};${hi};${lo}`} dur={dur} repeatCount="indefinite" />
 
 /** A number line: its ticks (finer ones fade in as they get room), cuts, lit parts, gaps to tap, points. */
+/** A wrong answer's one soft sway (seconds since it): 3 px, once, easing out. */
+const swayOf = (dt: number) => (dt >= 0 && dt < 0.64 ? -Math.sin((dt / 0.64) * Math.PI * 2) * 3 * (1 - dt / 0.64) : 0)
+
 function LineView({ S, D, l }: { S: Scene; D: Drawn; l: NLine }) {
   const b = D.lines[l.id]
   if (!b || l.vis.v < 0.01) return null
@@ -400,9 +403,9 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
       const active = dv.at === k
       if (!active && dv.ans[k] !== undefined) continue
       const x = colLeft(k) + tb.colW / 2 - bw / 2
-      const shake = active && S.time - dv.wrongAt < 0.4 ? Math.sin((S.time - dv.wrongAt) * 60) * 4 : 0
+      const shake = active ? swayOf(S.time - dv.wrongAt) : 0
       out.push(
-        <rect key={`db${k}`} x={x + shake} y={ay - bh / 2} width={bw} height={bh} rx={6} fill="none" stroke={active ? (S.time - dv.wrongAt < 0.6 ? PINK : YELLOW) : QUIET} strokeOpacity={active ? 1 : 0.35} strokeWidth={active ? 2 : 1.2} strokeDasharray="5 4">
+        <rect key={`db${k}`} x={x + shake} y={ay - bh / 2} width={bw} height={bh} rx={6} fill="none" stroke={active ? (S.time - dv.wrongAt < 0.7 ? "rgba(240,238,234,0.5)" : YELLOW) : QUIET} strokeOpacity={active ? 1 : 0.35} strokeWidth={active ? 2 : 1.2} strokeDasharray="5 4">
           {active && breathe(0.45, 1, "1.6s")}
         </rect>,
       )
@@ -420,9 +423,9 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
       const done = sum.ans[k] !== undefined
       if (!active && done) continue
       const x = colLeft(k) + tb.colW / 2 - bw / 2
-      const shake = active && S.time - sum.wrongAt < 0.4 ? Math.sin((S.time - sum.wrongAt) * 60) * 4 : 0
+      const shake = active ? swayOf(S.time - sum.wrongAt) : 0
       out.push(
-        <rect key={`ab${k}`} x={x + shake} y={ay - bh / 2} width={bw} height={bh} rx={6} fill="none" stroke={active ? (S.time - sum.wrongAt < 0.6 ? PINK : YELLOW) : QUIET} strokeOpacity={active ? 1 : 0.35} strokeWidth={active ? 2 : 1.2} strokeDasharray="5 4">
+        <rect key={`ab${k}`} x={x + shake} y={ay - bh / 2} width={bw} height={bh} rx={6} fill="none" stroke={active ? (S.time - sum.wrongAt < 0.7 ? "rgba(240,238,234,0.5)" : YELLOW) : QUIET} strokeOpacity={active ? 1 : 0.35} strokeWidth={active ? 2 : 1.2} strokeDasharray="5 4">
           {active && breathe(0.45, 1, "1.6s")}
         </rect>,
       )
@@ -445,6 +448,13 @@ function TableView({ S, D, L }: { S: Scene; D: Drawn; L: Layout }) {
       if (t < 1) out.push(...fxPieces(sum.fx, t, colLeft(sum.fx.from) + tb.colW / 2, colLeft(sum.fx.to) + tb.colW / 2, sum.fx.kind === "carry" ? ay : rowMid(0), rowMid(0) - dsz * 0.8, Math.min(9, tb.colW / 8)))
     }
   }
+  // a digit typed right: a green ring blooms round it as it lands
+  const ok = sum?.okAt ?? dv?.okAt
+  const okP = ok && S.labD[`A-${ok.k}`]
+  if (ok && okP && S.time - ok.t < 0.95) {
+    const u = (S.time - ok.t) / 0.95, eo = 1 - (1 - u) * (1 - u)
+    out.push(<circle key="ok" cx={okP[0]} cy={okP[1]} r={dsz * (0.42 + 0.5 * eo)} fill="none" stroke={GREEN} strokeWidth={2.4} strokeOpacity={1 - u} style={{ filter: "drop-shadow(0 0 6px rgba(15,238,137,0.6))" }} />)
+  }
   return <g opacity={T.vis.v}>{out}</g>
 }
 
@@ -465,8 +475,8 @@ function PaperView({ S, D }: { S: Scene; D: Drawn }) {
   const sum = T.sum, dv = T.div
   const e = (x: number) => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c) }
   const dotR = Math.max(2.6, dsz * 0.085)
-  const wrongNow = (at: number) => S.time - at < 0.6
-  const shakeOf = (at: number) => (S.time - at < 0.4 ? Math.sin((S.time - at) * 60) * 4 : 0)
+  const wrongNow = (at: number) => S.time - at < 0.7
+  const shakeOf = (at: number) => swayOf(S.time - at)
   // the column being worked: a soft glow down it
   const glowCol = sum ? sum.at : dv ? (dv.at ?? T.glow) : T.glow
   if (glowCol !== null && glowCol !== undefined && T.cols.includes(glowCol)) {
@@ -479,12 +489,12 @@ function PaperView({ S, D }: { S: Scene; D: Drawn }) {
       </rect>,
     )
   }
-  // where the typed digit goes: a short bar that breathes (pink and shaking after a wrong one)
+  // where the typed digit goes: a short bar that breathes (it greys and sways once, softly, after a wrong one)
   const caret = (k: number, y: number, wrongAt: number) => {
     const w = dsz * 0.62
     const bad = wrongNow(wrongAt)
     out.push(
-      <rect key="caret" x={colX(k) - w / 2 + shakeOf(wrongAt)} y={y + dsz * 0.5} width={w} height={3} rx={1.5} fill={bad ? PINK : YELLOW}>
+      <rect key="caret" x={colX(k) - w / 2 + shakeOf(wrongAt)} y={y + dsz * 0.5} width={w} height={3} rx={1.5} fill={bad ? "rgba(240,238,234,0.5)" : YELLOW}>
         {!bad && breathe(0.35, 1, "1.4s")}
       </rect>,
     )

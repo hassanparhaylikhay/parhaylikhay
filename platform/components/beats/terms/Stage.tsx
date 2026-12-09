@@ -40,6 +40,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
             <ArcsView S={S} />
           </g>
           <g opacity={v("marks")}><Marks S={S} /></g>
+          <TapGood S={S} />
           <Dots S={S} />
           <Stroke S={S} />
           <Handles S={S} />
@@ -56,6 +57,20 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
 const place = (p: Vec): React.CSSProperties => ({ transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)` })
 const poly = (Q: Vec[]) => Q.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ")
 const flashOp = (S: Scene) => 0.5 + 0.5 * Math.min(1, S.flashGood * 1.5)
+
+/** What was just tapped right: green at once, with a small swell, and it stays lit until the beat moves on. */
+function TapGood({ S }: { S: Scene }) {
+  const g = S.tapGood
+  const t = g && S.taps?.find(x => x.id === g.id)
+  if (!g || !t) return null
+  const u = Math.min(1, (S.time - g.at) / 0.6)
+  const swell = Math.sin(Math.PI * Math.min(1, u * 1.2)) * (1 - u * 0.4)
+  const Q = t.outline?.(S)
+  const common = { fill: "none", stroke: GREEN, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, filter: "url(#tl-soft)" }
+  if (!Q) { const p = t.spot(S); return <circle cx={p[0]} cy={p[1]} r={14 + 6 * swell} strokeWidth={3} {...common} /> }
+  if (Q.length === 2) return <line x1={Q[0][0]} y1={Q[0][1]} x2={Q[1][0]} y2={Q[1][1]} strokeWidth={5 + 4 * swell} {...common} />
+  return <polygon points={poly(Q)} strokeWidth={4 + 3 * swell} {...common} fill={GREEN} fillOpacity={0.1 + 0.1 * swell} />
+}
 
 /** Grid lines one unit apart (dotted, as on the papers), and the axes. */
 function Grid({ S }: { S: Scene }) {

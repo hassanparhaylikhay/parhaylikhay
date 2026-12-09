@@ -92,6 +92,7 @@ const polyTaps = (S: Scene, ids: string[]): Tap[] => ids.map(id => ({
     return Math.min(...Q.map((a, i) => distToSeg(p, a, Q[(i + 1) % Q.length])))
   },
   spot: S2 => { const pl = S2.polys.find(x => x.id === id)!; const Q = pl.pts.map(n => ptS(S2, n)); return [Q.reduce((s, q) => s + q[0], 0) / Q.length, Q.reduce((s, q) => s + q[1], 0) / Q.length] },
+  outline: S2 => S2.polys.find(x => x.id === id)!.pts.map(n => ptS(S2, n)),
 }))
 
 // ── 1. Parallel and perpendicular lines ──────────────────────────────────
@@ -490,7 +491,7 @@ const PART_3: Beat[] = [
     say: "Tap the two sides that are parallel.",
     enter: S => {
       s20Board(S)
-      S.taps = Object.entries(SIDE_ENDS).map(([k, [a, b]]) => ({ id: k, hit: (S2, p) => distToSeg(p, ptS(S2, a), ptS(S2, b)), spot: S2 => lerpV(ptS(S2, a), ptS(S2, b), 0.5) }))
+      S.taps = Object.entries(SIDE_ENDS).map(([k, [a, b]]) => ({ id: k, hit: (S2, p) => distToSeg(p, ptS(S2, a), ptS(S2, b)), spot: S2 => lerpV(ptS(S2, a), ptS(S2, b), 0.5), outline: S2 => [ptS(S2, a), ptS(S2, b)] }))
       S.onTap = (S2, k) => {
         if (S2.got.has("done")) return
         const lit = ["PQ", "RS"].filter(x => S2.got.has(x))

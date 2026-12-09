@@ -45,6 +45,7 @@ export const segTaps = (pairs: [string, string, string][]): Tap[] => pairs.map((
   id,
   hit: (S, p) => distToSeg(p, ptS(S, a), ptS(S, b)),
   spot: S => lerpV(ptS(S, a), ptS(S, b), 0.5),
+  outline: S => [ptS(S, a), ptS(S, b)],
 }))
 
 /** Tap one target; the others get their notes. */
@@ -87,6 +88,8 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   then?: (S: Scene) => void
   /** the working so far, kept above the box (the line the student just made, so they don't redo it) */
   above?: () => ENode
+  /** ms after the right answer before moving on (for a `then` that plays something out) */
+  wait?: number
 }): Beat {
   const after = o.unit ? UNIT[o.unit] : ""
   const val = o.shown ?? String(o.answer)
@@ -109,7 +112,7 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
       look(S, ["eq", "keypad"])
     },
     done: S => S.input?.state === "right",
-    advanceAfter: 1900,
+    advanceAfter: o.wait ?? 1900,
     walk: o.walk,
   }
 }

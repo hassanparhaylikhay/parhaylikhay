@@ -105,11 +105,11 @@ export default function SelectFromOptions({ config, onComplete, onDismissAlt, on
         disabled={(isResolved && !isCorrectPick) || isEliminated}
         className={`text-left rounded-xl border transition-all duration-300 px-4 py-3 sm:px-5 sm:py-3.5 ${isShakingThis ? "pl-shake" : ""} ${isCorrectPick ? "pl-success-pulse" : ""}`}
         style={{
-          borderColor: isCorrectPick ? COLOR.green : isWrongPick ? COLOR.pink : isEliminated ? "#2a2a2a" : COLOR.border,
+          borderColor: isCorrectPick ? COLOR.green : isWrongPick ? "rgba(240,238,234,0.38)" : isEliminated ? "#2a2a2a" : COLOR.border,
           background: isCorrectPick
             ? "rgba(15,238,137,0.06)"
             : isWrongPick
-            ? "rgba(255,70,112,0.04)"
+            ? "rgba(240,238,234,0.03)"
             : COLOR.card,
           cursor: (isResolved && !isCorrectPick) || isEliminated ? "default" : "pointer",
           opacity: isEliminated ? 0.28 : (isResolved && !isCorrectPick ? 0.4 : 1),
@@ -124,7 +124,7 @@ export default function SelectFromOptions({ config, onComplete, onDismissAlt, on
         <MixedText
           text={o.text}
           className="text-[15.5px] sm:text-[16.5px] leading-relaxed transition-colors duration-300"
-          style={{ color: isCorrectPick ? COLOR.green : isWrongPick ? COLOR.pink : isEliminated ? COLOR.faint : COLOR.text }}
+          style={{ color: isCorrectPick ? COLOR.green : isWrongPick ? "rgba(240,238,234,0.38)" : isEliminated ? COLOR.faint : COLOR.text }}
         />
       </button>
     )
@@ -135,7 +135,7 @@ export default function SelectFromOptions({ config, onComplete, onDismissAlt, on
       {wrongPick?.whyWrong && (
         <MixedText
           text={wrongPick.whyWrong}
-          className={wide ? "block text-[15px] sm:text-[16px] text-[#ff4670] pl-reveal leading-relaxed" : "mt-4 block text-[15px] text-[#ff4670] pl-reveal text-center max-w-[560px] leading-relaxed"}
+          className={wide ? "block text-[15px] sm:text-[16px] text-[#ebe6d9] pl-reveal leading-relaxed" : "mt-4 block text-[15px] text-[#ebe6d9] pl-reveal text-center max-w-[560px] leading-relaxed"}
         />
       )}
       {isResolved && config.successText && (

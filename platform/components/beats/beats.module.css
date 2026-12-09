@@ -117,7 +117,8 @@
   line-height: 1.35;
   font-weight: 400;
   letter-spacing: 0;
-  color: #ff4670;
+  /* help after a slip: a calm warm white, never an alarm colour */
+  color: #ebe6d9;
   pointer-events: none;
   animation: noteIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -245,25 +246,57 @@
 .stage[data-typing="0"] .boxCaret {
   visibility: hidden;
 }
+/* a wrong answer is calm: the box sways once, softly, and what was typed greys out (the note says why) */
 .boxWrong {
   border-style: solid;
-  border-color: #ff4670;
-  animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  border-color: rgba(240, 238, 234, 0.42);
+  animation: sway 640ms cubic-bezier(0.37, 0, 0.32, 1) both;
+}
+.boxWrong > * {
+  animation: greyOut 520ms ease-out 120ms both;
 }
 .boxGuessed {
   border-style: solid;
   border-color: rgba(240, 238, 234, 0.45);
 }
+/* a right answer is a moment: it fills green with a small pop, and a ring spreads out from it */
 .boxRight {
+  position: relative;
   border-style: solid;
   border-color: #0fee89;
-  background: rgba(15, 238, 137, 0.08);
+  background: rgba(15, 238, 137, 0.1);
+  animation: pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both, glowFade 1600ms ease-out both;
 }
-@keyframes shake {
-  10%, 90% { transform: translateX(-2px); }
-  20%, 80% { transform: translateX(4px); }
-  30%, 50%, 70% { transform: translateX(-7px); }
-  40%, 60% { transform: translateX(7px); }
+.boxRight::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid #0fee89;
+  pointer-events: none;
+  animation: ring 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes sway {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-3px); }
+  65% { transform: translateX(2px); }
+}
+@keyframes greyOut {
+  to { opacity: 0.4; }
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes glowFade {
+  0% { box-shadow: 0 0 0 rgba(15, 238, 137, 0); }
+  25% { box-shadow: 0 0 26px rgba(15, 238, 137, 0.45); }
+  100% { box-shadow: 0 0 10px rgba(15, 238, 137, 0.14); }
+}
+@keyframes ring {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.55, 1.9); opacity: 0; }
 }
 
 .chip {
@@ -385,15 +418,28 @@
 .choice:active {
   transform: scale(0.95);
 }
+/* a wrong pick: calm, like a wrong typed answer */
 .choiceWrong {
-  border-color: #ff4670;
-  color: #ff4670;
-  animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  border-color: rgba(240, 238, 234, 0.4);
+  color: rgba(240, 238, 234, 0.45);
+  animation: sway 640ms cubic-bezier(0.37, 0, 0.32, 1) both;
 }
+/* a right pick: green, a small pop and a ring */
 .choiceRight {
+  position: relative;
   border-color: #0fee89;
   color: #0fee89;
-  background: rgba(15, 238, 137, 0.08);
+  background: rgba(15, 238, 137, 0.1);
+  animation: pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both, glowFade 1600ms ease-out both;
+}
+.choiceRight::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 2px solid #0fee89;
+  pointer-events: none;
+  animation: ring 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 /* a guess that missed: marked as picked, in no colour */
 .choiceGuess {
@@ -499,4 +545,38 @@
 }
 .stepsCard :global(.katex) {
   font-size: 1.04em;
+}
+
+/* ── the moment of a tap ──────────────────────────────────────────────── */
+
+/* where the finger was: a green ring that blooms out when the tap was right,
+   a small soft one when it brought a note (shared by every lesson) */
+.tapRing {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+}
+.tapGood {
+  border: 2.5px solid #0fee89;
+  box-shadow: 0 0 18px rgba(15, 238, 137, 0.55), inset 0 0 12px rgba(15, 238, 137, 0.35);
+  animation: tapBloom 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.tapSoft {
+  border: 1.5px solid rgba(240, 238, 234, 0.4);
+  animation: tapSoft 700ms ease-out both;
+}
+@keyframes tapBloom {
+  0% { transform: scale(0.35); opacity: 1; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes tapSoft {
+  0% { transform: scale(0.5); opacity: 0.8; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tapRing, .boxRight, .boxRight::after, .boxWrong, .boxWrong > *, .choiceRight, .choiceRight::after, .choiceWrong { animation-duration: 1ms; }
 }

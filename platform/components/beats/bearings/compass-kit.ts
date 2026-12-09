@@ -8,7 +8,7 @@
 
 import type { Vec } from "../geometry"
 import { atom } from "../equation"
-import { type Scene, type PenArc, PINK, norm, diff, brgOf, along, addSeg, say, arcsCover, dist, ptS, compGeom } from "./scene"
+import { type Scene, type PenArc, PINK, QUIET, norm, diff, brgOf, along, addSeg, say, arcsCover, dist, ptS, compGeom } from "./scene"
 import { type Beat, type MapSpec, look, mapBoard, nameBetween, rulerRoom } from "./scale-kit"
 
 /** Where the circle round `a` (radius r1) crosses the circle round `b` (radius r2): none, or two points (the one on the left of a→b first). */
@@ -184,9 +184,11 @@ export function compBeat(id: string, say0: string, M: MapSpec, at: string, r: nu
 /**
  * Tap where two arcs (or lines) cross: `pts` are the crossings; the ones in
  * `ok` are right (either, by default), the others get their own note. The
- * new place takes `name` where it was tapped.
+ * new place takes `name` where it was tapped. When either crossing would do,
+ * the other one is shown too: its triangle drawn dashed, and a word that both work.
  */
 export function tapCrossBeat(id: string, say0: string, board: (S: Scene) => void, pts: Vec[], name: string, o: { ok?: number[]; wrongSay?: string; brgs?: (S: Scene, p: Vec) => number[]; arcs?: [string, number][] } = {}): Beat {
+  const either = pts.length === 2 && !o.ok && !!o.arcs
   return {
     id, say: say0,
     enter: S => {
@@ -207,10 +209,24 @@ export function tapCrossBeat(id: string, say0: string, board: (S: Scene) => void
         S2.names = { ...S2.names, [name]: name }
         if (o.brgs) nameBetween(S2, name, o.brgs(S2, pts[best]))
         S2.note = null
+        // (only when the other crossing is drawn, and on the screen where it can be seen)
+        S2.P._x = pts[1 - best]
+        const os = ptS(S2, "_x")
+        delete S2.P._x
+        const seen = os[0] > 40 && os[0] < S2.w - 40 && os[1] > 90 && os[1] < S2.h - 90
+        if (either && seen && drawn(pts[1 - best])) {
+          // the other crossing makes the same triangle, flipped over: it is drawn dashed, and we say so
+          S2.got.add("both")
+          S2.keep[`both-${id}`] = S2.time
+          S2.P._other = [...pts[1 - best]] as Vec
+          for (const [at] of o.arcs!) addSeg(S2, at, "_other", { dash: true, grown: false, col: QUIET })
+          say(S2, "Both crossings work. The other one gives the same triangle, flipped over.", "calm", 5)
+        }
       }
       look(S)
     },
-    done: S => S.got.has("tap"),
+    // with both crossings shown, a moment longer to read it
+    done: S => S.got.has("tap") && (!S.got.has("both") || S.time - (S.keep[`both-${id}`] ?? 0) > 3),
     advanceAfter: 1600,
   }
 }

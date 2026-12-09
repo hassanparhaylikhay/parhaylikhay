@@ -98,9 +98,10 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "make12") {
       await dragTo("C", [4, 3])
       await expect(/works/.test((await st()).note || ""), "no word for 4 by 3")
+      await dragTo("C", [5, 3])
+      await expect(/different rectangle/.test((await st()).note || ""), "no word after moving off the first one")
       await dragTo("C", [6, 2])
-      await expect(/too/.test((await st()).note || ""), "no word for a second one")
-      await next()
+      await expect(await moves(id, 6000), "a second rectangle of 12 did not move on")
       continue
     }
     if (id === "half") { await slip("24", /half/); await right("12"); continue }

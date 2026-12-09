@@ -50,6 +50,7 @@ function typeDiv(S: Scene, key: string, o: DivOpts) {
   }
   const k = dv.at
   dv.ans[k] = key
+  dv.okAt = { k, t: S.time }
   S.note = null
   // the ones are written: the point goes straight up
   if (k === 0) dv.ptT = S.time

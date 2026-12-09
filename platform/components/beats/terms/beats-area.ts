@@ -205,21 +205,28 @@ const PART_2: Beat[] = [
         const [L, H] = sizeOf(S2)
         return row([atom("a", "\\text{Area}"), op("e", "="), atom("l", String(L), { col: BLUE }), op("x", "\\times"), atom("w", String(H), { col: ORANGE }), op("e2", "="), atom("t", cm2(L * H), L * H === 12 ? { col: GREEN } : {})])
       }
-      // every rectangle of 12 counts; a second one gets its own word
+      // every rectangle of 12 counts: the first gets "That works", then a different one moves us on
       const base = S.tick!
       S.tick = S2 => {
         base(S2)
         if (S2.drag) return
         const [L, H] = sizeOf(S2)
-        if (L * H !== 12 || S2.got.has(`r${L}x${H}`)) return
-        S2.got.add(`r${L}x${H}`)
-        S2.flashGood = 1
-        S2.touched = "r"
-        say(S2, [...S2.got].filter(g => g.startsWith("r")).length === 1 ? "That works. Can you find another one?" : "That one works too.", "calm", 600)
+        const found = [...S2.got].filter(g => g.startsWith("r"))
+        if (L * H === 12 && !S2.got.has(`r${L}x${H}`)) {
+          S2.got.add(`r${L}x${H}`)
+          S2.flashGood = 1
+          S2.touched = "r"
+          if (found.length === 0) say(S2, "That works. Can you find a different one?", "calm", 600)
+          else S2.note = null
+          return
+        }
+        // moved off the first one: the word changes to what to do now
+        if (found.length === 1 && L * H !== 12 && S2.note?.text.startsWith("That works")) say(S2, "Find a different rectangle with an area of $12$ cm$^2$.", "calm", 600)
       }
       look(S, ["eq"])
     },
-    done: S => [...S.got].some(g => g.startsWith("r")), free: true, minPlay: 4,
+    done: S => [...S.got].filter(g => g.startsWith("r")).length >= 2,
+    advanceAfter: 2400, cta: "", ctaAfter: 45,
   },
 ]
 

@@ -70,12 +70,23 @@ function piece(key: string, d: Drawn, op: number, time: number, size: number, ti
   }
   const col = n.id === "eq" && tilted ? PINK : n.col ?? CHALK
   const sc = n.scale ?? 1
-  const cls = `${ATOM_CLASS} ${n.pulse === "bright" ? "pl-eq-bright" : n.pulse ? "pl-eq-pulse" : ""} ${n.grab ? "pl-eq-grab" : ""}`
+  const blooming = d.bloom !== undefined && time - d.bloom < 1.2
+  const cls = `${ATOM_CLASS} ${blooming ? "" : n.pulse === "bright" ? "pl-eq-bright" : n.pulse ? "pl-eq-pulse" : ""} ${n.grab ? "pl-eq-grab" : ""}`
   const strike = n.strike !== undefined ? Math.min(1, Math.max(0, (time - n.strike) / 0.3)) : 0
   return (
     <div key={key}>
-      <div className={cls} style={{ transform: `translate(${d.x.toFixed(1)}px, ${top.toFixed(1)}px)`, fontSize: size * sc, color: col, opacity: op }}
-        dangerouslySetInnerHTML={{ __html: texHtml(n.tex) }} />
+      {blooming && (
+        // the pop and the ring are on inner layers: a scale on the placed layer would scale its place too
+        <div style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", transform: `translate(${(d.x - 8).toFixed(1)}px, ${(top - 5).toFixed(1)}px)` }}>
+          <div className="pl-eq-ring" style={{ width: d.w + 16, height: d.h + 10 }} />
+        </div>
+      )}
+      {blooming
+        ? <div className={cls} style={{ transform: `translate(${d.x.toFixed(1)}px, ${top.toFixed(1)}px)`, fontSize: size * sc, color: col, opacity: op }}>
+            <span className="pl-eq-bloom" style={{ display: "inline-block" }} dangerouslySetInnerHTML={{ __html: texHtml(n.tex) }} />
+          </div>
+        : <div className={cls} style={{ transform: `translate(${d.x.toFixed(1)}px, ${top.toFixed(1)}px)`, fontSize: size * sc, color: col, opacity: op }}
+            dangerouslySetInnerHTML={{ __html: texHtml(n.tex) }} />}
       {strike > 0 && (
         <svg width={d.w + 8} height={d.h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: op, transform: `translate(${(d.x - 4).toFixed(1)}px, ${top.toFixed(1)}px)` }}>
           <line x1={0} y1={d.h * 0.85} x2={(d.w + 8) * strike} y2={d.h * 0.85 - d.h * 0.7 * strike} stroke={PINK} strokeWidth={2.6} strokeLinecap="round" />

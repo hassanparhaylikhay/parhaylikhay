@@ -525,7 +525,7 @@ export function CanvasStage({
             <div
               key={String(note)}
               className="pl-reveal mt-2 text-[15px] sm:text-[16px] leading-relaxed"
-              style={{ color: noteTone === "success" ? COLOR.green : COLOR.pink }}
+              style={{ color: noteTone === "success" ? COLOR.green : "#ebe6d9" }}
             >
               {note}
             </div>
@@ -586,20 +586,27 @@ export function useSpring(target: number, factor = 0.22, eps = 0.001): number {
  * runner; all interactions share them.
  */
 export const interactionStyles = `
+/* a wrong answer is calm: one soft sway, nothing sharp */
 @keyframes pl-shake {
   0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-2px); }
-  50% { transform: translateX(2px); }
-  75% { transform: translateX(-1.5px); }
+  30% { transform: translateX(-3px); }
+  65% { transform: translateX(2px); }
 }
-.pl-shake { animation: pl-shake 380ms cubic-bezier(0.16, 1, 0.3, 1); }
+.pl-shake { animation: pl-shake 640ms cubic-bezier(0.37, 0, 0.32, 1); }
 
+/* a right answer is a moment: a small pop and a green ring spreading out */
 @keyframes pl-success-pulse {
-  0%   { box-shadow: 0 0 0 0 rgba(15,238,137,0.45); }
-  60%  { box-shadow: 0 0 0 16px rgba(15,238,137,0); }
-  100% { box-shadow: 0 0 0 0 rgba(15,238,137,0); }
+  0%   { box-shadow: 0 0 0 0 rgba(15,238,137,0.6); transform: scale(1); }
+  35%  { transform: scale(1.015); }
+  70%  { box-shadow: 0 0 0 22px rgba(15,238,137,0); }
+  100% { box-shadow: 0 0 0 0 rgba(15,238,137,0); transform: scale(1); }
 }
-.pl-success-pulse { animation: pl-success-pulse 600ms ease-out; }
+.pl-success-pulse { animation: pl-success-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes pl-tap-pop {
+  0% { stroke-width: 6.5; }
+  35% { stroke-width: 10; }
+  100% { stroke-width: 6.5; }
+}
 
 @keyframes pl-reveal {
   from { opacity: 0; transform: translateY(6px); }
@@ -633,10 +640,10 @@ export const interactionStyles = `
    a part (CSS :hover does not fire during pointer capture). */
 .pl-tap [data-region].pl-tap-over .pl-tap-vis { stroke: #fff067; stroke-width: 6; opacity: 1; }
 .pl-tap [data-region].pl-tap-over .pl-tap-fill { fill: rgba(255,240,103,0.28); }
-.pl-tap [data-region].pl-tap-right .pl-tap-vis { stroke: #0fee89; stroke-width: 6.5; opacity: 1; }
+.pl-tap [data-region].pl-tap-right .pl-tap-vis { stroke: #0fee89; stroke-width: 6.5; opacity: 1; animation: pl-tap-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1); filter: drop-shadow(0 0 8px rgba(15,238,137,0.55)); }
 .pl-tap [data-region].pl-tap-right .pl-tap-fill { fill: rgba(15,238,137,0.22); }
-.pl-tap [data-region].pl-tap-wrong .pl-tap-vis { stroke: #ff4670; stroke-width: 6; opacity: 1; }
-.pl-tap [data-region].pl-tap-wrong .pl-tap-fill { fill: rgba(255,70,112,0.20); }
+.pl-tap [data-region].pl-tap-wrong .pl-tap-vis { stroke: rgba(240,238,234,0.45); stroke-width: 5; opacity: 1; }
+.pl-tap [data-region].pl-tap-wrong .pl-tap-fill { fill: rgba(240,238,234,0.08); }
 .pl-tap.pl-tap-locked [data-region] { cursor: default; }
 @keyframes pl-tap-invite {
   0%, 100% { opacity: 0.28; }

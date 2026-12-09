@@ -68,7 +68,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
 }) {
   const sceneRef = useRef<S | null>(null)
   if (sceneRef.current === null) sceneRef.current = engine.createScene()
-  const [view, setView] = useState<{ S: S; idx: number; frame: number; doneAt: number | null; walk: number; walkSince: number; card: ReturnType<typeof cardView> } | null>(null)
+  const [view, setView] = useState<{ S: S; idx: number; frame: number; doneAt: number | null; walk: number; walkSince: number; card: ReturnType<typeof cardView>; fx: { p: Point; at: number; good: boolean; k: number }[] } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const idxRef = useRef(0)
   const doneFired = useRef(false)
@@ -80,6 +80,9 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const walkSince = useRef(0)
   // the title of a new part of the lesson, while it is up (chapter.ts)
   const card = useRef<Card | null>(null)
+  // a ring where the finger was, the moment a tap or a drop is right (green) or gets a note (soft grey)
+  const tapFx = useRef<{ p: Point; at: number; good: boolean; k: number }[]>([])
+  const lastP = useRef<Point>([0, 0])
 
   const go = useCallback((n: number, titled = false) => {
     const S = sceneRef.current!
@@ -166,7 +169,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         }
       }
       frame = (frame + 1) % 1_000_000
-      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current) })
+      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1) })
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -245,6 +248,21 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     return [e.clientX - r.left, e.clientY - r.top]
   }
 
+  // Runs a pointer handler, then marks the moment: a tap or drop that finished
+  // the beat gets a green ring at once; one that brought a note gets a soft one.
+  const marked = (p: Point, run: () => void) => {
+    const S = sceneRef.current!
+    const b = beats[idxRef.current]
+    const live = !card.current || card.current.leaving !== null
+    const wasDone = !!b.done && b.done(S)
+    const noteWas = S.note?.until ?? null
+    run()
+    if (!live) return
+    const k = (tapFx.current.at(-1)?.k ?? 0) + 1
+    if (b.done && !wasDone && b.done(S)) tapFx.current = [...tapFx.current.filter(t => S.time - t.at < 1.2), { p, at: S.time, good: true, k }]
+    else if (S.note && S.note.until !== noteWas && (S.note.tone ?? "wrong") === "wrong") tapFx.current = [...tapFx.current.filter(t => S.time - t.at < 1.2), { p, at: S.time, good: false, k }]
+  }
+
   const S = view?.S
   const beat = beats[view?.idx ?? 0]
   const L = S ? engine.layout(S) : null
@@ -279,13 +297,20 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         data-typing={typing ? "1" : "0"}
         style={{ cursor: S ? engine.cursor(S) : "default" }}
         onPointerDown={e => {
-          if (engine.pointerDown(sceneRef.current!, local(e), e.pointerType !== "mouse")) e.currentTarget.setPointerCapture(e.pointerId)
+          const p = local(e)
+          lastP.current = p
+          let cap = false
+          marked(p, () => { cap = engine.pointerDown(sceneRef.current!, p, e.pointerType !== "mouse") })
+          if (cap) e.currentTarget.setPointerCapture(e.pointerId)
         }}
-        onPointerMove={e => engine.pointerMove(sceneRef.current!, local(e))}
-        onPointerUp={() => engine.pointerUp(sceneRef.current!)}
+        onPointerMove={e => { const p = local(e); lastP.current = p; engine.pointerMove(sceneRef.current!, p) }}
+        onPointerUp={() => marked(lastP.current, () => engine.pointerUp(sceneRef.current!))}
         onPointerCancel={() => engine.pointerUp(sceneRef.current!)}
       >
         {S && L && <Stage S={S} L={L} />}
+        {S && view?.fx.map(t => (
+          <span key={`fx${t.k}`} className={`${styles.tapRing} ${t.good ? styles.tapGood : styles.tapSoft}`} style={{ left: t.p[0], top: t.p[1] }} aria-hidden />
+        ))}
       </div>
       {S && L && S.input && S.vis.keypad.t > 0.5 && (
         <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} still={walking && w < (steps?.length ?? 0)} onKey={k => engine.typeKey(sceneRef.current!, k)} />

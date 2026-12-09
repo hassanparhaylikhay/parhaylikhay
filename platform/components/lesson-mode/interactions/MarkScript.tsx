@@ -152,7 +152,7 @@ export default function MarkScript({ config, onComplete, onDismissAlt }: Interac
               style={{
                 cursor: tappable ? "pointer" : "default",
                 background: isFault ? "rgba(255,70,112,0.08)" : undefined,
-                boxShadow: isFault ? "inset 0 0 0 1.5px rgba(255,70,112,0.55)" : isWrongTap ? "inset 0 0 0 1.5px rgba(255,70,112,0.4)" : undefined,
+                boxShadow: isFault ? "inset 0 0 0 1.5px rgba(255,70,112,0.55)" : isWrongTap ? "inset 0 0 0 1.5px rgba(240,238,234,0.35)" : undefined,
               }}
             >
               <MixedText
@@ -182,9 +182,9 @@ export default function MarkScript({ config, onComplete, onDismissAlt }: Interac
             onClick={() => judge("award")}
             className="rounded-lg border-[1.5px] px-6 py-3 text-[13px] font-mono uppercase tracking-[1.5px] transition-colors"
             style={{
-              borderColor: wrongPick === "award" ? COLOR.pink : "rgba(15,238,137,0.55)",
-              background: wrongPick === "award" ? "rgba(255,70,112,0.05)" : "rgba(15,238,137,0.06)",
-              color: wrongPick === "award" ? COLOR.pink : COLOR.green,
+              borderColor: wrongPick === "award" ? "rgba(240,238,234,0.38)" : "rgba(15,238,137,0.55)",
+              background: wrongPick === "award" ? "rgba(240,238,234,0.03)" : "rgba(15,238,137,0.06)",
+              color: wrongPick === "award" ? "#9a978f" : COLOR.green,
               cursor: "pointer",
             }}
           >
@@ -194,9 +194,9 @@ export default function MarkScript({ config, onComplete, onDismissAlt }: Interac
             onClick={() => judge("withhold")}
             className="rounded-lg border-[1.5px] px-6 py-3 text-[13px] font-mono uppercase tracking-[1.5px] transition-colors"
             style={{
-              borderColor: wrongPick === "withhold" ? COLOR.pink : "#3a4a5a",
-              background: wrongPick === "withhold" ? "rgba(255,70,112,0.05)" : "transparent",
-              color: wrongPick === "withhold" ? COLOR.pink : COLOR.text,
+              borderColor: wrongPick === "withhold" ? "rgba(240,238,234,0.38)" : "#3a4a5a",
+              background: wrongPick === "withhold" ? "rgba(240,238,234,0.03)" : "transparent",
+              color: wrongPick === "withhold" ? "#9a978f" : COLOR.text,
               cursor: "pointer",
             }}
           >
@@ -223,7 +223,7 @@ export default function MarkScript({ config, onComplete, onDismissAlt }: Interac
         <MixedText
           key={"w" + shakeKey}
           text={current.whyWrong}
-          className="block text-[15.5px] sm:text-[16.5px] text-[#ff4670] pl-reveal leading-relaxed"
+          className="block text-[15.5px] sm:text-[16.5px] text-[#ebe6d9] pl-reveal leading-relaxed"
         />
       )}
       {!wrongPick && lastLocked && !done && (

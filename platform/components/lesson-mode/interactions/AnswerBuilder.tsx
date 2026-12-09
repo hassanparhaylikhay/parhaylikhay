@@ -154,15 +154,15 @@ export default function AnswerBuilder({ config, onComplete, onDismissAlt }: Inte
             onClick={() => pick(o)}
             className={`rounded-lg border-[1.5px] px-4 py-2.5 transition-all duration-200 pl-reveal hover:border-[#46608a] ${shakeId === o.id ? "pl-shake" : ""}`}
             style={{
-              borderColor: isWrongPick ? COLOR.pink : "#2e3f58",
-              background: isWrongPick ? "rgba(255,70,112,0.05)" : "#0f161f",
+              borderColor: isWrongPick ? "rgba(240,238,234,0.38)" : "#2e3f58",
+              background: isWrongPick ? "rgba(240,238,234,0.03)" : "#0f161f",
               cursor: "pointer",
             }}
           >
             <MixedText
               text={o.text}
               className="text-[15.5px] sm:text-[17px] font-medium"
-              style={{ color: isWrongPick ? COLOR.pink : COLOR.white }}
+              style={{ color: isWrongPick ? "#9a978f" : COLOR.white }}
             />
           </button>
         )
@@ -176,7 +176,7 @@ export default function AnswerBuilder({ config, onComplete, onDismissAlt }: Inte
         <MixedText
           key={wrongId}
           text={wrongOption.whyWrong}
-          className="block text-[14.5px] sm:text-[15.5px] text-[#ff4670] pl-reveal leading-relaxed"
+          className="block text-[14.5px] sm:text-[15.5px] text-[#ebe6d9] pl-reveal leading-relaxed"
         />
       )}
       {done && config.successText && (
