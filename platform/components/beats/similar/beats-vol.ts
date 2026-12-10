@@ -19,7 +19,7 @@
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
 import { op, row, atom, frac, type ENode } from "../equation"
-import { type Scene, type SideLab, BLUE, YELLOW, PINK, GREEN, CHALK, setShapes, resetBeat, shapeOf, sideLen, numText, sideKey } from "./scene"
+import { type Scene, type SideLab, BLUE, YELLOW, PINK, CHALK, setShapes, resetBeat, shapeOf, sideLen, numText, sideKey } from "./scene"
 import { type Beat, type ShapeSpec, askNum, watch, look, tall, c, tri, tapSides, w25Board, w22Board } from "./beats"
 
 const sq = (tex: string) => `${tex}\\text{ cm}^2`
@@ -97,7 +97,7 @@ function countBeat(id: string, text: string, n: number, cube: boolean, slips: { 
         const t0 = S.time, gap = Math.min(0.12, 1.6 / total)
         const before = S.tick
         S.tick = S2 => { before?.(S2); const g = shapeOf(S2, "G"); if (g) g.cubes = Math.min(total, Math.floor((S2.time - t0) / gap)) }
-      } else S.inLabs = [{ sh: "G", tex: sq(String(total)), col: GREEN }]
+      } else S.inLabs = [{ sh: "G", tex: sq(String(total)), col: CHALK }]
     },
     after: cube ? 2600 : 2000,
   })
@@ -170,7 +170,7 @@ const PART_1: Beat[] = [
 function w25Areas(S: Scene, pqr?: string) {
   w25Board(S, { col1: true })
   S.inLabs = [{ sh: "ABC", tex: sq("16") }]
-  if (pqr) S.inLabs.push({ sh: "PQR", tex: pqr === "?" ? "?" : sq(pqr), col: pqr === "?" ? PINK : GREEN, pulse: pqr === "?" })
+  if (pqr) S.inLabs.push({ sh: "PQR", tex: pqr === "?" ? "?" : sq(pqr), col: pqr === "?" ? PINK : PINK, pulse: pqr === "?" })
 }
 /** Triangles ABC and DEC (4024/11/O/N/22 Q15): AB and DE in blue, the areas inside. */
 function w22Areas(S: Scene, dec?: string) {
@@ -178,7 +178,7 @@ function w22Areas(S: Scene, dec?: string) {
   S.inLabs = [{ sh: "ABC", tex: sq("160") }]
   // DEC is too small to hold its area: it sits just outside its long side CE, away from D, so it reads as DEC's
   // (in DEC's own coordinates, so it turns with the figure on a phone; above CD it floated off on its own)
-  if (dec) S.inLabs.push({ sh: "DEC", tex: dec === "?" ? "?" : sq(dec), col: dec === "?" ? PINK : GREEN, pulse: dec === "?", loc: [-8, 15] })
+  if (dec) S.inLabs.push({ sh: "DEC", tex: dec === "?" ? "?" : sq(dec), col: dec === "?" ? PINK : PINK, pulse: dec === "?", loc: [-8, 15] })
 }
 
 /** Rectangles ABCD (12 by 9, shaded) and PQRS (PQ = 8) turned inside it (4024/11/M/J/23 Q21). */
@@ -194,7 +194,7 @@ function s23Board(S: Scene, o: { col1?: boolean; small?: string; pulse?: boolean
   S.sideLabs = [{ sh: "ABCD", a: "A", b: "B", tex: "12" }, { sh: "ABCD", a: "B", b: "C", tex: "9" }, { sh: "PQRS", a: "P", b: "Q", tex: "8" }]
   if (o.col1) { S.sideCol[sideKey("ABCD", "A", "B")] = BLUE; S.sideCol[sideKey("PQRS", "P", "Q")] = BLUE }
   S.inLabs = []
-  if (o.small) S.inLabs.push({ sh: "PQRS", tex: o.small === "?" ? "?" : sq(o.small), col: o.small === "?" ? PINK : GREEN, pulse: o.small === "?" })
+  if (o.small) S.inLabs.push({ sh: "PQRS", tex: o.small === "?" ? "?" : sq(o.small), col: o.small === "?" ? PINK : PINK, pulse: o.small === "?" })
 }
 
 /** The working so far, one line under another. */
@@ -235,7 +235,7 @@ const PART_2: Beat[] = [
       { say: "$PQR$ is the big one, so its area is bigger.", tex: "16 \\to {?}", show: S => { glowAll(S, "PQR", ["A", "B", "C"]); pulseIn(S) } },
       { say: "Multiply by the area factor.", tex: "16 \\times 2.25", show: S => pulseIn(S, "PQR") },
     ],
-    then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "PQR" ? { ...l, tex: sq("36"), col: GREEN, pulse: false } : l)) },
+    then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "PQR" ? { ...l, tex: sq("36"), col: PINK, pulse: false } : l)) },
   }),
 
   // 4024/11/O/N/22 Q15(b)
@@ -273,7 +273,7 @@ const PART_2: Beat[] = [
       { say: "$DEC$ is the small one, so its area is smaller.", tex: "160 \\to {?}", show: S => { glowAll(S, "DEC", ["A", "B", "C"]); pulseIn(S) } },
       { say: "Divide by the area factor.", tex: "160 \\div 16", show: S => pulseIn(S, "DEC") },
     ],
-    then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "DEC" ? { ...l, tex: sq("10"), col: GREEN, pulse: false } : l)) },
+    then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "DEC" ? { ...l, tex: sq("10"), col: PINK, pulse: false } : l)) },
   }),
 
   // 4024/11/M/J/23 Q21
@@ -311,7 +311,7 @@ const PART_2: Beat[] = [
       { say: "$ABCD$ is $108$.", tex: "108", show: S => { S.sideGlow = new Set(); pulseIn(S, "ABCD") } },
       { say: "$PQRS$ is the small one, so divide by the area factor.", tex: "108 \\div 2.25", show: S => { glowAll(S, "PQRS", ["P", "Q", "R", "S"]); pulseIn(S, "PQRS") } },
     ],
-    then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "PQRS" ? { ...l, tex: sq("48"), col: GREEN, pulse: false } : l)) },
+    then: S => { S.inLabs = S.inLabs.map(l => (l.sh === "PQRS" ? { ...l, tex: sq("48"), col: PINK, pulse: false } : l)) },
   }),
   askNum("s23-shade", "So what is the shaded area?", S => s23Board(S, { col1: true, small: "48", pulse: true }), {
     lead: "\\text{Shaded area}", answer: 60, unit: "cm^2",
@@ -378,7 +378,7 @@ function prBoard(S: Scene, o: { big?: boolean; x?: string; small?: string; bigV?
     { sh: "P1", a: "A", b: "B", tex: "10" }, { sh: "P1", a: "C", b: "A", tex: "13" }, { sh: "P1", a: "B", b: "C", tex: "13" },
     { sh: "P1", a: "B", b: "B'", tex: "3" },
   ]
-  if (o.big) S.sideLabs.push({ sh: "P2", a: "A", b: "B", tex: o.x ?? "x", col: o.x ? GREEN : PINK, pulse: !o.x })
+  if (o.big) S.sideLabs.push({ sh: "P2", a: "A", b: "B", tex: o.x ?? "x", col: PINK, pulse: !o.x })
   // beside the big one the small prism is too small to hold its volume: it sits above its top corner
   S.inLabs = [{ sh: "P1", tex: o.small ?? cu("180"), ...(o.big ? { loc: [5.5, 16] as Vec } : { dy: 0.6 }) }]
   if (o.big) S.inLabs.push({ sh: "P2", tex: o.bigV ?? cu("1440"), dy: 0.6 })
@@ -393,7 +393,7 @@ function mugBoard(S: Scene, o: { ml?: boolean; w?: string; colW?: boolean } = {}
     tri("M2", MUG_S, ["A", "B", "C", "D"], {}, tall(S) ? { y: -15, k: 4 / 3 } : { x: 11, k: 4 / 3 }, { mug: true }),
   ])
   S.sideLabs = [
-    { sh: "M1", a: "A", b: "B", tex: o.w ?? "w\\text{ cm}", col: o.w ? GREEN : PINK, pulse: !o.w },
+    { sh: "M1", a: "A", b: "B", tex: o.w ?? "w\\text{ cm}", col: PINK, pulse: !o.w },
     { sh: "M2", a: "A", b: "B", tex: "8\\text{ cm}" },
   ]
   if (o.colW) { S.sideCol[sideKey("M1", "A", "B")] = BLUE; S.sideCol[sideKey("M2", "A", "B")] = BLUE }
@@ -415,7 +415,7 @@ function pxBoard(S: Scene, o: { areaA?: string; areaB?: string; lenB?: string } 
     tri("PB", PENT, PENT_ORDER, {}, { ...(tall(S) ? { x: 4, y: -10 } : { x: 24, y: 4 }), k: 0.4 }, { depth: PX_LEN, ...shade }),
   ])
   S.sideLabs = [{ sh: "PA", a: "C", b: "C'", tex: "50\\text{ cm}" }]
-  if (o.lenB) S.sideLabs.push({ sh: "PB", a: "C", b: "C'", tex: o.lenB, col: o.lenB === "?" ? PINK : GREEN, pulse: o.lenB === "?" })
+  if (o.lenB) S.sideLabs.push({ sh: "PB", a: "C", b: "C'", tex: o.lenB, col: o.lenB === "?" ? PINK : PINK, pulse: o.lenB === "?" })
   S.inLabs = []
   if (o.areaA) S.inLabs.push({ sh: "PA", tex: o.areaA, col: o.areaA === "?" ? PINK : CHALK, pulse: o.areaA === "?" })
   if (o.areaB) S.inLabs.push({ sh: "PB", tex: o.areaB, col: CHALK, loc: [2, -5] })
@@ -452,7 +452,7 @@ const PART_4: Beat[] = [
       { say: "$x$ matches the small prism's base, $10$ cm.", tex: "10 \\to x", show: S => { glowS(S, ["P1", "A", "B"]); pulseS(S, ["P1", "A", "B"]) } },
       { say: "The big prism is the bigger one, so multiply by the scale factor.", tex: "10 \\times 2", show: S => { glowS(S, ["P1", "A", "B"], ["P2", "A", "B"]); pulseS(S, ["P2", "A", "B"]) } },
     ],
-    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "P2" ? { ...l, tex: "20", col: GREEN, pulse: false } : l)) },
+    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "P2" ? { ...l, tex: "20", col: PINK, pulse: false } : l)) },
   }),
 
   // 4024/12/O/N/24 Q19
@@ -497,7 +497,7 @@ const PART_4: Beat[] = [
       { say: "$w$ is on the small mug, so divide.", tex: "8 \\div \\tfrac{4}{3}", show: S => { glowS(S, ["M1", "A", "B"]); pulseS(S, ["M1", "A", "B"]) } },
       { say: "Dividing by $\\tfrac{4}{3}$ is the same as $\\div 4$, then $\\times 3$.", tex: "8 \\div 4 \\times 3", show: S => pulseS(S, ["M1", "A", "B"]) },
     ],
-    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "M1" ? { ...l, tex: "6\\text{ cm}", col: GREEN, pulse: false } : l)) },
+    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "M1" ? { ...l, tex: "6\\text{ cm}", col: PINK, pulse: false } : l)) },
   }),
 
   // 4024/11/M/J/24 Q21
@@ -511,7 +511,7 @@ const PART_4: Beat[] = [
       { say: "A prism's volume is its cross-section times its length, $50$.", tex: "\\text{Volume} = \\text{cross-section} \\times \\text{length}", show: S => { glowS(S, ["PA", "C", "C'"]); pulseS(S, ["PA", "C", "C'"]) } },
       { say: "So divide the volume by the length.", tex: "5000 \\div 50", show: S => { S.sideGlow = new Set(); pulseS(S); pulseIn(S, "PA") } },
     ],
-    then: S => { S.inLabs = [{ sh: "PA", tex: sq("100"), col: GREEN }] },
+    then: S => { S.inLabs = [{ sh: "PA", tex: sq("100"), col: PINK }] },
   }),
   watch("px-b", "Prism $B$'s cross-section is $16\\text{ cm}^2$.", S => { pxBoard(S, { areaA: sq("100"), areaB: sq("16") }); look(S) }, 2.6),
   askNum("px-af", "What is the area factor?", S => pxBoard(S, { areaA: sq("100"), areaB: sq("16") }), {
@@ -536,7 +536,7 @@ const PART_4: Beat[] = [
       { say: "$A$ is $50$ cm long.", tex: "50", show: S => { glowS(S, ["PA", "C", "C'"]); pulseS(S, ["PA", "C", "C'"]) } },
       { say: "$B$ is the small one, so divide.", tex: "50 \\div 2.5", show: S => { glowS(S, ["PB", "C", "C'"]); pulseS(S, ["PB", "C", "C'"]) } },
     ],
-    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "PB" ? { ...l, tex: "20\\text{ cm}", col: GREEN, pulse: false } : l)) },
+    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "PB" ? { ...l, tex: "20\\text{ cm}", col: PINK, pulse: false } : l)) },
   }),
 
   {

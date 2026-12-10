@@ -1197,7 +1197,7 @@ export const BEATS: Beat[] = [
   }, 2.4),
   {
     id: "end",
-    say: "Move anything you like. It still follows the rules.",
+    say: "In summary, the angle at the centre is twice the angle at the edge. The other circle rules come from this one.",
     enter: S => {
       buildBoard(S, 60)
       S.lineFn = twiceLine

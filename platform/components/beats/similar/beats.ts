@@ -361,7 +361,7 @@ export function w25Board(S: Scene, o: { k?: boolean; pr?: string; col1?: boolean
     { sh: "ABC", a: "A", b: "B", tex: "6\\text{ cm}" }, { sh: "ABC", a: "A", b: "C", tex: "7\\text{ cm}" },
     { sh: "PQR", a: "A", b: "B", tex: "9\\text{ cm}" },
   ]
-  if (o.pr) labs.push({ sh: "PQR", a: "A", b: "C", tex: o.pr, col: o.pr === "?" ? PINK : GREEN, pulse: o.pr === "?" })
+  if (o.pr) labs.push({ sh: "PQR", a: "A", b: "C", tex: o.pr, col: o.pr === "?" ? PINK : PINK, pulse: o.pr === "?" })
   S.sideLabs = labs
   if (o.col1) { S.sideCol[sideKey("ABC", "A", "B")] = BLUE; S.sideCol[sideKey("PQR", "A", "B")] = BLUE }
   if (o.col2) { S.sideCol[sideKey("ABC", "A", "C")] = YELLOW; S.sideCol[sideKey("PQR", "A", "C")] = YELLOW }
@@ -417,7 +417,7 @@ const PART_2: Beat[] = [
       { say: "$PR$ matches $AC$, which is $7$ cm.", tex: "7 \\to PR", show: S => { S.sideLabs = S.sideLabs.map(l => (l.a === "A" && l.b === "C" ? { ...l, pulse: true } : l)) } },
       { say: "Every side of the big triangle is $1.5$ times its matching side.", tex: "7 \\times 1.5", show: S => { S.sideGlow = new Set([sideKey("ABC", "C", "A"), sideKey("PQR", "C", "A")]) } },
     ],
-    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "PQR" && l.a === "A" && l.b === "C" ? { ...l, tex: "10.5\\text{ cm}", col: GREEN, pulse: false } : l)) },
+    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "PQR" && l.a === "A" && l.b === "C" ? { ...l, tex: "10.5\\text{ cm}", col: PINK, pulse: false } : l)) },
   }),
   watch("w25-steps", "Here are the steps.", S => {
     w25Board(S, { col1: true, col2: true, pr: "10.5\\text{ cm}" })
@@ -460,7 +460,7 @@ export function w22Board(S: Scene, o: { turned?: boolean; col1?: boolean; col2?:
     { sh: "ABC", a: "A", b: "B", tex: "12" }, { sh: "ABC", a: "B", b: "C", tex: "27" },
     { sh: "DEC", a: "C", b: "A", tex: "7" }, { sh: "DEC", a: "A", b: "B", tex: "3" },
   ]
-  if (o.ac) labs.push({ sh: "ABC", a: "C", b: "A", tex: o.ac, col: o.ac === "?" ? PINK : GREEN, pulse: o.ac === "?" })
+  if (o.ac) labs.push({ sh: "ABC", a: "C", b: "A", tex: o.ac, col: o.ac === "?" ? PINK : PINK, pulse: o.ac === "?" })
   S.sideLabs = labs
   if (o.col1) { S.sideCol[sideKey("ABC", "A", "B")] = BLUE; S.sideCol[sideKey("DEC", "A", "B")] = BLUE }
   if (o.col2) { S.sideCol[sideKey("ABC", "C", "A")] = YELLOW; S.sideCol[sideKey("DEC", "C", "A")] = YELLOW }
@@ -506,7 +506,7 @@ const PART_3: Beat[] = [
       { say: "$AC$ matches $CD$, which is $7$ cm.", tex: "7 \\to AC", show: S => { S.sideGlow = new Set([sideKey("DEC", "C", "A")]); pulseSides(S, ["DEC", "C", "A"]) } },
       { say: "Every side of $ABC$ is $4$ times its matching side.", tex: "7 \\times 4", show: S => { S.sideGlow = new Set([sideKey("DEC", "C", "A"), sideKey("ABC", "C", "A")]); pulseSides(S, ["ABC", "C", "A"]) } },
     ],
-    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "ABC" && l.a === "C" && l.b === "A" ? { ...l, tex: "28", col: GREEN, pulse: false } : l)) },
+    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "ABC" && l.a === "C" && l.b === "A" ? { ...l, tex: "28", col: PINK, pulse: false } : l)) },
   }),
   watch("w22-letters", "The order of the letters says which corners match.", S => {
     w22Board(S, { turned: true, pulse: true })
@@ -728,7 +728,7 @@ function s24Board(S: Scene, o: { col1?: boolean; col2?: boolean; bd?: string; le
     { sh: "ABC", at: "B", count: 2, pulse: o.letters }, { sh: "CBD", at: "B", count: 2, pulse: o.letters },
   ]
   S.sideLabs = [{ sh: "ABC", a: "A", b: "B", tex: "5" }, { sh: "ABC", a: "C", b: "A", tex: "7" }, { sh: "ABC", a: "B", b: "C", tex: "8" }]
-  if (o.bd) S.sideLabs.push({ sh: "CBD", a: "B", b: "D", tex: o.bd, col: o.bd === "?" ? PINK : GREEN, pulse: o.bd === "?" })
+  if (o.bd) S.sideLabs.push({ sh: "CBD", a: "B", b: "D", tex: o.bd, col: o.bd === "?" ? PINK : PINK, pulse: o.bd === "?" })
   if (o.col1) { S.sideCol[sideKey("ABC", "A", "B")] = BLUE; S.sideCol[sideKey("CBD", "C", "B")] = BLUE }
   if (o.col2) { S.sideCol[sideKey("ABC", "B", "C")] = YELLOW; S.sideCol[sideKey("CBD", "B", "D")] = YELLOW }
 }
@@ -805,7 +805,7 @@ const PART_X: Beat[] = [
       { say: "$BD$ matches $BC$, which is $8$ cm.", tex: "8 \\to BD", show: S => { S.sideGlow = new Set([sideKey("ABC", "B", "C")]); pulseSides(S, ["ABC", "B", "C"]) } },
       { say: "Every side of $CBD$ is $1.6$ times its matching side.", tex: "8 \\times 1.6", show: S => { S.sideGlow = new Set([sideKey("ABC", "B", "C"), sideKey("CBD", "B", "D")]); pulseSides(S, ["CBD", "B", "D"]) } },
     ],
-    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "CBD" ? { ...l, tex: "12.8", col: GREEN, pulse: false } : l)) },
+    then: S => { S.sideLabs = S.sideLabs.map(l => (l.sh === "CBD" ? { ...l, tex: "12.8", col: PINK, pulse: false } : l)) },
   }),
 
   {

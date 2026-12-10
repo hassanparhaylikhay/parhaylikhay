@@ -59,7 +59,7 @@ const FIELD: MapSpec = { ...S24, room: [FD, add(FD, [1.4, -1.2]), FDb] }
 function scaleBar(S: Scene, lit: number) {
   S.P.K0 = [0.8, -3.6]
   S.P.K1 = [6.8, -3.6]
-  addSeg(S, "K0", "K1", { col: GREEN })
+  addSeg(S, "K0", "K1", { col: YELLOW })
   S.along = { a: "K0", b: "K1", step: 1, tex: "50", lit }
 }
 /** Map to real on the field: 1 cm is 50 m, so `m` metres is `m / 50` pieces. */
@@ -110,7 +110,7 @@ const PART_1: Beat[] = [
       // a point runs round the circle, its distance from A always 3 cm
       S.P.X = along([0, 0], 30, 3)
       S.dots = ["X"]
-      addSeg(S, "A", "X", { col: GREEN, lab: { tex: "3\\text{ cm}", col: GREEN } })
+      addSeg(S, "A", "X", { col: PINK, lab: { tex: "3\\text{ cm}", col: PINK } })
       S.tick = S2 => { const b = 30 + (S2.time - S2.beatStart) * 40; S2.P.X = along([0, 0], b, 3); S2.D.X = S2.P.X }
       look(S)
     },
@@ -345,7 +345,7 @@ const PART_5: Beat[] = [
   // a rhombus: two triangles on one diagonal
   watch("rh", "A rhombus has four equal sides. Let's construct one with sides $5$ cm.", S => {
     mapBoard(S, RH); found(S, "B", RB); found(S, "D", RD)
-    for (const [a, b] of [["A", "B"], ["B", "C"], ["C", "D"], ["D", "A"]]) addSeg(S, a, b, { col: GREEN, lab: { tex: "5", col: GREEN } })
+    for (const [a, b] of [["A", "B"], ["B", "C"], ["C", "D"], ["D", "A"]]) addSeg(S, a, b, { col: BLUE, lab: { tex: "5", col: BLUE } })
     look(S)
   }, 3.0),
   watch("rh-ac", "Its diagonal $AC$ is $8$ cm. It splits the rhombus into two triangles.", S => {
@@ -414,7 +414,7 @@ const PART_5: Beat[] = [
   watch("field-done", "That's the field $ABCD$.", S => { fieldBoard(S, { d: true }); look(S) }, 2.4),
   {
     id: "end",
-    say: "In summary, draw an arc from each end of the side you have. The third corner is where the arcs cross.",
+    say: "In summary, we draw an arc from each end of the side we have, each as wide as another side. The third corner is where the arcs cross.",
     enter: S => { w25Done(S); look(S) },
     cta: "Finish", ctaAfter: 3, close: true,
   },

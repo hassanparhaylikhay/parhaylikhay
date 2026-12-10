@@ -381,7 +381,7 @@ const PART_1: Beat[] = [
     done: S => S.got.has("done") && S.drag === null,
     advanceAfter: 1500,
   },
-  watch("line-name", "The two halves match. The line is a *line of symmetry*.", S => { houseBoard(S, 1); S.polys = S.polys.map(pl => (pl.id === "half" ? { ...pl, fill: GREEN, col: GREEN } : pl)); look(S) }, 2.8),
+  watch("line-name", "The two halves match. The line is a *line of symmetry*.", S => { houseBoard(S, 1); S.polys = S.polys.map(pl => (pl.id === "half" ? { ...pl, fill: BLUE, col: GREEN } : pl)); look(S) }, 2.8),
   mirrorBeat("rect-1", "Turn this line until it is a line of symmetry.", RECT, { start: 35, snaps: [0, 90], remember: "rect" }),
   mirrorBeat("rect-2", "Now find the other one.", RECT, {
     start: 35, count: true,

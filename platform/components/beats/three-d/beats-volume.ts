@@ -23,6 +23,7 @@
 import type { Vec } from "../geometry"
 import type { WalkStep } from "../walk"
 import type { ENode } from "../equation"
+import { VOL_KEYS } from "../calc"
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
 import { type Scene, type V3, BLUE, YELLOW, GREEN, PINK, CHALK, segKey, addSeg, goodView, resetBeat, say, type CrossState } from "./scene"
@@ -38,7 +39,7 @@ function ask(id: string, text: string, board: (S: Scene) => void, o: {
   sf?: number; dp?: number; piForm?: boolean; slips?: { v: number; say: string }[]; walk: WalkStep<Scene>[]; then?: (S: Scene) => void; above?: () => ENode
 }): Beat {
   const unit = o.unit ? UNIT[o.unit] : ""
-  return askBeat(id, text, S => { board(S); S.keyRows = 3 }, {
+  return askBeat(id, text, S => { board(S); S.keyRows = 3; S.keySet = VOL_KEYS }, {
     name: o.lead, col: o.col ?? CHALK, answer: o.answer, shown: `${o.shown ?? num(o.answer)}${unit}`, typed: o.typed ?? String(o.answer),
     exact: !o.sf && o.dp === undefined && !o.piForm, sf: o.sf, dp: o.dp, piForm: o.piForm, slips: o.slips, walk: o.walk, after: unit || undefined, then: o.then,
     above: o.above ? () => o.above!() : undefined,
@@ -51,7 +52,7 @@ const over = (S: Scene, dur: number, set: (S: Scene, e: number) => void, wait = 
 /** Things to do in turn, a pause before each. */
 const inTurn = (S: Scene, steps: [number, (S: Scene) => void][]) => { for (const [wait, fn] of steps) S.acts.push({ dur: wait, end: fn }) }
 /** Words written on the solid at a world point (a result it carries). */
-const tag = (S: Scene, key: string, at: V3, tex: string, col = GREEN, pulse = false) => { S.tags = [...S.tags.filter(t => t.key !== key), { key, at, tex, col, pulse }] }
+const tag = (S: Scene, key: string, at: V3, tex: string, col = CHALK, pulse = false) => { S.tags = [...S.tags.filter(t => t.key !== key), { key, at, tex, col, pulse }] }
 const pulseTag = (S: Scene, key: string) => { S.tags = S.tags.map(t => ({ ...t, pulse: t.key === key })) }
 
 // ── boxes and cubes ──────────────────────────────────────────────────────
@@ -76,7 +77,7 @@ function cubeBox(S: Scene, l: number, w: number, h: number, o: { n?: number; len
   // fitted to the view it is seen from, so the areas and volumes written on it have room
   S.fitRect = S.w >= 560 ? SIDE : null
 }
-const volLine = (l: string, w: string, h: string, v?: string) => row([atom("v", "\\text{Volume}"), op("e", "="), atom("l", l, { col: BLUE }), op("x1", "\\times"), atom("w", w, { col: BLUE }), op("x2", "\\times"), atom("h", h, { col: YELLOW }), ...(v ? [op("e2", "="), atom("t", v, { col: GREEN })] : [])])
+const volLine = (l: string, w: string, h: string, v?: string) => row([atom("v", "\\text{Volume}"), op("e", "="), atom("l", l, { col: BLUE }), op("x1", "\\times"), atom("w", w, { col: BLUE }), op("x2", "\\times"), atom("h", h, { col: YELLOW }), ...(v ? [op("e2", "="), atom("t", v, { col: PINK })] : [])])
 const glowEdges = (S: Scene, edges: [string, string][]) => { S.edgeGlow = Object.fromEntries(edges) }
 
 // ── prisms ───────────────────────────────────────────────────────────────
@@ -136,7 +137,7 @@ function w25Board(S: Scene, o: { height?: boolean; lit?: boolean; hLab?: string;
     S.P3.FM = [0, -1.5, 0]
     addSeg(S, "F2", "FM", { col: PINK, grown: true })
     S.rights = [{ at: "FM", a: "F1", b: "F2" }]
-    S.lens[segKey("FM", "F2")] = lens(o.hLab ?? "?", o.hLab && o.hLab !== "?" ? GREEN : PINK)
+    S.lens[segKey("FM", "F2")] = lens(o.hLab ?? "?", o.hLab && o.hLab !== "?" ? PINK : PINK)
     S.lens[segKey("F0", "FM")] = lens("5", BLUE)
     delete S.lens[segKey("F0", "F1")]
   }
@@ -269,7 +270,7 @@ const PART_1: Beat[] = [
     lead: "\\text{Time}", unit: "s", answer: 120,
     slips: [{ v: 4320, say: "That multiplies. Each second fills $6$ ml, so divide." }, { v: 720, say: "That's the volume, $720$ ml. Each second fills $6$ ml of it." }],
     walk: [
-      { say: "The container holds $720$ cm$^3$, which is $720$ ml.", show: S => tag(S, "vol", [1.5, 0, 4.5], "720\\text{ ml}", GREEN, true) },
+      { say: "The container holds $720$ cm$^3$, which is $720$ ml.", show: S => tag(S, "vol", [1.5, 0, 4.5], "720\\text{ ml}", CHALK, true) },
       { say: "Each second fills $6$ ml of it. How many sixes in $720$?", tex: "720 \\div 6", show: S => { pulseTag(S, ""); tag(S, "drip", [0, 0, 12.4], "6\\text{ ml a second}", BLUE, true) } },
     ],
   }),
@@ -278,19 +279,19 @@ const PART_1: Beat[] = [
     cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] })
     tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3")
     inTurn(S, [[0.6, S2 => { S2.faceLit = { [TOP]: PINK }; S2.faceGlow = [TOP] }]])
-    S.eqFn = () => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times"), atom("ten", "10", { col: YELLOW }), op("eq", "="), atom("v", "62.5", { col: GREEN })])
+    S.eqFn = () => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times"), atom("ten", "10", { col: YELLOW }), op("eq", "="), atom("v", "62.5", { col: BLUE })])
     look(S, ["eq"])
   }, 3.2),
   crossBeat("s22-cross", "Move the $10$ across the $=$.", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] }); tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3") }, {
     ids: ["x", "ten"], label: "\\times\\,10", from: "left",
     options: ["$\\div\\,10$", "$-\\,10$"], answer: 0,
     notes: { 1: "It was multiplying, so it comes across dividing." },
-    before: st => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times", g(st, "x")), atom("ten", "10", { col: YELLOW, ...g(st, "ten") }), op("eq", "="), atom("v", "62.5", { col: GREEN })]),
-    after: () => row([atom("xx", "x^2", { col: PINK }), op("eq", "="), atom("v", "62.5", { col: GREEN }), op("dv", "\\div"), atom("ten", "10", { col: YELLOW })]),
+    before: st => row([atom("xx", "x^2", { col: PINK }), op("x", "\\times", g(st, "x")), atom("ten", "10", { col: YELLOW, ...g(st, "ten") }), op("eq", "="), atom("v", "62.5", { col: BLUE })]),
+    after: () => row([atom("xx", "x^2", { col: PINK }), op("eq", "="), atom("v", "62.5", { col: BLUE }), op("dv", "\\div"), atom("ten", "10", { col: YELLOW })]),
   }),
   ask("s22-x2", "So what is $x^2$?", S => { cubeBox(S, 2.5, 2.5, 10, { lens: ["x", "x", "10"], cols: [PINK, PINK, YELLOW] }); tag(S, "vol", [0, 0, 5], "62.5\\text{ cm}^3") }, {
     lead: "x^2", col: PINK, answer: 6.25,
-    above: () => row([atom("xx0", "x^2", { col: PINK }), op("e0", "="), atom("v0", "62.5", { col: GREEN }), op("d0", "\\div"), atom("t0", "10", { col: YELLOW })]),
+    above: () => row([atom("xx0", "x^2", { col: PINK }), op("e0", "="), atom("v0", "62.5", { col: BLUE }), op("d0", "\\div"), atom("t0", "10", { col: YELLOW })]),
     slips: [{ v: 625, say: "That multiplies. The $10$ came across dividing." }],
     walk: [
       { say: "$x^2$ is the area of the square on top, $x$ by $x$.", show: S => { S.faceLit = { [TOP]: PINK }; S.faceGlow = [TOP] } },
@@ -373,7 +374,7 @@ const PART_2: Beat[] = [
     lead: "\\text{Area}", col: BLUE, unit: "cm2", answer: 60,
     slips: [{ v: 120, say: "That's the rectangle round it. A triangle is half." }, { v: 30, say: "The base is the whole $10$, not $5$." }],
     walk: [
-      { say: "Its base is $10$ and its height is $12$.", show: S => { S.lens[segKey("F0", "F1")] = lens("10", BLUE); glowEdges(S, [[segKey("F0", "F1"), BLUE], [segKey("FM", "F2"), GREEN]]) } },
+      { say: "Its base is $10$ and its height is $12$.", show: S => { S.lens[segKey("F0", "F1")] = lens("10", BLUE); glowEdges(S, [[segKey("F0", "F1"), BLUE], [segKey("FM", "F2"), YELLOW]]) } },
       { say: "A triangle is half of base $\\times$ height.", tex: "\\tfrac{1}{2} \\times 10 \\times 12", show: S => { S.edgeGlow = {}; S.faceGlow = [0] } },
     ],
     then: S => tag(S, "area", [-2.6, -1.5, 3.2], "60\\text{ cm}^2"),
@@ -437,7 +438,7 @@ const PART_3: Beat[] = [
       { say: "The barrel holds $32\\,000\\pi$ cm$^3$.", show: S => pulseTag(S, "vol") },
       { say: "Each minute fills $5500$ cm$^3$ of it. Divide, with the $\\pi$ key.", tex: "32\\,000\\pi \\div 5500", show: S => pulseTag(S, "") },
     ],
-    then: S => tag(S, "min", [0, 0, 1.6], "18.28\\text{ min}", GREEN),
+    then: S => tag(S, "min", [0, 0, 1.6], "18.28\\text{ min}", CHALK),
   }),
   ask("barrel-s", "That's $18$ minutes and $0.28$ of a minute. How many seconds is $0.28$ of a minute, to the nearest second?", S => { cylBoard(S, 2, 8, { lit: true, rLab: "20", hLab: "80", vol: "32\\,000\\pi\\text{ cm}^3" }); tag(S, "min", [0, 0, 1.6], "18.28\\text{ min}") }, {
     lead: "0.28\\text{ min}", unit: "s", answer: ((32000 * Math.PI) / 5500 - 18) * 60, dp: 0, typed: "0.28*60",
@@ -451,7 +452,7 @@ const PART_3: Beat[] = [
 ]
 
 const T = { l: 1.2, w: 0.6, h: 2.5 }
-const tankBoard = (S: Scene, hLab = "h") => cubeBox(S, T.l, T.w, T.h, { lens: ["1.2", "0.6", hLab], cols: [BLUE, BLUE, hLab === "h" ? PINK : GREEN] })
+const tankBoard = (S: Scene, hLab = "h") => cubeBox(S, T.l, T.w, T.h, { lens: ["1.2", "0.6", hLab], cols: [BLUE, BLUE, hLab === "h" ? PINK : PINK] })
 const baseTag = (S: Scene) => { S.faceLit = { [BOT]: BLUE }; tag(S, "base", [0, 0, 0], "0.72\\text{ m}^2", BLUE) }
 const fuel = (S: Scene, level: number) => { S.water = { x0: -T.l / 2, y0: -T.w / 2, z0: 0, x1: T.l / 2, y1: T.w / 2, z1: T.h, level, col: BLUE } }
 const tankLine = (h: string) => row([atom("l", "1.2", { col: BLUE }), op("x1", "\\times"), atom("w", "0.6", { col: BLUE }), op("x2", "\\times"), atom("h", h, { col: PINK }), op("eq", "="), atom("v", "1.8", { col: GREEN })])
@@ -482,12 +483,12 @@ const PART_4: Beat[] = [
     ids: ["a", "x"], label: "0.72\\,\\times", from: "left",
     options: ["$\\div\\,0.72$", "$-\\,0.72$"], answer: 0,
     notes: { 1: "It was multiplying, so it comes across dividing." },
-    before: st => row([atom("a", "0.72", { col: BLUE, ...g(st, "a") }), op("x", "\\times", g(st, "x")), atom("h", "h", { col: PINK }), op("eq", "="), atom("v", "1.8", { col: GREEN })]),
-    after: () => row([atom("h", "h", { col: PINK }), op("eq", "="), atom("v", "1.8", { col: GREEN }), op("dv", "\\div"), atom("a", "0.72", { col: BLUE })]),
+    before: st => row([atom("a", "0.72", { col: BLUE, ...g(st, "a") }), op("x", "\\times", g(st, "x")), atom("h", "h", { col: PINK }), op("eq", "="), atom("v", "1.8", { col: YELLOW })]),
+    after: () => row([atom("h", "h", { col: PINK }), op("eq", "="), atom("v", "1.8", { col: YELLOW }), op("dv", "\\div"), atom("a", "0.72", { col: BLUE })]),
   }),
   ask("tank-h", "So what is $h$?", S => { tankBoard(S); baseTag(S); tag(S, "vol", [0, 0, 1.25], "1.8\\text{ m}^3") }, {
     lead: "h", col: PINK, unit: "m", answer: 2.5,
-    above: () => row([atom("h0", "h", { col: PINK }), op("e0", "="), atom("v0", "1.8", { col: GREEN }), op("d0", "\\div"), atom("a0", "0.72", { col: BLUE })]),
+    above: () => row([atom("h0", "h", { col: PINK }), op("e0", "="), atom("v0", "1.8", { col: YELLOW }), op("d0", "\\div"), atom("a0", "0.72", { col: BLUE })]),
     slips: [{ v: 1.296, say: "That multiplies. The $0.72$ came across dividing." }],
     walk: [
       { say: "The base is $0.72$ m$^2$ and the volume is $1.8$ m$^3$.", show: S => { S.faceGlow = [BOT]; S.tags = S.tags.map(t => ({ ...t, pulse: true })) } },
@@ -502,7 +503,7 @@ const PART_4: Beat[] = [
       { say: "The fuel fills $90\\%$ of the tank's $1.8$ m$^3$.", show: S => pulseTag(S, "vol") },
       { say: "$90\\%$ of something is $0.9$ times it.", tex: "0.9 \\times 1.8", show: S => { pulseTag(S, ""); fuel(S, 0.9) } },
     ],
-    then: S => tag(S, "fuel", [0, 0, 1.0], "1.62\\text{ m}^3", GREEN),
+    then: S => tag(S, "fuel", [0, 0, 1.0], "1.62\\text{ m}^3", CHALK),
   }),
   ask("tank-min", "It goes in at $0.2$ m$^3$ a minute. How many minutes does that take?", S => { tankBoard(S, "2.5"); fuel(S, 0.9); tag(S, "fuel", [0, 0, 1.0], "1.62\\text{ m}^3") }, {
     lead: "\\text{Time}", unit: "min", answer: 8.1,
@@ -511,7 +512,7 @@ const PART_4: Beat[] = [
       { say: "The fuel is $1.62$ m$^3$.", show: S => pulseTag(S, "fuel") },
       { say: "Each minute puts in $0.2$ m$^3$ of it.", tex: "1.62 \\div 0.2", show: S => pulseTag(S, "") },
     ],
-    then: S => tag(S, "min", [0, 0, 0.4], "8.1\\text{ min}", GREEN),
+    then: S => tag(S, "min", [0, 0, 0.4], "8.1\\text{ min}", CHALK),
   }),
   ask("tank-s", "$8.1$ minutes is $8$ minutes and $0.1$ of a minute. How many seconds is $0.1$ of a minute?", S => { tankBoard(S, "2.5"); fuel(S, 0.9); tag(S, "fuel", [0, 0, 1.0], "1.62\\text{ m}^3"); tag(S, "min", [0, 0, 0.4], "8.1\\text{ min}") }, {
     lead: "0.1\\text{ min}", unit: "s", answer: 6,

@@ -339,7 +339,7 @@ const BEATS_LIST: Beat[] = [
     ],
   }),
   {
-    id: "end", say: "To divide by a decimal, multiply both by $10$ until it is whole, then divide.",
+    id: "end", say: "In summary, multiplying both numbers by $10$ keeps the answer the same. We do it until the number we divide by is whole.",
     enter: S => {
       resetBeat(S)
       slidRows(S, ["5.6", "0.08"], 2, colsFor(["5.6", "0.08"], [0, 2]))

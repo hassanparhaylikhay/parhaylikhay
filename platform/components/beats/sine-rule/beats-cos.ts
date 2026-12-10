@@ -1299,7 +1299,7 @@ const PART_C: Beat[] = [
   // a recap to finish: the rule, and when it is the one to use
   {
     id: "end",
-    say: "Without a full pair, use the cosine rule.",
+    say: "In summary, when there is no full pair, the cosine rule finds the missing side or angle.",
     enter: S => {
       squaresBoard(S, 120, { squares: true })
       S.eqFn = () => ruleLetters()

@@ -2,7 +2,7 @@
  * The calculator in the keypad, and how decimal answers are judged.
  *
  * What the student types is kept as a short string: digits, ".", "×", "÷",
- * "+", "-", "²", "√", and one letter for each function key (s = sin, c = cos,
+ * "+", "-", "²", "³", "√", "∛", and one letter for each function key (s = sin, c = cos,
  * t = tan; S, C, T for their inverses; A for Ans). A function applies to what follows it, the way a
  * scientific calculator reads "sin 30". Angles are in degrees, always.
  *
@@ -65,13 +65,27 @@ export const MENS_KEYS: string[][] = [
   ["7", "8", "9", "0", ".", "×", "÷"],
   ["+", "−", "x²", "√", "π", "go"],
 ]
+/** For volumes: the mensuration keys with x³ (a sphere's 3.5³ is 3.5 then x³, as on the calculator). */
+export const VOL_KEYS: string[][] = [
+  ["1", "2", "3", "4", "5", "6", "back"],
+  ["7", "8", "9", "0", ".", "×", "÷"],
+  ["+", "−", "x²", "x³", "√", "π", "go"],
+]
+/** For a length from a volume (a cube's side from 343): x³ and its cube root ∛, in place of π. */
+export const CUBE_ROOT_KEYS: string[][] = [
+  ["1", "2", "3", "4", "5", "6", "back"],
+  ["7", "8", "9", "0", ".", "×", "÷"],
+  ["+", "−", "x²", "x³", "√", "∛", "go"],
+]
 /** The mensuration calculator on a keyboard: p for π, and the cosine rule's keys (a board with the mensuration keypad ignores the ones it has not got: see onMensKeys). */
 export function mensKeyOf(key: string): string | null {
   if (key === "p" || key === "P") return "π"
+  if (key === "#") return "x³"
+  if (key === "R") return "∛"
   return cosKeyOf(key)
 }
 /** Whether the mensuration keypad has this key (so sin or Ans typed on a keyboard does nothing there). */
-export const onMensKeys = (k: string) => MENS_KEYS.some(r => r.includes(k))
+export const onMensKeys = (k: string, rows: string[][] = MENS_KEYS) => rows.some(r => r.includes(k))
 
 /** The cosine rule's calculator on a keyboard: + and -, ^ for x², r for √, and the sine rule's keys. */
 export function cosKeyOf(key: string): string | null {
@@ -123,7 +137,9 @@ export function calcType(value: string, key: string, max = 18): string {
   if (key === "−") return value + "-"
   // a square goes on a number or Ans (twice would be a double superscript; nothing here needs it)
   if (key === "x²") return /[\dA]$/.test(value) ? value + "²" : value
+  if (key === "x³") return /[\dA]$/.test(value) ? value + "³" : value
   if (key === "√") return value + "√"
+  if (key === "∛") return value + "∛"
   if (key === "Ans") return value + "A"
   if (key === "π") return value + "π"
   if (/^\d$/.test(key)) return value + key
@@ -145,22 +161,24 @@ export function calcTex(value: string): string {
     // an inverse opens its bracket, as the calculator does
     if (INV.has(ch)) { out += `${FN_TEX[ch]}(`; close.push(")") }
     else if (ch === "√") { out += "\\sqrt{"; close.push("}") }
+    else if (ch === "∛") { out += "\\sqrt[3]{"; close.push("}") }
     else if (FN_TEX[ch]) out += `${FN_TEX[ch]} `
     else if (ch === "A") out += "\\text{Ans}"
     else if (ch === "π") out += "\\pi "
     else if (ch === "×") out += "\\times "
     else if (ch === "÷") out += "\\div "
     else if (ch === "²") out += "^{2}"
+    else if (ch === "³") out += "^{3}"
     else if (ch === "-") out += "- "
     else if (ch === "+") out += "+ "
     else out += ch
   }
   // an empty root still shows its sign
-  return (out.trim().replace(/\\sqrt\{$/, "\\sqrt{\\;") + close.reverse().join("")).trim()
+  return (out.trim().replace(/\\sqrt(\[3\])?\{$/, "\\sqrt$1{\\;") + close.reverse().join("")).trim()
 }
 
 /** Whether the student typed a calculation (as opposed to just a number). */
-export const isCalculation = (value: string) => /[×÷sctSCTA+²√π]/.test(value) || /.-/.test(value)
+export const isCalculation = (value: string) => /[×÷sctSCTA+²³√∛π]/.test(value) || /.-/.test(value)
 
 /** What Ans stands for: the last answer the calculator gave (set when one is right). */
 let lastAns: number | null = null
@@ -210,8 +228,8 @@ function calcEval(value: string): { v: number | null; error: boolean } {
     }
     // a number then π (25π, 2π): times π, as written on paper
     while (x !== null && value[i] === "π") { x = x * Math.PI; i++ }
-    // squares on a number: 5² is 25
-    while (x !== null && value[i] === "²") { x = x * x; i++ }
+    // squares and cubes on a number: 5² is 25, 5³ is 125
+    while (x !== null && (value[i] === "²" || value[i] === "³")) { x = value[i] === "²" ? x * x : x * x * x; i++ }
     return x
   }
   const term = (): number | null => {
@@ -225,6 +243,12 @@ function calcEval(value: string): { v: number | null; error: boolean } {
       if (x === null) return null
       if (x < -1e-12) { error = true; return null }
       return Math.sqrt(Math.max(0, x))
+    }
+    if (ch === "∛") {
+      // its top runs to the end of what is typed; a cube root of a negative number is fine
+      i++
+      const x = sum()
+      return x === null ? null : Math.cbrt(x)
     }
     if (ch && INV.has(ch)) {
       // its bracket runs to the end of what is typed

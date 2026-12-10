@@ -89,13 +89,22 @@ export default function SlideFrame({
   // failure state; it is one tap, whenever the student wants it.
   const showExplainAgain = Boolean(altAvailable && onExplainAgain)
 
-  // 20-second stuck-timer per slide
+  // 20-second stuck-timer per slide. It never comes up while the student is
+  // typing (Hassan, 10 Dec 2026): every key press starts the 20 seconds again.
   useEffect(() => {
     setShowHint(false)
     if (hintTimer.current) clearTimeout(hintTimer.current)
     if (!hintText || canAdvance) return
-    hintTimer.current = setTimeout(() => setShowHint(true), 20_000)
+    const arm = () => {
+      if (hintTimer.current) clearTimeout(hintTimer.current)
+      hintTimer.current = setTimeout(() => setShowHint(true), 20_000)
+    }
+    arm()
+    window.addEventListener("keydown", arm, true)
+    window.addEventListener("input", arm, true)
     return () => {
+      window.removeEventListener("keydown", arm, true)
+      window.removeEventListener("input", arm, true)
       if (hintTimer.current) clearTimeout(hintTimer.current)
     }
   }, [slideKey, hintText, canAdvance])

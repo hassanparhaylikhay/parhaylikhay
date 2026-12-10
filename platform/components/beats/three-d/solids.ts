@@ -43,6 +43,10 @@ export interface Curved {
   op?: number
   /** water inside it, up to this height from its bottom */
   fill?: { level: number; col: string }
+  /** a cone tipped over to pour: the water in it reaches this height in the world (its surface stays level) */
+  pour?: { level: number; col: string }
+  /** dashed lines round it at these heights (a cylinder's thirds) */
+  levels?: number[]
   /** its curved surface glows in this colour (the part a phrase is about) */
   glow?: string
 }
@@ -88,6 +92,48 @@ export function waterOf(c: Curved): Curved | null {
   if (c.kind === "cone") return L >= c.h - 0.001 ? { kind: "cone", r: c.r * 0.985, h: c.h, at: c.at } : { kind: "frustum", r: c.r * 0.985, r2: c.r * (1 - L / c.h) * 0.985, h: L, at: c.at }
   return null
 }
+/**
+ * The water in a cone tipped over to pour, up to a level (a world height):
+ * the cone cut by that level, with its surface flat. `body` is the points
+ * round the water, `top` the points round its surface. Null when it is empty.
+ */
+export function tippedWater(c: Curved, level: number, n = 96): { body: V3[]; top: V3[] } | null {
+  const A = place(c, [0, 0, c.h]), R = ring(c.r, 0, n).map(p => place(c, p))
+  if (A[2] >= level - 1e-6) return null
+  const body: V3[] = [A], top: V3[] = []
+  const cut = (p: V3, q: V3): V3 => { const t = (level - p[2]) / (q[2] - p[2]); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, level] }
+  for (let i = 0; i < n; i++) {
+    const p = R[i], q = R[(i + 1) % n]
+    if (p[2] <= level) { body.push(p); if (p[2] > level - 1e-4) top.push(p) } else { const m = cut(A, p); body.push(m); top.push(m) }
+    if ((p[2] - level) * (q[2] - level) < 0) { const m = cut(p, q); body.push(m); top.push(m) }
+  }
+  return { body, top }
+}
+
+/**
+ * How much water a cone tipped over holds up to a level (a world height):
+ * thin slices across its axis, each a circle cut straight across by the level.
+ */
+export function tippedVolume(c: Curved, level: number, n = 160): number {
+  const u = placeN(c, [1, 0, 0])
+  let v = 0
+  for (let k = 0; k < n; k++) {
+    const z = (c.h * (k + 0.5)) / n, rho = c.r * (1 - z / c.h), C = place(c, [0, 0, z])
+    v += discBelow(rho, C[2], u[2], level) * (c.h / n)
+  }
+  return v
+}
+/** The part of a circle of radius rho (centre at height cz, tipped so a step of 1 across it rises uz) below a level. */
+function discBelow(rho: number, cz: number, uz: number, level: number): number {
+  const whole = Math.PI * rho * rho
+  if (Math.abs(uz) < 1e-6) return cz <= level ? whole : 0
+  // the circle's points rho(cos a, sin a) are at height cz + rho cos a uz: below the level where x uz <= level - cz
+  const d = (level - cz) / uz
+  const e = Math.max(-rho, Math.min(rho, d))
+  const upTo = whole - (rho * rho * Math.acos(e / rho) - e * Math.sqrt(Math.max(0, rho * rho - e * e)))
+  return uz > 0 ? upTo : whole - upTo
+}
+
 /** How tall the whole cone a frustum was cut from is. */
 export const frustumApex = (c: Curved) => (c.h * c.r) / (c.r - (c.r2 ?? c.r / 2))
 
@@ -122,14 +168,26 @@ export function curvedRings(c: Curved): { pts: V3[]; side: V3[]; cap: V3 | null 
   return [{ pts: ring(c.r, c.r), side: side(c.r, c.r, 0), cap: null }]
 }
 
-/** Points spread over a curved solid's surface: the shape round them on screen is its outline. */
+/** Points spread over a curved solid's surface: the shape round them on screen is its outline (kept, per shape and size: a sphere has thousands). */
+const CLOUDS = new Map<string, V3[]>()
 export function curvedCloud(c: Curved): V3[] {
+  const key = `${c.kind}:${c.r}:${c.h}:${c.r2 ?? ""}`
+  let cl = CLOUDS.get(key)
+  if (!cl) {
+    cl = cloudOf(c)
+    if (CLOUDS.size > 200) CLOUDS.clear()
+    CLOUDS.set(key, cl)
+  }
+  return cl
+}
+function cloudOf(c: Curved): V3[] {
   const out: V3[] = []
   if (c.kind === "sphere" || c.kind === "hemisphere") {
-    const z0 = c.kind === "sphere" ? c.r : 0
-    for (let i = 0; i <= 16; i++) {
-      const th = c.kind === "sphere" ? -Math.PI / 2 + (Math.PI * i) / 16 : (Math.PI / 2 * i) / 16
-      out.push(...ring(c.r * Math.cos(th), z0 + c.r * Math.sin(th), 48))
+    // dense enough that the outline round them is a smooth curve, not a polygon (Hassan, 10 Dec 2026: "so low res")
+    const z0 = c.kind === "sphere" ? c.r : 0, n = c.kind === "sphere" ? 48 : 24
+    for (let i = 0; i <= n; i++) {
+      const th = c.kind === "sphere" ? -Math.PI / 2 + (Math.PI * i) / n : (Math.PI / 2 * i) / n
+      out.push(...ring(c.r * Math.cos(th), z0 + c.r * Math.sin(th), 120))
     }
     return out
   }

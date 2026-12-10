@@ -9,7 +9,7 @@ import {
   ptS, proj, p3, toCam, faceFront, segHidden, edgesOf, segKey, dirCol, arcGeom, arcPx, chipRects, dragAt,
   vsub, vadd, vmul, vunit, vdot, vcross, vlerp, facesEye,
 } from "./scene"
-import { type Curved, curvedCloud, curvedRings, hull, foldNet, ring, unrollGeom, frustumApex, place as placeC, placeN, waterOf } from "./solids"
+import { type Curved, curvedCloud, curvedRings, hull, foldNet, ring, unrollGeom, frustumApex, place as placeC, placeN, waterOf, tippedWater } from "./solids"
 import { normalOf, sideOf, upOf, cutOf, curvedMesh, mirror3 } from "./sheet"
 import { cubeBoxes, boxFaces, type Box, type Ladder } from "./mens"
 
@@ -200,8 +200,14 @@ function CurvedView({ S, op }: { S: Scene; op: number }) {
   if (!all.length && !S.stream) return null
   return (
     <g opacity={op}>
-      {all.map((c, i) => <CurvedOne key={`cv${i}`} S={S} c={c} />)}
-      <Stream S={S} />
+      {/* a stream falls inside the last solid (the cylinder): drawn before it, so its front rim crosses over the water */}
+      {all.map((c, i) => (
+        <g key={`cv${i}`}>
+          {i === all.length - 1 && <Stream S={S} />}
+          <CurvedOne S={S} c={c} />
+        </g>
+      ))}
+      {!all.length && <Stream S={S} />}
     </g>
   )
 }
@@ -224,6 +230,22 @@ function CurvedOne({ S, c }: { S: Scene; c: Curved }) {
     // a cone of water (in a cone turned over) has its surface at its base
     const topZ = w.kind === "cone" ? 0 : w.h
     if (topR > 0.01) out.push(<polygon key="wtop" points={poly(ring(topR, topZ).map(p => proj(S, placeC(w, p))))} fill={c.fill.col} fillOpacity={0.22} stroke={c.fill.col} strokeWidth={1.8} strokeLinejoin="round" />)
+  }
+  // water in a cone tipped over to pour: its surface stays level
+  if (c.pour) {
+    const tw = tippedWater(c, c.pour.level)
+    if (tw && tw.body.length > 2) {
+      out.push(<polygon key="pw" points={poly(hull(tw.body.map(p => proj(S, p))))} fill={c.pour.col} fillOpacity={0.32} stroke={c.pour.col} strokeOpacity={0.5} strokeWidth={1.4} strokeLinejoin="round" />)
+      if (tw.top.length > 2) out.push(<polygon key="pwt" points={poly(hull(tw.top.map(p => proj(S, p))))} fill={c.pour.col} fillOpacity={0.22} stroke={c.pour.col} strokeWidth={1.8} strokeLinejoin="round" />)
+    }
+  }
+  // dashed lines round it at set heights (a cylinder's thirds), the front half only
+  for (const z of c.levels ?? []) {
+    const pts = ring(c.r, z, 96), side = pts.map(p => vunit([p[0], p[1], 0] as V3))
+    const front = pts.map((p, j) => facesEye(S, placeC(c, p), placeN(c, side[j])))
+    let d = ""
+    pts.forEach((p, j) => { if (!front[j]) return; const q = pr(p); d += `${d && front[(j + 95) % 96] ? "L" : "M"} ${q[0].toFixed(1)} ${q[1].toFixed(1)} ` })
+    if (d) out.push(<path key={`lv${z}`} d={d} fill="none" stroke={CHALK} strokeOpacity={0.55} strokeWidth={1.4} strokeDasharray="4 5" strokeLinecap="round" />)
   }
   // a frustum: the cone cut off its top, dashed, up to where its tip was
   if (c.ghost && c.kind === "frustum") {
@@ -277,13 +299,12 @@ function CurvedOne({ S, c }: { S: Scene; c: Curved }) {
   return <g opacity={c.op ?? 1}>{out}</g>
 }
 
-/** Water pouring: a curving stream from one point down into another. */
+/** Water pouring: a stream falling along its path, as thick as the flow. */
 function Stream({ S }: { S: Scene }) {
   const st = S.stream
-  if (!st || st.op < 0.01) return null
-  const a = proj(S, st.from), b = proj(S, st.to)
-  const cx = (a[0] + b[0]) / 2, cy = Math.min(a[1], b[1]) - 30
-  return <path d={`M ${a[0].toFixed(1)} ${a[1].toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`} fill="none" stroke={st.col} strokeOpacity={0.75 * st.op} strokeWidth={6} strokeLinecap="round" />
+  if (!st || st.op < 0.01 || st.pts.length < 2 || st.w < 0.3) return null
+  const d = st.pts.map((p, k) => { const q = proj(S, p); return `${k ? "L" : "M"} ${q[0].toFixed(1)} ${q[1].toFixed(1)}` }).join(" ")
+  return <path d={d} fill="none" stroke={st.col} strokeOpacity={0.7 * st.op} strokeWidth={st.w} strokeLinecap="round" strokeLinejoin="round" />
 }
 
 /** A cylinder unrolling: the strips of its curved face and its two circles, drawn from the back forward. */

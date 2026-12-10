@@ -246,7 +246,7 @@ const D2R = Math.PI / 180
   await want("Do you know"); await next()
   await want("An 8 cm chord"); await sleep(800); { const c = await cm("C", "D"); await expect(near(c.len, 8, 0.01) && near(c.dist, 3, 0.01), `CD ${c.len} at ${c.dist}`) } await next()
   await want("Equal chords are always"); await next()
-  await want("Move anything"); await slide("C", 30); await slide("A", -20); await shot("end")
+  await want("In summary, the perpendicular bisector"); await slide("C", 30); await slide("A", -20); await shot("end")
   console.log(`done, ${misses} mismatches, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
   if (logs.length) console.log("logs:", logs.slice(0, 5))
   await browser.close()

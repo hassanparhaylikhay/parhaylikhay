@@ -45,7 +45,7 @@ function walkRound(S: Scene, corners: string[], sides: string[], total: string) 
     const b = corners[(i + 1) % corners.length]
     S.acts.push({ dur: i ? 0.3 : 0.8 }, {
       dur: 0.22 * dist(P(S, a), P(S, b)) + 0.4,
-      begin: S2 => { S2.segs.push({ id: `w${i}`, a, b: "W", col: GREEN, w: 4 }) },
+      begin: S2 => { S2.segs.push({ id: `w${i}`, a, b: "W", col: YELLOW, w: 4 }) },
       run: (S2, e) => { const q = lerpV(P(S2, a), P(S2, b), e); S2.pts.W.p = q; S2.pts.W.D = q },
       end: S2 => { S2.segs = S2.segs.map(s => (s.id === `w${i}` ? { ...s, b } : s)); S2.vals.walked = i + 1 },
     })
@@ -56,7 +56,7 @@ function walkRound(S: Scene, corners: string[], sides: string[], total: string) 
     if (!k) return null
     const items: ENode[] = []
     for (let i = 0; i < k; i++) { if (i) items.push(op(`p${i}`, "+")); items.push(atom(`s${i}`, sides[i])) }
-    if (k === sides.length) items.push(op("pe", "="), atom("pt", cm(total), { col: GREEN }))
+    if (k === sides.length) items.push(op("pe", "="), atom("pt", cm(total), { col: CHALK }))
     return row(items)
   }
 }
@@ -101,8 +101,8 @@ const PART_1: Beat[] = [
       { v: 66, say: "That's $11 \\times 6$. Perimeter adds the sides all the way round." },
     ],
     walk: [
-      { say: "Go round the shape, one side at a time.", tex: "11 + 6", show: S => { S.segs = [{ id: "g1", a: "P4", b: "P3", col: GREEN, w: 4 }, { id: "g2", a: "P3", b: "P2", col: GREEN, w: 4 }] } },
-      { say: "Then along the bottom and up the left side.", tex: "11 + 6 + 11 + 6", show: S => { S.segs.push({ id: "g3", a: "P2", b: "P1", col: GREEN, w: 4 }, { id: "g4", a: "P1", b: "P4", col: GREEN, w: 4 }) } },
+      { say: "Go round the shape, one side at a time.", tex: "11 + 6", show: S => { S.segs = [{ id: "g1", a: "P4", b: "P3", col: YELLOW, w: 4 }, { id: "g2", a: "P3", b: "P2", col: YELLOW, w: 4 }] } },
+      { say: "Then along the bottom and up the left side.", tex: "11 + 6 + 11 + 6", show: S => { S.segs.push({ id: "g3", a: "P2", b: "P1", col: YELLOW, w: 4 }, { id: "g4", a: "P1", b: "P4", col: YELLOW, w: 4 }) } },
     ],
   }),
 ]
@@ -186,7 +186,7 @@ const PART_2: Beat[] = [
     enter: S => {
       rectBoard(S, 5, 3, { cells: 0 })
       lightRows(S, 5, 3)
-      S.eqFn = S2 => ((S2.cells[0]?.lit ?? 0) < 15 ? null : row([atom("a", "\\text{Area}"), op("e", "="), atom("l", "5", { col: BLUE }), op("x", "\\times"), atom("w", "3", { col: YELLOW }), op("e2", "="), atom("t", cm2(15), { col: GREEN })]))
+      S.eqFn = S2 => ((S2.cells[0]?.lit ?? 0) < 15 ? null : row([atom("a", "\\text{Area}"), op("e", "="), atom("l", "5", { col: BLUE }), op("x", "\\times"), atom("w", "3", { col: YELLOW }), op("e2", "="), atom("t", cm2(15), { col: PINK })]))
       look(S, ["eq"])
     },
     cta: "", ctaAfter: 3.6,
@@ -312,7 +312,7 @@ const PART_3: Beat[] = [
     halvesBoard(S)
     S.segs = [{ id: "diag", a: "A", b: "C", col: CHALK }]
     S.polys.push({ id: "lo", pts: ["A", "B", "C"], col: BLUE, fill: BLUE, fillOp: 0.14 })
-    S.freeLabs = [edgeLab("ab", T6.A, T6.B, cm(6), CHALK, [3, 2]), edgeLab("bc", T6.B, T6.C, cm(4), CHALK, [3, 2]), { key: "whole", at: [1.6, 3], tex: cm2(24), col: GREEN }]
+    S.freeLabs = [edgeLab("ab", T6.A, T6.B, cm(6), CHALK, [3, 2]), edgeLab("bc", T6.B, T6.C, cm(4), CHALK, [3, 2]), { key: "whole", at: [1.6, 3], tex: cm2(24), col: CHALK }]
   }, {
     lead: "\\text{Half}", unit: "cm2", answer: 12,
     slips: [{ v: 24, say: "That's the whole rectangle. Take half of it." }, { v: 48, say: "That's double. Take half of $24$." }],
@@ -358,7 +358,7 @@ const PART_3: Beat[] = [
     say: "Slide the top corner along the dotted line. Watch the area.",
     enter: S => {
       triBoard(S, 2, { slide: true })
-      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("hf", HALF), op("x1", "\\times"), atom("b", "6", { col: BLUE }), op("x2", "\\times"), atom("h", "4", { col: YELLOW }), op("e2", "="), atom("t", cm2(12), { col: GREEN })])
+      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("hf", HALF), op("x1", "\\times"), atom("b", "6", { col: BLUE }), op("x2", "\\times"), atom("h", "4", { col: YELLOW }), op("e2", "="), atom("t", cm2(12), { col: PINK })])
       look(S, ["eq"])
     },
     done: S => S.moved > 160, free: true, minPlay: 5,
@@ -371,7 +371,7 @@ const PART_3: Beat[] = [
       glide(S, 1.6, e => ({ T: [2 + 6 * e, 4] }), 0.6)
       glide(S, 2.4, e => ({ T: [8 - 10 * e, 4] }), 0.2)
       glide(S, 1.2, e => ({ T: [-2 + 4 * e, 4] }), 0.2)
-      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("hf", HALF), op("x1", "\\times"), atom("b", "6", { col: BLUE }), op("x2", "\\times"), atom("h", "4", { col: YELLOW }), op("e2", "="), atom("t", cm2(12), { col: GREEN })])
+      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("hf", HALF), op("x1", "\\times"), atom("b", "6", { col: BLUE }), op("x2", "\\times"), atom("h", "4", { col: YELLOW }), op("e2", "="), atom("t", cm2(12), { col: PINK })])
       look(S, ["eq"])
     },
     cta: "", ctaAfter: 3,
@@ -474,9 +474,9 @@ const PART_4: Beat[] = [
     say: "Now it's a rectangle, $6$ cm by $4$ cm.",
     enter: S => {
       pgBoard(S, { cut: true, dx: 6 })
-      S.polys.push({ id: "rect", pts: ["F", "G", "C", "D"], col: GREEN, fill: GREEN, fillOp: 0.04 })
+      S.polys.push({ id: "rect", pts: ["F", "G", "C", "D"], col: PINK, fill: PINK, fillOp: 0.04 })
       S.freeLabs = [edgeLab("b", PG.F, PG.G, cm(6), BLUE, [5, 2]), edgeLab("h", PG.F, PG.D, cm(4), YELLOW, [5, 2])]
-      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("b", "6", { col: BLUE }), op("x", "\\times"), atom("h", "4", { col: YELLOW }), op("e2", "="), atom("t", cm2(24), { col: GREEN })])
+      S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("b", "6", { col: BLUE }), op("x", "\\times"), atom("h", "4", { col: YELLOW }), op("e2", "="), atom("t", cm2(24), { col: PINK })])
       look(S, ["eq"])
     },
     cta: "", ctaAfter: 2.6,
@@ -500,7 +500,7 @@ const PART_4: Beat[] = [
     ],
     walk: [
       { say: "Opposite sides are equal: the bottom is $9$ and the left side is $5.6$.", show: S => { const cen = mid(S14.A, S14.C); S.freeLabs.push(edgeLab("bot", S14.A, S14.B, "9", BLUE, cen), edgeLab("left", S14.A, S14.D, "5.6", BLUE, cen)); S.segs.push({ id: "gb", a: "A", b: "B", col: BLUE, w: 3, glow: true }, { id: "gl", a: "A", b: "D", col: BLUE, w: 3, glow: true }) } },
-      { say: "Add all four sides.", tex: "9 + 5.6 + 9 + 5.6", show: S => { S.segs = S.segs.filter(g => g.id !== "gb" && g.id !== "gl"); S.polys = [{ id: "pg", pts: ["A", "B", "C", "D"], col: GREEN, glow: GREEN }] } },
+      { say: "Add all four sides.", tex: "9 + 5.6 + 9 + 5.6", show: S => { S.segs = S.segs.filter(g => g.id !== "gb" && g.id !== "gl"); S.polys = [{ id: "pg", pts: ["A", "B", "C", "D"], col: YELLOW, glow: YELLOW }] } },
     ],
   }),
   tapBeat("s14-tap", "For the area we need the height. Tap it.", S => s14Board(S, { taps: true, sides: true }), {
@@ -583,12 +583,12 @@ function joined(S: Scene, nums: boolean, o: { span?: boolean } = {}) {
 /** The parallelogram's whole base, 12, under its two parts (once the student has found it). */
 function baseSpan(S: Scene) {
   place(S, { Y1: [0, -1.15], Y2: [12, -1.15] })
-  S.segs.push({ id: "span", a: "Y1", b: "Y2", col: GREEN, w: 2.4 })
-  putLab(S, { key: "span", at: [6, -1.15], tex: "12", col: GREEN, dy: 18 })
+  S.segs.push({ id: "span", a: "Y1", b: "Y2", col: PINK, w: 2.4 })
+  putLab(S, { key: "span", at: [6, -1.15], tex: "12", col: PINK, dy: 18 })
   S.frame = { ...S.frame, y0: -2.4 }
 }
 /** The parallelogram's outline (its area, once found, beside it). */
-const bigPara = (S: Scene) => { place(S, { P1: [0, 0], P2: [12, 0], P3: [14, 3], P4: [2, 3] }); S.polys.push({ id: "big", pts: ["P1", "P2", "P3", "P4"], col: GREEN, fill: GREEN, fillOp: 0.03 }) }
+const bigPara = (S: Scene) => { place(S, { P1: [0, 0], P2: [12, 0], P3: [14, 3], P4: [2, 3] }); S.polys.push({ id: "big", pts: ["P1", "P2", "P3", "P4"], col: PINK, fill: PINK, fillOp: 0.03 }) }
 
 /** 4024/13/M/J/25 Q13: a trapezium 6 along the top, 9 along the bottom, 4 up its upright side. */
 const S25: Record<string, Vec> = { A: [0, 0], B: [9, 0], C: [6, 4], D: [0, 4], F: [6, 0] }
@@ -606,7 +606,7 @@ function s25Board(S: Scene, o: { drop?: boolean; slope?: string } = {}) {
     S.squares.push({ at: "F", a: "B", b: "C" })
     S.freeLabs.push({ key: "drop", at: [6, 2], tex: "4", col: CHALK, dx: -18 })
   }
-  if (o.slope) S.freeLabs.push(edgeLab("slope", S25.B, S25.C, o.slope, o.slope === "?" ? PINK : GREEN, cen))
+  if (o.slope) S.freeLabs.push(edgeLab("slope", S25.B, S25.C, o.slope, o.slope === "?" ? PINK : PINK, cen))
 }
 
 /** 4024/12/M/J/24 Q5(b): a trapezium y along the top, 13 along the bottom, 4 high, with an area of 36 cm². */
@@ -618,7 +618,7 @@ function s24Board(S: Scene, y = "y") {
   S.polys = [{ id: "tz", pts: ["A", "B", "C", "D"] }]
   S.segs = [{ id: "top", a: "D", b: "C", col: PINK, w: 3.4, arrows: 1 }, { id: "bot", a: "A", b: "B", col: BLUE, w: 3.4, arrows: 1 }, { id: "h", a: "C", b: "F", col: YELLOW, dash: true }]
   S.squares = [{ at: "F", a: "A", b: "C", col: YELLOW }]
-  S.freeLabs = [edgeLab("top", S24.D, S24.C, y, y === "y" ? PINK : GREEN, cen), edgeLab("bot", S24.A, S24.B, "13", BLUE, cen), { key: "h", at: [10.9, 2], tex: "4", col: YELLOW, dx: -18 }, { key: "area", at: [6, 1.6], tex: cm2(36), col: CHALK }]
+  S.freeLabs = [edgeLab("top", S24.D, S24.C, y, y === "y" ? PINK : PINK, cen), edgeLab("bot", S24.A, S24.B, "13", BLUE, cen), { key: "h", at: [10.9, 2], tex: "4", col: YELLOW, dx: -18 }, { key: "area", at: [6, 1.6], tex: cm2(36), col: CHALK }]
 }
 /** ½ × (y + 13) × 4 = 36, and the lines it becomes. */
 const yPlus = (st?: CrossState, grab = false): ENode => paren("pb", row([atom("y", "y", { col: PINK }), op("pl", "+", grab ? { grab: st?.grab.has("pl") || undefined, pulse: st?.pulse.has("pl") || undefined } : {}), atom("n13", "13", { col: BLUE, ...(grab ? { grab: st?.grab.has("n13") || undefined, pulse: st?.pulse.has("n13") || undefined } : {}) })]))
@@ -638,7 +638,7 @@ const PART_5: Beat[] = [
     enter: S => {
       joined(S, false)
       place(S, { P1: [0, 0], P2: [12, 0], P3: [14, 3], P4: [2, 3] })
-      S.polys.push({ id: "big", pts: ["P1", "P2", "P3", "P4"], col: GREEN, fill: GREEN, fillOp: 0.03 })
+      S.polys.push({ id: "big", pts: ["P1", "P2", "P3", "P4"], col: PINK, fill: PINK, fillOp: 0.03 })
       S.flashGood = 1.2
       S.touched = "big"
       look(S)
@@ -671,10 +671,10 @@ const PART_5: Beat[] = [
   }),
   ask("tz-18", "So what is the area of one trapezium?", S => { joined(S, true, { span: true }); bigPara(S) }, {
     lead: "\\text{Area}", answer: 18,
-    above: () => row([atom("pw", "\\text{Parallelogram}"), op("pe", "="), atom("p36", "36", { col: GREEN })]),
+    above: () => row([atom("pw", "\\text{Parallelogram}"), op("pe", "="), atom("p36", "36", { col: PINK })]),
     slips: [{ v: 36, say: "That's both of them. Take half." }],
     walk: [
-      { say: "The parallelogram is $36$.", show: S => { S.polys = S.polys.map(p => (p.id === "big" ? { ...p, glow: GREEN } : p)) } },
+      { say: "The parallelogram is $36$.", show: S => { S.polys = S.polys.map(p => (p.id === "big" ? { ...p, glow: PINK } : p)) } },
       { say: "It is two trapeziums the same size.", show: S => { S.polys = S.polys.map(p => (p.id === "big" ? { ...p, glow: undefined } : p.id === "tz" ? { ...p, glow: BLUE } : p)) } },
       { say: "So one is half of $36$.", tex: "36 \\div 2", show: S => { S.polys = S.polys.map(p => (p.id === "big" ? { ...p, glow: undefined } : p.id === "tz" ? { ...p, glow: BLUE } : p)) } },
     ],
@@ -716,7 +716,7 @@ const PART_6: Beat[] = [
       { say: "The part under the top is $6$.", show: S => { S.segs = S.segs.filter(g => g.id !== "whole"); S.segs.push({ id: "under", a: "A", b: "F", col: BLUE, w: 3.4, glow: true }); pulseLabs(S, "top") } },
       { say: "The triangle's bottom is what is left.", tex: "9 - 6", show: S => { S.segs = S.segs.filter(g => g.id !== "whole"); S.segs.push({ id: "under", a: "A", b: "F", col: BLUE, w: 3.4 }, { id: "left", a: "F", b: "B", col: PINK, w: 3.4, glow: true }); pulseLabs(S) } },
     ],
-    then: S => putLab(S, { key: "gap", at: [7.5, 0], tex: "3", col: GREEN, dy: -16 }),
+    then: S => putLab(S, { key: "gap", at: [7.5, 0], tex: "3", col: PINK, dy: -16 }),
   }),
   ask("s25-slope", "Use Pythagoras to find the sloping side.", S => { s25Board(S, { drop: true, slope: "?" }); S.freeLabs.push({ key: "gap", at: [7.5, 0], tex: "3", col: CHALK, dy: -16 }) }, {
     lead: "\\text{side}", leadCol: PINK, answer: 5,
@@ -726,25 +726,25 @@ const PART_6: Beat[] = [
       { say: "The other two sides are $3$ and $4$.", tex: "3^2 + 4^2", show: S => { S.shades = [{ id: "tri", kind: "poly", pts: ["F", "B", "C"], col: PINK, op: 0.18, pulse: true }]; S.segs.push({ id: "g3", a: "F", b: "B", col: CHALK, w: 2, glow: true }, { id: "g4", a: "C", b: "F", col: CHALK, w: 2, glow: true }); pulseLabs(S, "gap", "drop") } },
       { say: "Square both, add, then take the square root.", tex: "\\sqrt{3^2 + 4^2}", show: S => { S.segs = S.segs.filter(g => g.id !== "g3" && g.id !== "g4"); S.segs.push({ id: "sl", a: "B", b: "C", col: PINK, w: 3.4, glow: true }); pulseLabs(S, "slope"); pulseShades(S) } },
     ],
-    then: S => { S.freeLabs = S.freeLabs.map(f => (f.key === "slope" ? { ...f, tex: "5", col: GREEN } : f)) },
+    then: S => { S.freeLabs = S.freeLabs.map(f => (f.key === "slope" ? { ...f, tex: "5", col: PINK } : f)) },
   }),
   ask("s25-perim", "Now work out the perimeter of the trapezium.", S => s25Board(S, { slope: "5" }), {
     lead: "\\text{Perimeter}", unit: "cm", answer: 24,
     slips: [{ v: 19, say: "Every side counts, the sloping one too." }, { v: 22, say: "Use the sloping side, $5$, not the $3$." }],
     walk: [
-      { say: "Go all the way round: the sloping side is the $5$ you found.", show: S => { S.polys = [{ id: "tz", pts: ["A", "B", "C", "D"], col: GREEN }]; pulseLabs(S, "slope") } },
-      { say: "Add the four sides.", tex: "6 + 5 + 9 + 4", show: S => { S.polys = [{ id: "tz", pts: ["A", "B", "C", "D"], col: GREEN, glow: GREEN }]; pulseLabs(S, "top", "slope", "bot", "lft") } },
+      { say: "Go all the way round: the sloping side is the $5$ you found.", show: S => { S.polys = [{ id: "tz", pts: ["A", "B", "C", "D"], col: YELLOW }]; pulseLabs(S, "slope") } },
+      { say: "Add the four sides.", tex: "6 + 5 + 9 + 4", show: S => { S.polys = [{ id: "tz", pts: ["A", "B", "C", "D"], col: YELLOW, glow: YELLOW }]; pulseLabs(S, "top", "slope", "bot", "lft") } },
     ],
   }),
   watch("s24-fill", "This trapezium's area is $36$ cm$^2$. Put its numbers in the formula.", S => {
     s24Board(S)
-    S.eqFn = () => row([atom("hf", HALF), yPlus(), op("x", "\\times"), atom("h4", "4", { col: YELLOW }), op("eq", "="), atom("n36", "36", { col: GREEN })])
+    S.eqFn = () => row([atom("hf", HALF), yPlus(), op("x", "\\times"), atom("h4", "4", { col: YELLOW }), op("eq", "="), atom("n36", "36", { col: CHALK })])
     look(S, ["eq"])
   }, 3),
   // 4024/12/M/J/24 Q5(b)
   ask("s24-half", `First, what is ${"$"}${HALF} \\times 4$?`, S => s24Board(S), {
     lead: `${HALF} \\times ${c(YELLOW, "4")}`, answer: 2,
-    above: () => row([atom("hf0", HALF), yPlus(), op("x0", "\\times"), atom("h40", "4", { col: YELLOW }), op("eq0", "="), atom("n360", "36", { col: GREEN })]),
+    above: () => row([atom("hf0", HALF), yPlus(), op("x0", "\\times"), atom("h40", "4", { col: YELLOW }), op("eq0", "="), atom("n360", "36", { col: CHALK })]),
     slips: [{ v: 8, say: "That's double. Take half of $4$." }],
     walk: [{ say: "The $4$ is the height. Half of it is $4 \\div 2$.", tex: "4 \\div 2", show: S => { glowOn(S, "h"); pulseLabs(S, "h") } }],
   }),
@@ -757,8 +757,8 @@ const PART_6: Beat[] = [
         ids: ["two"], label: "2", from: "left",
         options: ["$\\div\\,2$", "$-\\,2$"], answer: 0,
         notes: { 1: "It was multiplying, so it comes across dividing." },
-        before: st => row([atom("two", "2", { grab: st.grab.has("two") || undefined, pulse: st.pulse.has("two") || undefined }), op("x", "\\times"), yPlus(), op("eq", "="), atom("n36", "36", { col: GREEN })]),
-        after: () => row([atom("y", "y", { col: PINK }), op("pl", "+"), atom("n13", "13", { col: BLUE }), op("eq", "="), atom("n36", "36", { col: GREEN }), op("dv", "\\div"), atom("two", "2")]),
+        before: st => row([atom("two", "2", { grab: st.grab.has("two") || undefined, pulse: st.pulse.has("two") || undefined }), op("x", "\\times"), yPlus(), op("eq", "="), atom("n36", "36", { col: CHALK })]),
+        after: () => row([atom("y", "y", { col: PINK }), op("pl", "+"), atom("n13", "13", { col: BLUE }), op("eq", "="), atom("n36", "36", { col: CHALK }), op("dv", "\\div"), atom("two", "2")]),
       })
       look(S, ["eq", "chips"])
     },
@@ -767,7 +767,7 @@ const PART_6: Beat[] = [
   },
   ask("s24-18", "Work out $36 \\div 2$.", S => s24Board(S), {
     lead: `${c(PINK, "y")} + ${c(BLUE, "13")}`, answer: 18,
-    above: () => row([atom("y0", "y", { col: PINK }), op("p0", "+"), atom("t0", "13", { col: BLUE }), op("e0", "="), atom("a0", "36", { col: GREEN }), op("d0", "\\div"), atom("w0", "2")]),
+    above: () => row([atom("y0", "y", { col: PINK }), op("p0", "+"), atom("t0", "13", { col: BLUE }), op("e0", "="), atom("a0", "36", { col: CHALK }), op("d0", "\\div"), atom("w0", "2")]),
     slips: [{ v: 72, say: "That multiplies. It's $36$ divided by $2$." }],
     // y + 13 = 36 ÷ 2 is already above the box
     walk: [{ say: "The area is $36$, and the $2$ came across dividing.", show: S => pulseLabs(S, "area") }],
@@ -797,7 +797,7 @@ const PART_6: Beat[] = [
       { say: "The bottom's $13$ came across as a take-away.", show: S => { glowOn(S, "bot"); pulseLabs(S, "bot") } },
       { say: "What is left is the top, $y$.", tex: `18 - ${c(BLUE, "13")}`, show: S => { glowOn(S, "top"); pulseLabs(S, "top") } },
     ],
-    then: S => { S.freeLabs = S.freeLabs.map(f => (f.key === "top" ? { ...f, tex: "5", col: GREEN } : f)) },
+    then: S => { S.freeLabs = S.freeLabs.map(f => (f.key === "top" ? { ...f, tex: "5", col: PINK } : f)) },
   }),
   {
     id: "end",

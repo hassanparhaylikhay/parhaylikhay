@@ -144,7 +144,7 @@ const D2R = Math.PI / 180
   await want("Do you know"); await next()
   await want("The short sides would"); await next()
   await want("In a right-angled"); await next()
-  await want("Move anything"); await dragTo("A", [0, 4]); await shot("end")
+  await want("In summary, in a right-angled"); await dragTo("A", [0, 4]); await shot("end")
   console.log(`done, ${misses} mismatches, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
   if (logs.length) console.log("logs:", logs.slice(0, 5))
   await browser.close()

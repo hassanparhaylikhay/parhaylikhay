@@ -340,7 +340,7 @@ const BEATS_LIST: Beat[] = [
   sumBeat("s16-a", "Work out $(2.05 + 1.4) \\times 0.2$. First, work out the bracket.", "+", "2.05", "1.4", { drag: true }),
   mulAsk("s16-b", "Now work out $3.45 \\times 0.2$.", "3.45", "0.2", { digits: "690", slips: [{ v: 6.9, say: "Count the digits after both points: $2 + 1 = 3$." }, { v: 0.069, say: "$345 \\times 2 = 690$, and $3$ places gives $0.690$." }] }),
   {
-    id: "end", say: "Multiply the digits, then give the answer as many digits after the point as the question has.",
+    id: "end", say: "In summary, we multiply the digits as whole numbers. The answer has as many digits after the point as the question has.",
     enter: S => {
       resetBeat(S)
       factorsTable(S, "2.6", "0.2", true)

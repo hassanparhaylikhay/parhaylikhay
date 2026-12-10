@@ -30,26 +30,34 @@ export const STEP_READ = 1.2
 export interface WalkScene {
   time: number
   beatStart: number
-  input: { state: string; tries: number; value: string } | null
+  input: { state: string; tries: number; value: string; fresh?: boolean } | null
   walkTex: string | null
   vis: { keypad: { t: number }; hint: { t: number }; line: { t: number } }
   note: unknown
   /** calculator keys a step lights (what to press); the keypad stays up to show them */
   keyHint?: string[]
+  /** when the student last pressed a key (set by the runner): the wait for Show me how counts from here */
+  typedAt?: number
 }
 
 /**
  * Whether to offer the walkthrough now. `at` is the step the student is on
  * (-1 before it starts, the number of steps once it is over) and `since`
  * when it ended. After a walkthrough it is offered again if the answer still
- * does not come: two more wrong answers, or 30 seconds.
+ * does not come: two more wrong answers, or 30 seconds. It never comes up
+ * while the student is typing.
  */
 export function offerShowMe(S: WalkScene, steps: unknown[] | undefined, at: number, since = 0): boolean {
   if (!steps?.length || !S.input) return false
   if (S.input.state === "right" || S.input.state === "guessed") return false
-  if (at < 0) return S.time - S.beatStart >= SHOW_ME_AFTER || S.input.tries >= SHOW_ME_TRIES
+  // never while the student is typing (Hassan, 10 Dec 2026): not while the box holds an answer they have
+  // not checked yet, and the 30 seconds count from their last key press. A checked answer the lesson sent back
+  // ("Type it as a calculation", "Nearly") is marked fresh: the next key starts again, so it is not held.
+  if (S.input.value && S.input.state !== "wrong" && !S.input.fresh) return false
+  const quiet = (from: number) => S.time - Math.max(from, S.typedAt ?? -Infinity) >= SHOW_ME_AFTER
+  if (at < 0) return quiet(S.beatStart) || S.input.tries >= SHOW_ME_TRIES
   if (at < steps.length) return false
-  return S.time - since >= SHOW_ME_AFTER || S.input.tries >= SHOW_AGAIN_TRIES
+  return quiet(since) || S.input.tries >= SHOW_AGAIN_TRIES
 }
 
 /** Put one step on the board: its picture, its line of working; keypad away. */

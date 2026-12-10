@@ -510,7 +510,7 @@ export const BEATS: Beat[] = [
   }, 2.6),
   {
     id: "end",
-    say: "Move it however you like. The angles still add up to $180^\\circ$.",
+    say: "In summary, the angles in a triangle add up to $180^\\circ$, whatever its shape.",
     enter: S => { resetBeat(S); ensureTriangle(S); colours(S, DEFAULT); free(S); show(S, [...ALL, "sum"]); refit(S) },
     cta: "Start again",
     ctaAfter: 4,

@@ -838,7 +838,7 @@ export const BEATS: Beat[] = [
   }, 2.4),
   {
     id: "end",
-    say: "Move anything you like. It still follows the rule.",
+    say: "In summary, in a right-angled triangle, the square on the longest side equals the other two squares added.",
     enter: S => {
       triBoard(S, { colours: true, squares: true })
       S.sumVals = areas

@@ -675,7 +675,7 @@ const PART_C: Beat[] = [
   }, 3),
   {
     id: "end-lift",
-    say: "Lift out the triangle they make, and use $\\sin$, $\\cos$ or $\\tan$.",
+    say: "The line and its shadow are in a right-angled triangle. $\\sin$, $\\cos$ or $\\tan$ finds the angle.",
     enter: S => {
       boxWithEC(S, { eg: true, right: true })
       S.arcs = [{ at: "E", a: "C", b: "G" }]

@@ -405,7 +405,7 @@ const BEATS_LIST: Beat[] = [
     ],
   }),
   {
-    id: "end", say: "To round, look at the next digit. If it is $5$ or more, you round it up.",
+    id: "end", say: "In summary, rounding looks at the next digit. If it is $5$ or more, the digit before it goes up by one.",
     enter: S => {
       resetBeat(S)
       rowsOf(S, [0, 1, 2], ["3.47", "4.62"], { pulse: ["a:2", "b:2"] })

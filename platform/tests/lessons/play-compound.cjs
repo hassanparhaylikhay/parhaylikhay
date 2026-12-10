@@ -16,7 +16,7 @@ const { kit3d } = require("./kit3d.cjs")
     if (id === "s25-r") { await K.slip("28", /half/); await K.right("7"); continue }
     if (id === "s25-h") { await K.slip("10", /radius/); await K.right("24-7"); continue }
     if (id === "s25-vc") { await K.slip("p*7^*17", /third/); await K.right("p*7^*17/3"); continue }
-    if (id === "s25-vh") { await K.slip("4/3*p*7*7*7", /whole sphere/); await K.right("2/3*p*7*7*7"); continue }
+    if (id === "s25-vh") { await K.slip("4/3*p*7*7*7", /whole sphere/); await K.right("2/3*p*7#"); continue }
     if (id === "s25-v") { await K.right("1590.7"); continue }
     if (id === "s25-l") { await K.slip("338", /square root/); await K.right("r7^+17^"); continue }
     if (id === "s25-ac") { await K.slip("p*7*17", /slant/); await K.right("p*7*r338"); continue }

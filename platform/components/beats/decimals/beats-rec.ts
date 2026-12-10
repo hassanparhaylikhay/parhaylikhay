@@ -471,7 +471,7 @@ const BEATS_LIST: Beat[] = [
     look(S, ["eq"])
   }, 2.6),
   {
-    id: "end", say: "When the repeat starts later, slide a copy and take away.",
+    id: "end", say: "In summary, when the repeat starts later, we slide a copy along and take it away. The repeating part cancels.",
     enter: S => {
       resetBeat(S)
       recBoard(S, Q14, { copy: 1, tags: true, links: true, minus: true, diff: "1.3", struck: Infinity, ansTag: `9${X}` })

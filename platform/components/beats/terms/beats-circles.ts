@@ -19,7 +19,7 @@
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
-import { type Scene, type CrossState, BLUE, PINK, YELLOW, GREEN, CHALK, place, startCross, crossDone, lerpV, RAD, DEG } from "./scene"
+import { type Scene, type CrossState, BLUE, PINK, YELLOW, CHALK, place, startCross, crossDone, lerpV, RAD, DEG } from "./scene"
 import { type Beat, look, watch, c, board, ask, glide, over, keys, glowOn, pulseLabs, pulseShades, putLab } from "./kit"
 
 const TAU = 2 * Math.PI
@@ -319,12 +319,12 @@ const PART_3: Beat[] = [
 const PART_4: Beat[] = [
   watch("in-pi", "With $r = 5$, the area is $\\pi \\times 5^2 = 25\\pi$. That's the area in terms of $\\pi$.", S => {
     circleBoard(S, 2, { r: "5", fill: true })
-    S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pi", "\\pi"), op("x", "\\times"), atom("r", "5^2", { col: PINK }), op("e2", "="), atom("t", "25\\pi", { col: GREEN })])
+    S.eqFn = () => row([atom("a", "\\text{Area}"), op("e", "="), atom("pi", "\\pi"), op("x", "\\times"), atom("r", "5^2", { col: PINK }), op("e2", "="), atom("t", "25\\pi", { col: CHALK })])
     look(S, ["eq"])
   }, 3.2),
   watch("pi-key", "On a calculator paper, press the $\\pi$ key: $25\\pi = 78.5$ to $3$ significant figures.", S => {
     circleBoard(S, 2, { r: "5", fill: true })
-    S.eqFn = () => row([atom("t", "25\\pi", { col: GREEN }), op("e", "="), atom("v", "78.539\\ldots"), op("e2", "\\approx"), atom("r", "78.5", { col: GREEN })])
+    S.eqFn = () => row([atom("t", "25\\pi", { col: CHALK }), op("e", "="), atom("v", "78.539\\ldots"), op("e2", "\\approx"), atom("r", "78.5", { col: CHALK })])
     look(S, ["eq"])
   }, 3.2),
   // 4024/11/O/N/25 Q10
@@ -339,9 +339,9 @@ const PART_4: Beat[] = [
       { say: "The radius is half the diameter, $6$ cm.", tex: `${c(PINK, "r")} = 6`, show: S => { S.segs = [{ id: "r1", a: "E1", b: "O", col: PINK, w: 3.4, glow: true }]; S.freeLabs = [{ key: "r1", at: [-1, 0], tex: "6", col: PINK, dy: -18, pulse: true }] } },
       { say: "The area inside is $\\pi r^2$.", tex: `\\pi \\times ${c(PINK, "6")}^2`, show: S => { glowOn(S); pulseLabs(S); pulseShades(S, "in") } },
     ],
-    then: S => putLab(S, { key: "area", at: [0, -1], tex: "36\\pi\\text{ cm}^2", col: GREEN }),
+    then: S => putLab(S, { key: "area", at: [0, -1], tex: "36\\pi\\text{ cm}^2", col: CHALK }),
   }),
-  ask("w25-calc", "On a calculator paper, it would be a number. Give it to $3$ significant figures.", S => { circleBoard(S, 2, { d: "12\\text{ cm}", fill: true }); putLab(S, { key: "area", at: [0, -1], tex: "36\\pi\\text{ cm}^2", col: GREEN }) }, {
+  ask("w25-calc", "On a calculator paper, it would be a number. Give it to $3$ significant figures.", S => { circleBoard(S, 2, { d: "12\\text{ cm}", fill: true }); putLab(S, { key: "area", at: [0, -1], tex: "36\\pi\\text{ cm}^2", col: CHALK }) }, {
     lead: "\\text{Area}", unit: "cm2", answer: 36 * Math.PI, sf: 3, typed: "36*p",
     slips: [{ v: 144 * Math.PI, say: "That used the diameter. The radius is $6$." }, { v: 36, say: "Multiply by $\\pi$ too: use the $\\pi$ key." }],
     walk: [

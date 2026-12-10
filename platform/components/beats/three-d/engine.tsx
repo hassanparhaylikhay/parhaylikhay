@@ -57,7 +57,7 @@ export const solidEngine: BeatEngine<Scene, Layout> = {
   onDone: S => { if (S.touched) S.flashGood = Math.max(S.flashGood, 0.8) },
   // a count needs only digits; the rest of the 3D lessons use the calculator
   // keyRows 3: mensuration (no trig; π)
-  keypadKeys: S => (S.keyRows === 2 ? DIGIT_KEYS : S.keyRows === 3 ? MENS_KEYS : S.input?.shift ? COS_KEYS_SHIFT : COS_KEYS),
+  keypadKeys: S => (S.keyRows === 2 ? DIGIT_KEYS : S.keyRows === 3 ? S.keySet ?? MENS_KEYS : S.input?.shift ? COS_KEYS_SHIFT : COS_KEYS),
   keypadLit: S => (S.input?.shift ? ["SHIFT", ...S.keyHint] : S.keyHint),
   keyOf: mensKeyOf,
   controls: (S, L) => (S.choice && S.vis.chips.t > 0.5 ? (

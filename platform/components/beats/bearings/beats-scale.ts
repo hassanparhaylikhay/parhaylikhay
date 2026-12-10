@@ -11,7 +11,7 @@
 import { applyParts } from "../chapter"
 import { row, op, atom, frac } from "../equation"
 import type { Vec } from "../geometry"
-import { type Scene, BLUE, GREEN, PINK, resetBeat, later, places, addSeg } from "./scene"
+import { type Scene, BLUE, PINK, resetBeat, later, places, addSeg } from "./scene"
 import { type Beat, look, mapBoard, withRuler, watch, askNum, layBeat, readWalk, realWalk, S25, W22, S23 } from "./scale-kit"
 
 // ── the beats ────────────────────────────────────────────────────────────
@@ -249,7 +249,7 @@ const PART_A: Beat[] = [
       lmPage(S, "2\\text{ km}")
       // the two units fade out and the numbers close up
       S.eqFn = S2 => (S2.vals.drop
-        ? row([atom("one", "1"), op("r", ":"), atom("n", "200\\,000", { col: GREEN })])
+        ? row([atom("one", "1"), op("r", ":"), atom("n", "200\\,000", { col: PINK })])
         : row([atom("one", "1"), atom("u1", "\\text{ cm}"), op("r", ":"), atom("n", "200\\,000"), atom("u2", "\\text{ cm}")]))
       later(S, 1.6, S2 => { S2.vals.drop = 1 })
       look(S, ["eq"])

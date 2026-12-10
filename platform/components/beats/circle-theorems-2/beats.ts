@@ -1129,7 +1129,7 @@ export const BEATS: Beat[] = [
   }, 2.4),
   {
     id: "end",
-    say: "Move anything you like. It still follows the rules.",
+    say: "In summary, opposite angles of a cyclic quadrilateral add up to $180^\\circ$. A tangent meets the radius at $90^\\circ$.",
     enter: S => {
       quadBoard(S)
       S.lineFn = S2 => `${pairLine("A", "C")(S2)}, \\quad ${pairLine("B", "D")(S2).replace(/#00abfa/g, "#ff4670").replace(/#ff822c/g, "#fff067")}`

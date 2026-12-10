@@ -108,7 +108,7 @@ export const DIGIT_KEYS: string[][] = [
 
 /** The keypad: digits by default, or any rows of keys (a calculator: see calc.ts). */
 /** A calculator's function keys, as maths (sin⁻¹ reads as it does on paper). */
-const FN_KEY_TEX: Record<string, string> = { "π": "\\pi", sin: "\\sin", cos: "\\cos", tan: "\\tan", "sin⁻¹": "\\sin^{-1}", "cos⁻¹": "\\cos^{-1}", "tan⁻¹": "\\tan^{-1}", "x²": "x^{2}", "√": "\\sqrt{\\phantom{x}}" }
+const FN_KEY_TEX: Record<string, string> = { "π": "\\pi", sin: "\\sin", cos: "\\cos", tan: "\\tan", "sin⁻¹": "\\sin^{-1}", "cos⁻¹": "\\cos^{-1}", "tan⁻¹": "\\tan^{-1}", "x²": "x^{2}", "x³": "x^{3}", "√": "\\sqrt{\\phantom{x}}", "∛": "\\sqrt[3]{\\phantom{x}}" }
 
 export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = false }: { top: number; cx?: number; onKey: (k: string) => void; rows?: string[][]; lit?: string[]; /** shown only to point at keys (a Show me how step): it takes no presses */ still?: boolean }) {
   const calc = rows.some(r => r.some(k => k.startsWith("sin") || k === "×"))
@@ -121,7 +121,7 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
           onPointerDown={e => { e.preventDefault(); if (!still) onKey(k) }}
           tabIndex={still ? -1 : undefined}
           aria-label={still ? undefined : k === "go" ? "Check" : k === "back" ? "Delete" : k}>
-          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc ? "=" : <ArrowRight size={20} strokeWidth={2} />) : (shiftPad || ["x²", "√", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : k}
+          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc ? "=" : <ArrowRight size={20} strokeWidth={2} />) : (shiftPad || ["x²", "x³", "√", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : k}
         </button>
       ))}
     </div>

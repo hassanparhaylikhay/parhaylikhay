@@ -1105,7 +1105,7 @@ const PART_C: Beat[] = [
   }),
 
   // ── the end ──
-  watch("end-find", "In 3D, find a right-angled triangle with the length you want in it.", S => {
+  watch("end-find", "In summary, every length in 3D sits in a right-angled triangle.", S => {
     ecBoard(S, { eg: true, right: true, ecTex: "?" })
     S.tris = [{ id: "EGC", pts: ["E", "G", "C"], col: YELLOW, sheet: true }]
     S.spin = 12
@@ -1113,7 +1113,7 @@ const PART_C: Beat[] = [
   }, 2.6),
   {
     id: "end-lift",
-    say: "Then lift it out and use Pythagoras. Some lengths need it twice.",
+    say: "Lifted out flat, Pythagoras finds it. Some lengths need it twice.",
     enter: S => { liftedBoard(S, { floor: true, eg: "15", ec: "17" }); look(S) },
     cta: "Finish", ctaAfter: 2.4, close: true,
   },

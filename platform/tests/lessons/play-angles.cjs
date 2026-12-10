@@ -289,7 +289,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   await want("These angles add up"); await sleep(2400); await checkSum(200, ""); await shot("200"); await next()
   await want("Make them parallel"); { const a = await lineAngle(0); await rotateLine(1, a) }
   await want("Co-interior angles always"); await sleep(2400); await shot("always-180"); await next()
-  await want("Turn it any way"); { const a = await lineAngle(2); await rotateLine(2, a + 0.4); await checkPar() } await sleep(3600); await shot("end")
+  await want("In summary, where a line crosses"); { const a = await lineAngle(2); await rotateLine(2, a + 0.4); await checkPar() } await sleep(3600); await shot("end")
   const restart = await page.evaluate(() => [...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Start again"))
   await expect(restart, "no Start again button")
 

@@ -16,7 +16,7 @@
 
 import type { Vec } from "../geometry"
 import { applyParts } from "../chapter"
-import { type Scene, BLUE, GREEN, PINK, along, addSeg } from "./scene"
+import { type Scene, BLUE, YELLOW, PINK, along, addSeg } from "./scene"
 import { type Beat, type MapSpec, look, watch, askNum, mapBoard, cross, crossBeat, slideOn, layBeat, withRuler, readWalk } from "./scale-kit"
 import { fig, angleProtBeat, protOnAngle, readAngleBeat, markAngleBeat, penBeat, guessBeat, angArc, angArcTo, squareOn } from "./angle-kit"
 
@@ -101,7 +101,7 @@ const PART_2: Beat[] = [
   watch("d-130-done", "It is more than $90^\\circ$, as it should be.", S => {
     mapBoard(S, QR); ruledLine(S, "Q", 320, 6)
     S.arcs.push({ id: "q130", at: "Q", from: 320, sweep: 130, col: BLUE, tex: "130^\\circ", r: 1.3 })
-    S.squares.push({ at: "Q", from: 0, col: GREEN })
+    S.squares.push({ at: "Q", from: 0, col: YELLOW })
     look(S)
   }, 2.8),
 ]
@@ -149,7 +149,7 @@ const PART_3: Beat[] = [
     w19Board(S, { a: true, b: true })
     S.P.D = [...W19_D] as Vec
     S.names = { ...S.names, D: "D" }
-    addSeg(S, "A", "D", { col: GREEN }); addSeg(S, "B", "D", { col: GREEN })
+    addSeg(S, "A", "D", { col: BLUE }); addSeg(S, "B", "D", { col: BLUE })
     look(S)
   }, 2.4),
 
@@ -182,7 +182,7 @@ const PART_3: Beat[] = [
   }),
   {
     id: "end",
-    say: "In summary, put the protractor's centre on the corner and its $0$ along one line. Read the row that starts at $0$ on that line.",
+    say: "In summary, the protractor's centre goes on the corner and its $0$ lies along one line. The angle is read on the row that starts at $0$ on that line.",
     enter: S => { abcBoard(S, { a: true, aTex: "30^\\circ", b: true, bTex: "115^\\circ" }); protOnAngle(S, "B", "A", "C", { arm: "A", lens: false }); look(S) },
     cta: "Finish", ctaAfter: 3, close: true,
   },

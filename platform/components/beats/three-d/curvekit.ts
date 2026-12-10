@@ -9,6 +9,7 @@
 import type { Vec } from "../geometry"
 import type { WalkStep } from "../walk"
 import type { ENode } from "../equation"
+import { VOL_KEYS } from "../calc"
 import { type Scene, type V3, CHALK, resetBeat, goodView, proj, inPoly } from "./scene"
 import { type Beat, askBeat, num } from "./kit"
 import { type Curved, placedBounds, place, curvedCloud, hull } from "./solids"
@@ -63,9 +64,11 @@ export const tag = (S: Scene, key: string, at: V3, tex: string, col = CHALK, pul
 export function ask(id: string, text: string, board: (S: Scene) => void, o: {
   lead: string; col?: string; unit?: keyof typeof UNIT; answer: number; shown?: string; typed?: string
   sf?: number; dp?: number; piForm?: boolean; slips?: { v: number; say: string }[]; walk: WalkStep<Scene>[]; then?: (S: Scene) => void; above?: () => ENode; rightNote?: string
+  /** the calculator's keys (default: the volume keys, with x³) */
+  keys?: string[][]
 }): Beat {
   const unit = o.unit ? UNIT[o.unit] : ""
-  return askBeat(id, text, S => { board(S); S.keyRows = 3 }, {
+  return askBeat(id, text, S => { board(S); S.keyRows = 3; S.keySet = o.keys ?? VOL_KEYS }, {
     name: o.lead, col: o.col ?? CHALK, answer: o.answer, shown: `${o.shown ?? num(o.answer)}${unit}`, typed: o.typed ?? String(o.answer),
     exact: !o.sf && o.dp === undefined && !o.piForm, sf: o.sf, dp: o.dp, piForm: o.piForm, slips: o.slips, walk: o.walk, after: unit || undefined, then: o.then,
     above: o.above ? () => o.above!() : undefined, rightNote: o.rightNote,

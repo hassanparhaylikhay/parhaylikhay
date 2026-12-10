@@ -14,7 +14,7 @@
 
 import type { WalkStep } from "../walk"
 import { applyParts } from "../chapter"
-import { type Scene, type V3, BLUE, YELLOW, PINK, GREEN, resetBeat, say, goodView, segKey } from "./scene"
+import { type Scene, type V3, BLUE, YELLOW, PINK, GREEN, CHALK, resetBeat, say, goodView, segKey } from "./scene"
 import { type Beat, look, watch, askBeat, lens } from "./kit"
 import { type Net, netFromCells, clashes, w25Net, foldNet } from "./solids"
 import { type NetLab, netBoard, glowFaces, glowEdges, tagFaces, addLab, unfold } from "./netkit"
@@ -221,11 +221,11 @@ function pairAsk(id: string, text: string, what: keyof typeof FOUND, o: { cols: 
 /** The one face (3 cm square, on squared paper), its area written in it; its sides `?` until found. */
 function faceBoard(S: Scene, sides?: string) {
   netBoard0(S, netFromCells([[1, 1]], 3), { k: 3, area: [1, 1, 1, 1], cols: { c1_1: BLUE } })
-  S.tags = [{ key: "area", at: [4.5, 4.5, 0], tex: "9\\text{ cm}^2", col: GREEN }]
+  S.tags = [{ key: "area", at: [4.5, 4.5, 0], tex: "9\\text{ cm}^2", col: CHALK }]
   if (sides) {
     Object.assign(S.P3, { s0: [3, 3, 0], s1: [6, 3, 0], s2: [6, 6, 0] } as Record<string, V3>)
-    S.lens[segKey("s0", "s1")] = lens(sides, sides === "?" ? PINK : GREEN)
-    S.lens[segKey("s1", "s2")] = lens(sides, sides === "?" ? PINK : GREEN)
+    S.lens[segKey("s0", "s1")] = lens(sides, sides === "?" ? PINK : PINK)
+    S.lens[segKey("s1", "s2")] = lens(sides, sides === "?" ? PINK : PINK)
   }
 }
 
@@ -271,12 +271,12 @@ const PART_2: Beat[] = [
       { say: "The face is a square, so its sides are the same length.", show: S => { S.edgeGlow = { [segKey("s0", "s1")]: PINK, [segKey("s1", "s2")]: PINK } } },
       { say: "Its area, $9$, is the side times itself. What times itself makes $9$?", tex: "{?} \\times {?} = 9", show: S => { S.edgeGlow = {}; S.tags = S.tags.map(t => ({ ...t, pulse: true })) } },
     ],
-    then: S => { S.lens[segKey("s0", "s1")] = lens("3\\text{ cm}", GREEN); S.lens[segKey("s1", "s2")] = lens("3\\text{ cm}", GREEN) },
+    then: S => { S.lens[segKey("s0", "s1")] = lens("3\\text{ cm}", PINK); S.lens[segKey("s1", "s2")] = lens("3\\text{ cm}", PINK) },
   }),
   makeBeat("s25-draw", "Draw a net of the cube on the $1$ cm grid. Each face is $3$ cm square.", { k: 3, area: [-1, -1, 3, 2], start: [1, 1] }),
   watch("s25-done", "It folds into the cube, each edge $3$ cm.", S => {
     const cells = keptNet(S)
-    netBoard0(S, netFromCells(cells, 3), { k: 3, area: [-1, -1, 3, 2], t: 1, view: SIDE, cols: Object.fromEntries(cells.map(c => [`c${c[0]}_${c[1]}`, GREEN])) })
+    netBoard0(S, netFromCells(cells, 3), { k: 3, area: [-1, -1, 3, 2], t: 1, view: SIDE, cols: Object.fromEntries(cells.map(c => [`c${c[0]}_${c[1]}`, BLUE])) })
     fitFolded(S, S.net!.def)
     look(S)
   }, 2.6),
@@ -319,7 +319,7 @@ const PART_3: Beat[] = [
     walk: [{ say: "The top face is pink. Its sides are written on it: $3$ by $5.2$.", tex: "3 \\times 5.2", show: S => { glowFaces(S, ["top", "bottom"]); glowEdges(S, ["pa", "pb"], PINK) } }],
   }),
   askBeat("w25-total", "So what is the total surface area of the cuboid?", S => { w25Board(S, PAIRS, ["blue", "yellow", "pink"]); S.keyRows = 3; look(S, ["eq", "keypad"]) }, {
-    name: "\\text{Total}", col: GREEN, answer: 108.28, shown: "108.28\\text{ cm}^2", typed: "2*14.1+2*24.44+2*15.6", sf: 3, after: "\\text{ cm}^2",
+    name: "\\text{Total}", col: CHALK, answer: 108.28, shown: "108.28\\text{ cm}^2", typed: "2*14.1+2*24.44+2*15.6", sf: 3, after: "\\text{ cm}^2",
     slips: [{ v: 54.14, say: "That's one of each. There are two of each colour." }, { v: 54.1, say: "That's one of each. There are two of each colour." }],
     walk: [
       { say: "Two blue faces, $14.1$ each.", show: S => glowFaces(S, ["mid", "end"]) },

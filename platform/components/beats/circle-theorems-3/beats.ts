@@ -1172,7 +1172,7 @@ export const BEATS: Beat[] = [
   }, 2.4),
   {
     id: "end",
-    say: "Move anything you like. It still follows the rules.",
+    say: "In summary, the perpendicular bisector of a chord goes through the centre. Equal chords are the same distance from it.",
     enter: S => {
       buildTwo(S, 74)
       S.bisectors = [bisector("A", "B", { colour: BLUE, dashed: true }), bisector("C", "D", { colour: ORANGE, dashed: true })]

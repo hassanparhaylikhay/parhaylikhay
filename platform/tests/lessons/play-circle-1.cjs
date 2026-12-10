@@ -308,7 +308,7 @@ const D2R = Math.PI / 180
   await want("With "); await next()
   await want("And "); await next()
   await want("The angle at the centre is always"); await next()
-  await want("Move anything"); await slide("P", 20); await twice(); await slide("A", -15); await twice(); await sleep(3500); await shot("end")
+  await want("In summary, the angle at the centre"); await slide("P", 20); await twice(); await slide("A", -15); await twice(); await sleep(3500); await shot("end")
   const restart = await page.evaluate(() => [...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Start again"))
   await expect(restart, "no Start again button")
 

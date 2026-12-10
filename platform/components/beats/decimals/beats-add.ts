@@ -150,7 +150,7 @@ const BEATS_LIST: Beat[] = [
     above: () => row([atom("lb", "("), numRow("q", "4.273"), op("pl", "+"), numRow("r", "2.3"), atom("rb", ")"), op("e0", "="), numRow("s", "6.573")]),
   }),
   {
-    id: "end", say: "Line up the points, fill any gaps with $0$, then work from the right.",
+    id: "end", say: "In summary, we line up the points, fill any gaps with $0$, and work from the right.",
     enter: S => {
       resetBeat(S)
       sumShown(S, "+", "2.47", "1.85")

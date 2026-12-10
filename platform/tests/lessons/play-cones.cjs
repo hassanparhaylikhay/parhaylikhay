@@ -27,7 +27,7 @@ const { kit3d } = require("./kit3d.cjs")
         await tap(p[0], p[1])
         await sleep(600)
         const t0 = Date.now()
-        while (Date.now() - t0 < 8000 && (await busy())) await sleep(150)
+        while (Date.now() - t0 < 14000 && (await busy())) await sleep(150)
       }
       await expect(await moved(id), "three pours did not finish")
       continue
@@ -44,10 +44,27 @@ const { kit3d } = require("./kit3d.cjs")
     if (id === "s10-curved") { await K.slip("p*9*12", /slant/); await K.right("p*9*15"); continue }
     if (id === "s10-total") { await K.slip("p*9^", /curved/); await K.right("p*9*15+p*9^"); continue }
     if (id === "s10-vol") { await K.slip("p*9^*12", /third/); await K.right("p*9^*12/3"); continue }
-    if (id === "w24-side") { await K.slip("343/3", /divided/); await K.right("7"); continue }
+    if (id === "w24-side") { await K.slip("343/3", /divides/); await K.right("R343"); continue }
     if (id === "w24-r") { await K.slip("7", /diameter/); await K.right("3.5"); continue }
-    if (id === "w24-vol") { await K.slip("4/3*p*7*7*7", /radius/); await K.right("4/3*p*3.5*3.5*3.5"); continue }
-    if (id === "w25-r") { await K.slip("4", /two thirds/); await K.right("9"); continue }
+    if (id === "w24-vol") { await K.slip("4/3*p*7*7*7", /radius/); await K.right("4/3*p*3.5#"); continue }
+    if (id === "w25-cylv") {
+      await K.pickIdx(1)
+      await expect(/circumference/.test((await K.st()).note || ""), "no word for 2πr × 6")
+      await K.pickIdx(0)
+      await expect(await moved(id), "πr² × 6 did not move on")
+      continue
+    }
+    if (id === "w25-half") {
+      await K.pickIdx(1)
+      await expect(/double/.test((await K.st()).note || ""), "no word for 8/3")
+      await K.pickIdx(0)
+      await expect(await moved(id), "2/3 did not move on")
+      continue
+    }
+    if (id === "w25-third") { await K.slip("4", /two thirds/); await K.right("3"); continue }
+    if (id === "w25-r") { await K.slip("6", /two of the thirds/); await K.right("9"); continue }
+    if (id === "w25-curved") { await K.slip("324p", /whole sphere/); await K.right("162p"); continue }
+    if (id === "w25-flat") { await K.slip("18p", /square/); await K.right("81p"); continue }
     if (id === "w25-area") { await K.slip("162p", /flat circle/); await K.right("243p"); continue }
     if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     await next()

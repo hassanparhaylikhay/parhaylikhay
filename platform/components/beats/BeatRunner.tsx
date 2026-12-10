@@ -228,14 +228,14 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       if (S.input && S.vis.keypad.t > 0.5 && !stepping) {
         if (engine.keyOf) {
           const k = engine.keyOf(e.key)
-          if (k) { e.preventDefault(); engine.typeKey(S, k); return }
+          if (k) { e.preventDefault(); typeWith(engine, S, k); return }
         } else {
-          if (/^\d$/.test(e.key)) { engine.typeKey(S, e.key); return }
-          if (e.key === "Backspace") { engine.typeKey(S, "back"); return }
-          if (e.key === "Enter") { engine.typeKey(S, "go"); return }
+          if (/^\d$/.test(e.key)) { typeWith(engine, S, e.key); return }
+          if (e.key === "Backspace") { typeWith(engine, S, "back"); return }
+          if (e.key === "Enter") { typeWith(engine, S, "go"); return }
         }
       }
-      if (engine.onKey?.(S, e)) return
+      if (engine.onKey?.(S, e)) { S.typedAt = S.time; return }
       if ((e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") && ctaReady()) { e.preventDefault(); onCta() }
       if (e.key === "ArrowLeft" && idxRef.current > 0) go(idxRef.current - 1)
     }
@@ -313,11 +313,17 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         ))}
       </div>
       {S && L && S.input && S.vis.keypad.t > 0.5 && (
-        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} still={walking && w < (steps?.length ?? 0)} onKey={k => engine.typeKey(sceneRef.current!, k)} />
+        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} still={walking && w < (steps?.length ?? 0)} onKey={k => typeWith(engine, sceneRef.current!, k)} />
       )}
       {S && L && engine.controls?.(S, L)}
     </Shell>
   )
+}
+
+/** A key pressed on the keypad or the keyboard: typed in, and when it was kept (Show me how waits while the student types). */
+function typeWith<S extends RunnerScene>(engine: { typeKey: (S: S, key: string) => void }, S: S, key: string) {
+  S.typedAt = S.time
+  engine.typeKey(S, key)
 }
 
 /** What the button at the bottom does right now, if it is up. */

@@ -20,7 +20,7 @@
 import type { WalkStep } from "../walk"
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
-import { type Scene, type V3, BLUE, YELLOW, GREEN, PINK, CHALK, segKey, addSeg, goodView, resetBeat } from "./scene"
+import { type Scene, type V3, BLUE, YELLOW, PINK, CHALK, segKey, addSeg, goodView, resetBeat } from "./scene"
 import { type Beat, look, watch, askBeat, lens, num, c } from "./kit"
 import { stripNet } from "./solids"
 import { type NetLab, netBoard, glowFaces, glowEdges, tagFaces, addLab, dropLab, unfold } from "./netkit"
@@ -124,8 +124,8 @@ function tankEnd(S: Scene, o: { gap?: boolean; h?: string; found?: ("end")[] } =
   tankBoard(S, 1, { found: o.found })
   Object.assign(S.P3, { Ap: [-15, 0, 0] as V3, Dd: [0, 0, 0] as V3, Aa: [-15, 0, TH] as V3, Bp: [95, 0, 0] as V3, Cc: [80, 0, 0] as V3 })
   addSeg(S, "Aa", "Ap", { col: YELLOW, grown: true })
-  addSeg(S, "Ap", "Dd", { col: o.gap ? GREEN : PINK, grown: true })
-  S.lens[segKey("Ap", "Dd")] = lens(o.gap ? "15" : "?", o.gap ? GREEN : PINK)
+  addSeg(S, "Ap", "Dd", { col: PINK, grown: true })
+  S.lens[segKey("Ap", "Dd")] = lens(o.gap ? "15" : "?", PINK)
   S.lens[segKey("Aa", "Ap")] = lens(o.h ?? "h", YELLOW)
   S.rights = [{ at: "Ap", a: "Aa", b: "Dd" }]
   // face the end, so the trapezium is seen at its true shape; D's letter below its corner, clear of the gap's label
@@ -168,8 +168,8 @@ function cylNet(S: Scene, r: number, h: number, u: number, cap: number, o: { w?:
     if (o.w) S.lens[segKey("U1", "U2")] = lens(o.w, o.w === "?" ? PINK : YELLOW, W_ALONG)
     if (o.h) S.lens[segKey("U2", "U3")] = lens(o.h, YELLOW)
     if (o.r) { addSeg(S, "TC", "TR", { col: BLUE, grown: true }); S.lens[segKey("TC", "TR")] = lens(o.r, BLUE) }
-    if (o.side) S.tags.push({ key: "side", at: "MID", tex: o.side, col: o.side.includes("cm") ? GREEN : YELLOW })
-    if (o.circles) S.tags.push({ key: "top", at: [0, -r, h + 1.45 * r] as V3, tex: o.circles, col: o.circles.includes("cm") ? GREEN : BLUE }, { key: "bot", at: "BC", tex: o.circles, col: o.circles.includes("cm") ? GREEN : BLUE })
+    if (o.side) S.tags.push({ key: "side", at: "MID", tex: o.side, col: o.side.includes("cm") ? CHALK : YELLOW })
+    if (o.circles) S.tags.push({ key: "top", at: [0, -r, h + 1.45 * r] as V3, tex: o.circles, col: o.circles.includes("cm") ? CHALK : BLUE }, { key: "bot", at: "BC", tex: o.circles, col: o.circles.includes("cm") ? CHALK : BLUE })
   } else {
     if (o.r) { addSeg(S, "O", "R", { col: BLUE, grown: true }); S.lens[segKey("O", "R")] = lens(o.r, BLUE) }
     if (o.d) { addSeg(S, "RL", "R", { col: BLUE, grown: true }); S.lens[segKey("RL", "R")] = lens(o.d, BLUE) }
@@ -484,7 +484,7 @@ const PART_4: Beat[] = [
   }),
   {
     id: "end",
-    say: "Surface area is the total area of every face. Open the solid out and add them up.",
+    say: "In summary, surface area is the total area of all the faces. Opened out flat, the net shows every face.",
     enter: S => { boxFlat(S, ["top", "front", "end"]); look(S) },
     cta: "Finish", ctaAfter: 3, close: true,
   },

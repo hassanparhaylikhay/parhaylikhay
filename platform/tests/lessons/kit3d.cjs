@@ -29,7 +29,7 @@ function kit3d(T) {
     await drag(p, [p[0] + ax[0] * units, p[1] + ax[1] * units], 26)
     await sleep(600)
   }
-  const KEY = { "*": "×", "/": "÷", "^": "x²", r: "√", "+": "+", "-": "−", p: "π" }
+  const KEY = { "*": "×", "/": "÷", "^": "x²", "#": "x³", r: "√", R: "∛", "+": "+", "-": "−", p: "π" }
   const type = async str => {
     if (TOUCH) {
       for (const ch of str) { await tapSel(`button[aria-label="${KEY[ch] ?? ch}"]`); await sleep(60) }

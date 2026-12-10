@@ -1261,7 +1261,7 @@ export const BEATS: Beat[] = [
   }, 2.6),
   {
     id: "end",
-    say: "Turn it any way you like. There are always only two sizes.",
+    say: "In summary, where a line crosses parallel lines, there are only two sizes of angle. Together they make $180^\\circ$.",
     enter: S => { resetBeat(S); transBoard(S); S.colourMode = "size"; turnAcross(S); look(S, ["arcs", "values", "arrows"]) },
     cta: "Start again",
     ctaAfter: 4,

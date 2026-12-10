@@ -37,7 +37,7 @@ function termsKit(T) {
     await sleep(500)
   }
   const tapId = async id => { const p = await api("tapAt", id); if (!p) return fail("no tap target " + id); await tap(...p); await sleep(400) }
-  const KEY = { "*": "×", "/": "÷", "^": "x²", r: "√", "+": "+", "-": "−", p: "π" }
+  const KEY = { "*": "×", "/": "÷", "^": "x²", "#": "x³", r: "√", R: "∛", "+": "+", "-": "−", p: "π" }
   const type = async str => {
     if (TOUCH) {
       for (const ch of str) { await tapSel(`button[aria-label="${KEY[ch] ?? ch}"]`); await sleep(60) }

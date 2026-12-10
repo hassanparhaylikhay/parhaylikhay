@@ -208,8 +208,8 @@ export interface Scene {
   curveds: Curved[]
   /** any tap on the board (a screen point), for a beat that tests what was tapped itself (a curved solid) */
   onTapAny: ((S: Scene, p: Vec) => void) | null
-  /** water pouring from one point to another (how much of the stream shows) */
-  stream: { from: V3; to: V3; op: number; col: string } | null
+  /** water pouring: the path it falls along, how thick it is (px), how much of it shows */
+  stream: { pts: V3[]; w: number; op: number; col: string } | null
   /** a net, and how far it is folded: `t` where it is going, `tD` as drawn (0 flat, 1 closed); faces in a colour of their own */
   net: { def: Net; t: number; tD: number; cols?: Record<string, string>; glow?: string[] } | null
   /**
@@ -334,6 +334,8 @@ export interface Scene {
   dragTex: Record<string, string>
   eqRoom: Spring
   keyRows: number
+  /** this beat's own calculator keys (3 rows), in place of the mensuration ones: x³ for volumes, ∛ for a side from a volume */
+  keySet: string[][] | null
   /** calculator keys lit to show what to press (a Show me how step) */
   keyHint: string[]
 
@@ -373,7 +375,7 @@ export function createScene(): Scene {
     yaw: -32, pitch: 22, yawD: -32, pitchD: 22, spin: 0, fling: { yaw: 0, pitch: 0 }, lastTouch: -9, turned: 0, fitPts: null, fitRect: null, fitLeft: false, fit: null, fitD: null,
     flats: [], flatMem: {}, acts: [], act: null, split: { v: 0, t: 0 }, dim: { v: 0, t: 0 }, dimMax: 0.62, liftLit: null, picked: {}, hands: {}, regions: null, onRegion: null, regionLit: null, tapPoints: null, onPoint: null, joinFrom: null, onJoin: null,
     tapSegs: null, onSeg: null, tapArcs: null, onArc: null, tapFlat: null, onFlatSide: null,
-    eq: createBoard(), eqFn: null, solve: null, dragAtoms: [], onAtomDrop: null, dragTex: {}, eqRoom: { v: 0, t: 0 }, keyRows: 4, keyHint: [],
+    eq: createBoard(), eqFn: null, solve: null, dragAtoms: [], onAtomDrop: null, dragTex: {}, eqRoom: { v: 0, t: 0 }, keyRows: 4, keySet: null, keyHint: [],
     choice: null, chipsOn: null, tick: null, timers: [], vis, labs: [], labD: {}, labOff: {}, labSide: {}, labSlow: {}, walkTex: null, input: null, drag: null, touch: false,
     got: new Set(), touched: null, flashGood: 0, note: null,
   }
@@ -1237,6 +1239,7 @@ export function say(S: Scene, text: string, tone: "wrong" | "calm" = "wrong", se
 export function resetBeat(S: Scene) {
   S.mode = "none"
   S.keyRows = 4
+  S.keySet = null
   S.keyHint = []
   S.faceLit = {}
   S.curved = null
@@ -1671,7 +1674,7 @@ export function typeKey(S: Scene, key: string) {
   if (!inp || inp.state === "right" || inp.state === "guessed") return
   if (key === "go") { check(S); return }
   // the mensuration keypad: keys it has not got (sin, Ans from a keyboard) do nothing
-  if (S.keyRows === 3 && !onMensKeys(key)) return
+  if (S.keyRows === 3 && !onMensKeys(key, S.keySet ?? undefined)) return
   if (key === "SHIFT") { inp.shift = !inp.shift; return }
   if ((inp.state === "wrong" || inp.fresh) && key !== "back") inp.value = ""
   inp.fresh = false

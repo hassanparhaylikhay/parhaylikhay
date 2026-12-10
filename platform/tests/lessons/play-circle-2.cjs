@@ -209,7 +209,7 @@ const D2R = Math.PI / 180
   await want("Do you know"); await next()
   await want(""); await next()
   await want("Opposite angles"); await next()
-  await want("Move anything"); await slide("A", 15); await sumOK("A", "C"); await sleep(3500); await shot("end")
+  await want("In summary, opposite angles"); await slide("A", 15); await sumOK("A", "C"); await sleep(3500); await shot("end")
   const restart = await page.evaluate(() => [...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Start again"))
   await expect(restart, "no Start again button")
 
