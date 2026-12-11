@@ -48,6 +48,22 @@ const SIZES = (process.env.SIZES || "1440x900,1024x600,390x844,360x640").split("
         }
         for (const a of atoms) if (a.left < -3 || a.right > innerWidth + 3 || a.top < 0) { res.push("working off screen"); break }
         for (const a of atoms) if (a.top < phraseBottom - 4) { res.push("working under the phrase"); break }
+        // the pictures: nothing drawn on the working
+        const opOf = el => { let o = 1; for (let e = el; e && e.tagName && e.tagName.toLowerCase() !== "body"; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity || "1"); return o }
+        const shapes = [...document.querySelectorAll("[data-pictures] rect, [data-pictures] line, [data-pictures] circle, [data-pictures] ellipse, [data-pictures] path, [data-pictures] polyline, [data-pictures] polygon")]
+          .filter(el => opOf(el) > 0.3).map(el => el.getBoundingClientRect()).filter(b => b.width + b.height > 2)
+        const touch = (a, c) => { const ow = Math.min(a.right, c.right) - Math.max(a.left, c.left), oh = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top); return ow > 0 && oh > -1 ? ow * Math.max(oh, 1) : 0 }
+        for (const a of atoms) if (shapes.some(b => touch(a, b) > 0.12 * a.width * a.height)) { res.push("picture on the working"); break }
+        // the question card: nothing on it, and it sits whole on the screen, under the phrase and clear of the keypad
+        const card = document.querySelector("[data-qcard]")
+        if (card && vis(card) > 0.5) {
+          const q = card.getBoundingClientRect()
+          if (q.bottom > innerHeight || q.left < -2 || q.right > innerWidth + 2) res.push("question card off screen")
+          if (q.top < phraseBottom - 4) res.push("question card under the phrase")
+          if (keys.some(k => overlap(q, k) > 4)) res.push("question card on the keypad")
+          for (const l of labs) if (overlap(l.b, q) > 4) { res.push(`label on the question card: ${l.k} "${l.t}"`); break }
+          for (const a of atoms) if (overlap(a, q) > 4) { res.push("working on the question card"); break }
+        }
         if (/NaN|undefined|Infinity/.test(document.body.innerText)) res.push("NaN or undefined on screen")
         return { res, n: labs.length + atoms.length }
       })

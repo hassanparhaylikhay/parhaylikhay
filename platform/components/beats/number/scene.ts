@@ -193,7 +193,7 @@ export interface Cubes { side: number; shown: number; shownD: number; vis: Sprin
 /** A table of prime powers: a column for each prime, a row for each number, rings round the powers chosen. */
 export interface PTable {
   primes: number[]
-  rows: { id: string; name: string; col: string; pw: number[] }[]
+  rows: { id: string; name: string; col: string; pw: (number | null)[] }[]
   /** a result row under a rule: the powers chosen (null: not yet) */
   res: { name: string; pw: (number | null)[] } | null
   /** rings: row index (−1 the result row) and column */
@@ -288,6 +288,12 @@ export interface Scene {
   card: { lines: string[]; lit: number | null; numbered: boolean } | null
   /** kept from beat to beat: what the student made (their factor trees) */
   saved: Record<string, unknown>
+  /** an exam question, as on the paper, kept on the board while it is worked */
+  question: { text: string; born: number; say?: string } | null
+  /** the last question shown (so the same question does not slide in again between its steps) */
+  qLast: { text: string; born: number; say?: string } | null
+  /** boxes round pieces of the working: a pair, a three; a dashed one still waits for a partner */
+  boxes: { ids: string[]; col: string; dashed?: boolean; t0: number }[]
   /** drawn places of the board's parts (eased toward the layout) */
   dl: Record<string, number>
 
@@ -344,7 +350,7 @@ export function createScene(): Scene {
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
     tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null,
-    beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, dl: {},
+    beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, dragAtoms: [], dragTex: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null,
@@ -545,6 +551,8 @@ export interface Layout {
   phraseBottom: number
   board: Rect
   eqY: number
+  /** the top of the band kept for the working (0 when the working is on its own) */
+  eqTop: number
   eqBottom: number
   eqSize: number
   chipsY: number
@@ -555,6 +563,8 @@ export interface Layout {
   midX: number
   /** each picture's room */
   boxes: Partial<Record<PieceKey, Rect>>
+  /** the question card, when a question is on the board */
+  question: (Rect & { size: number }) | null
 }
 
 const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
@@ -569,6 +579,20 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
+/** A short screen with a question card and a picture up: the working over the asked line gives way (the card holds the question). */
+export function tightAbove(S: Scene) {
+  return !!S.question && S.h < 700 && PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5)
+}
+
+/** Where a phrase of this text ends on a screen this wide: an estimate from its length, as the phrase wraps to the screen (see .phrase). */
+function phraseEnd(w: number, text: string) {
+  const f = Math.min(30, Math.max(21, 16.8 + 0.0095 * w))
+  const avail = Math.min(0.92 * w, 760) - 40
+  const plain = text.replace(/\$[^$]*\$/g, m => "x".repeat(Math.max(1, Math.ceil(m.replace(/\\[a-zA-Z]+|[{}$^_\\]/g, "").length * 0.8)))).replace(/\*/g, "")
+  const lines = Math.max(1, Math.ceil((plain.length * 0.52 * f) / avail))
+  return 44 + lines * f * 1.3
+}
+
 export function layout(S: Scene): Layout {
   const { w, h } = S
   const compact = isCompact(S)
@@ -576,7 +600,7 @@ export function layout(S: Scene): Layout {
   const showingAny = PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5) || !!S.card
   // working with no picture is the page itself: it sits in the middle of the board, written bigger
   const alone = !showingAny && on(S, "eq")
-  const eqSize = alone ? (compact ? (w < 400 ? 28 : 32) : 42) : compact ? (w < 400 ? 24 : 27) : 34
+  let eqSize = alone ? (compact ? (w < 400 ? 28 : 32) : 42) : compact ? (w < 400 ? 24 : 27) : 34
   const lineSize = compact ? 20 : 24
   let y = h - (compact ? 80 : 94)
   let keypadTop = y
@@ -589,9 +613,53 @@ export function layout(S: Scene): Layout {
   if (on(S, "chips")) { if (S.room.keys && !on(S, "keypad")) chipsY = keypadTop + 40; else { chipsY = y - 26; y -= 62 } }
   let eqY = y
   const eqBottom = y
-  if (alone) { eqY = (phraseBottom + 10 + y) / 2 + eqSize * 0.4; y -= eqSize * 2.4 }
-  else if (on(S, "eq") || S.room.eq) { const band = Math.max(S.room.eq * eqSize, on(S, "eq") ? Math.max(eqSize * 2.4, S.eqRoom.v) : 0); eqY = y - band / 2; y -= band }
+  let eqTop = 0
+  let aloneBottom = 0
+  // a question card across the top of the board; the pictures (and working on its own) go under it
+  let qCard: { W: number; hq: number; size: number; top: number } | null = null
+  if (S.question) {
+    // a short screen gets the card a step smaller
+    const size = compact ? (h < 700 ? 13 : 15) : h < 700 ? 15 : 18
+    const W = Math.min(w - 2 * side, compact ? 9999 : 820)
+    const plain = S.question.text.replace(/\\[a-zA-Z]+/g, "x").replace(/[{}$^_]/g, "")
+    const perLine = Math.max(18, (W - (compact ? 28 : 40)) / (size * 0.5))
+    const lines = Math.ceil(plain.length / perLine) + (/\\d?frac/.test(S.question.text) ? 0.7 : 0)
+    // under the longest phrase of the question's steps, so the card keeps one place through them all
+    const top = phraseEnd(w, S.question.say ?? "") + 12
+    qCard = { W, hq: lines * size * 1.5 + (compact ? 20 : 28) + (compact ? 16 : 18), size, top }
+  }
+  if (alone) {
+    // working on its own sits between the question card (or the phrase) and the keypad, smaller if it would not fit
+    const top = qCard ? qCard.top + qCard.hq + (compact ? 10 : 16) : phraseBottom + 10
+    if (qCard) {
+      const per = S.eq.size > 0 ? S.eqRoom.v / S.eq.size : 0
+      const room = y - 8 - top
+      if (per * eqSize > room) eqSize = Math.max(eqSize * 0.72, (eqSize * Math.max(room, 0)) / (per * eqSize))
+      eqY = (top + y) / 2 + eqSize * 0.4
+      eqTop = top
+      aloneBottom = y - 8
+    } else eqY = (top + y) / 2 + eqSize * 0.4
+    y -= eqSize * 2.4
+  } else if (on(S, "eq") || S.room.eq) {
+    // the working's height for each unit of its size (from the last frame), so its band can be worked out at any size
+    const per = S.eq.size > 0 ? S.eqRoom.v / S.eq.size : 0
+    const bandAt = (sz: number) => Math.max(S.room.eq * sz, on(S, "eq") ? Math.max(sz * 2.4, per * sz) : 0)
+    // with a question card on the board, the working is written a little smaller before the picture is squeezed
+    if (qCard) {
+      const room = y - 8 - (qCard.top + qCard.hq + (compact ? 10 : 16)) - (compact ? 90 : 110)
+      if (bandAt(eqSize) > room) eqSize = Math.max(eqSize * 0.72, (eqSize * Math.max(room, 0)) / bandAt(eqSize))
+    }
+    const band = bandAt(eqSize)
+    eqY = y - band / 2; y -= band; eqTop = y
+  }
   const board: Rect = { x0: side, x1: w - side, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
+  let question: Layout["question"] = null
+  if (qCard) {
+    const { W, hq, size, top } = qCard
+    question = { x0: w / 2 - W / 2, x1: w / 2 + W / 2, y0: top, y1: top + hq, size }
+    board.y0 = top + hq + (compact ? 10 : 16)
+    board.y1 = Math.max(board.y0 + (compact ? 90 : 110), board.y1)
+  }
 
   // the pictures showing, one over another (or two side by side on a wide screen)
   const showing = PIECES.filter(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5)
@@ -614,7 +682,7 @@ export function layout(S: Scene): Layout {
   }
   // a picture that is going keeps its room, so it fades where it was
   for (const k of PIECES) if (!boxes[k] && pieceOf(S, k)) boxes[k] = dlBox(S, k) ?? board
-  return { compact, phraseBottom, board, eqY, eqBottom: alone ? eqY + eqSize * 3 : eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 18 : 22, midX: w / 2, boxes }
+  return { compact, phraseBottom, board, eqY, eqTop, eqBottom: alone ? (aloneBottom || eqY + eqSize * 3) : eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 18 : 22, midX: w / 2, boxes, question }
 }
 
 const dlBox = (S: Scene, k: string): Rect | null => (S.dl[`${k}x0`] === undefined ? null : { x0: S.dl[`${k}x0`], y0: S.dl[`${k}y0`], x1: S.dl[`${k}x1`], y1: S.dl[`${k}y1`] })
@@ -863,7 +931,7 @@ export function step(S: Scene, dt: number) {
 
   const L = layout(S)
   // every picture's room eases to its place
-  const ez = (key: string, v: number, f = 0.12) => { const d = S.dl[key]; S.dl[key] = d === undefined ? v : d + (v - d) * k(f) }
+  const ez = (key: string, v: number, f = 0.06) => { const d = S.dl[key]; S.dl[key] = d === undefined ? v : d + (v - d) * k(f) }
   for (const [kk, b] of Object.entries(L.boxes)) { ez(`${kk}x0`, b.x0); ez(`${kk}x1`, b.x1); ez(`${kk}y0`, b.y0); ez(`${kk}y1`, b.y1) }
 
   const fade = <T extends { vis: Spring }>(p: T | null, f = 0.12): T | null => { if (!p) return null; sp(p.vis, f); return p.vis.t === 0 && p.vis.v < 0.01 ? null : p }
@@ -873,7 +941,7 @@ export function step(S: Scene, dt: number) {
     sp(T.edge, 0.12); sp(T.turn, 0.05)
     T.edge.t = tilesExact(T) ? 1 : 0
     const g = tilesGeom(S, T, drawnBox(S, L, "tiles"))
-    const f = k(S.drag?.kind === "tiles" ? 0.22 : 0.16)
+    const f = k(S.drag?.kind === "tiles" ? 0.22 : 0.08)
     for (let i = 0; i < T.n; i++) {
       const to = tilePlace(T, g, i)
       const d = T.atD[i]
@@ -884,7 +952,7 @@ export function step(S: Scene, dt: number) {
   S.trees = fade(S.trees)
   S.venn = fade(S.venn)
   S.hops = fade(S.hops)
-  if (S.hops) for (const l of S.hops.lines) { l.nD += (l.n - l.nD) * k(0.05); if (Math.abs(l.n - l.nD) < 0.003) l.nD = l.n }
+  if (S.hops) for (const l of S.hops.lines) { l.nD += (l.n - l.nD) * k(0.03); if (Math.abs(l.n - l.nD) < 0.003) l.nD = l.n }
   S.bars = fade(S.bars)
   if (S.bars) {
     const B = S.bars
@@ -894,7 +962,7 @@ export function step(S: Scene, dt: number) {
       for (let j = 1; j < b.n; j++) { const g = gcd(j, b.n); want.add(`${j / g}/${b.n / g}`) }
       for (const key of new Set([...Object.keys(cd), ...want])) {
         const t = want.has(key) ? 1 : 0
-        cd[key] = (cd[key] ?? 0) + (t - (cd[key] ?? 0)) * k(0.07)
+        cd[key] = (cd[key] ?? 0) + (t - (cd[key] ?? 0)) * k(0.045)
         if (!want.has(key) && cd[key] < 0.01) delete cd[key]
       }
     }
@@ -909,17 +977,17 @@ export function step(S: Scene, dt: number) {
         const key = `sg:${sg.id}:${pc.k}`
         live.add(key)
         if (S.dl[`${key}:x0`] === undefined) { S.dl[`${key}:x0`] = pc.x0; S.dl[`${key}:x1`] = pc.x0; S.dl[`${key}:y`] = pc.y }
-        ez(`${key}:x0`, pc.x0, 0.09); ez(`${key}:x1`, pc.x1, 0.09); ez(`${key}:y`, pc.y, 0.09)
+        ez(`${key}:x0`, pc.x0, 0.05); ez(`${key}:x1`, pc.x1, 0.05); ez(`${key}:y`, pc.y, 0.05)
       }
     }
     for (const key of Object.keys(S.dl)) if (key.startsWith("sg:") && !live.has(key.slice(0, key.lastIndexOf(":")))) delete S.dl[key]
   } else for (const key of Object.keys(S.dl)) if (key.startsWith("sg:")) delete S.dl[key]
   S.area = fade(S.area)
-  if (S.area) { const A = S.area; for (const s of [A.colsCut, A.rowsCut, A.blueOn, A.pinkOn, A.over]) sp(s, 0.06) }
+  if (S.area) { const A = S.area; for (const s of [A.colsCut, A.rowsCut, A.blueOn, A.pinkOn, A.over]) sp(s, 0.035) }
   S.dots = fade(S.dots)
-  if (S.dots) sp(S.dots.gather, 0.045)
+  if (S.dots) sp(S.dots.gather, 0.03)
   S.cubes = fade(S.cubes)
-  if (S.cubes) { const C = S.cubes; C.shownD += (C.shown - C.shownD) * k(0.035); if (Math.abs(C.shown - C.shownD) < 0.01) C.shownD = C.shown }
+  if (S.cubes) { const C = S.cubes; C.shownD += Math.sign(C.shown - C.shownD) * Math.min(Math.abs(C.shown - C.shownD), dt * 6); if (Math.abs(C.shown - C.shownD) < 0.01) C.shownD = C.shown }
   S.ptable = fade(S.ptable)
   S.lists = fade(S.lists)
 
@@ -934,12 +1002,15 @@ export function step(S: Scene, dt: number) {
   if (node) { const e = extent(node, size); S.eqRoom.t = e.up + e.down + size * 1.1; down = e.down } else S.eqRoom.t = 0
   S.eq.size = size
   S.eq.cx = L.midX
-  S.eq.cy = Math.min(L.eqY, L.eqBottom - down - size * 0.45)
+  // centred in its band, but never over the top of it: working with lines over the asked one stays clear of the picture
+  let up = 0
+  if (node) up = extent(node, size).up
+  S.eq.cy = Math.min(L.eqBottom - down - size * 0.45, Math.max(L.eqY, L.eqTop + up + size * 0.3))
   eqSet(S.eq, node, S.eq.goneTo)
   eqStep(S.eq, dt)
 
   S.labs = computeLabels(S, L)
-  const flBase = S.drag && S.drag.kind !== "none" ? 0.3 : 0.2
+  const flBase = S.drag && S.drag.kind !== "none" ? 0.3 : 0.1
   const keep = new Set<string>()
   for (const l of S.labs) {
     keep.add(l.key)
@@ -1005,10 +1076,10 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
     out.push({ key: "v-b", tex: V.b, col: PINK, at: [g.B[0] + g.R * 0.55, g.cy - g.R - g.size * 0.75], size: g.size * 0.9, op: V.vis.v })
     for (const it of V.items) {
       const held = S.drag?.kind === "venn" && S.drag.id === it.id
-      const goneOp = it.gone !== undefined ? clamp(1 - (S.time - it.gone) / 0.6, 0, 1) : 1
+      const goneOp = it.gone !== undefined ? clamp(1 - (S.time - it.gone) / 1.1, 0, 1) : 1
       if (goneOp <= 0) continue
       const at = held ? (S.drag as { p: Vec }).p : g.at[it.id] ?? (it.into ? g.at[it.into] : undefined) ?? [g.cx, g.cy]
-      out.push({ key: `vi-${it.id}`, tex: it.tex, col: it.col ?? CHALK, at, size: g.size, op: V.vis.v * goneOp, pulse: it.pulse, ease: held ? 0.5 : it.gone !== undefined ? 0.1 : 0.12 })
+      out.push({ key: `vi-${it.id}`, tex: it.tex, col: it.col ?? CHALK, at, size: g.size, op: V.vis.v * goneOp, pulse: it.pulse, ease: held ? 0.5 : it.into !== undefined ? 0.045 : 0.07, fade: 0.6, enter: [0, -12] })
     }
   }
   if (S.hops && S.hops.vis.v > 0.01) {
@@ -1043,9 +1114,11 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
     const P = S.ptable
     const g = ptableGeom(S, P, drawnBox(S, L, "ptable"))
     P.primes.forEach((p, k) => out.push({ key: `pth${k}`, tex: String(p), col: QUIET, at: [g.colX(k), g.y0 + g.headH / 2], size: g.size * 0.62, op: P.vis.v }))
+    // a cell not yet written is left out, so it fades in when it is
     const cell = (r: number, k: number, e: number | null, col: string, key: string) => {
+      if (e === null) return
       const p = P.primes[k]
-      out.push({ key, tex: e === null || e === 0 ? "" : e === 1 ? String(p) : `${p}^{${e}}`, col, at: [g.colX(k), g.rowY(r)], size: g.size, op: P.vis.v * (e === null ? 0 : 1), pulse: P.litCol === k && r >= 0 })
+      out.push({ key, tex: e === 0 ? "" : e === 1 ? String(p) : `${p}^{${e}}`, col, at: [g.colX(k), g.rowY(r)], size: g.size, op: P.vis.v, pulse: P.litCol === k && r >= 0, fade: 0.6, enter: [0, -10] })
     }
     P.rows.forEach((rw, r) => {
       out.push({ key: `ptn${r}`, tex: rw.name, col: rw.col, at: [g.x0 + g.nameW / 2, g.rowY(r)], size: g.size * 0.85, op: P.vis.v })
@@ -1091,6 +1164,8 @@ export function resetBeat(S: Scene) {
   S.tags = []
   S.links = []
   S.card = null
+  S.question = null
+  S.boxes = []
   S.eqFn = null
   S.eqLit = []
   S.eq.goneTo = {}

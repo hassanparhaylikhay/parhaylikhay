@@ -240,7 +240,7 @@ export function extent(n: ENode, size: number): { w: number; up: number; down: n
 export interface Drawn {
   x: number; y: number; w: number; base: number; h: number; op: number; node: EAtom | EBox
   /** a timed flight: in from a point (curving in over the line), or a slow glide to a new place */
-  flight?: { from: Vec; t0: number; dur: number; glide?: boolean }
+  flight?: { from: Vec; t0: number; dur: number; glide?: boolean; straight?: boolean }
   /** where it belonged last frame, to notice it being given a new place */
   tx?: number
   ty?: number
@@ -275,7 +275,7 @@ export interface EqBoard {
   /** lay out with no glide next frame (a beat opened cold) */
   snap: boolean
   /** until when every move is a slow, timed glide (an algebra step the student should watch) */
-  slow: { until: number; dur: number } | null
+  slow: { until: number; dur: number; straight?: boolean } | null
 }
 
 /**
@@ -284,8 +284,8 @@ export interface EqBoard {
  * round each other (a fraction turning over). Bars and brackets follow
  * slowly too.
  */
-export function eqSlow(B: EqBoard, dur = 1.2, window = 0.4) {
-  B.slow = { until: B.time + window + dur, dur }
+export function eqSlow(B: EqBoard, dur = 1.2, window = 0.4, straight = false) {
+  B.slow = { until: B.time + window + dur, dur, straight }
 }
 
 export function createBoard(): EqBoard {
@@ -355,7 +355,7 @@ export function eqStep(B: EqBoard, dt: number) {
       d.w = a.w; d.base = a.base; d.h = a.h
       // given a new place while moves are slow: a timed glide there
       if (slow && !d.flight && d.tx !== undefined && d.ty !== undefined && Math.hypot(tx - d.tx, ty - d.ty) > 1.5) {
-        d.flight = { from: [d.x, d.y], t0: B.time, dur: slow.dur, glide: true }
+        d.flight = { from: [d.x, d.y], t0: B.time, dur: slow.dur, glide: true, straight: slow.straight }
       }
       d.tx = tx; d.ty = ty
       if (d.flight?.glide) {
@@ -365,7 +365,8 @@ export function eqStep(B: EqBoard, dt: number) {
         const [fx, fy] = d.flight.from
         const dy = ty - fy
         const bow = Math.sin(Math.PI * e) * Math.min(1.2 * B.size, Math.abs(dy) * 0.6) * (dy > 0 ? -1 : 1)
-        d.x = fx + (tx - fx) * e + (Math.abs(dy) > 4 ? bow : 0)
+        // pieces sharing out into rows go straight, so the rows never cross on the way
+        d.x = fx + (tx - fx) * e + (Math.abs(dy) > 4 && !d.flight.straight ? bow : 0)
         d.y = fy + dy * e
         d.op += (1 - d.op) * k(0.14)
         if (u >= 1) delete d.flight

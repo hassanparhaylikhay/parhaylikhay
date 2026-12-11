@@ -10,17 +10,18 @@ import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees,
+  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove,
 } from "./scene"
 
 export type Beat = BeatOf<Scene>
 export type Walk = WalkStep<Scene>[]
 
-export const look = (S: Scene, more: VisKey[] = []) => show(S, ["board", ...more])
+/** Show the board's layers; the working then moves slowly into its new place, so a step can be followed. */
+export const look = (S: Scene, more: VisKey[] = []) => { show(S, ["board", ...more]); eqSlow(S.eq, 1.6, 0.5) }
 /** A Show me how step's light: these pieces of the working breathe. */
 export const lit = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
 /** A watching beat: the arrow comes after `after` seconds. */
-export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 2.4): Beat => ({ id, say: say0, enter: S => { enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
+export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
 export const room = (S: Scene, keys: boolean, eq = 2.4) => { S.room = { keys, eq } }
 
@@ -32,6 +33,11 @@ export const mixed = (id: string, w: number | string, t: number | string, b: num
   row([atom(`${id}w`, String(w), { col: o.col, pulse: o.pulse }), fr(`${id}f`, t, b, o)], 0.05)
 /** Lines stacked one under another (the working so far over the line asked about). */
 export const stack = (id: string, top: ENode, bottom: ENode): ENode => frac(id, top, bottom, "rgba(0,0,0,0)")
+/** An empty line that keeps the room of `tex`, so the line over it stays still when the real line is written in. */
+export const ghost = (tex: string, id = "ghost"): ENode => atom(id, `\\phantom{${tex}}`)
+/** A line written a piece at a time: the first `k` pieces shown, the rest keeping their room unseen (an `=` or a sign keeps a sign's room). */
+export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], k: number): ENode =>
+  row(pieces.map((p, i) => (i < k ? p.node : p.sign ? op(`wg${i}`, `\\phantom{${p.tex}}`) : ghost(p.tex, `wg${i}`))))
 
 /** The answer box, for a line's tail. */
 export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.value ?? "", state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
@@ -43,6 +49,24 @@ export function multiBox(S: Scene, i: number): EBox {
 }
 export const fracBoxes = (S: Scene, i0 = 0): ENode => frac("fbx", multiBox(S, i0), multiBox(S, i0 + 1))
 export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S, 1)], 0.08)
+
+// ── exam questions ───────────────────────────────────────────────────────
+
+/** Put an exam question on the board, as on the paper. The same question stays put from step to step; a new one slides in. */
+export function setQuestion(S: Scene, text: string, say?: string) {
+  S.question = { text, born: S.qLast?.text === text ? S.qLast.born : S.time, say }
+  S.qLast = S.question
+}
+/** The steps of one exam question: its card stays on the board through every one of them. */
+export function inQuestion(text: string, beats: Beat[]): Beat[] {
+  // the longest phrase of its steps, so the card can sit under it at every step
+  const say = beats.map(b => b.say ?? "").reduce((a, c) => (c.length > a.length ? c : a), "")
+  return beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say) } }))
+}
+/** The question's first frame: it says it is a question, and the card slides in for the student to read. */
+export function qIntro(id: string, board0: (S: Scene) => void, o: { after?: number; say?: string } = {}): Beat {
+  return watch(id, o.say ?? "Here is a question from a past paper.", S => { board0(S); look(S, S.eqFn ? ["eq"] : []) }, o.after ?? 4.6)
+}
 
 // ── a number ─────────────────────────────────────────────────────────────
 
@@ -73,12 +97,12 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
       startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
-        return o.above ? stack("work", o.above(S2), line) : line
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
       }
       look(S, ["eq", "keypad"])
     },
     done: S => S.input?.state === "right" || (!!o.guess && S.input?.state === "guessed"),
-    advanceAfter: o.wait ?? 2000,
+    advanceAfter: o.wait ?? 3200,
     walk: o.walk,
   }
 }
@@ -111,11 +135,11 @@ export function askBoxes(id: string, text: string, board0: (S: Scene) => void, o
         check: (S2, inp) => o.check(S2, inp.boxes.map(Number)),
         onRight: S2 => o.then?.(S2, S2.input!.boxes.map(Number)),
       })
-      S.eqFn = S2 => (o.above ? stack("work", o.above(S2), o.form(S2)) : o.form(S2))
+      S.eqFn = S2 => (o.above && !tightAbove(S2) ? stack("work", o.above(S2), o.form(S2)) : o.form(S2))
       look(S, ["eq", "keypad"])
     },
     done: S => S.input?.state === "right",
-    advanceAfter: o.wait ?? 2000,
+    advanceAfter: o.wait ?? 3200,
     walk: o.walk,
   }
 }
@@ -270,12 +294,12 @@ export function askFrac(id: string, text: string, board0: (S: Scene) => void, o:
             })
           : fracBoxes(S2)
         const line = o.form ? o.form(S2, tail) : row([...(o.lead ? [o.lead, op("eq", "=")] : []), tail])
-        return o.above ? stack("work", o.above(S2), line) : line
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
       }
       look(S, ["eq", "keypad"])
     },
     done: S => S.got.has("fracDone"),
-    advanceAfter: 2600,
+    advanceAfter: 3600,
     walk: o.walk,
   }
 }
@@ -311,12 +335,12 @@ export function askMixed(id: string, text: string, board0: (S: Scene) => void, o
       })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, mixedBoxes(S2)) : row([...(o.lead ? [o.lead, op("eq", "=")] : []), mixedBoxes(S2)])
-        return o.above ? stack("work", o.above(S2), line) : line
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
       }
       look(S, ["eq", "keypad"])
     },
     done: S => S.input?.state === "right",
-    advanceAfter: 2400,
+    advanceAfter: 3400,
     walk: o.walk,
   }
 }
@@ -357,12 +381,48 @@ export function askProduct(id: string, text: string, board0: (S: Scene) => void,
       startInput(S, { kind: "product", answer: o.n, typed: o.typed, check: (_S2, inp) => productVerdict(inp.value, o.n), onRight: S2 => o.then?.(S2) })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([atom("ql", o.lead ?? String(o.n)), op("eq", "="), boxNode(S2)])
-        return o.above ? stack("work", o.above(S2), line) : line
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
       }
       look(S, ["eq", "keypad"])
     },
     done: S => S.input?.state === "right",
-    advanceAfter: 2200,
+    advanceAfter: 3400,
+    walk: o.walk,
+  }
+}
+
+/** A whole number that may be written as a product (n = 2 × 3 × 7 or 42): the keypad has × and powers; right when it comes to `answer`. */
+export function askValue(id: string, text: string, board0: (S: Scene) => void, o: {
+  answer: number
+  lead: string
+  typed: string
+  above?: (S: Scene) => ENode
+  slips?: { v: string; say: string }[]
+  walk: Walk
+  then?: (S: Scene) => void
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, {
+        kind: "product", answer: o.answer, typed: o.typed, slips: o.slips,
+        check: (_S2, inp) => {
+          const fs = parseProduct(inp.value)
+          if (!fs) return { v: "wrong" }
+          const v = fs.reduce((p, f) => p * f.base ** f.exp, 1)
+          return v === o.answer ? { v: "right" } : { v: "wrong", say: fs.length > 1 ? `That makes $${v}$.` : undefined }
+        },
+        onRight: S2 => o.then?.(S2),
+      })
+      S.eqFn = S2 => {
+        const line = row([atom("ql", o.lead), op("eq", "="), boxNode(S2)])
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: 3400,
     walk: o.walk,
   }
 }
@@ -402,7 +462,7 @@ export function pickBeat(id: string, text: string, board0: (S: Scene) => void, o
       look(S, ["chips", ...(S.eqFn ? (["eq"] as VisKey[]) : [])])
     },
     done: S => S.got.has("picked"),
-    advanceAfter: o.after ?? 2600,
+    advanceAfter: o.after ?? 3400,
   }
 }
 
@@ -480,7 +540,7 @@ export function leavesRow(S: Scene, root: string, o: { from?: boolean; id?: stri
   ls.forEach((l, i) => {
     if (i) items.push(op(`${pre}x${i}`, "\\times"))
     const at = S.labD[`n-${l.id}`]
-    items.push(atom(`${pre}${i}`, String(l.v), o.from && at ? { from: [at[0], at[1]], fly: 1.0 } : {}))
+    items.push(atom(`${pre}${i}`, String(l.v), o.from && at ? { from: [at[0], at[1]], fly: 1.6 } : {}))
   })
   return row(items)
 }

@@ -26,7 +26,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
             <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
         </defs>
-        <g opacity={op}>
+        <g opacity={op} data-pictures="">
           <TilesView S={S} L={L} />
           <GridView S={S} L={L} />
           <TreesView S={S} L={L} />
@@ -42,7 +42,9 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
       </svg>
       <Labels S={S} />
       <StepsCard S={S} L={L} />
+      <QuestionCard S={S} L={L} />
       <Links S={S} />
+      <Boxes S={S} />
       <EquationView B={S.eq} time={S.time} opacity={S.vis.eq.v} />
       <Carried S={S} />
       {S.walkTex ? <div key={S.walkTex} className={`${styles.line} ${styles.walkLine}`} style={{ top: L.lineY - L.lineSize * 0.85, height: L.lineSize * 1.7, ["--line-size" as string]: `${L.lineSize}px` }}><Tex tex={S.walkTex} /></div> : null}
@@ -424,6 +426,39 @@ function ListsView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<PenRing key={`lrg${key}`} k={`lrg${key}`} c={g.at(i, j)} r={Math.max(g.size * 0.68, ns.length * g.size * 0.27 + g.size * 0.3)} t0={t0} now={S.time} />)
   }
   return <g opacity={Ls.vis.v}>{out}</g>
+}
+
+/** The exam question, as on the paper, across the top of the board while it is worked. It slides in once. */
+function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
+  const Q = S.question, b = L.question
+  if (!Q || !b) return null
+  const e = clamp((S.time - Q.born) / 0.9, 0, 1)
+  const ee = 1 - (1 - e) * (1 - e)
+  return (
+    <div data-qcard="" style={{ position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, minHeight: b.y1 - b.y0, boxSizing: "border-box", padding: L.compact ? "9px 14px 11px" : "12px 20px 14px", borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", background: "rgba(232,230,224,0.035)", color: CHALK, fontSize: b.size, lineHeight: 1.5, opacity: ee * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)`, pointerEvents: "none" }}>
+      <div style={{ fontSize: L.compact ? 11 : 12, color: QUIET, marginBottom: L.compact ? 3 : 5, fontWeight: 500 }}>Past paper question</div>
+      <Phrase text={Q.text} />
+    </div>
+  )
+}
+
+/** A box round pieces of the working (a pair, a three); a dashed one is still waiting for a partner. Each grows in from its middle. */
+function Boxes({ S }: { S: Scene }) {
+  if (!S.boxes.length || S.vis.eq.v < 0.01) return null
+  const out: React.ReactNode[] = []
+  for (const [i, bx] of S.boxes.entries()) {
+    const ds = bx.ids.map(id => S.eq.atoms[id]).filter(Boolean)
+    if (!ds.length) continue
+    const x0 = Math.min(...ds.map(d => d.x)), x1 = Math.max(...ds.map(d => d.x + d.w))
+    const y0 = Math.min(...ds.map(d => d.y - d.base)), y1 = Math.max(...ds.map(d => d.y - d.base + d.h))
+    const e = clamp((S.time - bx.t0) / 0.7, 0, 1)
+    if (e <= 0) continue
+    const ee = 1 - (1 - e) * (1 - e)
+    const px = S.eq.size * 0.22, py = S.eq.size * 0.08
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0 + px * 2) * (0.85 + 0.15 * ee), h = (y1 - y0 + py * 2) * (0.85 + 0.15 * ee)
+    out.push(<rect key={`bx${i}`} x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={S.eq.size * 0.28} fill={bx.col} fillOpacity={bx.dashed ? 0.02 : 0.06} stroke={bx.col} strokeWidth={2} strokeDasharray={bx.dashed ? "6 5" : undefined} opacity={ee} />)
+  }
+  return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
 }
 
 /** Pairs (or threes) of pieces of the working joined underneath. */
