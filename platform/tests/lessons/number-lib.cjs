@@ -1,0 +1,177 @@
+// Shared play-through for the number lessons (Unit 1: factors, primes, HCF
+// and LCM, fractions). Every beat is played: watching beats wait for the
+// arrow; doing beats are solved from what the board shows (typed answers,
+// factor trees, the Venn diagram, the lists, the powers table, word picks).
+// A lesson's own script adds what is special to it, including at least one
+// wrong attempt for each kind of task, with the note it should bring.
+// FROM=n starts at beat n.
+const { open, sleep } = require("./trig-lib.cjs")
+
+const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true }
+const smallestFactor = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return d; return n }
+
+async function playNumber(slug, name, special = {}) {
+  const T = await open(slug, name)
+  const { page, next, tap, expect, fail, TOUCH, tapSel, api, drag } = T
+
+  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => ({ id: b.id, cta: b.cta, done: b.done })))
+  const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
+  const at = async (id, ms = 30000) => {
+    const t0 = Date.now()
+    while (Date.now() - t0 < ms) {
+      if ((await idNow()) === id) {
+        await sleep(300)
+        const ready = await page.evaluate(() => !document.querySelector("[class*=cardInner]") && [...document.querySelectorAll("[class*=phrase]")].some(e => !/phraseOut|phraseWrap/.test(e.className) && e.textContent.trim()))
+        if (ready) { await sleep(900); return true }
+      }
+      await sleep(120)
+    }
+    fail(`never reached ${id} (on ${await idNow()})`)
+    return false
+  }
+  const moved = async (id, ms = 9000) => {
+    const t0 = Date.now()
+    while (Date.now() - t0 < ms) { if ((await idNow()) !== id) return true; await sleep(150) }
+    return false
+  }
+  const st = () => page.evaluate(() => {
+    const S = window.__beatScene
+    const note = S.note && S.note.text.replace(/\\color\{[^}]*\}/g, "").replace(/[{}$\\]/g, "")
+    return { note, tone: S.note && S.note.tone, input: S.input && S.input.state, fresh: !!(S.input && S.input.fresh), got: [...S.got] }
+  })
+  const KEY = { "^": "xⁿ", "*": "×", "\n": "Check" }
+  /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
+  const type = async str => {
+    if (TOUCH) {
+      for (const ch of str) { await tapSel(`button[aria-label="${KEY[ch] || ch}"]`); await sleep(70) }
+      await tapSel('button[aria-label="Check"]'); await sleep(800); return
+    }
+    for (const ch of str) { await page.keyboard.press(ch === "\n" ? "Enter" : ch); await sleep(55) }
+    await page.keyboard.press("Enter"); await sleep(800)
+  }
+  const slip = async (str, re) => {
+    await type(str)
+    const s = await st()
+    await expect(s.input === "wrong", `"${str}" was taken`)
+    if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`)
+  }
+  /** A right-size answer that is not finished: calm, never wrong, and the next key starts again. */
+  const notYet = async (str, re) => {
+    await type(str)
+    const s = await st()
+    await expect(s.input !== "right" && s.input !== "wrong", `"${str}" was ${s.input}`)
+    if (re) await expect(re.test(s.note || ""), `no calm note like ${re} for ${str}: ${s.note}`)
+  }
+  const noteLike = async (re, what) => { const s = await st(); await expect(re.test(s.note || ""), `${what}: no note like ${re} (${s.note})`) }
+  const tapAtom = async id => { const p = await api("atomAt", id); if (!p) return fail("no piece " + id); await tap(p[0], p[1]); await sleep(700) }
+  const tapCell = async v => { const p = await api("cellAt", v); if (!p) return fail("no cell " + v); await tap(p[0], p[1]); await sleep(500) }
+  const tapLine = async (line, v) => { const p = await api("lineAt", line, v); if (!p) return fail("no line " + line); await tap(p[0], p[1]); await sleep(500) }
+  const tapList = async (row, n) => { const p = await api("listAt", row, n); if (!p) return fail(`no ${n} in ${row}`); await tap(p[0], p[1]); await sleep(500) }
+  const tapPart = async (bar, k) => { const p = await api("partAt", bar, k); if (!p) return fail("no bar " + bar); await tap(p[0], p[1]); await sleep(450) }
+  const tapNode = async id => { const p = await api("nodeAt", id); if (!p) return fail("no node " + id); await tap(p[0], p[1]); await sleep(600) }
+  const pcell = async (r, k) => { const p = await api("pcellAt", r, k); if (!p) return fail("no cell"); await tap(p[0], p[1]); await sleep(600) }
+  /** Pull the squares' handle to r rows (and let go). */
+  const rows = async r => {
+    const a = await api("tilesHandle"), b = await api("tilesHandle", r)
+    if (!a || !b) return fail("no handle")
+    await drag(a, b, 18)
+    await sleep(900)
+  }
+  const pick = async k => {
+    const t0 = Date.now()
+    while (Date.now() - t0 < 5000 && (await page.$$("[class*=choices] button")).length <= k) await sleep(100)
+    const bs = await page.$$("[class*=choices] button")
+    if (!bs[k]) return fail("no choice " + k)
+    const r = await bs[k].boundingBox()
+    await tap(r.x + r.width / 2, r.y + r.height / 2)
+    await sleep(600)
+  }
+  /** Drag a Venn item into a region. */
+  const vennDrop = async (id, region) => {
+    const a = await api("vennItem", id), b = await api("vennRegion", region)
+    if (!a || !b) return fail("no venn " + id)
+    await drag(a, b, 16)
+    await sleep(900)
+  }
+
+  /** What the board asks for, read from the scene. */
+  const look = () => page.evaluate(() => {
+    const S = window.__beatScene
+    return {
+      inp: S.input && S.input.state !== "right" ? { kind: S.input.kind, typed: S.input.typed } : null,
+      ch: S.choice && S.choice.state !== "right" && S.choice.state !== "guessed" ? S.choice.answer : null,
+      tree: S.trees && S.trees.tap && !S.input ? Object.values(S.trees.nodes).filter(n => !n.kids && n.ring === undefined).map(n => ({ id: n.id, v: n.v })) : null,
+      venn: S.venn && S.venn.drag ? S.venn.items.filter(i => i.gone === undefined).map(i => ({ id: i.id, tex: i.tex, at: i.at })) : null,
+      lists: S.lists && S.lists.tap && S.onListTap ? { rows: S.lists.rows.map(r => ({ id: r.id, nums: r.nums })), ring: Object.keys(S.lists.ring) } : null,
+      pt: S.onPCellTap && S.ptable ? { rows: S.ptable.rows.map(r => r.pw), kind: S.ptable.res && S.ptable.res.name, set: S.ptable.res ? S.ptable.res.pw.map(x => x !== null) : [] } : null,
+      flip: !!(S.atomTaps && S.atomTaps.length === 1 && S.atomTaps[0] === "qo"),
+    }
+  })
+  /** Do one thing the board asks for; false when it asks for nothing this helper knows. */
+  const act = async () => {
+    const L = await look()
+    if (L.inp) { await type(L.inp.typed); return true }
+    if (L.ch !== null && L.ch !== undefined) { await pick(L.ch < 0 ? 0 : L.ch); return true }
+    if (L.tree && L.tree.length) {
+      const nd = L.tree[0]
+      await tapNode(nd.id)
+      if (!isPrime(nd.v)) { const a = smallestFactor(nd.v); await type(`${a}\n${nd.v / a}`); await sleep(900) }
+      return true
+    }
+    if (L.venn) {
+      for (const it of L.venn) {
+        if (it.at !== "A") continue
+        if (L.venn.some(x => x.at === "B" && x.tex === it.tex)) { await vennDrop(it.id, "M"); return true }
+      }
+      return false
+    }
+    if (L.lists) {
+      const [a, b] = L.lists.rows
+      const n = a.nums.find(x => b.nums.includes(x) && !L.lists.ring.includes(`a:${x}`))
+      if (n !== undefined) { await tapList("a", n); return true }
+      return false
+    }
+    if (L.pt) {
+      const hcf = /HCF/.test(L.pt.kind || "")
+      const k = L.pt.set.findIndex(x => !x)
+      if (k < 0) return false
+      const es = L.pt.rows.map(r => r[k])
+      const want = hcf ? Math.min(...es) : Math.max(...es)
+      await pcell(es.indexOf(want), k)
+      return true
+    }
+    if (L.flip) { await tapAtom("qo"); return true }
+    return false
+  }
+  /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
+  const solve = async (id, ms = 60000) => {
+    const t0 = Date.now()
+    while (Date.now() - t0 < ms) {
+      if ((await idNow()) !== id) return true
+      const did = await act()
+      if (!did) {
+        // nothing left to do: a playing beat offers its arrow, a doing beat moves on by itself
+        if (await moved(id, 4000)) return true
+        const cta = await page.$("[class*=ctaWrap] button")
+        if (cta) { await next(); return true }
+      }
+    }
+    fail(`could not finish ${id}`)
+    return false
+  }
+
+  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const FROM = +(process.env.FROM || 1)
+  for (const b of beats.slice(FROM - 1)) {
+    if (!(await at(b.id))) break
+    if (process.env.VERBOSE) console.log("beat", b.id)
+    if (special[b.id]) { await special[b.id](ctx, b.id); continue }
+    if (b.id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (b.cta !== undefined && !b.done) { await next(); continue }
+    await solve(b.id)
+  }
+  await Promise.race([T.finish(), sleep(5000)])
+  process.exit(0)
+}
+
+module.exports = { playNumber, isPrime, smallestFactor, sleep }

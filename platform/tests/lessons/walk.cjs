@@ -60,7 +60,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
       const kind = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.kind)
       for (const k of [1, 2, 3]) {
         if (kind === "cols") { const w = await page.evaluate(() => window.__beatApi.colWant(window.__beatScene)); await page.keyboard.press(String(w === null ? 5 : (w + 1) % 10)); await sleep(500); continue }
-        await type(kind === "frac" ? `${k}\n${k}` : String(answer + k + Math.ceil(tolv)))
+        // several boxes (a fraction, a mixed number, a split, a time): a number in each, Enter between
+        const boxes = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.boxes ? window.__beatScene.input.boxes.length : 0)
+        await type(kind === "frac" ? `${k}\n${k}` : kind === "multi" ? Array(boxes).fill(k + 1).join("\n") : String(answer + k + Math.ceil(tolv)))
       }
       if (!(await waitBtn("Show me how", 3000))) { bad.push(`${q.id}: no "Show me how" after 3 wrong answers`); continue }
     }
@@ -86,7 +88,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     // still stuck after the walkthrough: two more wrong answers bring it back (never left stuck)
     if (q === qs[1]) {
       const kind2 = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.kind)
-      for (const k of [1, 2]) await type(kind2 === "frac" ? `${k + 5}\n${k + 5}` : String(answer + k + 5))
+      const boxes2 = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.boxes ? window.__beatScene.input.boxes.length : 0)
+      for (const k of [1, 2]) await type(kind2 === "frac" ? `${k + 5}\n${k + 5}` : kind2 === "multi" ? Array(boxes2).fill(k + 5).join("\n") : String(answer + k + 5))
       if (!(await waitBtn("Show me how", 3000))) bad.push(`${q.id}: "Show me how" not offered again after the walkthrough`)
     }
     const kindNow = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.kind)

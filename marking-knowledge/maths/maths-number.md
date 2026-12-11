@@ -39,17 +39,21 @@
 - M1 for seeing 2/9 × 6/5
 - Full marks = 2
 
-**w25_11 Q13:** 2¾ + 3¾ = 5⅚ (mixed number, simplest form)
-- B2 for 77/12 seen (equivalent)
-- M1 for correct common denominator used (e.g. 8/12 and 9/12 seen) OR correct conversion of one mixed number to improper fraction
+**w25_11 Q13:** Work out 2⅔ + 3¾, giving the answer as a mixed number in its simplest form.
+- 2⅔ + 3¾ = 8/3 + 15/4 = 32/12 + 45/12 = 77/12
+- B2 for 77/12 oe seen
+- or M1 for correct use of a common denominator (e.g. 8/12 and 9/12 seen)
+- Full answer: 6 5/12 cao
 - Full marks = 3
-- Mark scheme says: "Give answer as mixed number in its simplest form"
+- (Corrected 11 Dec 2026 from the printed QP and MS: the earlier entry had the wrong question, 2¾ + 3¾, and answer 5⅚.)
 
-**w25_12 Q10:** 1⅗ ÷ 2/3/10 → answer 4⅓
-- B2 for 70/15 seen
-- M1 for 7/5 seen
-- M1 for (their 7/5) × (their 10/3)
+**w25_12 Q10:** Work out 1⅖ ÷ 3/10, giving the answer as a mixed number in its simplest form.
+- 1⅖ = 7/5; 7/5 × 10/3 = 70/15 = 14/3
+- B2 for 70/15 oe seen
+- or M1 for 7/5 seen, and M1 for their 7/5 × 10/3 (their 14/3 to a mixed number)
+- Full answer: 4⅔ cao
 - Full marks = 3
+- (Corrected 11 Dec 2026 from the printed QP and MS: the earlier entry had 1⅗ and the answer 4⅓.)
 
 ### Marking pattern for fractions
 - Always check: is the answer required as a mixed number? As a fraction in simplest form? "cao" means exact form required.
@@ -318,13 +322,14 @@
 - B1 for x^(n−1) y^k (any k) or x^k y² (any k) — one component correct
 - Full marks = 2
 
-**s25_13 Q11:** Two flashing lights: green flashes every 12 minutes, red flashes every 45 minutes. They flash together at 11:00. Find the next time they flash together.
+**s25_13 Q11:** A green light flashes every 12 minutes. A red light flashes every 45 minutes. They flash together at 9 am. Find the next time they flash together.
 - LCM(12, 45): 12 = 2² × 3; 45 = 3² × 5; LCM = 2² × 3² × 5 = 180 minutes = 3 hours
-- Next simultaneous flash: 11:00 + 3 hours = 14:00
-- B2 for LCM = 180 seen
-- M1 for prime factor method or listing multiples of 12 and 45
-- Full answer: 14:00 (or 2pm)
+- Next flash together: 9 am + 3 hours = 12 noon
+- B2 for 180 identified as the LCM soi
+- or M1 for 2² × 3 or 3² × 5 seen, or a list of at least three multiples of 12 and of 45 (or of times: 9.12, 9.24 ... and 9.45, 10.30 ...)
+- Full answer: 12:00 or 12 pm
 - Full marks = 3
+- (Corrected 11 Dec 2026 from the printed QP and MS: the earlier entry said 11:00 and 14:00.)
 
 **w25_22 Q14(a):** N = 2³ × 3^x × 5^y; LCM(N, 360) = 16200
 - M1 for 16200 = 2³ × 3⁴ × 5² or for 360 = 2³ × 3² × 5 or for 45 = 3² × 5

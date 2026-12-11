@@ -1,0 +1,488 @@
+/**
+ * Beat makers for the number lessons: watch beats, typed answers (a
+ * number; a fraction, made smaller a step at a time and then written as a
+ * mixed number; boxes for a split, a mixed number or a time; a product of
+ * primes), word picks, factor trees to split and ring, and the number square.
+ */
+
+import type { BeatOf } from "../beat"
+import type { WalkStep } from "../walk"
+import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
+import {
+  type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
+  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees,
+} from "./scene"
+
+export type Beat = BeatOf<Scene>
+export type Walk = WalkStep<Scene>[]
+
+export const look = (S: Scene, more: VisKey[] = []) => show(S, ["board", ...more])
+/** A Show me how step's light: these pieces of the working breathe. */
+export const lit = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
+/** A watching beat: the arrow comes after `after` seconds. */
+export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 2.4): Beat => ({ id, say: say0, enter: S => { enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
+/** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
+export const room = (S: Scene, keys: boolean, eq = 2.4) => { S.room = { keys, eq } }
+
+/** A fraction in the working: ids `${id}t` (top) and `${id}b` (bottom). */
+export const fr = (id: string, t: string | number, b: string | number, o: { col?: string; tcol?: string; bcol?: string; pulse?: boolean; tpulse?: boolean; bpulse?: boolean } = {}): ENode =>
+  frac(id, atom(`${id}t`, String(t), { col: o.tcol ?? o.col, pulse: o.tpulse ?? o.pulse }), atom(`${id}b`, String(b), { col: o.bcol ?? o.col, pulse: o.bpulse ?? o.pulse }))
+/** A mixed number: the whole, then the fraction. */
+export const mixed = (id: string, w: number | string, t: number | string, b: number | string, o: { col?: string; pulse?: boolean } = {}): ENode =>
+  row([atom(`${id}w`, String(w), { col: o.col, pulse: o.pulse }), fr(`${id}f`, t, b, o)], 0.05)
+/** Lines stacked one under another (the working so far over the line asked about). */
+export const stack = (id: string, top: ENode, bottom: ENode): ENode => frac(id, top, bottom, "rgba(0,0,0,0)")
+
+/** The answer box, for a line's tail. */
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.value ?? "", state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+/** Box i of several: the one being typed in shows its caret; the others wait (empty ones breathe). */
+export function multiBox(S: Scene, i: number): EBox {
+  const inp = S.input!
+  const v = inp.boxes[i] ?? ""
+  return { k: "box", id: `b${i}`, tex: v, state: inp.state, wrongAt: inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
+}
+export const fracBoxes = (S: Scene, i0 = 0): ENode => frac("fbx", multiBox(S, i0), multiBox(S, i0 + 1))
+export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S, 1)], 0.08)
+
+// ── a number ─────────────────────────────────────────────────────────────
+
+/**
+ * A number to type: `lead = [box]`, or the line `form` builds round the box.
+ * `above` keeps the working so far over it.
+ */
+export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
+  answer: number
+  lead?: string
+  after?: string
+  form?: (S: Scene, box: ENode) => ENode
+  above?: (S: Scene) => ENode
+  slips?: { v: string; say: string }[]
+  accept?: (v: number) => boolean
+  walk: Walk
+  then?: (S: Scene) => void
+  guess?: boolean
+  typed?: string
+  wait?: number
+  /** after a wrong answer (after its slip note, if any) */
+  onWrong?: (S: Scene, as: string) => void
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong })
+      S.eqFn = S2 => {
+        const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
+        return o.above ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right" || (!!o.guess && S.input?.state === "guessed"),
+    advanceAfter: o.wait ?? 2000,
+    walk: o.walk,
+  }
+}
+
+// ── boxes ────────────────────────────────────────────────────────────────
+
+/**
+ * Several boxes in a line (a split 72 = [ ] × [ ], a time [ ] [ ]): Enter
+ * moves to the next box; `check` judges them all once they are full.
+ */
+export function askBoxes(id: string, text: string, board0: (S: Scene) => void, o: {
+  n: number
+  shape: NumInput["shape"]
+  /** what a test types (boxes split by "\n"), and the value a test adds to for a wrong answer */
+  typed: string
+  answer: number
+  check: (S: Scene, vals: number[]) => Verdict
+  form: (S: Scene) => ENode
+  above?: (S: Scene) => ENode
+  walk: Walk
+  then?: (S: Scene, vals: number[]) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, {
+        kind: "multi", shape: o.shape, boxes: Array(o.n).fill(""), answer: o.answer, typed: o.typed,
+        check: (S2, inp) => o.check(S2, inp.boxes.map(Number)),
+        onRight: S2 => o.then?.(S2, S2.input!.boxes.map(Number)),
+      })
+      S.eqFn = S2 => (o.above ? stack("work", o.above(S2), o.form(S2)) : o.form(S2))
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: o.wait ?? 2000,
+    walk: o.walk,
+  }
+}
+
+// ── a fraction, made smaller, then written as a mixed number ────────────
+
+type Pair = [number, number]
+function chainPairs(S: Scene): Pair[] {
+  return Array.from({ length: S.vals.cn ?? 0 }, (_, i) => [S.vals[`ct${i}`], S.vals[`cb${i}`]] as Pair)
+}
+function pushPair(S: Scene, [t, b]: Pair) {
+  const n = S.vals.cn ?? 0
+  S.vals[`ct${n}`] = t
+  S.vals[`cb${n}`] = b
+  S.vals.cn = n + 1
+}
+/** The fractions so far, each joined to the next by what both were divided by. Only the last `keep` show, so it fits a phone. */
+function chainRow(pairs: Pair[], o: { tail?: ENode[]; keep?: number; pulseLast?: boolean } = {}): ENode {
+  const items: ENode[] = []
+  const from = Math.max(0, pairs.length - (o.keep ?? 3))
+  pairs.forEach(([t, b], i) => {
+    if (i < from) return
+    if (i > from) {
+      const by = pairs[i - 1][0] / t
+      items.push(stack(`cdv${i}`, atom(`cdvt${i}`, `\\div ${by}`, { col: YELLOW, scale: 0.7 }), atom(`cdvb${i}`, `\\div ${by}`, { col: YELLOW, scale: 0.7 })))
+      items.push(op(`ce${i}`, "="))
+    }
+    const last = i === pairs.length - 1 && !!o.pulseLast
+    items.push(fr(`cf${i}`, t, b, { col: i === 0 ? GREEN : CHALK, pulse: last }))
+  })
+  return row([...items, ...(o.tail ?? [])])
+}
+const notBoth = (v: number, t: number, b: number): string => {
+  if (!Number.isInteger(v)) return "Use a whole number."
+  if (v === 1) return "$1$ goes into every number, so it changes nothing. Find a bigger one."
+  if (v === 0) return "Nothing can be divided by $0$."
+  if (t % v && b % v) return `$${v}$ doesn't go into $${t}$ or $${b}$.`
+  if (t % v) return `$${v}$ goes into $${b}$, but not into $${t}$.`
+  return `$${v}$ goes into $${t}$, but not into $${b}$.`
+}
+const smallestBoth = (t: number, b: number) => { for (let v = 2; v <= Math.min(t, b); v++) if (t % v === 0 && b % v === 0) return v; return 1 }
+
+/** The last step: an improper fraction as a mixed number, in three boxes after the working. */
+function mixedStep(S: Scene, then?: (S: Scene) => void) {
+  const pairs = chainPairs(S)
+  const [t, b] = pairs[pairs.length - 1]
+  const w = Math.floor(t / b), r = t % b
+  S.vals.cmix = 1
+  startInput(S, {
+    kind: "multi", shape: "mixed", boxes: ["", "", ""], answer: t / b, typed: `${w}\n${r}\n${b}`,
+    check: (_S2, inp) => {
+      const [W, T, B] = inp.boxes.map(Number)
+      if (!B) return { v: "wrong" }
+      if (Math.abs(W + T / B - t / b) > 1e-9) return { v: "wrong", say: W !== w ? `How many whole $${b}$s fit into $${t}$?` : `What is left over when $${b} \\times ${w}$ is taken from $${t}$?` }
+      if (T >= B) return { v: "notyet", say: `That's the right size, but $\\frac{${T}}{${B}}$ is still a whole or more. Take the wholes out of it.` }
+      if (gcd(T, B) > 1) return { v: "notyet", say: `That's the right size. Now simplify $\\frac{${T}}{${B}}$.` }
+      return { v: "right" }
+    },
+    onRight: S2 => { S2.got.add("fracDone"); S2.vals.cpulse = 1; then?.(S2) },
+  })
+  say(S, `It is in its simplest form. Now write it as a mixed number: how many wholes are in $\\frac{${t}}{${b}}$?`, "calm", 600)
+  look(S, ["eq", "keypad"])
+}
+
+/** The next step down: a number that goes into both the top and the bottom; both are divided by it. In its lowest terms: done (or on to the mixed number). */
+function divideStep(S: Scene, mixedToo: boolean, then?: (S: Scene) => void) {
+  const pairs = chainPairs(S)
+  const [t, b] = pairs[pairs.length - 1]
+  if (gcd(t, b) === 1) {
+    if (mixedToo && t > b) { mixedStep(S, then); return }
+    S.got.add("fracDone")
+    S.input = null
+    S.flashGood = 1
+    S.touched = "eq"
+    S.vals.cpulse = 1
+    say(S, pairs.length > 1 ? `Nothing else goes into both $${t}$ and $${b}$, so it is in its simplest form.` : "That's it, in its simplest form.", "calm", 600)
+    look(S, ["eq"])
+    then?.(S)
+    return
+  }
+  S.vals.cpush = 0
+  startInput(S, {
+    answer: gcd(t, b), typed: String(smallestBoth(t, b)),
+    accept: v => Number.isInteger(v) && v > 1 && t % v === 0 && b % v === 0,
+    onWrong: (S2, as) => say(S2, notBoth(Number(as), t, b), "wrong", 4.6),
+    onRight: S2 => {
+      const v = Number(S2.input!.value)
+      S2.note = null
+      later(S2, 0.7, S3 => {
+        pushPair(S3, [t / v, b / v])
+        S3.vals.cpush = 1
+        eqSlow(S3.eq, 1.3)
+        later(S3, 1.6, S4 => divideStep(S4, mixedToo, then))
+      })
+    },
+  })
+  say(S, pairs.length === 1 ? `That's the right size. Now let's make it simpler: what number goes into both $${t}$ and $${b}$?` : `Something still goes into both $${t}$ and $${b}$. Which number?`, "calm", 600)
+  look(S, ["eq", "keypad"])
+}
+
+/**
+ * A fraction to type, top then bottom: `lead = [ ]/[ ]` (or the line `form`
+ * builds round the boxes). Any fraction the right size is right. With
+ * `lowest`, one that can go smaller turns green and the student divides it
+ * down, a number that goes into both at a time; with `mixed`, an improper
+ * one is then written as a mixed number.
+ */
+export function askFrac(id: string, text: string, board0: (S: Scene) => void, o: {
+  /** the answer as a fraction */
+  top: number
+  bot: number
+  lead?: ENode
+  form?: (S: Scene, boxes: ENode) => ENode
+  above?: (S: Scene) => ENode
+  lowest?: boolean
+  mixed?: boolean
+  slips?: { v: string; say: string }[]
+  walk: Walk
+  then?: (S: Scene) => void
+  /** what a test types: "top\nbottom" (default the answer itself) */
+  typed?: string
+}): Beat {
+  const val = o.top / o.bot
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      S.vals.cn = 0
+      startInput(S, {
+        kind: "multi", shape: "frac", boxes: ["", ""], answer: val, typed: o.typed ?? `${o.top}\n${o.bot}`, slips: o.slips,
+        check: (_S2, inp) => {
+          const [t, b] = inp.boxes.map(Number)
+          if (!b) return { v: "wrong", say: "Nothing can be divided by $0$." }
+          return Math.abs(t / b - val) < 1e-9 ? { v: "right" } : { v: "wrong" }
+        },
+        onRight: S2 => {
+          const [t, b] = S2.input!.boxes.map(Number)
+          const more = (o.lowest && gcd(t, b) > 1) || (o.mixed && t > b)
+          if (!more) { S2.got.add("fracDone"); o.then?.(S2); return }
+          // right, not finished: it stays (green) and the next step comes
+          later(S2, 0.9, S3 => { S3.vals.cn = 0; pushPair(S3, [t, b]); eqSlow(S3.eq, 1.1); divideStep(S3, !!o.mixed, o.then) })
+        },
+      })
+      S.eqFn = S2 => {
+        const pairs = chainPairs(S2)
+        const tail = pairs.length
+          ? chainRow(pairs, {
+              tail: S2.vals.cmix
+                ? [op("cmeq", "="), S2.input?.kind === "multi" ? mixedBoxes(S2) : atom("cmx", "")]
+                : S2.vals.cpush || S2.got.has("fracDone") ? [] : [stack("cdq", row([op("cdqt", "\\div"), boxNode(S2, "dbx")]), row([op("cdqb", "\\div"), boxNode(S2, "dbx2")]))],
+              pulseLast: !!S2.vals.cpulse && !S2.vals.cmix,
+            })
+          : fracBoxes(S2)
+        const line = o.form ? o.form(S2, tail) : row([...(o.lead ? [o.lead, op("eq", "=")] : []), tail])
+        return o.above ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.got.has("fracDone"),
+    advanceAfter: 2600,
+    walk: o.walk,
+  }
+}
+
+/** A mixed number to type in three boxes: the whole, then the fraction. Right only in its simplest form; the right size another way is "not yet". */
+export function askMixed(id: string, text: string, board0: (S: Scene) => void, o: {
+  w: number
+  t: number
+  b: number
+  lead?: ENode
+  form?: (S: Scene, boxes: ENode) => ENode
+  above?: (S: Scene) => ENode
+  slips?: { v: string; say: string }[]
+  walk: Walk
+  then?: (S: Scene) => void
+}): Beat {
+  const val = o.w + o.t / o.b
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, {
+        kind: "multi", shape: "mixed", boxes: ["", "", ""], answer: val, typed: `${o.w}\n${o.t}\n${o.b}`, slips: o.slips,
+        check: (_S2, inp) => {
+          const [W, T, B] = inp.boxes.map(Number)
+          if (!B) return { v: "wrong", say: "Nothing can be divided by $0$." }
+          if (Math.abs(W + T / B - val) > 1e-9) return { v: "wrong" }
+          if (T >= B) return { v: "notyet", say: `That's the right size, but $\\frac{${T}}{${B}}$ is still a whole or more. Take the wholes out of it.` }
+          if (gcd(T, B) > 1) return { v: "notyet", say: `That's the right size. Now simplify $\\frac{${T}}{${B}}$.` }
+          return { v: "right" }
+        },
+        onRight: S2 => o.then?.(S2),
+      })
+      S.eqFn = S2 => {
+        const line = o.form ? o.form(S2, mixedBoxes(S2)) : row([...(o.lead ? [o.lead, op("eq", "=")] : []), mixedBoxes(S2)])
+        return o.above ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: 2400,
+    walk: o.walk,
+  }
+}
+
+// ── a product of primes ──────────────────────────────────────────────────
+
+/** Judges a typed product against n: right when every factor is prime and they make n. */
+export function productVerdict(v: string, n: number): Verdict {
+  const fs = parseProduct(v)
+  if (!fs) return { v: "wrong" }
+  const value = fs.reduce((p, f) => p * f.base ** f.exp, 1)
+  if (value !== n) {
+    const want = primesOf(n)
+    const typed = fs.flatMap(f => Array(f.exp).fill(f.base) as number[]).sort((a, b) => a - b)
+    // the same primes, a power wrong
+    if (typed.every(p => want.includes(p)) && new Set(typed).size === new Set(want).size) return { v: "wrong", say: `Those primes multiply to $${value}$, not $${n}$. Count each prime's power again.` }
+    return { v: "wrong", say: `That multiplies to $${value}$, not $${n}$.` }
+  }
+  const notP = fs.find(f => !isPrime(f.base))
+  if (notP) return { v: "notyet", say: `That's the right size, but $${notP.base}$ is not prime. It can be split again.` }
+  return { v: "right" }
+}
+/** A product of primes to type: digits, × and the power key. */
+export function askProduct(id: string, text: string, board0: (S: Scene) => void, o: {
+  n: number
+  lead?: string
+  form?: (S: Scene, box: ENode) => ENode
+  above?: (S: Scene) => ENode
+  walk: Walk
+  then?: (S: Scene) => void
+  /** what a test types (^ for a power, * for ×) */
+  typed: string
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, { kind: "product", answer: o.n, typed: o.typed, check: (_S2, inp) => productVerdict(inp.value, o.n), onRight: S2 => o.then?.(S2) })
+      S.eqFn = S2 => {
+        const line = o.form ? o.form(S2, boxNode(S2)) : row([atom("ql", o.lead ?? String(o.n)), op("eq", "="), boxNode(S2)])
+        return o.above ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: 2200,
+    walk: o.walk,
+  }
+}
+
+// ── words ────────────────────────────────────────────────────────────────
+
+/** Pick one of a few words. `notes` say why a wrong one is wrong; with `guess` any pick is taken and `then` shows. */
+export function pickBeat(id: string, text: string, board0: (S: Scene) => void, o: {
+  options: string[]
+  answer: number
+  notes?: Record<number, string>
+  guess?: boolean
+  then?: (S: Scene, k: number) => void
+  rightNote?: string
+  after?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      choose(S, o.options, o.answer, (S2, k, right) => {
+        const ch = S2.choice, before = S2.note
+        if (o.guess) {
+          o.then?.(S2, k)
+          S2.choice = ch
+          if (S2.note === before || !S2.note) say(S2, k === o.answer ? "Spot on." : "Let's see.", "calm", 2.6)
+          S2.got.add("picked")
+          return
+        }
+        if (!right) { say(S2, o.notes?.[k] ?? "Not that one.", "wrong", 4.2); return }
+        o.then?.(S2, k)
+        S2.choice = ch
+        if (o.rightNote) say(S2, o.rightNote, "calm", 600)
+        else if (S2.note === before) S2.note = null
+        S2.got.add("picked")
+      }, !!o.guess)
+      look(S, ["chips", ...(S.eqFn ? (["eq"] as VisKey[]) : [])])
+    },
+    done: S => S.got.has("picked"),
+    advanceAfter: o.after ?? 2600,
+  }
+}
+
+// ── factor trees ─────────────────────────────────────────────────────────
+
+/**
+ * Split a tree down to primes: tap a number; a prime is ringed, any other
+ * number is split by typing two numbers that multiply to it (any split
+ * bigger than 1 works). Done when every end is ringed.
+ */
+export function treeWork(S: Scene, o: { onAllRinged?: (S: Scene) => void; firstNote?: boolean; save?: string } = {}) {
+  const T = S.trees
+  if (!T) return
+  T.tap = true
+  const allDone = () => Object.values(T.nodes).every(n => n.kids || n.ring !== undefined)
+  const finish = (S2: Scene) => {
+    if (!allDone()) return
+    T.tap = false
+    T.sel = null
+    S2.input = null
+    S2.got.add("ringed")
+    S2.flashGood = 1
+    S2.touched = "trees"
+    if (o.save) saveTrees(S2, o.save)
+    look(S2, S2.eqFn ? ["eq"] : [])
+    o.onAllRinged?.(S2)
+  }
+  S.onNodeTap = (S2, nid) => {
+    const nd = T.nodes[nid]
+    if (!nd || nd.kids || nd.ring !== undefined || S2.got.has("ringed")) return
+    if (isPrime(nd.v)) {
+      nd.ring = S2.time
+      T.sel = T.sel === nid ? null : T.sel
+      if (!S2.mem.saidRing) { say(S2, `$${nd.v}$ is prime, so we ring it.`, "calm", 2.8); S2.mem.saidRing = 1 }
+      later(S2, 0.6, finish)
+      return
+    }
+    T.sel = nid
+    const v = nd.v
+    startInput(S2, {
+      kind: "multi", shape: "split", boxes: ["", ""], answer: v, typed: `${smallestFactor(v)}\n${v / smallestFactor(v)}`,
+      check: (_S3, inp) => {
+        const [a, b] = inp.boxes.map(Number)
+        // a second miss brings a hint on how to find a split (help in place: Show me how would start the tree again)
+        const hint = inp.tries >= 1 ? ` Try dividing $${v}$ by $2$, then $3$, then $5$.` : ""
+        if (a === 1 || b === 1) return { v: "wrong", say: `A split with $1$ in it doesn't break $${v}$ down. Use two numbers bigger than $1$.${hint}` }
+        if (a * b !== v) return { v: "wrong", say: `$${a} \\times ${b} = ${a * b}$, not $${v}$.${hint}` }
+        return { v: "right" }
+      },
+      onRight: S3 => {
+        const [a, b] = S3.input!.boxes.map(Number)
+        later(S3, 0.5, S4 => {
+          splitNode(S4, nid, a, b)
+          T.sel = null
+          S4.input = null
+          S4.got.add(`split-${nid}`)
+          if (o.save) saveTrees(S4, o.save)
+          look(S4, S4.eqFn ? ["eq"] : [])
+        })
+      },
+    })
+    S2.eqFn = S3 => (S3.input?.shape === "split" ? row([atom("sv", String(v)), op("seq", "="), multiBox(S3, 0), op("sx", "\\times"), multiBox(S3, 1)]) : null)
+    look(S2, ["eq", "keypad"])
+  }
+}
+export const smallestFactor = (v: number) => { for (let d = 2; d * d <= v; d++) if (v % d === 0) return d; return v }
+
+/** The ends of a tree as a product line: `2 \\times 2 \\times 3`, each end flying down from its place on the tree, one after another. */
+export function leavesRow(S: Scene, root: string, o: { from?: boolean; id?: string; count?: number } = {}): ENode {
+  const T = S.trees
+  if (!T) return atom("lr", "")
+  const ls = treeLeaves(T, root).slice().sort((a, b) => a.v - b.v).slice(0, o.count ?? 99)
+  const items: ENode[] = []
+  const pre = o.id ?? "lf"
+  ls.forEach((l, i) => {
+    if (i) items.push(op(`${pre}x${i}`, "\\times"))
+    const at = S.labD[`n-${l.id}`]
+    items.push(atom(`${pre}${i}`, String(l.v), o.from && at ? { from: [at[0], at[1]], fly: 1.0 } : {}))
+  })
+  return row(items)
+}
+
+export { CHALK, PINK, YELLOW, GREEN, QUIET }

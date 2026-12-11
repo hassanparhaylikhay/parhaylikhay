@@ -1,0 +1,91 @@
+"use client"
+
+import type { BeatEngine } from "../BeatRunner"
+import { Choices } from "../Shell"
+import { eqCentre } from "../equation"
+import Stage from "./Stage"
+import {
+  type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
+  DIG_KEYS, PROD_KEYS, numKeyOf, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom,
+} from "./scene"
+
+/** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
+export const numberEngine: BeatEngine<Scene, Layout> = {
+  createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || S.dragAtoms.length || S.hops?.lines.some(l => l.tap) || S.bars?.bars.some(b => b.tap) ? "pointer" : "default"),
+  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : DIG_KEYS),
+  keypadLit: S => S.keyHint,
+  keyOf: numKeyOf,
+  debug: {
+    layout,
+    atomAt: (S: Scene, id: string) => eqCentre(S.eq, id),
+    labAt: (S: Scene, key: string) => S.labD[key] ?? null,
+    /** the tiles' handle, and where it would be for r rows */
+    tilesHandle: (S: Scene, r?: number) => {
+      const T = S.tiles
+      if (!T) return null
+      const g = tilesGeom(S, T, drawnBox(S, layout(S), "tiles"))
+      const h = tilesHandle(T, g)
+      return r === undefined ? h : [h[0], g.top + r * g.s + 16]
+    },
+    /** a number square's cell */
+    cellAt: (S: Scene, v: number) => (S.grid ? gridGeom(S, S.grid, drawnBox(S, layout(S), "grid")).at(v) : null),
+    /** a tree's number */
+    nodeAt: (S: Scene, id: string) => (S.trees ? S.labD[`n-${id}`] ?? treesGeom(S, S.trees, drawnBox(S, layout(S), "trees")).pos[id] ?? null : null),
+    /** the leaf nodes of the trees, with their values */
+    leaves: (S: Scene) => (S.trees ? Object.values(S.trees.nodes).filter(n => !n.kids).map(n => ({ id: n.id, v: n.v, ring: n.ring !== undefined })) : []),
+    /** a Venn item, and the middle of a region */
+    vennItem: (S: Scene, id: string) => S.labD[`vi-${id}`] ?? null,
+    vennRegion: (S: Scene, r: "A" | "B" | "M") => {
+      if (!S.venn) return null
+      const g = vennGeom(S, S.venn, drawnBox(S, layout(S), "venn"))
+      return r === "M" ? [g.cx, g.cy] : r === "A" ? [g.A[0] - g.R * 0.45, g.cy] : [g.B[0] + g.R * 0.45, g.cy]
+    },
+    vennItems: (S: Scene) => S.venn?.items.filter(i => i.gone === undefined).map(i => ({ id: i.id, tex: i.tex, at: i.at })) ?? [],
+    /** a number in a list */
+    listAt: (S: Scene, row: string, n: number) => {
+      const Ls = S.lists
+      if (!Ls) return null
+      const i = Ls.rows.findIndex(r => r.id === row)
+      const j = i < 0 ? -1 : Ls.rows[i].nums.indexOf(n)
+      return j < 0 ? null : listsGeom(S, Ls, drawnBox(S, layout(S), "lists")).at(i, j)
+    },
+    /** a cell of the powers table */
+    pcellAt: (S: Scene, r: number, k: number) => {
+      const P = S.ptable
+      if (!P) return null
+      const g = ptableGeom(S, P, drawnBox(S, layout(S), "ptable"))
+      return [g.colX(k), g.rowY(r)]
+    },
+    /** for the walk test: a tree beat's question comes once a number is tapped, so tap the first one that splits */
+    prepWalk: (S: Scene) => {
+      const T = S.trees
+      if (!T?.tap || S.input || !S.onNodeTap) return
+      const nd = Object.values(T.nodes).find(n => !n.kids && n.ring === undefined && n.v > 3 && [2, 3, 5, 7].some(p => n.v % p === 0 && n.v !== p))
+      if (nd) S.onNodeTap(S, nd.id)
+    },
+    /** a value on a number line */
+    lineAt: (S: Scene, id: string, v: number) => {
+      const H = S.hops
+      if (!H) return null
+      const g = hopsGeom(S, H, drawnBox(S, layout(S), "hops"))
+      const i = H.lines.findIndex(l => l.id === id)
+      return i < 0 ? null : [g.X(H.lines[i], v), g.y(i)]
+    },
+    /** the middle of part `k` of a bar (counting along its wholes), or of the bar */
+    partAt: (S: Scene, id: string, k?: number) => {
+      const B = S.bars
+      const b = B?.bars.find(x => x.id === id)
+      if (!B || !b) return null
+      const g = barsGeom(S, B, drawnBox(S, layout(S), "bars"))
+      const ys = g.rowsOf[b.id]
+      if (k === undefined) return [g.x0 + g.W / 2, ys[0] + g.h / 2]
+      const w = Math.floor(k / b.n), j = k % b.n
+      return [g.x0 + ((j + 0.5) / b.n) * g.W, ys[Math.min(w, ys.length - 1)] + g.h / 2]
+    },
+  },
+  onDone: S => { if (S.touched) S.flashGood = Math.max(S.flashGood, 0.8) },
+  controls: (S, L) => (
+    S.choice && S.vis.chips.t > 0.5 ? <Choices top={L.chipsY - 22} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} answer={S.choice.answer} onPick={k => pick(S, k)} /> : null
+  ),
+}

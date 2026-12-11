@@ -42,6 +42,12 @@ import FracDecimalsLesson from "./decimals/FracLesson"
 import RecurringDecimalsLesson from "./decimals/RecLesson"
 import ConesLesson from "./three-d/ConesLesson"
 import CompoundLesson from "./three-d/CompoundLesson"
+import FactorsLesson from "./number/FactorsLesson"
+import PrimesLesson from "./number/PrimesLesson"
+import HcfLesson from "./number/HcfLesson"
+import FractionsLesson from "./number/FractionsLesson"
+import AddFracLesson from "./number/AddFracLesson"
+import MulFracLesson from "./number/MulFracLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -176,6 +182,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     topicHref: "/dashboard/maths/04/02",
     Lesson: NetsLesson,
   },
+  fractions: {
+    title: "Fractions",
+    description: "Cut a bar into equal parts to see what a fraction is, make equivalent fractions, put them in their simplest form, switch between improper fractions and mixed numbers, and compare two fractions.",
+    topicHref: "/dashboard/maths/01/04",
+    Lesson: FractionsLesson,
+  },
   decimals: {
     title: "Decimals",
     description: "Cut the gap between two whole numbers into tenths, zoom in for hundredths and thousandths, build decimals from blocks, read them in the place value table, and turn them into fractions and back.",
@@ -217,6 +229,36 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Call the number x, slide a copy until the repeating digits line up, take them away, and find the fraction: 0.4̇ and 0.2̇7̇, the shortcut over 9 or 99, and the exam question 0.14̇.",
     topicHref: "/dashboard/maths/01/04",
     Lesson: RecurringDecimalsLesson,
+  },
+  "factors-multiples-primes": {
+    title: "Factors, multiples and primes",
+    description: "Pull squares into equal rows to find factors, list them in pairs, count in hops for multiples, and find every prime up to 50 on the number square.",
+    topicHref: "/dashboard/maths/01/01",
+    Lesson: FactorsLesson,
+  },
+  "prime-factors": {
+    title: "Prime factors",
+    description: "Split a number on a factor tree until every end is prime, write it with powers, and use the primes to make square and cube numbers.",
+    topicHref: "/dashboard/maths/01/01",
+    Lesson: PrimesLesson,
+  },
+  "hcf-and-lcm": {
+    title: "HCF and LCM",
+    description: "Ring the factors two numbers share, hop along to where their multiples meet, and find the HCF and LCM from prime factors with a Venn diagram or a table of powers.",
+    topicHref: "/dashboard/maths/01/01",
+    Lesson: HcfLesson,
+  },
+  "adding-fractions": {
+    title: "Adding and subtracting fractions",
+    description: "Slide parts of bars together, cut two bars until their parts match, then add and take away fractions the way the exam wants: the smallest common bottom, each top, then the answer, with mixed numbers too.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: AddFracLesson,
+  },
+  "multiplying-fractions": {
+    title: "Multiplying and dividing fractions",
+    description: "Share dots into groups to find a fraction of an amount, cut a square both ways to multiply fractions, cancel first, then divide by turning the second fraction upside down.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: MulFracLesson,
   },
   "units-of-measure": {
     title: "Units of measure",
