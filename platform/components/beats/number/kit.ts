@@ -10,7 +10,8 @@ import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove,
+  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen,
+  type NRegion,
 } from "./scene"
 
 export type Beat = BeatOf<Scene>
@@ -22,6 +23,8 @@ export const look = (S: Scene, more: VisKey[] = []) => { show(S, ["board", ...mo
 export const lit = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
 /** A watching beat: the arrow comes after `after` seconds. */
 export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
+/** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
+export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? "" } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
 export const room = (S: Scene, keys: boolean, eq = 2.4) => { S.room = { keys, eq } }
 
@@ -40,7 +43,30 @@ export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], 
   row(pieces.map((p, i) => (i < k ? p.node : p.sign ? op(`wg${i}`, `\\phantom{${p.tex}}`) : ghost(p.tex, `wg${i}`))))
 
 /** The answer box, for a line's tail. */
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.value ?? "", state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+/** A long whole number in groups of three, as numbers are printed (41 006). */
+export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+/** The answer box up in an index's place: small and raised. */
+export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
+/** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
+export const pw = (id: string, base: string | number, exp: string | number, o: { col?: string; ecol?: string; pulse?: boolean; epulse?: boolean; bpulse?: boolean } = {}): ENode =>
+  row([atom(`${id}b`, String(base), { col: o.col, pulse: o.bpulse ?? o.pulse }), atom(`${id}e`, String(exp), { col: o.ecol ?? o.col, pulse: o.epulse ?? o.pulse, scale: 0.62, raise: 0.4 })], 0.01)
+/** v × v × v ... n times: ids `${id}0`, `${id}x1`, `${id}1` ... */
+export function times(id: string, n: number, v: string | number, o: { col?: string; pulse?: boolean; strike?: (i: number) => number | undefined } = {}): ENode[] {
+  const out: ENode[] = []
+  for (let i = 0; i < n; i++) {
+    if (i) out.push(op(`${id}x${i}`, "\\times", { col: o.col }))
+    out.push(atom(`${id}${i}`, String(v), { col: o.col, pulse: o.pulse, strike: o.strike?.(i) }))
+  }
+  return out
+}
+/** The same written a piece at a time: the first k pieces. */
+export function timesOn(id: string, n: number, v: string | number, k: number, o: { col?: string } = {}): ENode {
+  const pieces = times(id, n, v, o).map((node, i) => ({ node, tex: i % 2 ? "\\times" : String(v), sign: i % 2 === 1 }))
+  return writeOn(pieces, k)
+}
+/** A base with the answer box as its index. */
+export const pwAsk = (S: Scene, id: string, base: string | number, o: { col?: string } = {}): ENode => row([atom(`${id}b`, String(base), { col: o.col }), powBox(S)], 0.04)
 /** Box i of several: the one being typed in shows its caret; the others wait (empty ones breathe). */
 export function multiBox(S: Scene, i: number): EBox {
   const inp = S.input!
@@ -53,14 +79,15 @@ export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S,
 // ── exam questions ───────────────────────────────────────────────────────
 
 /** Put an exam question on the board, as on the paper. The same question stays put from step to step; a new one slides in. */
-export function setQuestion(S: Scene, text: string, say?: string) {
+export function setQuestion(S: Scene, text: string, say?: string | string[]) {
   S.question = { text, born: S.qLast?.text === text ? S.qLast.born : S.time, say }
   S.qLast = S.question
 }
 /** The steps of one exam question: its card stays on the board through every one of them. */
 export function inQuestion(text: string, beats: Beat[]): Beat[] {
-  // the longest phrase of its steps, so the card can sit under it at every step
-  const say = beats.map(b => b.say ?? "").reduce((a, c) => (c.length > a.length ? c : a), "")
+  // the longest phrases of its steps (in letters, and once its maths is drawn), so the card can sit under them at every step
+  const says = beats.map(b => b.say ?? "")
+  const say = [says.reduce((a, c) => (c.length > a.length ? c : a), ""), says.reduce((a, c) => (plainLen(c) > plainLen(a) ? c : a), "")]
   return beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say) } }))
 }
 /** The question's first frame: it says it is a question, and the card slides in for the student to read. */
@@ -89,12 +116,18 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   wait?: number
   /** after a wrong answer (after its slip note, if any) */
   onWrong?: (S: Scene, as: string) => void
+  /** a decimal point may be typed */
+  dec?: boolean
+  /** the most digits */
+  max?: number
+  /** judges the typed number (right, wrong with a note, or not yet) */
+  check?: (S: Scene, v: number) => Verdict
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong })
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, max: o.max, check: o.check ? (S2, inp) => o.check!(S2, Number(inp.value)) : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
@@ -424,6 +457,117 @@ export function askValue(id: string, text: string, board0: (S: Scene) => void, o
     done: S => S.input?.state === "right",
     advanceAfter: 3400,
     walk: o.walk,
+  }
+}
+
+// ── a number written with a root or π ────────────────────────────────────
+
+/** A number to type with √ and π (an irrational number in a range): `check` judges what was typed. */
+export function askExpr(id: string, text: string, board0: (S: Scene) => void, o: {
+  check: (S: Scene, e: NonNullable<ReturnType<typeof parseExpr>>) => Verdict
+  typed: string
+  lead?: string
+  form?: (S: Scene, box: ENode) => ENode
+  above?: (S: Scene) => ENode
+  walk: Walk
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, { kind: "expr", answer: 0, typed: o.typed, check: (S2, inp) => { const e = parseExpr(inp.value); return e ? o.check(S2, e) : { v: "wrong" } }, onRight: S2 => o.then?.(S2) })
+      S.eqFn = S2 => {
+        const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2)])
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: o.wait ?? 3400,
+    walk: o.walk,
+  }
+}
+
+// ── an exam list ─────────────────────────────────────────────────────────
+
+/**
+ * Tap the number in a list that answers the question. A right tap is ringed
+ * green (its note, = 5, may come with it); a wrong one gets its own note.
+ */
+export function tapStrip(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: string[]
+  notes?: Record<string, string>
+  /** notes written under items when they are tapped (√25: = 5) */
+  marks?: Record<string, string>
+  rightNote?: (S: Scene, id: string) => string | undefined
+  then?: (S: Scene, id: string) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const St = S.strip
+      if (St) { St.tap = true; St.want = o.right }
+      S.onStripTap = (S2, tid) => {
+        const T = S2.strip
+        if (!T || S2.got.has("tapped")) return
+        const it = T.items.find(x => x.id === tid)
+        if (it && o.marks?.[tid]) { it.note = o.marks[tid]; it.noteCol = o.right.includes(tid) ? GREEN : QUIET }
+        if (!o.right.includes(tid)) { say(S2, o.notes?.[tid] ?? "Not that one.", "wrong", 4.6); return }
+        T.ring[tid] = S2.time
+        T.tap = false
+        S2.got.add("tapped")
+        S2.flashGood = 1
+        S2.touched = "strip"
+        const rn = o.rightNote?.(S2, tid)
+        if (rn) say(S2, rn, "calm", 600)
+        else S2.note = null
+        o.then?.(S2, tid)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+// ── the families of numbers ──────────────────────────────────────────────
+
+/** Drag each number from the tray into its family. A wrong family gets a note and the number goes back. */
+export function nestSort(id: string, text: string, board0: (S: Scene) => void, o: {
+  where: Record<string, NRegion>
+  notes?: (id: string, to: NRegion | null) => string | undefined
+  onPlaced?: (S: Scene, id: string) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const Ns = S.nest
+      if (Ns) { Ns.drag = true; for (const it of Ns.items) it.want = o.where[it.id] }
+      S.onNestDrop = (S2, nid, to) => {
+        const N = S2.nest
+        const it = N?.items.find(x => x.id === nid)
+        if (!N || !it || to === null) return
+        if (o.where[nid] !== to) {
+          it.at = null
+          say(S2, o.notes?.(nid, to) ?? "Not that family. Look again.", "wrong", 4.8)
+          return
+        }
+        it.at = to
+        it.pulse = false
+        S2.note = null
+        o.onPlaced?.(S2, nid)
+        if (N.items.every(x => x.at !== null)) { N.drag = false; S2.got.add("sorted"); S2.flashGood = 1; S2.touched = "nest" }
+      }
+      look(S)
+    },
+    done: S => S.got.has("sorted"),
+    advanceAfter: o.wait ?? 3600,
   }
 }
 

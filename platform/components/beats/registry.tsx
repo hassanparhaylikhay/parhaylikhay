@@ -48,6 +48,9 @@ import HcfLesson from "./number/HcfLesson"
 import FractionsLesson from "./number/FractionsLesson"
 import AddFracLesson from "./number/AddFracLesson"
 import MulFracLesson from "./number/MulFracLesson"
+import PowersLesson from "./number/PowersLesson"
+import IndicesLesson from "./number/IndicesLesson"
+import TypesLesson from "./number/TypesLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -247,6 +250,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Ring the factors two numbers share, hop along to where their multiples meet, and find the HCF and LCM from prime factors with a Venn diagram or a table of powers.",
     topicHref: "/dashboard/maths/01/01",
     Lesson: HcfLesson,
+  },
+  "types-of-number": {
+    title: "Types of number",
+    description: "Natural numbers, integers, rational and irrational numbers sorted into their families, an irrational number between two whole numbers, reciprocals, and the list questions from the papers.",
+    topicHref: "/dashboard/maths/01/01",
+    Lesson: TypesLesson,
+  },
+  "powers-and-roots": {
+    title: "Powers and roots",
+    description: "Squares as squares of tiles, cubes as stacks of cubes, other powers worked along a row, and square and cube roots that go back the other way.",
+    topicHref: "/dashboard/maths/01/03",
+    Lesson: PowersLesson,
+  },
+  "indices": {
+    title: "Indices",
+    description: "Why indices add when powers multiply, take away when they divide, and what a zero, negative or fractional index means.",
+    topicHref: "/dashboard/maths/01/07",
+    Lesson: IndicesLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

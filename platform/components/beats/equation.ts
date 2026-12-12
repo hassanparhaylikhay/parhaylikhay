@@ -45,6 +45,8 @@ export interface EAtom {
   strike?: number
   /** smaller, for working that sits beside the main line */
   scale?: number
+  /** raised by this much of the line's size (an index: 2 then a small raised 3) */
+  raise?: number
 }
 
 /** The answer box: what the student has typed, inside a dashed box. */
@@ -56,6 +58,9 @@ export interface EBox {
   wrongAt: number
   /** an empty place in a rule for something to be dragged into (no caret; it breathes) */
   slot?: boolean
+  /** smaller, and raised by this much of the line's size: a box in an index's place */
+  scale?: number
+  raise?: number
 }
 
 export interface ERow { k: "row"; items: ENode[]; /** em between plain pieces (default 0.17) */ gap?: number }
@@ -169,11 +174,13 @@ function lay(n: ENode, size: number): Laid {
   if (n.k === "a") {
     const s = size * (n.scale ?? 1)
     const m = measure(n.tex, s)
-    return { w: m.w, asc: m.base, desc: m.h - m.base, atoms: [{ id: n.id, x: 0, y: 0, w: m.w, base: m.base, h: m.h, node: n }], bars: [], parens: [] }
+    const r = (n.raise ?? 0) * size
+    return { w: m.w, asc: m.base + r, desc: Math.max(0, m.h - m.base - r), atoms: [{ id: n.id, x: 0, y: -r, w: m.w, base: m.base, h: m.h, node: n }], bars: [], parens: [] }
   }
   if (n.k === "box") {
-    const m = boxMetric(n, size)
-    return { w: m.w, asc: m.asc, desc: m.h - m.asc, atoms: [{ id: n.id, x: 0, y: 0, w: m.w, base: m.base, h: m.h, node: n }], bars: [], parens: [] }
+    const m = boxMetric(n, size * (n.scale ?? 1))
+    const r = (n.raise ?? 0) * size
+    return { w: m.w, asc: m.asc + r, desc: Math.max(0, m.h - m.asc - r), atoms: [{ id: n.id, x: 0, y: -r, w: m.w, base: m.base, h: m.h, node: n }], bars: [], parens: [] }
   }
   if (n.k === "paren") {
     const C = lay(n.child, size)

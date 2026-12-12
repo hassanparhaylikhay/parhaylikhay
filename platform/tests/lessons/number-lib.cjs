@@ -40,13 +40,14 @@ async function playNumber(slug, name, special = {}) {
     return { note, tone: S.note && S.note.tone, input: S.input && S.input.state, fresh: !!(S.input && S.input.fresh), got: [...S.got] }
   })
   const KEY = { "^": "xⁿ", "*": "×", "\n": "Check" }
+  const PRESS = { "√": "r", "π": "p", "\n": "Enter" }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
     if (TOUCH) {
       for (const ch of str) { await tapSel(`button[aria-label="${KEY[ch] || ch}"]`); await sleep(70) }
       await tapSel('button[aria-label="Check"]'); await sleep(800); return
     }
-    for (const ch of str) { await page.keyboard.press(ch === "\n" ? "Enter" : ch); await sleep(55) }
+    for (const ch of str) { await page.keyboard.press(PRESS[ch] || ch); await sleep(55) }
     await page.keyboard.press("Enter"); await sleep(800)
   }
   const slip = async (str, re) => {
@@ -94,6 +95,15 @@ async function playNumber(slug, name, special = {}) {
     await sleep(900)
   }
 
+  /** Tap an item of an exam list. */
+  const tapStrip = async id => { const p = await api("stripAt", id); if (!p) return fail("no list item " + id); await tap(p[0], p[1]); await sleep(700) }
+  /** Drag a number into a family. */
+  const nestDrop = async (id, region) => {
+    const a = await api("nestItem", id), b = await api("nestRegion", region)
+    if (!a || !b) return fail("no nest " + id)
+    await drag(a, b, 16)
+    await sleep(900)
+  }
   /** What the board asks for, read from the scene. */
   const look = () => page.evaluate(() => {
     const S = window.__beatScene
@@ -105,6 +115,8 @@ async function playNumber(slug, name, special = {}) {
       lists: S.lists && S.lists.tap && S.onListTap ? { rows: S.lists.rows.map(r => ({ id: r.id, nums: r.nums })), ring: Object.keys(S.lists.ring) } : null,
       pt: S.onPCellTap && S.ptable ? { rows: S.ptable.rows.map(r => r.pw), kind: S.ptable.res && S.ptable.res.name, set: S.ptable.res ? S.ptable.res.pw.map(x => x !== null) : [] } : null,
       flip: !!(S.atomTaps && S.atomTaps.length === 1 && S.atomTaps[0] === "qo"),
+      strip: S.strip && S.strip.tap && S.onStripTap && S.strip.want ? S.strip.want[0] : null,
+      nest: S.nest && S.nest.drag ? S.nest.items.filter(i => i.at === null && i.want).map(i => ({ id: i.id, want: i.want })) : null,
     }
   })
   /** Do one thing the board asks for; false when it asks for nothing this helper knows. */
@@ -141,6 +153,8 @@ async function playNumber(slug, name, special = {}) {
       return true
     }
     if (L.flip) { await tapAtom("qo"); return true }
+    if (L.strip) { await tapStrip(L.strip); return true }
+    if (L.nest && L.nest.length) { await nestDrop(L.nest[0].id, L.nest[0].want); return true }
     return false
   }
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
@@ -160,7 +174,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     if (!(await at(b.id))) break

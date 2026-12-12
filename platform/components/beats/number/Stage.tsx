@@ -6,8 +6,9 @@ import EquationView from "../EquationView"
 import { eqCentre } from "../equation"
 import type { Vec } from "../geometry"
 import {
-  type Scene, type Layout, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
+  type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
+  squaresGeom, ladderGeom, stripGeom, nestGeom, NEST_COL,
 } from "./scene"
 
 /**
@@ -38,6 +39,10 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <CubesView S={S} L={L} />
           <PTableView S={S} L={L} />
           <ListsView S={S} L={L} />
+          <SquaresView S={S} L={L} />
+          <LadderView S={S} L={L} />
+          <StripView S={S} L={L} />
+          <NestView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -98,13 +103,18 @@ function TilesView({ S, L }: { S: Scene; L: Layout }) {
     const p = T.atD[i]
     if (!p) continue
     const over = i >= full
-    const col = over ? PINK : T.col
+    const col = over ? PINK : T.tint?.[i] ?? T.col
     // squares come one after another, each growing in from its middle
-    const e = clamp((S.time - T.appear - i * 0.07) / 0.3, 0, 1)
+    const e = clamp((S.time - T.appear - i * Math.min(0.07, 2.6 / T.n)) / 0.3, 0, 1)
     if (e <= 0) continue
     const sh = (1 - e) * (g.s / 2 - pad)
     out.push(<rect key={`s${i}`} x={p[0] + pad + sh} y={p[1] + pad + sh} width={g.s - pad * 2 - sh * 2} height={g.s - pad * 2 - sh * 2} rx={rx} fill={col} fillOpacity={over ? 0.14 : 0.2} stroke={col} strokeOpacity={0.85} strokeWidth={1.5} opacity={e} />)
   }
+  T.blocks.forEach((b, i) => {
+    const e = b.t0 === undefined ? 1 : clamp((S.time - b.t0) / 0.6, 0, 1)
+    if (e <= 0) return
+    out.push(<rect key={`blk${i}`} x={left + b.c0 * g.s - 2} y={g.top + b.r0 * g.s - 2} width={(b.c1 - b.c0) * g.s + 4} height={(b.r1 - b.r0) * g.s + 4} rx={6} fill="none" stroke={b.col} strokeWidth={2.4} opacity={e}>{b.pulse ? breathe(0.4, 1, "1.6s") : null}</rect>)
+  })
   if (T.rowLit !== null && T.rowLit < T.rows) out.push(<rect key="rowlit" x={left - 4} y={g.top + T.rowLit * g.s - 3} width={per * g.s + 8} height={g.s + 6} rx={7} fill={YELLOW} fillOpacity={0.05} stroke={YELLOW} strokeWidth={2}>{breathe(0.35, 1, "1.6s")}</rect>)
   const turned = <g key="turn" transform={`rotate(${(T.turn.v * 90).toFixed(2)} ${rc[0].toFixed(1)} ${rc[1].toFixed(1)})`}>{out}</g>
   const held = S.drag?.kind === "tiles"
@@ -234,6 +244,10 @@ function HopsView({ S, L }: { S: Scene; L: Layout }) {
       if (part >= 1) out.push(<circle key={`ld${l.id}${j}`} cx={x1} cy={y} r={5} fill={l.col} />)
     }
     for (const v of l.marks) out.push(<circle key={`mk${l.id}${v}`} cx={X(v)} cy={y} r={6} fill={l.col} />)
+    l.pts.forEach((pt, j) => {
+      const e = pt.t0 === undefined ? 1 : clamp((S.time - pt.t0) / 0.5, 0, 1)
+      if (e > 0) out.push(<circle key={`pt${l.id}${j}`} cx={X(pt.v)} cy={y} r={5.5 * e} fill={pt.col ?? l.col} />)
+    })
   })
   // where two lines land together: a yellow line joins them
   if (H.lines.length >= 2) {
@@ -426,6 +440,101 @@ function ListsView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<PenRing key={`lrg${key}`} k={`lrg${key}`} c={g.at(i, j)} r={Math.max(g.size * 0.68, ns.length * g.size * 0.27 + g.size * 0.3)} t0={t0} now={S.time} />)
   }
   return <g opacity={Ls.vis.v}>{out}</g>
+}
+
+/** Squares drawn to one scale: faint fill, the edge in its colour, unit lines inside when asked. */
+function SquaresView({ S, L }: { S: Scene; L: Layout }) {
+  const Q = S.squares
+  if (!Q || Q.vis.v < 0.01) return null
+  const g = squaresGeom(S, Q, drawnBox(S, L, "squares"))
+  const out: React.ReactNode[] = []
+  for (const it of Q.items) {
+    const p = g.at[it.id]
+    if (!p || p.s < 1) continue
+    out.push(<rect key={`sq${it.id}`} x={p.x} y={p.y} width={p.s} height={p.s} rx={3} fill={it.col} fillOpacity={0.05} stroke={it.col} strokeWidth={2.2}>{it.pulse ? breathe(0.45, 1, "1.6s") : null}</rect>)
+    if (it.grid && Number.isInteger(it.side) && it.side > 1 && g.u >= 7) {
+      for (let k = 1; k < it.side; k++) {
+        out.push(<line key={`sgv${it.id}${k}`} x1={p.x + k * g.u} y1={p.y + 2} x2={p.x + k * g.u} y2={p.y + p.s - 2} stroke={it.col} strokeOpacity={0.28} strokeWidth={1} />)
+        out.push(<line key={`sgh${it.id}${k}`} x1={p.x + 2} y1={p.y + k * g.u} x2={p.x + p.s - 2} y2={p.y + k * g.u} stroke={it.col} strokeOpacity={0.28} strokeWidth={1} />)
+      }
+    }
+    // the side it is measured along: a short tick at each end under it
+    out.push(<line key={`sqb${it.id}`} x1={p.x} y1={g.bottom + 8} x2={p.x + p.s} y2={g.bottom + 8} stroke={it.ask ? PINK : QUIET} strokeWidth={1.4} />)
+    out.push(<line key={`sqb0${it.id}`} x1={p.x} y1={g.bottom + 4} x2={p.x} y2={g.bottom + 12} stroke={it.ask ? PINK : QUIET} strokeWidth={1.4} />)
+    out.push(<line key={`sqb1${it.id}`} x1={p.x + p.s} y1={g.bottom + 4} x2={p.x + p.s} y2={g.bottom + 12} stroke={it.ask ? PINK : QUIET} strokeWidth={1.4} />)
+  }
+  return <g opacity={Q.vis.v}>{out}</g>
+}
+
+/** The ladder: an arrow curving under each value to the next one, drawn as its column comes in. */
+function LadderView({ S, L }: { S: Scene; L: Layout }) {
+  const Ld = S.ladder
+  if (!Ld || Ld.vis.v < 0.01) return null
+  const g = ladderGeom(S, Ld, drawnBox(S, L, "ladder"))
+  const out: React.ReactNode[] = []
+  const arc = (x0: number, x1: number, y: number, dir: number, e: number, k: string, col: string) => {
+    const pts: string[] = []
+    const n = Math.max(2, Math.ceil(24 * e))
+    for (let s = 0; s <= n; s++) { const t = (s / 24); if (t > e) break; pts.push(`${(x0 + (x1 - x0) * t).toFixed(1)},${(y + dir * Math.sin(t * Math.PI) * g.size * 0.75).toFixed(1)}`) }
+    if (pts.length < 2) return
+    out.push(<polyline key={k} points={pts.join(" ")} fill="none" stroke={col} strokeWidth={1.8} strokeLinecap="round" />)
+    if (e >= 1) {
+      // a small head at the end
+      const hx = x1, hy = y
+      out.push(<path key={`${k}h`} d={`M ${hx - 7} ${hy + dir * 6} L ${hx} ${hy} L ${hx + 1} ${hy + dir * 8}`} fill="none" stroke={col} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />)
+    }
+  }
+  for (let i = 1; i < Ld.cols.length && Ld.arrow; i++) {
+    const e = clamp(Ld.shownD - i + 0.4, 0, 1)
+    if (e <= 0) continue
+    const x0 = g.x(i - 1) + g.size * 0.35, x1 = g.x(i) - g.size * 0.35
+    arc(x0, x1, g.botY + g.size * 0.7, 1, e, `la${i}`, YELLOW)
+    if (Ld.topArrow) arc(x0, x1, g.topY - g.size * 0.75, -1, e, `lq${i}`, QUIET)
+  }
+  if (Ld.lit !== null && Ld.lit < Ld.cols.length && Ld.shownD > Ld.lit) {
+    const x = g.x(Ld.lit)
+    out.push(<rect key="llit" x={x - g.colW * 0.42} y={g.topY - g.size * 0.9} width={g.colW * 0.84} height={g.botY - g.topY + g.size * 1.8} rx={10} fill={YELLOW} fillOpacity={0.04} stroke={YELLOW} strokeWidth={1.6}>{breathe(0.3, 0.9, "1.8s")}</rect>)
+  }
+  return <g opacity={Ld.vis.v}>{out}</g>
+}
+
+/** A list as printed: numbers to tap sit on faint marks; a tapped one gets a pen ring. */
+function StripView({ S, L }: { S: Scene; L: Layout }) {
+  const St = S.strip
+  if (!St || St.vis.v < 0.01) return null
+  const g = stripGeom(S, St, drawnBox(S, L, "strip"))
+  const out: React.ReactNode[] = []
+  St.items.forEach((it, i) => {
+    const p = g.at(i)
+    if (St.tap && !St.ring[it.id]) out.push(<rect key={`sm${it.id}`} x={p[0] - g.slot * 0.4} y={p[1] - g.size * 1.05} width={g.slot * 0.8} height={g.size * 2.1} rx={10} fill={CHALK} fillOpacity={0.025} />)
+    const t0 = St.ring[it.id]
+    if (t0 !== undefined) out.push(<PenRing key={`sr${it.id}`} k={`sr${it.id}`} c={p} r={Math.max(g.size * 0.85, Math.min(g.slot * 0.42, it.tex.length * g.size * 0.11 + g.size * 0.55))} t0={t0} now={S.time} col={GREEN} />)
+  })
+  return <g opacity={St.vis.v}>{out}</g>
+}
+
+/** The families of numbers: rounded boxes inside one another, each edge in its colour; numbers waiting in the tray breathe. */
+function NestView({ S, L }: { S: Scene; L: Layout }) {
+  const Ns = S.nest
+  if (!Ns || Ns.vis.v < 0.01) return null
+  const g = nestGeom(S, Ns, drawnBox(S, L, "nest"))
+  const out: React.ReactNode[] = []
+  for (const r of ["Q", "Z", "N", "I"] as NRegion[]) {
+    const rr = g.R[r]
+    const op = S.dl[`nest:${r}`] ?? 0
+    if (op < 0.01) continue
+    const lit = Ns.lit.includes(r)
+    out.push(<rect key={`nr${r}`} x={rr.x0} y={rr.y0} width={rr.x1 - rr.x0} height={rr.y1 - rr.y0} rx={18} fill={NEST_COL[r]} fillOpacity={lit ? 0.06 : 0.025} stroke={NEST_COL[r]} strokeWidth={lit ? 2.6 : 2} opacity={op}>{lit ? breathe(0.5, 1, "1.6s") : null}</rect>)
+  }
+  if (Ns.items.some(it => it.at === null)) out.push(<line key="tray" x1={g.R.Q.x0 + 20} y1={g.trayY - g.size * 1.25} x2={Math.max(g.R.Q.x1, g.R.I.x1) - 20} y2={g.trayY - g.size * 1.25} stroke={GRID} strokeWidth={1.2} />)
+  if (Ns.drag && S.drag?.kind !== "nest") {
+    for (const it of Ns.items) {
+      if (it.at !== null) continue
+      const p = S.labD[`ni-${it.id}`] ?? g.at[it.id]
+      if (p) out.push(<circle key={`nh${it.id}`} cx={p[0]} cy={p[1]} r={g.size * (it.tex.length > 3 ? 1.05 : 0.8)} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.15, 0.75, "2s")}</circle>)
+    }
+  }
+  return <g opacity={Ns.vis.v}>{out}</g>
 }
 
 /** The exam question, as on the paper, across the top of the board while it is worked. It slides in once. */

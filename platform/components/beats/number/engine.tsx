@@ -6,14 +6,14 @@ import { eqCentre } from "../equation"
 import Stage from "./Stage"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  DIG_KEYS, PROD_KEYS, numKeyOf, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom,
+  DIG_KEYS, PROD_KEYS, DEC_KEYS, ROOT_KEYS, numKeyOf, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom,
 } from "./scene"
 
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || S.dragAtoms.length || S.hops?.lines.some(l => l.tap) || S.bars?.bars.some(b => b.tap) ? "pointer" : "default"),
-  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : DIG_KEYS),
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || S.dragAtoms.length || S.hops?.lines.some(l => l.tap) || S.bars?.bars.some(b => b.tap) ? "pointer" : "default"),
+  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.dec ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: numKeyOf,
   debug: {
@@ -63,6 +63,34 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       if (!T?.tap || S.input || !S.onNodeTap) return
       const nd = Object.values(T.nodes).find(n => !n.kids && n.ring === undefined && n.v > 3 && [2, 3, 5, 7].some(p => n.v % p === 0 && n.v !== p))
       if (nd) S.onNodeTap(S, nd.id)
+    },
+    /** an item of an exam list */
+    stripAt: (S: Scene, id: string) => {
+      const St = S.strip
+      if (!St) return null
+      const i = St.items.findIndex(it => it.id === id)
+      return i < 0 ? null : stripGeom(S, St, drawnBox(S, layout(S), "strip")).at(i)
+    },
+    stripItems: (S: Scene) => S.strip?.items.map(it => ({ id: it.id, tex: it.tex })) ?? [],
+    /** a number in the families picture, and the middle of a family's own room */
+    nestItem: (S: Scene, id: string) => S.labD[`ni-${id}`] ?? null,
+    nestRegion: (S: Scene, r: "N" | "Z" | "Q" | "I") => {
+      if (!S.nest) return null
+      const f = nestGeom(S, S.nest, drawnBox(S, layout(S), "nest")).free[r]
+      return [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2]
+    },
+    nestItems: (S: Scene) => S.nest?.items.map(it => ({ id: it.id, tex: it.tex, at: it.at })) ?? [],
+    /** a ladder column's value */
+    ladderAt: (S: Scene, i: number) => {
+      if (!S.ladder) return null
+      const g = ladderGeom(S, S.ladder, drawnBox(S, layout(S), "ladder"))
+      return [g.x(i), g.botY]
+    },
+    /** a square of the squares picture */
+    squareAt: (S: Scene, id: string) => {
+      if (!S.squares) return null
+      const p = squaresGeom(S, S.squares, drawnBox(S, layout(S), "squares")).at[id]
+      return p ? [p.x + p.s / 2, p.y + p.s / 2] : null
     },
     /** a value on a number line */
     lineAt: (S: Scene, id: string, v: number) => {
