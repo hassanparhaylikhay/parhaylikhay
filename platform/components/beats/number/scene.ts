@@ -76,6 +76,10 @@ export interface Tiles {
   blocks: TBlock[]
   /** the sides written in parts (10 and 3 along each side of 13 × 13) */
   split: number[] | null
+  /** what each part of a split side says instead of its count (√5) */
+  splitTex: string[] | null
+  /** the biggest a square may be drawn (default 54 px, 40 on a small screen): a few big squares */
+  cap: number | null
   /** what the side counts say instead of the counts (7 × 10) */
   sideTex: string | null
   vis: Spring
@@ -151,7 +155,20 @@ export interface HopLine {
   tap: boolean
   /** points between the marks, with a label above (1/2, 0.75) */
   pts: { v: number; tex: string; col?: string; t0?: number }[]
+  /** where the `n` hops start (default `a`) */
+  from: number
+  /** a small mark every `tick` (default 1) */
+  tick: number
+  /** only these numbers are written (default every `every`) */
+  nums: number[] | null
+  /** a number written under a mark in place of the value (√7 for 2.65) */
+  numTex: Record<string, string>
+  /** more runs of hops, each from its own place (back is below the line) */
+  runs: HopRun[]
+  /** a stretch of the line lit (the numbers that round to 30); `open` leaves its right end open */
+  band: { from: number; to: number; col: string; t0: number; open?: boolean } | null
 }
+export interface HopRun { from: number; hop: number; n: number; nD: number; col: string }
 export interface Hops { lines: HopLine[]; joins: { v: number; t0: number }[]; vis: Spring }
 
 /** A fraction bar: one whole (or several, one under another), cut into n equal parts. */
@@ -243,7 +260,24 @@ export type NRegion = "N" | "Z" | "Q" | "I"
 export interface NestItem { id: string; tex: string; at: NRegion | null; col?: string; pulse?: boolean; /** where it belongs (for the tests) */ want?: NRegion }
 export interface Nest { items: NestItem[]; drag: boolean; lit: NRegion[]; show: NRegion[]; vis: Spring }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest"] as const
+/** A grid for multiplying out brackets: the terms of one bracket across the top, the other's down the side, a product in each cell. */
+export interface XGrid {
+  across: string[]
+  down: string[]
+  /** each cell's product (null while still empty), row by row */
+  cells: (string | null)[][]
+  /** when each cell was written (scene time) */
+  born: Record<string, number>
+  lit: string[]
+  /** cells struck out (they cancel), and when */
+  struck: Record<string, number>
+  tap: boolean
+  /** the right cells to tap (for the tests) */
+  want?: string[]
+  vis: Spring
+}
+
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -254,8 +288,11 @@ export interface Link { ids: string[]; t0: number; col: string }
 
 /** A number typed: one box, several boxes (a fraction, a mixed number, a split, a time), or a product of primes. */
 export interface NumInput {
-  kind: "num" | "multi" | "product" | "expr"
+  kind: "num" | "multi" | "product" | "expr" | "surd"
   value: string
+  /** multi boxes that take a decimal point, and ones that take a minus in front (a power of ten) */
+  boxDec?: boolean[]
+  boxNeg?: boolean[]
   /** a decimal point may be typed */
   dec?: boolean
   /** the most characters (default 6) */
@@ -315,10 +352,15 @@ export interface Scene {
   ladder: Ladder | null
   strip: Strip | null
   nest: Nest | null
+  xgrid: XGrid | null
+  /** a dashed upright line in the working just after one piece (where a number is cut when rounding) */
+  cut: { after: string; t0: number; col: string } | null
+  /** small hops over pieces of the working (the point moving one place a hop), each counted */
+  overArcs: { over: string; t0: number; col: string; dir: 1 | -1; label?: string }[]
   /** two pictures side by side on a wide screen (else one over the other) */
   beside: boolean
   /** room kept for the keypad and the working, so the picture never moves when they come */
-  room: { keys: boolean; eq: number }
+  room: { keys: boolean; eq: number; keyRows?: number }
   tags: Tag[]
   links: Link[]
   /** a card of numbered steps (or rules), in the middle of the board; `lit` lights one line */
@@ -347,6 +389,9 @@ export interface Scene {
 
   atomTaps: string[] | null
   onAtomTap: ((S: Scene, id: string) => void) | null
+  /** the right pieces to tap, and the right place on a number line (for the tests) */
+  atomWant: string[] | null
+  lineWant: { line: string; v: number } | null
   /** pieces of the working that can be carried; where one was let go */
   dragAtoms: string[]
   dragTex: Record<string, string>
@@ -363,6 +408,8 @@ export interface Scene {
   onPCellTap: ((S: Scene, r: number, k: number) => void) | null
   onStripTap: ((S: Scene, id: string) => void) | null
   onNestDrop: ((S: Scene, id: string, to: NRegion | null) => void) | null
+  /** a cell of the bracket grid tapped ("r-c") */
+  onXCellTap: ((S: Scene, id: string) => void) | null
 
   acts: Act[]
   act: { a: Act; t0: number } | null
@@ -390,10 +437,10 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
-    atomTaps: null, onAtomTap: null, dragAtoms: [], dragTex: {}, onAtomDrop: null,
+    atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], dragTex: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null, onStripTap: null, onNestDrop: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null,
@@ -403,12 +450,12 @@ export function createScene(): Scene {
 // ── making the pictures ──────────────────────────────────────────────────
 
 /** Squares in rows. One already there keeps its squares where they are drawn, so they flow to the new rows. */
-export function tiles(S: Scene, n: number, rows: number, o: Partial<Pick<Tiles, "maxRows" | "minRows" | "col" | "drag" | "sides" | "anchor" | "pulse" | "rowLit" | "tint" | "blocks" | "split" | "sideTex">> & { appear?: boolean } = {}): Tiles {
+export function tiles(S: Scene, n: number, rows: number, o: Partial<Pick<Tiles, "maxRows" | "minRows" | "col" | "drag" | "sides" | "anchor" | "pulse" | "rowLit" | "tint" | "blocks" | "split" | "sideTex" | "splitTex" | "cap">> & { appear?: boolean } = {}): Tiles {
   const old = S.tiles && S.tiles.vis.v > 0.01 && S.tiles.n === n ? S.tiles : null
   const T: Tiles = {
     n, rows, maxRows: o.maxRows ?? rows, minRows: o.minRows ?? Math.min(rows, o.maxRows ?? rows), col: o.col ?? BLUE, atD: old ? old.atD : Array(n).fill(null), drag: !!o.drag,
     edge: old ? old.edge : spring(), sides: o.sides ?? false, pulse: o.pulse ?? null, turn: spring(), anchor: o.anchor ?? "mid",
-    appear: o.appear ? S.time + 0.3 : old ? old.appear : -99, rowLit: o.rowLit ?? null, tint: o.tint ?? null, blocks: o.blocks ?? [], split: o.split ?? null, sideTex: o.sideTex ?? null, vis: old ? old.vis : spring(),
+    appear: o.appear ? S.time + 0.3 : old ? old.appear : -99, rowLit: o.rowLit ?? null, tint: o.tint ?? null, blocks: o.blocks ?? [], split: o.split ?? null, splitTex: o.splitTex ?? null, cap: o.cap ?? null, sideTex: o.sideTex ?? null, vis: old ? old.vis : spring(),
   }
   T.vis.t = 1
   S.tiles = T
@@ -485,7 +532,8 @@ export function hops(S: Scene, lines: Partial<HopLine>[]): Hops {
   const H: Hops = {
     lines: lines.map((l, i) => {
       const was = old?.lines.find(x => x.id === (l.id ?? `h${i}`))
-      return { id: l.id ?? `h${i}`, a: l.a ?? 0, b: l.b ?? 24, every: l.every ?? 1, col: l.col ?? BLUE, hop: l.hop ?? 1, n: l.n ?? 0, nD: was ? Math.min(was.nD, l.n ?? 0) : 0, marks: l.marks ?? [], tap: !!l.tap, pts: l.pts ?? [] }
+      const runs = (l.runs ?? []).map((r, j) => { const wr = was?.runs[j]; return { ...r, nD: wr && wr.from === r.from && wr.hop === r.hop ? Math.min(wr.nD, r.n) : r.nD ?? 0 } })
+      return { id: l.id ?? `h${i}`, a: l.a ?? 0, b: l.b ?? 24, every: l.every ?? 1, col: l.col ?? BLUE, hop: l.hop ?? 1, n: l.n ?? 0, nD: was ? Math.min(was.nD, l.n ?? 0) : 0, marks: l.marks ?? [], tap: !!l.tap, pts: l.pts ?? [], from: l.from ?? l.a ?? 0, tick: l.tick ?? 1, nums: l.nums ?? null, numTex: l.numTex ?? {}, runs, band: l.band ?? null }
     }),
     joins: [], vis: old ? old.vis : spring(),
   }
@@ -587,6 +635,38 @@ export function nest(S: Scene, items: NestItem[], o: { show?: NRegion[] } = {}):
 
 // ── numbers ──────────────────────────────────────────────────────────────
 
+/** A grid for multiplying out two brackets, its cells empty (fill them with `xFill`). */
+export function xgrid(S: Scene, across: string[], down: string[], o: { cells?: (string | null)[][]; struck?: string[] } = {}): XGrid {
+  const old = S.xgrid && S.xgrid.vis.v > 0.01 && S.xgrid.across.join() === across.join() && S.xgrid.down.join() === down.join() ? S.xgrid : null
+  const cells = o.cells ?? down.map(() => across.map(() => null))
+  const born: Record<string, number> = {}
+  cells.forEach((rw, r) => rw.forEach((cl, c) => { if (cl !== null) born[`${r}-${c}`] = old?.born[`${r}-${c}`] ?? -99 }))
+  const struck: Record<string, number> = {}
+  for (const id of o.struck ?? []) struck[id] = old?.struck[id] ?? -99
+  const X: XGrid = { across, down, cells, born, lit: [], struck, tap: false, vis: old ? old.vis : spring() }
+  X.vis.t = 1
+  S.xgrid = X
+  return X
+}
+/** Write a product in a cell of the grid (it fades in). */
+export function xFill(S: Scene, r: number, c: number, tex: string) {
+  const X = S.xgrid
+  if (!X) return
+  X.cells[r][c] = tex
+  X.born[`${r}-${c}`] = S.time
+}
+
+/** A number written with its digits in threes, as on the papers: 35 690, 0.002 035 61. */
+export function groupNum(v: number | string): string {
+  const s = typeof v === "number" ? String(Math.round(v * 1e9) / 1e9) : v
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s)
+  if (!m) return s
+  const [, sg, ip, fp] = m
+  const ig = ip.length >= 5 ? ip.replace(/\B(?=(\d{3})+$)/g, "\\,") : ip
+  const fg = fp === undefined ? "" : "." + (fp.length >= 5 ? fp.replace(/(\d{3})(?=\d)/g, "$1\\,") : fp)
+  return `${sg ? "-" : ""}${ig}${fg}`
+}
+
 export function isPrime(n: number): boolean {
   if (!Number.isInteger(n) || n < 2) return false
   for (let d = 2; d * d <= n; d++) if (n % d === 0) return false
@@ -643,9 +723,12 @@ export interface Layout {
 
 const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
 export const KEY_ROWS = 2
+/** the keypad's rows: three for surds (digits, √, + and −), else two */
+export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" ? 3 : KEY_ROWS)
 export const isCompact = (S: Scene) => S.h < 700 || S.w < 560
 
 const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
+  xgrid: S => 0.5 + 0.2 * (S.xgrid?.down.length ?? 2),
   lists: S => 0.3 + 0.25 * (S.lists?.rows.length ?? 1),
   tiles: () => 1, grid: () => 1, trees: () => 1, venn: () => 1, area: () => 1, dots: () => 1, cubes: () => 1, ptable: S => 0.3 + 0.22 * ((S.ptable?.rows.length ?? 1) + (S.ptable?.res ? 1 : 0)),
   bars: S => Math.min(1, 0.2 + 0.2 * (S.bars?.bars.reduce((s, b) => s + b.wholes, 0) ?? 1)),
@@ -689,7 +772,7 @@ export function layout(S: Scene): Layout {
   let y = h - (compact ? 80 : 94)
   let keypadTop = y
   const side = compact ? 16 : 28
-  if (S.room.keys || on(S, "keypad")) { y -= KEY_ROWS * 46 + 8 + 14; keypadTop = y }
+  if (S.room.keys || on(S, "keypad")) { y -= keyRowsOf(S) * 46 + 8 + 14; keypadTop = y }
   let lineY = y
   if (S.walkTex) { lineY = y - lineSize * 0.9; y -= lineSize * 2.2 }
   let chipsY = y
@@ -780,7 +863,8 @@ export function resize(S: Scene, w: number, h: number) { S.w = w; S.h = h }
 export function tilesGeom(S: Scene, T: Tiles, box: Rect) {
   const compact = isCompact(S)
   const widest = Math.ceil(T.n / Math.max(1, T.minRows)) + (T.n % Math.max(1, T.minRows) ? 1 : 0)
-  const s = Math.max(10, Math.min(compact ? 40 : 54, (box.x1 - box.x0 - 70) / (widest + 0.6), (box.y1 - box.y0 - (compact ? 56 : 70)) / T.maxRows))
+  const cap = T.cap ? (compact ? T.cap * 0.72 : T.cap) : compact ? 40 : 54
+  const s = Math.max(10, Math.min(cap, (box.x1 - box.x0 - 70) / (widest + 0.6), (box.y1 - box.y0 - (compact ? 56 : 70)) / T.maxRows))
   const cx = (box.x0 + box.x1) / 2
   const topTop = box.y0 + (compact ? 28 : 36)
   const per = Math.max(1, Math.floor(T.n / Math.max(1, T.rows)))
@@ -1012,7 +1096,9 @@ export function ladderGeom(S: Scene, Ld: Ladder, box: Rect) {
   // room above for the arrows between the powers, and below for those between the values;
   // in a short room the numbers come down a little, then the two rows close up, so it all stays inside
   const room = box.y1 - box.y0
-  const size = Math.min(compact ? 22 : 31, colW * 0.42, room / ((Ld.topArrow ? 2.85 : 1) + (Ld.arrow ? 2.4 : 1) + 1.4))
+  // a long value (100 000) is written smaller so it stays inside its own column
+  const longest = Math.max(1, ...Ld.cols.map(c => Math.max(plainLen(`$${c.top}$`), plainLen(`$${c.bot}$`))))
+  const size = Math.min(compact ? 22 : 31, colW * 0.42, colW / (longest * 0.55 + 0.5), room / ((Ld.topArrow ? 2.85 : 1) + (Ld.arrow ? 2.4 : 1) + 1.4))
   const above = size * (Ld.topArrow ? 2.85 : 1.0), below = size * (Ld.arrow ? 2.4 : 1.0)
   const gapY = Math.max(size * 1.4, Math.min(compact ? 62 : 88, room * 0.42, room - above - below))
   const cy = Math.max(box.y0 + above + gapY / 2, Math.min((box.y0 + box.y1) / 2 - size * 0.2, box.y1 - below - gapY / 2))
@@ -1025,10 +1111,14 @@ export function stripGeom(S: Scene, St: Strip, box: Rect) {
   const compact = isCompact(S)
   const n = Math.max(1, St.items.length)
   const minW = compact ? 46 : 64
-  const per = (box.x1 - box.x0 - 12) / n >= minW ? n : Math.ceil(n / 2)
+  let per = (box.x1 - box.x0 - 12) / n >= minW ? n : Math.ceil(n / 2)
+  // a long item (2 × 10⁻⁴) needs a wider slot: the slot grows into spare room, then the list takes two rows, then the numbers shrink
+  const longest = Math.max(1, ...St.items.map(it => plainLen(`$${it.tex}$`)))
+  const per0 = (compact ? 23 : 33) * (longest * 0.62 + 1)
+  if (per > 1 && per === n && (box.x1 - box.x0 - 12) / per < Math.min(per0, compact ? 74 : 124) * 0.999 && per0 > (compact ? 74 : 124)) per = Math.ceil(n / 2)
   const rows = Math.ceil(n / per)
-  const slot = Math.min(compact ? 74 : 124, (box.x1 - box.x0 - 12) / per)
-  const size = Math.min(compact ? 23 : 33, slot * 0.44)
+  const slot = Math.min((box.x1 - box.x0 - 12) / per, Math.max(compact ? 74 : 124, per0))
+  const size = Math.min(compact ? 23 : 33, slot * 0.44, slot / (longest * 0.62 + 1))
   const rowH = size * 2.9
   const cy = (box.y0 + box.y1) / 2 - size * 0.35
   const at = (i: number): Vec => {
@@ -1042,6 +1132,22 @@ const NEST_REGIONS: NRegion[] = ["N", "Z", "Q", "I"]
 export const NEST_COL: Record<NRegion, string> = { N: BLUE, Z: PINK, Q: YELLOW, I: ORANGE }
 export const NEST_NAME: Record<NRegion, string> = { N: "Natural", Z: "Integers", Q: "Rational", I: "Irrational" }
 /** The families' boxes (rational holding integers holding natural; irrational beside, or under on a narrow screen), the room for numbers in each, and the tray. */
+/** The bracket grid: a head row and a head column, then the cells, centred in its room. */
+export function xgridGeom(S: Scene, X: XGrid, box: Rect) {
+  const compact = isCompact(S)
+  const nc = X.across.length, nr = X.down.length
+  const longest = Math.max(2, ...X.across.map(t => plainLen(`$${t}$`)), ...X.cells.flat().map(t => (t ? plainLen(`$${t}$`) : 0)))
+  const size = Math.min(compact ? 24 : 34, (box.y1 - box.y0) / ((nr + 1) * 1.95))
+  const cw = Math.min((box.x1 - box.x0 - 20) / (nc + 0.9), Math.max(size * 4.4, longest * size * 0.62 + size * 1.8))
+  const hw = cw * 0.9, ch = size * 1.95
+  const W = hw + nc * cw, H = (nr + 1) * ch
+  const left = (box.x0 + box.x1) / 2 - W / 2, top = (box.y0 + box.y1) / 2 - H / 2
+  const cell = (r: number, c: number): Vec => [left + hw + (c + 0.5) * cw, top + (r + 1.5) * ch]
+  const headA = (c: number): Vec => [left + hw + (c + 0.5) * cw, top + ch * 0.5]
+  const headD = (r: number): Vec => [left + hw * 0.5, top + (r + 1.5) * ch]
+  return { size, cw, hw, ch, left, top, W, H, cell, headA, headD }
+}
+
 export function nestGeom(S: Scene, Ns: Nest, box: Rect) {
   const compact = isCompact(S)
   const narrow = S.w < 620
@@ -1149,7 +1255,10 @@ export function step(S: Scene, dt: number) {
   S.trees = fade(S.trees)
   S.venn = fade(S.venn)
   S.hops = fade(S.hops)
-  if (S.hops) for (const l of S.hops.lines) { l.nD += (l.n - l.nD) * k(0.03); if (Math.abs(l.n - l.nD) < 0.003) l.nD = l.n }
+  if (S.hops) for (const l of S.hops.lines) {
+    l.nD += (l.n - l.nD) * k(0.03); if (Math.abs(l.n - l.nD) < 0.003) l.nD = l.n
+    for (const r of l.runs) { r.nD = Math.min(r.n, r.nD + dt * 1.6); if (r.n < r.nD) r.nD = r.n }
+  }
   S.bars = fade(S.bars)
   if (S.bars) {
     const B = S.bars
@@ -1193,6 +1302,7 @@ export function step(S: Scene, dt: number) {
   if (S.ladder) { const Ld = S.ladder; Ld.shownD += Math.sign(Ld.shown - Ld.shownD) * Math.min(Math.abs(Ld.shown - Ld.shownD), dt * 1.4) }
   S.strip = fade(S.strip)
   S.nest = fade(S.nest)
+  S.xgrid = fade(S.xgrid)
   if (S.nest) for (const r of ["N", "Z", "Q", "I"] as NRegion[]) { const key = `nest:${r}`; const t = S.nest.show.includes(r) ? 1 : 0; S.dl[key] = (S.dl[key] ?? 0) + (t - (S.dl[key] ?? 0)) * k(0.05) }
 
   // the working
@@ -1292,11 +1402,17 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
     const g = hopsGeom(S, H, drawnBox(S, L, "hops"))
     H.lines.forEach((l, i) => {
       const y = g.y(i)
-      const step = (g.x1 - g.x0) / ((l.b - l.a) / l.every)
-      const lsz = Math.min(sz * 0.82, step * 0.62)
-      for (let v = l.a; v <= l.b + 1e-9; v += l.every) {
-        const landed = l.hop > 0 && v > l.a && (v - l.a) % l.hop === 0 && (v - l.a) / l.hop <= l.nD + 0.02
-        out.push({ key: `hl-${l.id}-${v}`, tex: String(v), col: landed || l.marks.includes(v) ? l.col : QUIET, at: [g.X(l, v), y + lsz * 1.25], size: lsz, op: H.vis.v, exact: true })
+      const vals: number[] = []
+      if (l.nums) vals.push(...l.nums)
+      else for (let v = l.a; v <= l.b + 1e-9; v += l.every) vals.push(v)
+      const gapMin = Math.min(...vals.slice(1).map((v, j) => Math.abs(g.X(l, v) - g.X(l, vals[j]))), g.x1 - g.x0)
+      const longest = Math.max(1, ...vals.map(v => plainLen(l.numTex[String(v)] ?? String(v))))
+      const lsz = Math.min(sz * 0.82, gapMin * (longest > 2 ? 1.3 / longest : 0.62))
+      // hops back are drawn under the line: the numbers move down below them
+      const under = l.runs.some(r => r.hop < 0) ? Math.min(26, (g.X(l, l.a + Math.abs(l.runs.find(r => r.hop < 0)!.hop)) - g.X(l, l.a)) * 0.5) + 4 : 0
+      for (const v of vals) {
+        const landed = l.hop > 0 && v > l.from && Math.abs((v - l.from) / l.hop - Math.round((v - l.from) / l.hop)) < 1e-9 && (v - l.from) / l.hop <= l.nD + 0.02
+        out.push({ key: `hl-${l.id}-${v}`, tex: l.numTex[String(v)] ?? groupNum(v), col: landed || l.marks.includes(v) ? l.col : QUIET, at: [g.X(l, v), y + lsz * 1.25 + under], size: lsz, op: H.vis.v, exact: true })
       }
     })
   }
@@ -1354,8 +1470,9 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
     const left = g.cx - (per * g.s) / 2
     let at = 0
     ;(T.split ?? []).forEach((len, i) => {
-      out.push({ key: `tsx${i}`, tex: String(len), col: CHALK, at: [left + (at + len / 2) * g.s, g.top - sz * 0.95], size: sz, op: T.vis.v, fade: 0.6, enter: [0, -8] })
-      out.push({ key: `tsy${i}`, tex: String(len), col: CHALK, at: [left - sz * 1.1, g.top + (at + len / 2) * g.s], size: sz, op: T.vis.v, fade: 0.6, enter: [-8, 0] })
+      const tx = T.splitTex?.[i] ?? String(len)
+      out.push({ key: `tsx${i}`, tex: tx, col: CHALK, at: [left + (at + len / 2) * g.s, g.top - sz * 0.95], size: sz, op: T.vis.v, fade: 0.6, enter: [0, -8] })
+      out.push({ key: `tsy${i}`, tex: tx, col: CHALK, at: [left - sz * (0.6 + Math.max(2, plainLen(`$${tx}$`)) * 0.3), g.top + (at + len / 2) * g.s], size: sz, op: T.vis.v, fade: 0.6, enter: [-8, 0] })
       at += len
     })
   }
@@ -1416,6 +1533,30 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       }
     })
   }
+  if (S.xgrid && S.xgrid.vis.v > 0.01) {
+    const X = S.xgrid
+    const g = xgridGeom(S, X, drawnBox(S, L, "xgrid"))
+    X.across.forEach((t, c) => out.push({ key: `xa-${c}`, tex: t, col: BLUE, at: g.headA(c), size: g.size, op: X.vis.v, pulse: X.lit.includes(`a-${c}`), exact: true }))
+    X.down.forEach((t, r) => out.push({ key: `xd-${r}`, tex: t, col: PINK, at: g.headD(r), size: g.size, op: X.vis.v, pulse: X.lit.includes(`d-${r}`), exact: true }))
+    X.cells.forEach((rw, r) => rw.forEach((t, c) => {
+      if (t === null) return
+      const id = `${r}-${c}`
+      const e = clamp((S.time - (X.born[id] ?? -99)) / 0.6, 0, 1)
+      const gone = X.struck[id] !== undefined ? 1 - 0.55 * clamp((S.time - X.struck[id]) / 0.6, 0, 1) : 1
+      out.push({ key: `xc-${id}`, tex: t, col: CHALK, at: g.cell(r, c), size: g.size, op: X.vis.v * e * gone, pulse: X.lit.includes(id), enter: [0, -8], exact: true })
+    }))
+  }
+  if (S.overArcs.length && S.vis.eq.v > 0.01) {
+    // each hop counted over its arc
+    for (const [i, a] of S.overArcs.entries()) {
+      if (!a.label) continue
+      const d = S.eq.atoms[a.over]
+      if (!d) continue
+      const e = clamp((S.time - a.t0 - 0.35) / 0.4, 0, 1)
+      const lsz = Math.max(12, S.eq.size * 0.42), hgt = Math.max(S.eq.size * 0.32, d.w * 0.42)
+      out.push({ key: `oa-${i}`, tex: a.label, col: a.col, at: [d.x + d.w / 2, d.y - d.base - hgt - lsz * 0.8], size: lsz, op: S.vis.eq.v * e, exact: true })
+    }
+  }
   if (S.strip && S.strip.vis.v > 0.01) {
     const St = S.strip
     const g = stripGeom(S, St, drawnBox(S, L, "strip"))
@@ -1473,6 +1614,8 @@ export function resetBeat(S: Scene) {
   S.keyHint = []
   S.atomTaps = null
   S.onAtomTap = null
+  S.atomWant = null
+  S.lineWant = null
   S.dragAtoms = []
   S.dragTex = {}
   S.onAtomDrop = null
@@ -1487,6 +1630,9 @@ export function resetBeat(S: Scene) {
   S.onPCellTap = null
   S.onStripTap = null
   S.onNestDrop = null
+  S.onXCellTap = null
+  S.cut = null
+  S.overArcs = []
   S.acts = []
   S.act = null
   S.tick = null
@@ -1603,6 +1749,14 @@ export function pointerUp(S: Scene) {
 }
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (S.onXCellTap && S.xgrid?.tap && S.xgrid.vis.t > 0.5) {
+    const X = S.xgrid
+    const g = xgridGeom(S, X, drawnBox(S, L, "xgrid"))
+    for (let r = 0; r < X.down.length; r++) for (let c = 0; c < X.across.length; c++) {
+      const q = g.cell(r, c)
+      if (Math.abs(p[0] - q[0]) < g.cw / 2 && Math.abs(p[1] - q[1]) < g.ch / 2) { S.onXCellTap(S, `${r}-${c}`); return }
+    }
+  }
   if (S.onStripTap && S.strip?.tap && S.strip.vis.t > 0.5) {
     const St = S.strip
     const g = stripGeom(S, St, drawnBox(S, L, "strip"))
@@ -1697,6 +1851,7 @@ export function typeKey(S: Scene, key: string) {
   inp.fresh = false
   if (inp.kind === "product") { typeProduct(inp, key); return }
   if (inp.kind === "expr") { typeExpr(inp, key); return }
+  if (inp.kind === "surd") { typeSurd(inp, key); return }
   const max = inp.max ?? 6
   if (/^\d$/.test(key) && inp.value.length < max) inp.value += key
   if (key === "." && inp.dec && !inp.value.includes(".") && inp.value.length < max) inp.value += inp.value ? "." : "0."
@@ -1771,8 +1926,49 @@ function typeMulti(S: Scene, inp: NumInput, key: string) {
     inp.boxes[f] = inp.boxes[f].slice(0, -1)
     return
   }
+  const b = inp.boxes[f]
+  if (key === "." && inp.boxDec?.[f]) { if (!b.includes(".") && b.length < 4) inp.boxes[f] = (b === "" || b === "−" ? b + "0" : b) + "."; return }
+  if (key === "−" && inp.boxNeg?.[f]) { if (b === "") inp.boxes[f] = "−"; return }
   if (!/^\d$/.test(key)) return
-  if (inp.boxes[f].length < 4) inp.boxes[f] += key
+  if (b.length < (inp.boxDec?.[f] ? 5 : 4)) inp.boxes[f] += key
+}
+
+/** A surd typed: digits, √ (its digits follow), + and − between terms (− also in front): 3√7, 2√7−4, −6−3√5. */
+function typeSurd(inp: NumInput, key: string) {
+  const v = inp.value
+  if (v.length >= 12) return
+  const last = v.slice(-1)
+  if (/^\d$/.test(key)) { inp.value += key; return }
+  if (key === "√") { const term = v.split(/[+−]/).pop() ?? ""; if (!term.includes("√")) inp.value += "√"; return }
+  if (key === "+" || key === "−") { if (/\d/.test(last) || (key === "−" && v === "")) inp.value += key }
+}
+/** How a typed surd looks: 2√7−4 → 2\sqrt{7} - 4 (a root waiting for its digits shows a small box). */
+export function surdTex(v: string): string {
+  return v.replace(/√(\d*)/g, (_, d: string) => `\\sqrt{${d || "\\square"}}`).replace(/\+/g, " + ").replace(/−/g, " - ").replace(/^ - /, "-")
+}
+/** A typed surd's terms (c√r, r = 1 for a whole number), or null while it is not finished. */
+export function parseSurd(v: string): { c: number; r: number }[] | null {
+  if (!v || /[+−√]$/.test(v)) return null
+  const out: { c: number; r: number }[] = []
+  for (const m of v.matchAll(/([+−]|^)(\d*)(?:√(\d+))?/g)) {
+    if (m[0] === "") continue
+    const sign = m[1] === "−" ? -1 : 1
+    if (!m[2] && !m[3]) return null
+    out.push({ c: sign * (m[2] ? Number(m[2]) : 1), r: m[3] ? Number(m[3]) : 1 })
+  }
+  return out.length ? out : null
+}
+/** The biggest square number that goes into n. */
+export function bigSquare(n: number): number {
+  for (let k = Math.floor(Math.sqrt(n)); k > 1; k--) if (n % (k * k) === 0) return k * k
+  return 1
+}
+/** A surd's value. */
+export const surdValue = (t: { c: number; r: number }[]) => t.reduce((s, x) => s + x.c * Math.sqrt(x.r), 0)
+/** In its simplest form: no root that holds a square number, no two terms with the same root. */
+export function surdSimplest(t: { c: number; r: number }[]): boolean {
+  const rs = t.map(x => x.r)
+  return t.every(x => x.r === 1 || bigSquare(x.r) === 1) && new Set(rs).size === rs.length
 }
 
 function check(S: Scene, inp: NumInput) {
@@ -1799,6 +1995,7 @@ function check(S: Scene, inp: NumInput) {
   }
   if (inp.kind === "product" && !parseProduct(inp.value)) return
   if (inp.kind === "expr" && !parseExpr(inp.value)) return
+  if (inp.kind === "surd" && !parseSurd(inp.value)) return
   const verdict = inp.check ? inp.check(S, inp) : { v: "wrong" as const }
   if (verdict.v === "right") { right(S, inp); return }
   if (verdict.v === "notyet") {
@@ -1843,6 +2040,17 @@ export const ROOT_KEYS: string[][] = [
   ["1", "2", "3", "4", "5", "√", "back"],
   ["6", "7", "8", "9", "0", "π", "go"],
 ]
+/** A number in standard form: digits, a point, and a minus for the power. */
+export const SF_KEYS: string[][] = [
+  ["1", "2", "3", "4", "5", ".", "back"],
+  ["6", "7", "8", "9", "0", "−", "go"],
+]
+/** A surd: digits like a calculator, √, + and −. */
+export const SURD_KEYS: string[][] = [
+  ["7", "8", "9", "√", "back"],
+  ["4", "5", "6", "+", "−"],
+  ["1", "2", "3", "0", "go"],
+]
 /** A product of primes: digits, ×, and a power. */
 export const PROD_KEYS: string[][] = [
   ["1", "2", "3", "4", "5", "6", "back"],
@@ -1857,6 +2065,8 @@ export function numKeyOf(key: string): string | null {
   if (key === ".") return "."
   if (key === "r" || key === "R") return "√"
   if (key === "p" || key === "P") return "π"
+  if (key === "-" || key === "−") return "−"
+  if (key === "+") return "+"
   return null
 }
 

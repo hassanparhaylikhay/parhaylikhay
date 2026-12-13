@@ -8,7 +8,7 @@ import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
-  squaresGeom, ladderGeom, stripGeom, nestGeom, NEST_COL,
+  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL,
 } from "./scene"
 
 /**
@@ -43,6 +43,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <LadderView S={S} L={L} />
           <StripView S={S} L={L} />
           <NestView S={S} L={L} />
+          <XGridView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -50,6 +51,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
       <QuestionCard S={S} L={L} />
       <Links S={S} />
       <Boxes S={S} />
+      <OverWorking S={S} />
       <EquationView B={S.eq} time={S.time} opacity={S.vis.eq.v} />
       <Carried S={S} />
       {S.walkTex ? <div key={S.walkTex} className={`${styles.line} ${styles.walkLine}`} style={{ top: L.lineY - L.lineSize * 0.85, height: L.lineSize * 1.7, ["--line-size" as string]: `${L.lineSize}px` }}><Tex tex={S.walkTex} /></div> : null}
@@ -226,17 +228,44 @@ function HopsView({ S, L }: { S: Scene; L: Layout }) {
     const y = g.y(i)
     const X = (v: number) => g.X(l, v)
     out.push(<line key={`ax${l.id}`} x1={g.x0 - 6} y1={y} x2={g.x1 + 6} y2={y} stroke={CHALK} strokeOpacity={0.7} strokeWidth={2} strokeLinecap="round" />)
-    const unit = (g.x1 - g.x0) / (l.b - l.a)
-    for (let v = l.a; v <= l.b + 1e-9; v++) {
-      const big = (v - l.a) % l.every === 0
+    const unit = ((g.x1 - g.x0) / (l.b - l.a)) * l.tick
+    const nTicks = Math.round((l.b - l.a) / l.tick)
+    for (let t = 0; t <= nTicks; t++) {
+      const v = l.a + t * l.tick
+      const r = (v - l.a) / l.every
+      const big = Math.abs(r - Math.round(r)) < 1e-9 || !!l.nums?.some(u => Math.abs(u - v) < 1e-9)
       if (!big && unit < 7) continue
       const hh = big ? 12 : 7
-      out.push(<line key={`tk${l.id}${v}`} x1={X(v)} y1={y - hh / 2} x2={X(v)} y2={y + hh / 2} stroke={big ? CHALK : QUIET} strokeOpacity={big ? 0.7 : 0.6} strokeWidth={big ? 1.8 : 1.2} />)
+      out.push(<line key={`tk${l.id}${t}`} x1={X(v)} y1={y - hh / 2} x2={X(v)} y2={y + hh / 2} stroke={big ? CHALK : QUIET} strokeOpacity={big ? 0.7 : 0.6} strokeWidth={big ? 1.8 : 1.2} />)
     }
+    // a stretch of the line lit, drawn in from its left end; an open end is a ring, a closed one a dot
+    if (l.band) {
+      const e = clamp((S.time - l.band.t0) / 0.8, 0, 1)
+      const xa = X(l.band.from), xb = xa + (X(l.band.to) - xa) * e
+      if (e > 0) {
+        out.push(<line key={`bd${l.id}`} x1={xa} y1={y} x2={xb} y2={y} stroke={l.band.col} strokeOpacity={0.85} strokeWidth={7} strokeLinecap="butt" />)
+        out.push(<circle key={`bda${l.id}`} cx={xa} cy={y} r={6.5} fill={l.band.col} />)
+        if (e >= 1) out.push(<circle key={`bdb${l.id}`} cx={X(l.band.to)} cy={y} r={6.5} fill={l.band.open ? BG : l.band.col} stroke={l.band.col} strokeWidth={2.4} />)
+      }
+    }
+    // more runs of hops: forward above the line, back below it, one hop at a time
+    l.runs.forEach((r, k) => {
+      const m = Math.ceil(r.nD - 0.01)
+      for (let j = 0; j < m; j++) {
+        const part = clamp(r.nD - j, 0, 1)
+        const xa = X(r.from + j * r.hop), xb = X(r.from + (j + 1) * r.hop)
+        const up = r.hop > 0 ? -1 : 1
+        const hgt = Math.min(26, Math.abs(xb - xa) * 0.5)
+        const pts: string[] = []
+        for (let s = 0; s <= 20 * part; s++) { const t = s / 20; pts.push(`${(xa + (xb - xa) * t).toFixed(1)},${(y + up * (3 + Math.sin(t * Math.PI) * hgt)).toFixed(1)}`) }
+        if (pts.length > 1) out.push(<polyline key={`rn${l.id}${k}-${j}`} points={pts.join(" ")} fill="none" stroke={r.col} strokeWidth={2.2} strokeLinecap="round" />)
+        if (part >= 1) out.push(<circle key={`rd${l.id}${k}-${j}`} cx={xb} cy={y} r={4} fill={r.col} />)
+      }
+    })
     const n = Math.ceil(l.nD - 0.01)
     for (let j = 0; j < n; j++) {
       const part = clamp(l.nD - j, 0, 1)
-      const x0 = X(l.a + j * l.hop), x1 = X(l.a + (j + 1) * l.hop)
+      const x0 = X(l.from + j * l.hop), x1 = X(l.from + (j + 1) * l.hop)
       const hgt = Math.min(34, (x1 - x0) * 0.5)
       const pts: string[] = []
       for (let s = 0; s <= 24 * part; s++) { const t = s / 24; pts.push(`${(x0 + (x1 - x0) * t).toFixed(1)},${(y - 3 - Math.sin(t * Math.PI) * hgt).toFixed(1)}`) }
@@ -568,6 +597,68 @@ function Boxes({ S }: { S: Scene }) {
     out.push(<rect key={`bx${i}`} x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={S.eq.size * 0.28} fill={bx.col} fillOpacity={bx.dashed ? 0.02 : 0.06} stroke={bx.col} strokeWidth={2} strokeDasharray={bx.dashed ? "6 5" : undefined} opacity={ee} />)
   }
   return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
+}
+
+/** Over the working: the dashed cut after a digit (rounding), and the point's hops over the digits, one a time. */
+function OverWorking({ S }: { S: Scene }) {
+  if ((!S.cut && !S.overArcs.length) || S.vis.eq.v < 0.01) return null
+  const out: React.ReactNode[] = []
+  const sz = S.eq.size
+  if (S.cut) {
+    const d = S.eq.atoms[S.cut.after]
+    const e = clamp((S.time - S.cut.t0) / 0.6, 0, 1)
+    if (d && e > 0) {
+      const x = d.x + d.w + sz * 0.06, ym = d.y - d.base + d.h / 2, half = d.h * 0.66
+      out.push(<line key="cut" x1={x} y1={ym - half * e} x2={x} y2={ym + half * e} stroke={S.cut.col} strokeWidth={2.4} strokeDasharray="5 5" strokeLinecap="round" />)
+    }
+  }
+  for (const [i, a] of S.overArcs.entries()) {
+    const d = S.eq.atoms[a.over]
+    if (!d) continue
+    const e = clamp((S.time - a.t0) / 0.45, 0, 1)
+    if (e <= 0) continue
+    const xa = a.dir < 0 ? d.x + d.w : d.x, xb = a.dir < 0 ? d.x : d.x + d.w
+    const y = d.y - d.base - sz * 0.06, hgt = Math.max(sz * 0.32, d.w * 0.42)
+    const pts: string[] = []
+    for (let s = 0; s <= 18 * e; s++) { const t = s / 18; pts.push(`${(xa + (xb - xa) * t).toFixed(1)},${(y - Math.sin(t * Math.PI) * hgt).toFixed(1)}`) }
+    if (pts.length > 1) out.push(<polyline key={`oa${i}`} points={pts.join(" ")} fill="none" stroke={a.col} strokeWidth={2.2} strokeLinecap="round" />)
+  }
+  return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
+}
+
+/** The grid for multiplying out brackets: faint lines, the head row and column set off; a lit cell glows, a struck one is crossed out. */
+function XGridView({ S, L }: { S: Scene; L: Layout }) {
+  const X = S.xgrid
+  if (!X || X.vis.v < 0.01) return null
+  const g = xgridGeom(S, X, drawnBox(S, L, "xgrid"))
+  const out: React.ReactNode[] = []
+  const nr = X.down.length, nc = X.across.length
+  const x1 = g.left + g.hw + nc * g.cw, y1 = g.top + (nr + 1) * g.ch
+  // the head row and column sit outside the cells' box
+  out.push(<rect key="xbox" x={g.left + g.hw} y={g.top + g.ch} width={nc * g.cw} height={nr * g.ch} rx={8} fill={CHALK} fillOpacity={0.025} stroke={CHALK} strokeOpacity={0.45} strokeWidth={1.6} />)
+  for (let c = 1; c < nc; c++) out.push(<line key={`xv${c}`} x1={g.left + g.hw + c * g.cw} y1={g.top + g.ch} x2={g.left + g.hw + c * g.cw} y2={y1} stroke={CHALK} strokeOpacity={0.3} strokeWidth={1.4} />)
+  for (let r = 1; r < nr; r++) out.push(<line key={`xh${r}`} x1={g.left + g.hw} y1={g.top + (r + 1) * g.ch} x2={x1} y2={g.top + (r + 1) * g.ch} stroke={CHALK} strokeOpacity={0.3} strokeWidth={1.4} />)
+  for (const id of X.lit) {
+    const m = /^(\d+)-(\d+)$/.exec(id)
+    if (!m) continue
+    const [cx, cy] = g.cell(Number(m[1]), Number(m[2]))
+    out.push(<rect key={`xl${id}`} x={cx - g.cw / 2 + 4} y={cy - g.ch / 2 + 4} width={g.cw - 8} height={g.ch - 8} rx={8} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.35, 1, "1.6s")}</rect>)
+  }
+  if (X.tap) for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
+    const id = `${r}-${c}`
+    if (X.struck[id] !== undefined || X.cells[r][c] === null) continue
+    const [cx, cy] = g.cell(r, c)
+    out.push(<rect key={`xt${id}`} x={cx - g.cw / 2 + 6} y={cy - g.ch / 2 + 6} width={g.cw - 12} height={g.ch - 12} rx={8} fill={CHALK} fillOpacity={0.03} />)
+  }
+  for (const [id, t0] of Object.entries(X.struck)) {
+    const m = /^(\d+)-(\d+)$/.exec(id)
+    if (!m) continue
+    const e = clamp((S.time - t0) / 0.5, 0, 1)
+    const [cx, cy] = g.cell(Number(m[1]), Number(m[2]))
+    const hw = Math.min(g.cw * 0.36, g.size * 2.2)
+    out.push(<line key={`xs${id}`} x1={cx - hw} y1={cy + g.size * 0.45} x2={cx - hw + 2 * hw * e} y2={cy + g.size * 0.45 - g.size * 0.9 * e} stroke={PINK} strokeWidth={2.4} strokeLinecap="round" />)
+  }
+  return <g opacity={X.vis.v}>{out}</g>
 }
 
 /** Pairs (or threes) of pieces of the working joined underneath. */

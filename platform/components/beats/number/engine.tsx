@@ -6,14 +6,14 @@ import { eqCentre } from "../equation"
 import Stage from "./Stage"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  DIG_KEYS, PROD_KEYS, DEC_KEYS, ROOT_KEYS, numKeyOf, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom,
+  DIG_KEYS, PROD_KEYS, DEC_KEYS, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom,
 } from "./scene"
 
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || S.dragAtoms.length || S.hops?.lines.some(l => l.tap) || S.bars?.bars.some(b => b.tap) ? "pointer" : "default"),
-  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.dec ? DEC_KEYS : DIG_KEYS),
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap) || S.bars?.bars.some(b => b.tap) ? "pointer" : "default"),
+  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: numKeyOf,
   debug: {
@@ -91,6 +91,14 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       if (!S.squares) return null
       const p = squaresGeom(S, S.squares, drawnBox(S, layout(S), "squares")).at[id]
       return p ? [p.x + p.s / 2, p.y + p.s / 2] : null
+    },
+    /** the middle of a cell of the bracket grid ("r-c") */
+    xCellAt: (S: Scene, id: string) => {
+      const X = S.xgrid
+      if (!X) return null
+      const g = xgridGeom(S, X, drawnBox(S, layout(S), "xgrid"))
+      const [r, c] = id.split("-").map(Number)
+      return g.cell(r, c)
     },
     /** a value on a number line */
     lineAt: (S: Scene, id: string, v: number) => {

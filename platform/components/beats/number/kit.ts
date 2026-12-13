@@ -10,7 +10,7 @@ import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen,
+  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest,
   type NRegion,
 } from "./scene"
 
@@ -26,7 +26,7 @@ export const watch = (id: string, say0: string, enter: (S: Scene) => void, after
 /** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
 export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? "" } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
-export const room = (S: Scene, keys: boolean, eq = 2.4) => { S.room = { keys, eq } }
+export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number) => { S.room = keyRows ? { keys, eq, keyRows } : { keys, eq } }
 
 /** A fraction in the working: ids `${id}t` (top) and `${id}b` (bottom). */
 export const fr = (id: string, t: string | number, b: string | number, o: { col?: string; tcol?: string; bcol?: string; pulse?: boolean; tpulse?: boolean; bpulse?: boolean } = {}): ENode =>
@@ -45,7 +45,7 @@ export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], 
 /** The answer box, for a line's tail. */
 /** A long whole number in groups of three, as numbers are printed (41 006). */
 export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
 /** The answer box up in an index's place: small and raised. */
 export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
 /** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
@@ -71,7 +71,7 @@ export const pwAsk = (S: Scene, id: string, base: string | number, o: { col?: st
 export function multiBox(S: Scene, i: number): EBox {
   const inp = S.input!
   const v = inp.boxes[i] ?? ""
-  return { k: "box", id: `b${i}`, tex: v, state: inp.state, wrongAt: inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
+  return { k: "box", id: `b${i}`, tex: v.replace("−", "-"), state: inp.state, wrongAt: inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
 }
 export const fracBoxes = (S: Scene, i0 = 0): ENode => frac("fbx", multiBox(S, i0), multiBox(S, i0 + 1))
 export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S, 1)], 0.08)
@@ -487,6 +487,192 @@ export function askExpr(id: string, text: string, board0: (S: Scene) => void, o:
     done: S => S.input?.state === "right",
     advanceAfter: o.wait ?? 3400,
     walk: o.walk,
+  }
+}
+
+// ── standard form ────────────────────────────────────────────────────────
+
+/** The two boxes of a number in standard form: the number, then the power of ten (small and raised, a minus may go in front). */
+export const sfBoxes = (S: Scene, id = "sf"): ENode => row([multiBox(S, 0), op(`${id}x`, "\\times"), atom(`${id}t`, "10"), { ...multiBox(S, 1), scale: 0.6, raise: 0.45 }], 0.08)
+/** a × 10ⁿ as working: the number, ×, 10 and its power (ids `${id}a`, `${id}x`, `${id}t`, `${id}n`) */
+export const sfNode = (id: string, a: string | number, n: string | number, o: { col?: string; acol?: string; ncol?: string; pulse?: boolean; npulse?: boolean } = {}): ENode =>
+  row([atom(`${id}a`, String(a), { col: o.acol ?? o.col, pulse: o.pulse }), op(`${id}x`, "\\times"), atom(`${id}t`, "10", { col: o.col }), atom(`${id}n`, String(n), { col: o.ncol ?? o.col, scale: 0.62, raise: 0.4, pulse: o.npulse })], 0.06)
+
+/**
+ * A number in standard form to type, `a × 10ⁿ`. The same size with the first
+ * number not from 1 up to 10 is right but not finished (a calm note).
+ */
+export function askSF(id: string, text: string, board0: (S: Scene) => void, o: {
+  a: number
+  n: number
+  form?: (S: Scene, boxes: ENode) => ENode
+  above?: (S: Scene) => ENode
+  slips?: { a: number; n: number; say: string }[]
+  /** what to say when the right size has its first number outside 1 to 10 */
+  notYet?: (a: number, n: number) => string
+  walk: Walk
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  const val = (a: number, n: number) => a * Math.pow(10, n)
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, {
+        kind: "multi", boxes: ["", ""], boxDec: [true, false], boxNeg: [false, true], answer: val(o.a, o.n), typed: `${o.a}\n${o.n < 0 ? "−" : ""}${Math.abs(o.n)}`,
+        check: (_S2, inp) => {
+          const a = Number(inp.boxes[0]), n = Number(inp.boxes[1].replace("−", "-"))
+          if (!Number.isFinite(a) || !Number.isFinite(n) || inp.boxes[1] === "−") return { v: "wrong" }
+          const slip = o.slips?.find(s => Math.abs(s.a - a) < 1e-9 && s.n === n)
+          if (slip) return { v: "wrong", say: slip.say }
+          const same = Math.abs(val(a, n) - val(o.a, o.n)) <= Math.abs(val(o.a, o.n)) * 1e-9
+          if (same && a >= 1 && a < 10) return { v: "right" }
+          if (same) return { v: "notyet", say: o.notYet?.(a, n) ?? `That's the right size, but in standard form the first number is from $1$ up to $10$. $${a}$ is not.` }
+          if (Math.abs(a - o.a) < 1e-9) return { v: "wrong", say: n === -o.n ? "Check the sign of the power. Is the number big or small?" : "The first number is right. Count the places again for the power." }
+          if (n === o.n && a >= 1 && a < 10) return { v: "wrong", say: "The power is right. Check the first number." }
+          return { v: "wrong" }
+        },
+        onRight: S2 => o.then?.(S2),
+      })
+      S.eqFn = S2 => {
+        const line = o.form ? o.form(S2, sfBoxes(S2)) : sfBoxes(S2)
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: o.wait ?? 3400,
+    walk: o.walk,
+  }
+}
+
+// ── surds ────────────────────────────────────────────────────────────────
+
+/** A surd as maths: [{c: 3, r: 7}] → 3\sqrt{7}; [{c: 2, r: 7}, {c: -4, r: 1}] → 2\sqrt{7} - 4. */
+export function surdOf(t: { c: number; r: number }[]): string {
+  return t.map((x, i) => {
+    const sign = x.c < 0 ? (i ? " - " : "-") : i ? " + " : ""
+    const k = Math.abs(x.c)
+    const body = x.r === 1 ? String(k) : `${k === 1 ? "" : k}\\sqrt{${x.r}}`
+    return sign + body
+  }).join("")
+}
+
+/**
+ * A surd to type (3√7, 2√7 − 4). The right value not in its simplest form is
+ * right but not finished: a calm note asks for the next step.
+ */
+export function askSurd(id: string, text: string, board0: (S: Scene) => void, o: {
+  want: { c: number; r: number }[]
+  typed?: string
+  lead?: string
+  form?: (S: Scene, box: ENode) => ENode
+  above?: (S: Scene) => ENode
+  slips?: { v: string; say: string }[]
+  /** what to say when the value is right but not simplest */
+  notYet?: (v: string) => string
+  /** the value is right only in this form (a number left as a root is wrong here) */
+  strict?: boolean
+  walk: Walk
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  const target = surdValue(o.want)
+  const typed = o.typed ?? o.want.map((x, i) => `${x.c < 0 ? "−" : i ? "+" : ""}${x.r === 1 ? Math.abs(x.c) : `${Math.abs(x.c) === 1 ? "" : Math.abs(x.c)}√${x.r}`}`).join("")
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      room(S, true, S.room.eq || 2.4, 3)
+      startInput(S, {
+        kind: "surd", answer: target, typed, slips: o.slips,
+        check: (_S2, inp) => {
+          const t = parseSurd(inp.value)
+          if (!t) return { v: "wrong" }
+          if (Math.abs(surdValue(t) - target) > 1e-9) return { v: "wrong" }
+          if (!surdSimplest(t)) return { v: "notyet", say: o.notYet?.(inp.value) ?? "That's the right size. Can it be simplified more?" }
+          return { v: "right" }
+        },
+        onRight: S2 => o.then?.(S2),
+      })
+      S.eqFn = S2 => {
+        const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2)])
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: o.wait ?? 3400,
+    walk: o.walk,
+  }
+}
+
+// ── the bracket grid ─────────────────────────────────────────────────────
+
+/** Tap the cells of the grid that answer the question (the two that cancel). Either order. */
+export function tapCells(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: string[]
+  notes?: Record<string, string>
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const X = S.xgrid
+      if (X) { X.tap = true; X.want = o.right }
+      S.onXCellTap = (S2, cid) => {
+        const G = S2.xgrid
+        if (!G || S2.got.has("tapped")) return
+        if (!o.right.includes(cid)) { say(S2, o.notes?.[cid] ?? "Not that one.", "wrong", 4.6); return }
+        if (G.lit.includes(cid)) return
+        G.lit = [...G.lit, cid]
+        S2.flashGood = 1
+        S2.touched = "xgrid"
+        if (o.right.every(r => G.lit.includes(r))) { G.tap = false; S2.got.add("tapped"); S2.note = null; o.then?.(S2) }
+        else say(S2, "That's one. Find the other.", "calm", 600)
+      }
+      look(S)
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+/** Tap a list's numbers from the smallest up. A tap out of turn gets a note. */
+export function tapOrder(id: string, text: string, board0: (S: Scene) => void, o: {
+  order: string[]
+  notes?: Record<string, string>
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const St = S.strip
+      if (St) { St.tap = true; St.want = [...o.order] }
+      S.vals.ord = 0
+      S.onStripTap = (S2, tid) => {
+        const T = S2.strip
+        if (!T || S2.got.has("tapped")) return
+        const k = S2.vals.ord ?? 0
+        if (T.ring[tid] !== undefined) return
+        if (o.order[k] !== tid) { say(S2, o.notes?.[tid] ?? "There is a smaller one still to go.", "wrong", 4.6); return }
+        T.ring[tid] = S2.time
+        const it = T.items.find(x => x.id === tid)
+        if (it) { it.note = String(k + 1); it.noteCol = GREEN }
+        S2.vals.ord = k + 1
+        T.want = o.order.slice(k + 1)
+        S2.note = null
+        if (k + 1 === o.order.length) { T.tap = false; S2.got.add("tapped"); S2.flashGood = 1; S2.touched = "strip"; o.then?.(S2) }
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
   }
 }
 

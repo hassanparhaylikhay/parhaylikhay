@@ -51,6 +51,9 @@ import MulFracLesson from "./number/MulFracLesson"
 import PowersLesson from "./number/PowersLesson"
 import IndicesLesson from "./number/IndicesLesson"
 import TypesLesson from "./number/TypesLesson"
+import RoundingLesson from "./number/RoundingLesson"
+import StandardFormLesson from "./number/StandardFormLesson"
+import SurdsLesson from "./number/SurdsLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -268,6 +271,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Why indices add when powers multiply, take away when they divide, and what a zero, negative or fractional index means.",
     topicHref: "/dashboard/maths/01/07",
     Lesson: IndicesLesson,
+  },
+  "rounding-and-estimating": {
+    title: "Rounding and estimating",
+    description: "Round to the nearest ten, hundred or thousand on a number line and then with the digits, round to significant figures, and estimate a calculation by rounding every number first.",
+    topicHref: "/dashboard/maths/01/09",
+    Lesson: RoundingLesson,
+  },
+  "standard-form": {
+    title: "Standard form",
+    description: "Write very big and very small numbers as a number from 1 up to 10 times a power of ten, move between standard form and ordinary numbers, and multiply, divide, add and take away in standard form.",
+    topicHref: "/dashboard/maths/01/08",
+    Lesson: StandardFormLesson,
+  },
+  "surds": {
+    title: "Surds",
+    description: "Leave a root as a root, multiply roots, simplify a surd with the biggest square number inside it, add and take away surds, multiply out brackets with a grid, and rationalise the denominator.",
+    topicHref: "/dashboard/maths/01/18",
+    Lesson: SurdsLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

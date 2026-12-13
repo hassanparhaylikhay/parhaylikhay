@@ -40,7 +40,7 @@ async function playNumber(slug, name, special = {}) {
     return { note, tone: S.note && S.note.tone, input: S.input && S.input.state, fresh: !!(S.input && S.input.fresh), got: [...S.got] }
   })
   const KEY = { "^": "xⁿ", "*": "×", "\n": "Check" }
-  const PRESS = { "√": "r", "π": "p", "\n": "Enter" }
+  const PRESS = { "√": "r", "π": "p", "−": "-", "\n": "Enter" }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
     if (TOUCH) {
@@ -95,6 +95,8 @@ async function playNumber(slug, name, special = {}) {
     await sleep(900)
   }
 
+  /** Tap a cell of the bracket grid. */
+  const tapXCell = async id => { const p = await api("xCellAt", id); if (!p) return fail("no cell " + id); await tap(p[0], p[1]); await sleep(700) }
   /** Tap an item of an exam list. */
   const tapStrip = async id => { const p = await api("stripAt", id); if (!p) return fail("no list item " + id); await tap(p[0], p[1]); await sleep(700) }
   /** Drag a number into a family. */
@@ -117,6 +119,9 @@ async function playNumber(slug, name, special = {}) {
       flip: !!(S.atomTaps && S.atomTaps.length === 1 && S.atomTaps[0] === "qo"),
       strip: S.strip && S.strip.tap && S.onStripTap && S.strip.want ? S.strip.want[0] : null,
       nest: S.nest && S.nest.drag ? S.nest.items.filter(i => i.at === null && i.want).map(i => ({ id: i.id, want: i.want })) : null,
+      atom: S.atomTaps && S.onAtomTap && S.atomWant ? S.atomWant[0] : null,
+      line: S.onLineTap && S.lineWant ? S.lineWant : null,
+      xcell: S.xgrid && S.xgrid.tap && S.onXCellTap && S.xgrid.want ? (S.xgrid.want.find(c => !S.xgrid.lit.includes(c)) || null) : null,
     }
   })
   /** Do one thing the board asks for; false when it asks for nothing this helper knows. */
@@ -155,6 +160,9 @@ async function playNumber(slug, name, special = {}) {
     if (L.flip) { await tapAtom("qo"); return true }
     if (L.strip) { await tapStrip(L.strip); return true }
     if (L.nest && L.nest.length) { await nestDrop(L.nest[0].id, L.nest[0].want); return true }
+    if (L.atom) { await tapAtom(L.atom); return true }
+    if (L.line) { await tapLine(L.line.line, L.line.v); return true }
+    if (L.xcell) { await tapXCell(L.xcell); return true }
     return false
   }
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
@@ -174,7 +182,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     if (!(await at(b.id))) break
