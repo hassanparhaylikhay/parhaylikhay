@@ -54,6 +54,9 @@ import TypesLesson from "./number/TypesLesson"
 import RoundingLesson from "./number/RoundingLesson"
 import StandardFormLesson from "./number/StandardFormLesson"
 import SurdsLesson from "./number/SurdsLesson"
+import BoundsLesson from "./number/BoundsLesson"
+import PercentLesson from "./number/PercentLesson"
+import RatioLesson from "./number/RatioLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -289,6 +292,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Leave a root as a root, multiply roots, simplify a surd with the biggest square number inside it, add and take away surds, multiply out brackets with a grid, and rationalise the denominator.",
     topicHref: "/dashboard/maths/01/18",
     Lesson: SurdsLesson,
+  },
+  "limits-of-accuracy": {
+    title: "Limits of accuracy",
+    description: "Find the upper and lower bounds of a rounded measurement by sliding along a number line, then the bounds of totals, differences, areas, perimeters and speeds.",
+    topicHref: "/dashboard/maths/01/10",
+    Lesson: BoundsLesson,
+  },
+  "percentages": {
+    title: "Percentages",
+    description: "See a percent as squares out of 100, find a percent of an amount on a bar, increase and decrease, work out a percentage change or profit, and find the original price before a change.",
+    topicHref: "/dashboard/maths/01/13",
+    Lesson: PercentLesson,
+  },
+  "ratio-and-proportion": {
+    title: "Ratio and proportion",
+    description: "Build a ratio from blocks, simplify it in the same units, share an amount, use one share or a difference to find the rest, scale a mixture, and find the best value.",
+    topicHref: "/dashboard/maths/01/11",
+    Lesson: RatioLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

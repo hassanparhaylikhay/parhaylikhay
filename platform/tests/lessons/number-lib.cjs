@@ -106,6 +106,16 @@ async function playNumber(slug, name, special = {}) {
     await drag(a, b, 16)
     await sleep(900)
   }
+  /** Tap block i of a row of the block bars. */
+  const tapBlock = async (row, i) => { const p = await api("blockAt", row, i); if (!p) return fail(`no block ${row}:${i}`); await tap(p[0], p[1]); await sleep(700) }
+  /** Slide a number line's probe from one end of its range to the other. */
+  const sweep = async line => {
+    const P = await api("probe", line)
+    if (!P) return fail("no probe " + line)
+    await drag([P.x, P.y], [P.xLo, P.y], 14)
+    await drag([P.xLo, P.y], [P.xHi, P.y], 36)
+    await sleep(600)
+  }
   /** What the board asks for, read from the scene. */
   const look = () => page.evaluate(() => {
     const S = window.__beatScene
@@ -122,6 +132,8 @@ async function playNumber(slug, name, special = {}) {
       atom: S.atomTaps && S.onAtomTap && S.atomWant ? S.atomWant[0] : null,
       line: S.onLineTap && S.lineWant ? S.lineWant : null,
       xcell: S.xgrid && S.xgrid.tap && S.onXCellTap && S.xgrid.want ? (S.xgrid.want.find(c => !S.xgrid.lit.includes(c)) || null) : null,
+      block: S.mbar && S.mbar.tap && S.onBlockTap && S.mbar.want ? S.mbar.want[0] : null,
+      probe: S.hops && !S.got.has("found") ? (S.hops.lines.find(l => l.probe && l.probe.drag) || {}).id || null : null,
     }
   })
   /** Do one thing the board asks for; false when it asks for nothing this helper knows. */
@@ -163,6 +175,8 @@ async function playNumber(slug, name, special = {}) {
     if (L.atom) { await tapAtom(L.atom); return true }
     if (L.line) { await tapLine(L.line.line, L.line.v); return true }
     if (L.xcell) { await tapXCell(L.xcell); return true }
+    if (L.block) { const [r, i] = L.block.split(":"); await tapBlock(r, +i); return true }
+    if (L.probe) { await sweep(L.probe); return true }
     return false
   }
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
@@ -182,7 +196,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, tapBlock, sweep, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     if (!(await at(b.id))) break

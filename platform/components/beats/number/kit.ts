@@ -118,6 +118,8 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   onWrong?: (S: Scene, as: string) => void
   /** a decimal point may be typed */
   dec?: boolean
+  /** a minus may be typed first */
+  neg?: boolean
   /** the most digits */
   max?: number
   /** judges the typed number (right, wrong with a note, or not yet) */
@@ -127,7 +129,7 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, max: o.max, check: o.check ? (S2, inp) => o.check!(S2, Number(inp.value)) : undefined })
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, max: o.max, check: o.check ? (S2, inp) => o.check!(S2, Number(inp.value)) : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line

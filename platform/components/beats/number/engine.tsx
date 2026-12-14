@@ -6,14 +6,14 @@ import { eqCentre } from "../equation"
 import Stage from "./Stage"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  DIG_KEYS, PROD_KEYS, DEC_KEYS, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom,
+  DIG_KEYS, PROD_KEYS, DEC_KEYS, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom,
 } from "./scene"
 
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap) || S.bars?.bars.some(b => b.tap) ? "pointer" : "default"),
-  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) ? "pointer" : "default"),
+  keypadKeys: S => (S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: numKeyOf,
   debug: {
@@ -107,6 +107,24 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       const g = hopsGeom(S, H, drawnBox(S, layout(S), "hops"))
       const i = H.lines.findIndex(l => l.id === id)
       return i < 0 ? null : [g.X(H.lines[i], v), g.y(i)]
+    },
+    /** the middle of block `i` of a row of the block bars */
+    blockAt: (S: Scene, row: string, i: number) => {
+      const M = S.mbar
+      const r = M?.rows.find(x => x.id === row)
+      const d = r ? mrowDrawn(S, row) : null
+      if (!M || !r || !d) return null
+      const g = mbarGeom(S, M, drawnBox(S, layout(S), "mbar"))
+      return [d.x0 + ((i + 0.5) / r.n) * (d.x1 - d.x0), d.y + g.bh / 2]
+    },
+    /** the probe on a number line: where it is, its range, and the screen place of a value */
+    probe: (S: Scene, id: string) => {
+      const H = S.hops
+      const i = H ? H.lines.findIndex(l => l.id === id) : -1
+      if (!H || i < 0 || !H.lines[i].probe) return null
+      const g = hopsGeom(S, H, drawnBox(S, layout(S), "hops"))
+      const l = H.lines[i], P = l.probe!
+      return { v: P.v, lo: P.lo, hi: P.hi, y: g.y(i), xLo: g.X(l, P.lo), xHi: g.X(l, P.hi), x: g.X(l, P.v) }
     },
     /** the middle of part `k` of a bar (counting along its wholes), or of the bar */
     partAt: (S: Scene, id: string, k?: number) => {

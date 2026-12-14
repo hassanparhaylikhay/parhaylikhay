@@ -167,8 +167,14 @@ export interface HopLine {
   runs: HopRun[]
   /** a stretch of the line lit (the numbers that round to 30); `open` leaves its right end open */
   band: { from: number; to: number; col: string; t0: number; open?: boolean } | null
+  /** a point the student slides along the line; what it rounds to is written over it, and the values that round to `to` are painted as it passes */
+  probe: Probe | null
 }
-export interface HopRun { from: number; hop: number; n: number; nD: number; col: string }
+export interface HopRun { from: number; hop: number; n: number; nD: number; col: string; /** written over the hop once it is drawn (0.5) */ label?: string }
+/** A point to slide along a number line. `unit` is what it is rounded to; `seen` are the values it has passed (to `step`). */
+export interface Probe { v: number; lo: number; hi: number; step: number; unit: number; to: number; dp: number; seen: number[]; drag: boolean; /** a rope drawn over the line, ending at the point */ rope?: boolean; /** no value written over it */ quiet?: boolean }
+/** v rounded to the nearest `unit` (halfway goes up). */
+export const roundUnit = (v: number, unit: number) => Number((Math.floor(v / unit + 0.5 + 1e-9) * unit).toFixed(6))
 export interface Hops { lines: HopLine[]; joins: { v: number; t0: number }[]; vis: Spring }
 
 /** A fraction bar: one whole (or several, one under another), cut into n equal parts. */
@@ -277,7 +283,75 @@ export interface XGrid {
   vis: Spring
 }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid"] as const
+/**
+ * Rods: measured lengths (or masses) drawn as bars, end to end (a total) or
+ * one under another (a difference). Each rod could really end anywhere in
+ * its band, from its lower to its upper bound; the band is drawn wider than
+ * true so it can be seen (the numbers say the truth).
+ */
+export interface Rod { id: string; v: number; lo: number; hi: number; col: string; name?: string; tex?: string; loTex?: string; hiTex?: string; pulse?: boolean }
+export interface Rods {
+  rods: Rod[]
+  mode: "end" | "stack"
+  /** each rod's state: -1 at its lower bound, 0 as measured, 1 at its upper bound */
+  st: Record<string, Spring>
+  /** the rods sway between their bounds (scene time it began) */
+  sway: number | null
+  /** a brace under the whole row (a total), or over the gap between the ends of the first two (a difference) */
+  brace: { tex: string; col: string; t0: number } | null
+  bands: boolean
+  vis: Spring
+}
+
+/**
+ * A rectangle with its width and height, which can grow to its upper bounds
+ * or shrink to its lower ones (dashed outlines show both). `exact` draws it
+ * to scale with a square for every unit (the 10 by 10 of a hundred squares).
+ */
+export interface RectP {
+  w: number; h: number; wLo: number; wHi: number; hLo: number; hHi: number
+  /** -1 at the lower bound, 0 as measured, 1 at the upper bound */
+  sw: Spring; sh: Spring
+  sway: number | null
+  bands: boolean
+  exact: boolean
+  grid: boolean
+  wTex: string | null
+  hTex: string | null
+  inTex: string | null
+  /** each side written (top and bottom, left and right) */
+  all: boolean
+  /** sides lit: t r b l */
+  lit: string[]
+  col: string
+  vis: Spring
+}
+
+/**
+ * Block bars: rows of equal blocks (a ratio, a percent bar). Rows on the
+ * same line make one bar; a row moved to another line glides there. Marks
+ * write a scale above (40%) and below (120) the bar; braces hold a total.
+ */
+export interface MRow { id: string; line: number; start: number; n: number; w: number; col: string; name?: string; nameCol?: string; /** the name as a phrase with $maths$ (Ali = $15$), in place of `name` */ nameTex?: string; vals?: (string | null)[]; lit?: number[]; gone?: boolean; pulse?: boolean }
+export interface MMark { line: number; at: number; top?: string; bot?: string; col?: string; botCol?: string; t0?: number }
+export interface MBrace { line: number; from: number; to: number; side: "up" | "down"; tex: string; col: string; t0: number }
+export interface MBars {
+  rows: MRow[]
+  marks: MMark[]
+  braces: MBrace[]
+  /** the units across the board (the scale) */
+  span: number
+  /** lines of room kept (so the bar does not move when a line is added) */
+  lines: number
+  tap: boolean
+  /** blocks to tap that are right (for the tests), "row:i" */
+  want?: string[]
+  /** how strongly each cut shows, by row and place */
+  cutD: Record<string, number>
+  vis: Spring
+}
+
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -295,6 +369,8 @@ export interface NumInput {
   boxNeg?: boolean[]
   /** a decimal point may be typed */
   dec?: boolean
+  /** a minus may be typed first (a temperature below zero) */
+  neg?: boolean
   /** the most characters (default 6) */
   max?: number
   boxes: string[]
@@ -327,9 +403,10 @@ export type Drag =
   | { kind: "venn"; id: string; p: Vec; moved: number }
   | { kind: "atom"; id: string; p: Vec; start: Vec; moved: number }
   | { kind: "nest"; id: string; p: Vec; moved: number }
+  | { kind: "probe"; line: string; moved: number }
   | { kind: "none"; moved: number }
 
-export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
+export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; /** words with $maths$ in them */ phrase?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
 
 export interface Scene {
   w: number
@@ -353,6 +430,13 @@ export interface Scene {
   strip: Strip | null
   nest: Nest | null
   xgrid: XGrid | null
+  rods: Rods | null
+  rect: RectP | null
+  mbar: MBars | null
+  /** a block of the block bars tapped */
+  onBlockTap: ((S: Scene, row: string, i: number) => void) | null
+  /** the probe moved (line id, value) */
+  onProbe: ((S: Scene, line: string, v: number) => void) | null
   /** a dashed upright line in the working just after one piece (where a number is cut when rounding) */
   cut: { after: string; t0: number; col: string } | null
   /** small hops over pieces of the working (the point moving one place a hop), each counted */
@@ -437,7 +521,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], dragTex: {}, onAtomDrop: null,
@@ -533,7 +617,7 @@ export function hops(S: Scene, lines: Partial<HopLine>[]): Hops {
     lines: lines.map((l, i) => {
       const was = old?.lines.find(x => x.id === (l.id ?? `h${i}`))
       const runs = (l.runs ?? []).map((r, j) => { const wr = was?.runs[j]; return { ...r, nD: wr && wr.from === r.from && wr.hop === r.hop ? Math.min(wr.nD, r.n) : r.nD ?? 0 } })
-      return { id: l.id ?? `h${i}`, a: l.a ?? 0, b: l.b ?? 24, every: l.every ?? 1, col: l.col ?? BLUE, hop: l.hop ?? 1, n: l.n ?? 0, nD: was ? Math.min(was.nD, l.n ?? 0) : 0, marks: l.marks ?? [], tap: !!l.tap, pts: l.pts ?? [], from: l.from ?? l.a ?? 0, tick: l.tick ?? 1, nums: l.nums ?? null, numTex: l.numTex ?? {}, runs, band: l.band ?? null }
+      return { id: l.id ?? `h${i}`, a: l.a ?? 0, b: l.b ?? 24, every: l.every ?? 1, col: l.col ?? BLUE, hop: l.hop ?? 1, n: l.n ?? 0, nD: was ? Math.min(was.nD, l.n ?? 0) : 0, marks: l.marks ?? [], tap: !!l.tap, pts: l.pts ?? [], from: l.from ?? l.a ?? 0, tick: l.tick ?? 1, nums: l.nums ?? null, numTex: l.numTex ?? {}, runs, band: l.band ?? null, probe: l.probe ? { ...l.probe, seen: l.probe.seen.length ? l.probe.seen : was?.probe?.to === l.probe.to ? was.probe.seen : [] } : null }
     }),
     joins: [], vis: old ? old.vis : spring(),
   }
@@ -551,6 +635,59 @@ export function bars(S: Scene, list: Bar[], segs: BSeg[] = []): Bars {
   return B
 }
 export const barOf = (S: Scene, id: string) => S.bars?.bars.find(b => b.id === id) ?? null
+
+/** Rods. A rod with the same id keeps its state, so it glides to a new one. `st` sets where each rod ends (-1 lower bound, 0, 1 upper bound). */
+export function rods(S: Scene, list: Rod[], o: { mode?: "end" | "stack"; st?: Record<string, number>; sway?: boolean; brace?: { tex: string; col?: string } | null; bands?: boolean } = {}): Rods {
+  const old = S.rods && S.rods.vis.v > 0.01 ? S.rods : null
+  const st: Record<string, Spring> = {}
+  for (const r of list) { const was = old?.st[r.id]; st[r.id] = was ?? spring(o.st?.[r.id] ?? 0); st[r.id].t = o.st?.[r.id] ?? 0 }
+  const keepBrace = old?.brace && o.brace && old.brace.tex === o.brace.tex ? old.brace.t0 : S.time + 0.3
+  const R: Rods = {
+    rods: list, mode: o.mode ?? "end", st,
+    sway: o.sway ? (old?.sway ?? S.time) : null,
+    brace: o.brace ? { tex: o.brace.tex, col: o.brace.col ?? CHALK, t0: keepBrace } : null,
+    bands: o.bands ?? true, vis: old ? old.vis : spring(),
+  }
+  R.vis.t = 1
+  S.rods = R
+  return R
+}
+
+/** A rectangle; one already there keeps its state, so it grows or shrinks to the new one. */
+export function rect(S: Scene, w: number, h: number, o: Partial<Pick<RectP, "wLo" | "wHi" | "hLo" | "hHi" | "bands" | "exact" | "grid" | "wTex" | "hTex" | "inTex" | "all" | "lit" | "col">> & { sw?: number; sh?: number; sway?: boolean } = {}): RectP {
+  const old = S.rect && S.rect.vis.v > 0.01 && S.rect.w === w && S.rect.h === h ? S.rect : null
+  const P: RectP = {
+    w, h, wLo: o.wLo ?? w, wHi: o.wHi ?? w, hLo: o.hLo ?? h, hHi: o.hHi ?? h,
+    sw: old ? old.sw : spring(o.sw ?? 0), sh: old ? old.sh : spring(o.sh ?? 0),
+    sway: o.sway ? (old?.sway ?? S.time) : null,
+    bands: o.bands ?? false, exact: o.exact ?? false, grid: o.grid ?? false,
+    wTex: o.wTex ?? null, hTex: o.hTex ?? null, inTex: o.inTex ?? null, all: o.all ?? false, lit: o.lit ?? [], col: o.col ?? BLUE,
+    vis: old ? old.vis : spring(),
+  }
+  P.sw.t = o.sw ?? 0
+  P.sh.t = o.sh ?? 0
+  P.vis.t = 1
+  S.rect = P
+  return P
+}
+
+/** Block bars. Rows with the same ids glide from where they were drawn; a new row grows from its left end. */
+export function mbar(S: Scene, rowsIn: MRow[], o: { marks?: MMark[]; braces?: Omit<MBrace, "t0">[]; span?: number; lines?: number; tap?: boolean; want?: string[] } = {}): MBars {
+  const old = S.mbar && S.mbar.vis.v > 0.01 ? S.mbar : null
+  const span = o.span ?? Math.max(1, ...rowsIn.map(r => r.start + r.n * r.w))
+  const braces = (o.braces ?? []).map(b => {
+    const was = old?.braces.find(x => x.line === b.line && x.side === b.side && Math.abs(x.from - b.from) < 1e-6 && Math.abs(x.to - b.to) < 1e-6)
+    return { ...b, t0: was ? was.t0 : S.time + 0.2 }
+  })
+  const M: MBars = {
+    rows: rowsIn, marks: o.marks ?? [], braces, span,
+    lines: o.lines ?? Math.max(1, ...rowsIn.map(r => r.line + 1)),
+    tap: !!o.tap, want: o.want, cutD: old ? old.cutD : {}, vis: old ? old.vis : spring(),
+  }
+  M.vis.t = 1
+  S.mbar = M
+  return M
+}
 export const segOf = (S: Scene, id: string) => S.bars?.segs.find(s => s.id === id) ?? null
 
 export function area(S: Scene, cols: number, rows: number, o: Partial<Pick<Area, "blue" | "pink" | "topLab" | "sideLab" | "pulse">> & { cut?: boolean; on?: boolean; over?: boolean } = {}): Area {
@@ -734,6 +871,9 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   bars: S => Math.min(1, 0.2 + 0.2 * (S.bars?.bars.reduce((s, b) => s + b.wholes, 0) ?? 1)),
   hops: S => 0.3 * (S.hops?.lines.length ?? 1) + 0.1,
   squares: () => 0.85, ladder: () => 0.55, strip: () => 0.32, nest: () => 1.2,
+  rods: S => (S.rods?.mode === "stack" ? 0.35 + 0.22 * (S.rods?.rods.length ?? 2) : 0.55),
+  rect: () => 1,
+  mbar: S => 0.32 + 0.26 * (S.mbar?.lines ?? 1),
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -864,7 +1004,7 @@ export function tilesGeom(S: Scene, T: Tiles, box: Rect) {
   const compact = isCompact(S)
   const widest = Math.ceil(T.n / Math.max(1, T.minRows)) + (T.n % Math.max(1, T.minRows) ? 1 : 0)
   const cap = T.cap ? (compact ? T.cap * 0.72 : T.cap) : compact ? 40 : 54
-  const s = Math.max(10, Math.min(cap, (box.x1 - box.x0 - 70) / (widest + 0.6), (box.y1 - box.y0 - (compact ? 56 : 70)) / T.maxRows))
+  const s = Math.max(5, Math.min(cap, (box.x1 - box.x0 - 70) / (widest + 0.6), (box.y1 - box.y0 - (compact ? 56 : 70)) / T.maxRows))
   const cx = (box.x0 + box.x1) / 2
   const topTop = box.y0 + (compact ? 28 : 36)
   const per = Math.max(1, Math.floor(T.n / Math.max(1, T.rows)))
@@ -1148,6 +1288,100 @@ export function xgridGeom(S: Scene, X: XGrid, box: Rect) {
   return { size, cw, hw, ch, left, top, W, H, cell, headA, headD }
 }
 
+/** How far a rod's end is drawn from where it was measured: a deviation is drawn at least 7% of the rod, so the band can be seen. */
+export function rodAmp(r: Rod) { return Math.max(1, (0.07 * r.v) / Math.max(1e-9, r.hi - r.v)) }
+/** A rod's drawn length (in its units, the deviation made bigger) for a state from -1 to 1. */
+export function rodLen(r: Rod, s: number) { return r.v + rodAmp(r) * (s < 0 ? s * (r.v - r.lo) : s * (r.hi - r.v)) }
+export function rodsGeom(S: Scene, R: Rods, box: Rect) {
+  const compact = isCompact(S)
+  const named = R.mode === "stack" && R.rods.some(r => r.name)
+  const nameW = named ? (compact ? 70 : 118) : 0
+  const pad = compact ? 14 : 34
+  const x0 = box.x0 + pad + nameW, x1 = box.x1 - pad
+  const most = R.mode === "end" ? R.rods.reduce((s, r) => s + rodLen(r, 1), 0) : Math.max(...R.rods.map(r => rodLen(r, 1)))
+  const k = (x1 - x0) / Math.max(1e-9, most)
+  // end to end with bands: each rod on its own row, starting where the one above ends (so no band covers the next rod)
+  const stair = R.mode === "end" && R.bands
+  const rowsN = R.mode === "end" && !stair ? 1 : R.rods.length
+  const sz = compact ? 18 : 22
+  const ends = R.bands && R.rods.some(r => r.loTex || r.hiTex)
+  // room for what is written round the rods: names over them (end to end), a gap brace over the top row, bound numbers and a total brace under
+  const above = (R.mode === "end" && R.rods.some(r => r.name) ? sz * 1.4 : 0) + (R.mode === "stack" && R.brace ? 14 + sz * 1.6 : 0) + 4
+  const below = (ends ? sz * 1.7 : 4) + (R.mode === "end" && R.brace ? 14 + sz * 1.9 : 0)
+  const room = Math.max(40, box.y1 - box.y0 - above - below)
+  const h = Math.max(16, Math.min(compact ? 30 : 40, room / (rowsN * (stair ? 3 : 2.6) - (stair ? 2 : 1.6) + 0.4)))
+  const gapR = h * (stair ? 2 : 1.6)
+  const total = rowsN * h + (rowsN - 1) * gapR
+  const top = box.y0 + above + Math.max(0, (room - total) / 2)
+  const y = (i: number) => top + (R.mode === "end" && !stair ? 0 : i) * (h + gapR)
+  /** where each rod starts and ends now (drawn) */
+  const spans: Record<string, { xa: number; xb: number; lo: number; hi: number; y: number }> = {}
+  let at = x0
+  R.rods.forEach((r, i) => {
+    const s = R.st[r.id]?.v ?? 0
+    const xa = R.mode === "end" ? at : x0
+    const xb = xa + rodLen(r, s) * k
+    spans[r.id] = { xa, xb, lo: xa + rodLen(r, -1) * k, hi: xa + rodLen(r, 1) * k, y: y(i) }
+    at = xb
+  })
+  return { x0, x1, k, h, y, spans, nameX: x0 - (compact ? 12 : 20) }
+}
+
+export function rectGeom(S: Scene, P: RectP, box: Rect) {
+  const compact = isCompact(S)
+  const amp = (v: number, lo: number, hi: number) => (P.exact ? 1 : Math.max(1, (0.08 * v) / Math.max(1e-9, Math.max(hi - v, v - lo))))
+  const aw = amp(P.w, P.wLo, P.wHi), ah = amp(P.h, P.hLo, P.hHi)
+  const len = (v: number, lo: number, hi: number, a: number, s: number) => v + a * (s < 0 ? s * (v - lo) : s * (hi - v))
+  const wMax = len(P.w, P.wLo, P.wHi, aw, 1), hMax = len(P.h, P.hLo, P.hHi, ah, 1)
+  const lsz = (compact ? 18 : 22) * 1.12
+  const sideW = P.hTex ? plainLen(`$${P.hTex}$`) * lsz * 0.55 + 24 : 0
+  const padX = Math.max(compact ? 44 : P.exact ? 64 : 80, sideW), padY = compact ? 30 : P.exact ? 32 : 42
+  // never so big that it fills the board: the longer side is at most about 420 px
+  const k = Math.min((box.x1 - box.x0 - 2 * padX) / wMax, (box.y1 - box.y0 - 2 * padY) / hMax, (compact ? 260 : 420) / Math.max(wMax, hMax))
+  // the rectangle as measured sits in the middle; it grows to the right and down from its top-left corner
+  const left = (box.x0 + box.x1) / 2 - (P.w * k) / 2, top = (box.y0 + box.y1) / 2 - (P.h * k) / 2 - (hMax - P.h) * k * 0.5
+  const W = (s: number) => len(P.w, P.wLo, P.wHi, aw, s) * k
+  const H = (s: number) => len(P.h, P.hLo, P.hHi, ah, s) * k
+  return { k, left, top, W, H, w: W(P.sw.v), h: H(P.sh.v) }
+}
+
+export function mbarGeom(S: Scene, M: MBars, box: Rect) {
+  const compact = isCompact(S)
+  const alone = (r: MRow) => M.rows.filter(x => x.line === r.line).length === 1
+  const named = M.rows.some(r => (r.name || r.nameTex) && alone(r))
+  // the longest name on its own line sets how much room the names need
+  const longName = Math.max(0, ...M.rows.filter(r => alone(r)).map(r => plainLen(r.nameTex ?? r.name ?? "")))
+  const nameW = named ? Math.max(compact ? 56 : 90, longName * (compact ? 9 : 12) + 18) : 0
+  const pad = compact ? 12 : 34
+  const avail = box.x1 - box.x0 - nameW - 2 * pad
+  const k = Math.min(avail / M.span, compact ? 90 : 140)
+  const W = M.span * k
+  const x0 = (box.x0 + box.x1) / 2 - W / 2 + nameW / 2
+  const sz = compact ? 18 : 22
+  const upBrace = M.braces.some(b => b.side === "up" && b.line === 0)
+  const topMark = M.marks.some(m => m.top && m.line === 0)
+  const last = M.lines - 1
+  const under = M.marks.some(m => m.bot && m.line === last) || M.rows.some(r => r.line === last && (r.name || r.nameTex) && !alone(r))
+  // a long question card on a small screen can wrap a line more than the board allows for: keep a little more room under it
+  const above = Math.max(upBrace ? 18 + sz * 1.5 : 0, topMark ? sz * 1.5 : 0) + 4 + (S.question && compact && (upBrace || topMark) ? sz * 1.2 : 0)
+  const below = (under ? sz * 1.6 : 0) + (M.braces.some(b => b.side === "down") ? 18 + sz * 1.5 : 0) + 4
+  const room = Math.max(30, box.y1 - box.y0 - above - below)
+  // between lines: room for a brace or names under the line above
+  const g0 = M.lines > 1 ? sz * 2.3 : 0
+  const bh = Math.max(16, Math.min(compact ? 40 : 54, (room - (M.lines - 1) * g0) / M.lines, room / (M.lines + 1.5 * (M.lines - 1))))
+  const gapL = Math.max(bh * 1.5, g0)
+  const total = M.lines * bh + (M.lines - 1) * gapL
+  const y0 = box.y0 + above + Math.max(0, (room - total) / 2)
+  const y = (line: number) => y0 + line * (bh + gapL)
+  const X = (u: number) => x0 + u * k
+  return { k, x0, W, bh, y, X, nameX: x0 - (compact ? 12 : 20), alone }
+}
+/** Where a row of the block bars is drawn now. */
+export function mrowDrawn(S: Scene, id: string): { x0: number; x1: number; y: number } | null {
+  const a = S.dl[`mr:${id}:x0`]
+  return a === undefined ? null : { x0: a, x1: S.dl[`mr:${id}:x1`], y: S.dl[`mr:${id}:y`] }
+}
+
 export function nestGeom(S: Scene, Ns: Nest, box: Rect) {
   const compact = isCompact(S)
   const narrow = S.w < 620
@@ -1303,6 +1537,46 @@ export function step(S: Scene, dt: number) {
   S.strip = fade(S.strip)
   S.nest = fade(S.nest)
   S.xgrid = fade(S.xgrid)
+  S.rods = fade(S.rods)
+  if (S.rods) {
+    const R = S.rods
+    R.rods.forEach((r, i) => {
+      const st = R.st[r.id]
+      if (!st) return
+      // swaying: each rod drifts between its bounds on its own beat
+      if (R.sway !== null) { st.v = Math.sin((S.time - R.sway) * (1.5 + i * 0.37) + i * 1.9) * 0.95; return }
+      sp(st, 0.035)
+    })
+  }
+  S.rect = fade(S.rect)
+  if (S.rect) {
+    const P = S.rect
+    if (P.sway !== null) { P.sw.v = Math.sin((S.time - P.sway) * 1.45) * 0.95; P.sh.v = Math.sin((S.time - P.sway) * 1.9 + 1.3) * 0.95 }
+    else { sp(P.sw, 0.03); sp(P.sh, 0.03) }
+  }
+  S.mbar = fade(S.mbar)
+  if (S.mbar) {
+    const M = S.mbar
+    const g = mbarGeom(S, M, drawnBox(S, L, "mbar"))
+    const live = new Set<string>()
+    for (const r of M.rows) {
+      const key = `mr:${r.id}`
+      live.add(key)
+      const x0 = g.X(r.start), x1 = g.X(r.start + r.n * r.w), y = g.y(r.line)
+      // a new row grows from its left end
+      if (S.dl[`${key}:x0`] === undefined) { S.dl[`${key}:x0`] = x0; S.dl[`${key}:x1`] = x0; S.dl[`${key}:y`] = y }
+      ez(`${key}:x0`, x0, 0.045); ez(`${key}:x1`, x1, 0.045); ez(`${key}:y`, y, 0.045)
+      // the cuts between blocks fade in and out by where they are along the row
+      const want = new Set<string>()
+      for (let j = 1; j * r.w < r.n * r.w - 1e-6; j++) want.add(`${r.id}@${(j * r.w).toFixed(4)}`)
+      for (const ck of new Set([...Object.keys(M.cutD).filter(c => c.startsWith(`${r.id}@`)), ...want])) {
+        const t = want.has(ck) ? 1 : 0
+        M.cutD[ck] = (M.cutD[ck] ?? 0) + (t - (M.cutD[ck] ?? 0)) * k(0.06)
+        if (!t && M.cutD[ck] < 0.01) delete M.cutD[ck]
+      }
+    }
+    for (const key of Object.keys(S.dl)) if (key.startsWith("mr:") && !live.has(key.slice(0, key.lastIndexOf(":")))) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("mr:")) delete S.dl[key]
   if (S.nest) for (const r of ["N", "Z", "Q", "I"] as NRegion[]) { const key = `nest:${r}`; const t = S.nest.show.includes(r) ? 1 : 0; S.dl[key] = (S.dl[key] ?? 0) + (t - (S.dl[key] ?? 0)) * k(0.05) }
 
   // the working
@@ -1460,7 +1734,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
         if (j >= shown) return
         out.push({ key: `li-${r.id}-${n}`, tex: String(n), col: CHALK, at: g.at(i, j), size: g.size, op: Ls.vis.v, pulse: Ls.pulse.includes(`${r.id}:${n}`), fade: 0.4, enter: [0, -10] })
       })
-      if (r.more && shown >= r.nums.length) out.push({ key: `lm-${r.id}`, tex: "\ldots", col: QUIET, at: g.at(i, r.nums.length), size: g.size, op: Ls.vis.v })
+      if (r.more && shown >= r.nums.length) out.push({ key: `lm-${r.id}`, tex: "\\ldots", col: QUIET, at: g.at(i, r.nums.length), size: g.size, op: Ls.vis.v })
     })
   }
   if (S.tiles && S.tiles.vis.v > 0.01 && S.tiles.split) {
@@ -1582,6 +1856,107 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       out.push({ key: `ni-${it.id}`, tex: it.tex, col: it.col ?? CHALK, at, size: g.size, op: Ns.vis.v, pulse: it.pulse, ease: held ? 0.5 : 0.07, fade: 0.5, enter: [0, -10] })
     }
   }
+  // the probe on a number line: its value, and what it rounds to; a hop's label over (or under) it
+  if (S.hops && S.hops.vis.v > 0.01) {
+    const H = S.hops
+    const g = hopsGeom(S, H, drawnBox(S, L, "hops"))
+    H.lines.forEach((l, i) => {
+      const y = g.y(i)
+      if (l.probe && !l.probe.quiet) {
+        const P = l.probe
+        const r = roundUnit(P.v, P.unit)
+        const fmt = (v: number) => (P.dp > 0 ? v.toFixed(P.dp) : String(Math.round(v)))
+        const hit = Math.abs(r - P.to) < 1e-9
+        out.push({ key: `pr-${l.id}`, tex: `${fmt(P.v)} \\to ${groupNum(r)}`, col: hit ? BLUE : QUIET, at: [g.X(l, P.v), y - sz * (P.rope ? 2.3 : 1.75)], size: sz * 0.95, op: H.vis.v, exact: true })
+      }
+      l.runs.forEach((rn, k) => {
+        if (!rn.label || rn.nD < rn.n - 0.02) return
+        const xa = g.X(l, rn.from), xb = g.X(l, rn.from + rn.n * rn.hop)
+        const hgt = Math.min(26, Math.abs(g.X(l, rn.from + rn.hop) - xa) * 0.5)
+        out.push({ key: `hr-${l.id}-${k}`, tex: rn.label, col: rn.col, at: [(xa + xb) / 2, rn.hop > 0 ? y - hgt - sz * 0.95 : y - sz * 0.85], size: sz * 0.85, op: H.vis.v, fade: 0.5 })
+      })
+    })
+  }
+  if (S.rods && S.rods.vis.v > 0.01) {
+    const R = S.rods
+    const g = rodsGeom(S, R, drawnBox(S, L, "rods"))
+    const lsz = Math.min(sz, g.h * 0.62)
+    let lowest = 0
+    R.rods.forEach(r => {
+      const sp0 = g.spans[r.id]
+      const tw = (t: string) => plainLen(`$${t}$`) * lsz * 0.55
+      if (r.name) {
+        if (R.mode === "end") out.push({ key: `rn-${r.id}`, tex: r.name, col: r.col, at: [(sp0.xa + sp0.xb) / 2, sp0.y - lsz * 0.95], size: lsz, op: R.vis.v, exact: true, words: true })
+        else out.push({ key: `rn-${r.id}`, tex: r.name, col: r.col, at: [g.nameX - tw(r.name) / 2, sp0.y + g.h / 2], size: lsz, op: R.vis.v, exact: true, words: true })
+      }
+      if (r.tex) out.push({ key: `rv-${r.id}`, tex: r.tex, col: CHALK, at: [(sp0.xa + sp0.xb) / 2, sp0.y + g.h / 2], size: lsz, op: R.vis.v, exact: true, fade: 0.5 })
+      if (R.bands && r.loTex) out.push({ key: `rlo-${r.id}`, tex: r.loTex, col: r.col, at: [sp0.lo - tw(r.loTex) * 0.42, sp0.y + g.h + lsz * 1.0], size: lsz * 0.85, op: R.vis.v, exact: true, fade: 0.5 })
+      if (R.bands && r.hiTex) out.push({ key: `rhi-${r.id}`, tex: r.hiTex, col: r.col, at: [sp0.hi + tw(r.hiTex) * 0.42, sp0.y + g.h + lsz * 1.0], size: lsz * 0.85, op: R.vis.v, exact: true, fade: 0.5 })
+      lowest = Math.max(lowest, sp0.y + g.h + (R.bands && (r.loTex || r.hiTex) ? lsz * 1.7 : 0))
+    })
+    if (R.brace) {
+      const e = clamp((S.time - R.brace.t0) / 0.6, 0, 1)
+      if (R.mode === "end") {
+        const last = g.spans[R.rods[R.rods.length - 1].id]
+        out.push({ key: "rbr", tex: R.brace.tex, col: R.brace.col, at: [(g.x0 + last.xb) / 2, lowest + 14 + lsz * 0.95], size: lsz * 1.05, op: R.vis.v * e, exact: true })
+      } else if (R.rods.length >= 2) {
+        const a = g.spans[R.rods[0].id], b = g.spans[R.rods[1].id]
+        out.push({ key: "rbr", tex: R.brace.tex, col: R.brace.col, at: [(a.xb + b.xb) / 2, a.y - 12 - lsz * 0.85], size: lsz * 1.05, op: R.vis.v * e, exact: true })
+      }
+    }
+  }
+  if (S.rect && S.rect.vis.v > 0.01) {
+    const P = S.rect
+    const g = rectGeom(S, P, drawnBox(S, L, "rect"))
+    const sz = L.labelSize * 1.12
+    const tw = (t: string) => plainLen(`$${t}$`) * sz * 0.55
+    if (P.wTex) {
+      out.push({ key: "rc-b", tex: P.wTex, col: CHALK, at: [g.left + g.w / 2, g.top + g.h + sz * 1.0], size: sz, op: P.vis.v, exact: true, fade: 0.5 })
+      if (P.all) out.push({ key: "rc-t", tex: P.wTex, col: CHALK, at: [g.left + g.w / 2, g.top - sz * 0.95], size: sz, op: P.vis.v, exact: true, fade: 0.5 })
+    }
+    if (P.hTex) {
+      out.push({ key: "rc-l", tex: P.hTex, col: CHALK, at: [g.left - tw(P.hTex) / 2 - 12, g.top + g.h / 2], size: sz, op: P.vis.v, exact: true, fade: 0.5 })
+      if (P.all) out.push({ key: "rc-r", tex: P.hTex, col: CHALK, at: [g.left + g.w + tw(P.hTex) / 2 + 12, g.top + g.h / 2], size: sz, op: P.vis.v, exact: true, fade: 0.5 })
+    }
+    if (P.inTex) out.push({ key: "rc-in", tex: P.inTex, col: CHALK, at: [g.left + g.w / 2, g.top + g.h / 2], size: sz * 1.1, op: P.vis.v, exact: true, fade: 0.5 })
+  }
+  if (S.mbar && S.mbar.vis.v > 0.01) {
+    const M = S.mbar
+    const g = mbarGeom(S, M, drawnBox(S, L, "mbar"))
+    for (const r of M.rows) {
+      const d = mrowDrawn(S, r.id)
+      if (!d) continue
+      const nm = r.nameTex ?? r.name
+      if (nm) {
+        const words = !r.nameTex, phrase = !!r.nameTex
+        const w0 = plainLen(nm) * sz * 0.5
+        if (g.alone(r)) out.push({ key: `mn-${r.id}`, tex: nm, col: r.nameCol ?? r.col, at: [g.nameX - w0 / 2, d.y + g.bh / 2], size: sz, op: M.vis.v, words, phrase, ease: 0.09 })
+        else out.push({ key: `mn-${r.id}`, tex: nm, col: r.nameCol ?? r.col, at: [(d.x0 + d.x1) / 2, d.y + g.bh + sz * 0.95], size: sz * 0.9, op: M.vis.v, words, phrase, ease: 0.09 })
+      }
+      if (r.vals) {
+        const whole = Math.floor(r.n + 1e-9)
+        const bw = (d.x1 - d.x0) / Math.max(1e-9, r.n)
+        const longest = Math.max(1, ...r.vals.map(v => (v ? plainLen(`$${v}$`) : 1)))
+        const vsz = Math.min(sz * 1.02, g.bh * 0.46, bw / (longest * 0.6 + 0.5))
+        r.vals.forEach((v, j) => {
+          if (!v || j >= whole) return
+          out.push({ key: `mv-${r.id}-${j}`, tex: v, col: CHALK, at: [d.x0 + (j + 0.5) * bw, d.y + g.bh / 2], size: vsz, op: M.vis.v, exact: true, fade: 0.55, enter: [0, -10] })
+        })
+      }
+    }
+    for (const m of M.marks) {
+      const e = m.t0 === undefined ? 1 : clamp((S.time - m.t0) / 0.5, 0, 1)
+      const y = g.y(m.line)
+      if (m.top) out.push({ key: `mt-${m.line}-${m.at}`, tex: m.top, col: m.col ?? QUIET, at: [g.X(m.at), y - sz * 0.95], size: sz * 0.85, op: M.vis.v * e, exact: true, fade: 0.5 })
+      if (m.bot) out.push({ key: `mb-${m.line}-${m.at}`, tex: m.bot, col: m.botCol ?? m.col ?? QUIET, at: [g.X(m.at), y + g.bh + sz * 0.95], size: sz * 0.85, op: M.vis.v * e, exact: true, fade: 0.5 })
+    }
+    M.braces.forEach(b => {
+      const e = clamp((S.time - b.t0) / 0.6, 0, 1)
+      const y = g.y(b.line)
+      const x = (g.X(b.from) + g.X(b.to)) / 2
+      out.push({ key: `mbr-${b.line}-${b.side}-${b.from}-${b.to}`, tex: b.tex, col: b.col, at: [x, b.side === "up" ? y - 18 - sz * 0.8 : y + g.bh + 18 + sz * 0.8], size: sz, op: M.vis.v * e, exact: true })
+    })
+  }
   for (const t of S.tags) out.push({ key: `tag-${t.key}`, tex: t.tex, col: t.col ?? CHALK, at: t.at, size: t.size ?? sz, op: 1, pulse: t.pulse, words: t.words, fade: 0.5 })
   return out
 }
@@ -1631,6 +2006,8 @@ export function resetBeat(S: Scene) {
   S.onStripTap = null
   S.onNestDrop = null
   S.onXCellTap = null
+  S.onBlockTap = null
+  S.onProbe = null
   S.cut = null
   S.overArcs = []
   S.acts = []
@@ -1685,6 +2062,19 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const hnd = tilesHandle(S.tiles, g)
     if (dist(p, hnd) < tol(S) + 18) { S.drag = { kind: "tiles", moved: 0, start: p }; return true }
   }
+  if (S.hops && S.hops.vis.t > 0.5 && S.hops.lines.some(l => l.probe?.drag)) {
+    const g = hopsGeom(S, S.hops, drawnBox(S, L, "hops"))
+    for (let i = 0; i < S.hops.lines.length; i++) {
+      const l = S.hops.lines[i]
+      if (!l.probe?.drag) continue
+      // the handle, or anywhere along the line near it: the point jumps to the finger
+      if (Math.abs(p[1] - g.y(i)) < tol(S) + 22 && p[0] > g.x0 - 20 && p[0] < g.x1 + 20) {
+        S.drag = { kind: "probe", line: l.id, moved: 0 }
+        probeTo(S, l, g, p[0])
+        return true
+      }
+    }
+  }
   if (S.venn?.drag && S.venn.vis.t > 0.5) {
     const g = vennGeom(S, S.venn, drawnBox(S, L, "venn"))
     let best: string | null = null, bd = Infinity
@@ -1725,6 +2115,11 @@ export function pointerMove(S: Scene, p: Vec) {
     return
   }
   if (d.kind === "venn" || d.kind === "nest") { d.moved += dist(p, d.p); d.p = p; return }
+  if (d.kind === "probe" && S.hops) {
+    const l = S.hops.lines.find(x => x.id === d.line)
+    if (l?.probe) { d.moved += 1; probeTo(S, l, hopsGeom(S, S.hops, drawnBox(S, layout(S), "hops")), p[0]) }
+    return
+  }
   if (d.kind === "atom") { d.moved = Math.max(d.moved, dist(p, d.start)); d.p = p }
 }
 
@@ -1748,7 +2143,34 @@ export function pointerUp(S: Scene) {
   if (d.kind === "atom") { if (d.moved > 10) S.onAtomDrop?.(S, d.id, d.p) }
 }
 
+/** Move a probe to under the finger (to its step, inside its range); every value it passes is remembered. */
+function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number) {
+  const P = l.probe
+  if (!P) return
+  const raw = l.a + ((x - g.x0) / (g.x1 - g.x0)) * (l.b - l.a)
+  const v = Number((Math.round(clamp(raw, P.lo, P.hi) / P.step) * P.step).toFixed(6))
+  // fill in the steps between (a quick drag skips some)
+  const from = P.v
+  const n = Math.round(Math.abs(v - from) / P.step)
+  for (let j = 0; j <= n; j++) {
+    const u = Number((from + Math.sign(v - from) * j * P.step).toFixed(6))
+    if (!P.seen.some(w => Math.abs(w - u) < 1e-9)) P.seen.push(u)
+  }
+  if (v !== P.v) { P.v = v; S.onProbe?.(S, l.id, v) }
+}
+
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (S.onBlockTap && S.mbar?.tap && S.mbar.vis.t > 0.5) {
+    const M = S.mbar
+    const g = mbarGeom(S, M, drawnBox(S, L, "mbar"))
+    for (const r of M.rows) {
+      const d = mrowDrawn(S, r.id)
+      if (!d || p[1] < d.y - 10 || p[1] > d.y + g.bh + 10 || p[0] < d.x0 - 4 || p[0] > d.x1 + 4) continue
+      const j = clamp(Math.floor(((p[0] - d.x0) / Math.max(1, d.x1 - d.x0)) * r.n), 0, Math.ceil(r.n) - 1)
+      S.onBlockTap(S, r.id, j)
+      return
+    }
+  }
   if (S.onXCellTap && S.xgrid?.tap && S.xgrid.vis.t > 0.5) {
     const X = S.xgrid
     const g = xgridGeom(S, X, drawnBox(S, L, "xgrid"))
@@ -1791,7 +2213,7 @@ function tapAt(S: Scene, p: Vec, L: Layout) {
       if (!l.tap) return
       const y = g.y(i)
       if (Math.abs(p[1] - y) > (S.touch ? 48 : 38)) return
-      const v = Math.round(l.a + ((p[0] - g.x0) / (g.x1 - g.x0)) * (l.b - l.a))
+      const v = Number((l.a + Math.round((((p[0] - g.x0) / (g.x1 - g.x0)) * (l.b - l.a)) / l.tick) * l.tick).toFixed(6))
       const dd = Math.abs(p[0] - g.X(l, v))
       if (v >= l.a && v <= l.b && dd < bd) { bd = dd; best = { l, v } }
     })
@@ -1854,7 +2276,8 @@ export function typeKey(S: Scene, key: string) {
   if (inp.kind === "surd") { typeSurd(inp, key); return }
   const max = inp.max ?? 6
   if (/^\d$/.test(key) && inp.value.length < max) inp.value += key
-  if (key === "." && inp.dec && !inp.value.includes(".") && inp.value.length < max) inp.value += inp.value ? "." : "0."
+  if (key === "." && inp.dec && !inp.value.includes(".") && inp.value.length < max) inp.value += inp.value && inp.value !== "-" ? "." : `${inp.value}0.`
+  if (key === "−" && inp.neg && !inp.value) inp.value = "-"
 }
 
 /** A number written with a root or π: √ then digits (√12), digits then π (4π), or a plain number. */
@@ -1973,7 +2396,7 @@ export function surdSimplest(t: { c: number; r: number }[]): boolean {
 
 function check(S: Scene, inp: NumInput) {
   if (inp.kind === "num") {
-    if (!inp.value || inp.value.endsWith(".")) return
+    if (!inp.value || inp.value.endsWith(".") || inp.value === "-") return
     const v = Number(inp.value)
     if (inp.guess) {
       const hit = v === inp.answer

@@ -8,7 +8,7 @@ import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
-  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL,
+  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit,
 } from "./scene"
 
 /**
@@ -44,6 +44,9 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <StripView S={S} L={L} />
           <NestView S={S} L={L} />
           <XGridView S={S} L={L} />
+          <RodsView S={S} L={L} />
+          <RectView S={S} L={L} />
+          <MBarView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -277,6 +280,27 @@ function HopsView({ S, L }: { S: Scene; L: Layout }) {
       const e = pt.t0 === undefined ? 1 : clamp((S.time - pt.t0) / 0.5, 0, 1)
       if (e > 0) out.push(<circle key={`pt${l.id}${j}`} cx={X(pt.v)} cy={y} r={5.5 * e} fill={pt.col ?? l.col} />)
     })
+    // the probe: every value it has passed that rounds to its number is painted on the line; the others stay bare
+    if (l.probe) {
+      const P = l.probe
+      const half = ((g.x1 - g.x0) / (l.b - l.a)) * P.step * 0.5
+      for (const v of P.seen) {
+        if (Math.abs(roundUnit(v, P.unit) - P.to) > 1e-9) continue
+        // the lengths from v up to the next step all round the way v does
+        out.push(<line key={`ps${l.id}${v}`} x1={X(v) - 0.4} y1={y} x2={X(v) + 2 * half + 0.4} y2={y} stroke={BLUE} strokeOpacity={0.85} strokeWidth={7} />)
+      }
+      const at: Vec = [X(P.v), y]
+      const held = S.drag?.kind === "probe" && S.drag.line === l.id
+      // the rope: from off the left of the line to the point, a little above it
+      if (P.rope) {
+        const ry = y - 16, xa = g.x0 - 14
+        out.push(<line key={`rp${l.id}`} x1={xa} y1={ry} x2={at[0]} y2={ry} stroke={CHALK} strokeOpacity={0.9} strokeWidth={6} strokeLinecap="round" />)
+        out.push(<line key={`rq${l.id}`} x1={xa} y1={ry} x2={at[0]} y2={ry} stroke={BG} strokeOpacity={0.55} strokeWidth={6} strokeDasharray="2 7" />)
+        out.push(<line key={`rt${l.id}`} x1={at[0]} y1={ry} x2={at[0]} y2={y} stroke={CHALK} strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="3 3" />)
+      }
+      if (!P.rope && !P.quiet) out.push(<line key={`pst${l.id}`} x1={at[0]} y1={y - 22} x2={at[0]} y2={y - 6} stroke={YELLOW} strokeOpacity={0.6} strokeWidth={1.4} />)
+      if (!P.quiet || P.drag) out.push(P.drag ? handle(at, held, `ph${l.id}`) : <circle key={`ph${l.id}`} cx={at[0]} cy={at[1]} r={7.5} fill={YELLOW} />)
+    }
   })
   // where two lines land together: a yellow line joins them
   if (H.lines.length >= 2) {
@@ -567,6 +591,128 @@ function NestView({ S, L }: { S: Scene; L: Layout }) {
 }
 
 /** The exam question, as on the paper, across the top of the board while it is worked. It slides in once. */
+/** Rods with the band where each could really end. */
+function RodsView({ S, L }: { S: Scene; L: Layout }) {
+  const R = S.rods
+  if (!R || R.vis.v < 0.01) return null
+  const g = rodsGeom(S, R, drawnBox(S, L, "rods"))
+  const out: React.ReactNode[] = []
+  const flash = S.flashGood > 0 && S.touched === "rods"
+  R.rods.forEach((r, i) => {
+    const sp = g.spans[r.id]
+    const fo = r.col === BLUE ? 0.22 : 0.08
+    // rods end to end on rows of their own: a dashed guide from where one ends to where the next starts
+    const nx = R.rods[i + 1] ? g.spans[R.rods[i + 1].id] : null
+    if (R.mode === "end" && nx && nx.y > sp.y + 1) out.push(<line key={`rg${r.id}`} x1={sp.xb} y1={sp.y + g.h} x2={nx.xa} y2={nx.y} stroke={QUIET} strokeWidth={1.3} strokeDasharray="4 4" />)
+    if (R.bands) {
+      // the band: from where the rod would end at its lower bound to its upper bound
+      out.push(<rect key={`rb${r.id}`} x={sp.lo} y={sp.y - 6} width={Math.max(1, sp.hi - sp.lo)} height={g.h + 12} rx={4} fill={r.col} fillOpacity={0.06} stroke={r.col} strokeOpacity={0.55} strokeWidth={1.3} strokeDasharray="4 4" />)
+    }
+    out.push(<rect key={`rr${r.id}`} x={sp.xa + 1} y={sp.y} width={Math.max(2, sp.xb - sp.xa - 2)} height={g.h} rx={5} fill={r.col} fillOpacity={fo} stroke={flash ? GREEN : r.col} strokeOpacity={0.9} strokeWidth={2} />)
+    if (r.pulse) out.push(<rect key={`rp${r.id}`} x={sp.xa - 3} y={sp.y - 4} width={Math.max(2, sp.xb - sp.xa + 4)} height={g.h + 8} rx={7} fill="none" stroke={CHALK} strokeWidth={2}>{breathe(0.1, 0.85, "1.6s")}</rect>)
+  })
+  if (R.brace) {
+    const e = clamp((S.time - R.brace.t0) / 0.6, 0, 1)
+    if (R.mode === "end") {
+      const last = g.spans[R.rods[R.rods.length - 1].id]
+      const bands = R.bands && R.rods.some(r => r.loTex || r.hiTex)
+      const y = last.y + g.h + (bands ? Math.min(22, g.h * 0.62) * 1.7 : 0) + 10
+      const xa = g.x0, xb = xa + (last.xb - xa) * e
+      out.push(<path key="rbr" d={`M${xa},${y - 6} L${xa},${y} L${xb},${y} L${xb},${y - 6}`} fill="none" stroke={R.brace.col} strokeWidth={1.8} strokeLinejoin="round" />)
+    } else if (R.rods.length >= 2) {
+      const a = g.spans[R.rods[0].id], b = g.spans[R.rods[1].id]
+      const y = a.y - 10
+      // the gap: from the end of the shorter rod, up past the longer one
+      out.push(<line key="rgd" x1={b.xb} y1={b.y + g.h} x2={b.xb} y2={y} stroke={R.brace.col} strokeOpacity={0.7 * e} strokeWidth={1.4} strokeDasharray="4 4" />)
+      out.push(<path key="rbr" d={`M${b.xb},${y + 6} L${b.xb},${y} L${a.xb},${y} L${a.xb},${y + 6}`} fill="none" stroke={R.brace.col} strokeWidth={1.8} strokeLinejoin="round" opacity={e} />)
+    }
+  }
+  return <g opacity={R.vis.v}>{out}</g>
+}
+
+/** A rectangle, its bound outlines dashed; a unit grid when it is drawn exactly. */
+function RectView({ S, L }: { S: Scene; L: Layout }) {
+  const P = S.rect
+  if (!P || P.vis.v < 0.01) return null
+  const g = rectGeom(S, P, drawnBox(S, L, "rect"))
+  const out: React.ReactNode[] = []
+  const flash = S.flashGood > 0 && S.touched === "rect"
+  const { left, top, w, h, k } = g
+  if (P.bands) {
+    out.push(<rect key="lo" x={left} y={top} width={g.W(-1)} height={g.H(-1)} fill="none" stroke={QUIET} strokeWidth={1.3} strokeDasharray="5 5" />)
+    out.push(<rect key="hi" x={left} y={top} width={g.W(1)} height={g.H(1)} fill="none" stroke={QUIET} strokeWidth={1.3} strokeDasharray="5 5" />)
+  }
+  out.push(<rect key="body" x={left} y={top} width={w} height={h} fill={P.col} fillOpacity={P.col === BLUE ? 0.12 : 0.05} />)
+  if (P.grid) {
+    // unit squares inside what is drawn now; squares past the width as measured are new (yellow); rows past the height are gone (pink ghosts)
+    const cols = Math.ceil(w / k - 1e-6), rows = Math.ceil(h / k - 1e-6)
+    for (let c = 1; c < cols; c++) out.push(<line key={`gc${c}`} x1={left + c * k} y1={top} x2={left + c * k} y2={top + h} stroke={P.col} strokeOpacity={0.35} strokeWidth={1} />)
+    for (let r = 1; r < rows; r++) out.push(<line key={`gr${r}`} x1={left} y1={top + r * k} x2={left + w} y2={top + r * k} stroke={P.col} strokeOpacity={0.35} strokeWidth={1} />)
+    const nW = P.w * k, nH = P.h * k
+    if (w > nW + 0.5) {
+      out.push(<rect key="newc" x={left + nW} y={top} width={w - nW} height={h} fill={YELLOW} fillOpacity={0.1} stroke={YELLOW} strokeWidth={2} />)
+    }
+    if (h < nH - 0.5) {
+      const gone = clamp((nH - h) / k, 0, 1)
+      out.push(<rect key="gone" x={left} y={top + h} width={Math.min(w, nW)} height={nH - h} fill={PINK} fillOpacity={0.06} stroke={PINK} strokeOpacity={0.9 * (1 - 0.6 * gone)} strokeWidth={1.6} strokeDasharray="5 4" />)
+    }
+  }
+  const sideCol = (sd: string) => (P.lit.includes(sd) ? YELLOW : flash ? GREEN : CHALK)
+  const sides: [string, number, number, number, number][] = [["t", left, top, left + w, top], ["r", left + w, top, left + w, top + h], ["b", left, top + h, left + w, top + h], ["l", left, top, left, top + h]]
+  for (const [sd, x1, y1, x2, y2] of sides) {
+    out.push(<line key={`sd${sd}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={sideCol(sd)} strokeWidth={P.lit.includes(sd) ? 3.6 : 2.4} strokeLinecap="round">{P.lit.includes(sd) ? breathe(0.55, 1, "1.6s") : null}</line>)
+  }
+  return <g opacity={P.vis.v}>{out}</g>
+}
+
+/** Block bars: rows of equal blocks, scale marks and braces. */
+function MBarView({ S, L }: { S: Scene; L: Layout }) {
+  const M = S.mbar
+  if (!M || M.vis.v < 0.01) return null
+  const g = mbarGeom(S, M, drawnBox(S, L, "mbar"))
+  const out: React.ReactNode[] = []
+  const flash = S.flashGood > 0 && S.touched === "mbar"
+  for (const r of M.rows) {
+    const d = mrowDrawn(S, r.id)
+    if (!d || d.x1 - d.x0 < 0.5) continue
+    const bw = (d.x1 - d.x0) / Math.max(1e-9, r.n)
+    const faint = r.col === BLUE ? 0.12 : 0.05
+    const op = r.gone ? 0.55 : 1
+    out.push(<rect key={`mf${r.id}`} x={d.x0} y={d.y} width={d.x1 - d.x0} height={g.bh} fill={r.col} fillOpacity={faint * op} />)
+    for (const j of r.lit ?? []) {
+      const xa = d.x0 + j * bw, xb = Math.min(d.x1, xa + bw)
+      if (xb - xa < 0.5) continue
+      out.push(<rect key={`ml${r.id}-${j}`} x={xa} y={d.y} width={xb - xa} height={g.bh} fill={r.col} fillOpacity={(r.col === BLUE ? 0.34 : 0.14) * op} />)
+    }
+    // cuts between the blocks, by place along the row
+    for (const [ck, wv] of Object.entries(M.cutD)) {
+      if (!ck.startsWith(`${r.id}@`) || wv < 0.02) continue
+      const u = Number(ck.slice(r.id.length + 1))
+      const x = d.x0 + (u / Math.max(1e-9, r.n * r.w)) * (d.x1 - d.x0)
+      if (x <= d.x0 + 0.5 || x >= d.x1 - 0.5) continue
+      out.push(<line key={`mc${ck}`} x1={x} y1={d.y} x2={x} y2={d.y + g.bh} stroke={r.col} strokeOpacity={0.75 * wv * op} strokeWidth={1.4} />)
+    }
+    out.push(<rect key={`me${r.id}`} x={d.x0} y={d.y} width={d.x1 - d.x0} height={g.bh} fill="none" stroke={flash ? GREEN : r.col} strokeOpacity={0.9 * op} strokeWidth={2.2} strokeDasharray={r.gone ? "6 4" : undefined} strokeLinejoin="round" />)
+    if (r.pulse) out.push(<rect key={`mp${r.id}`} x={d.x0 - 4} y={d.y - 4} width={d.x1 - d.x0 + 8} height={g.bh + 8} rx={6} fill="none" stroke={CHALK} strokeWidth={2}>{breathe(0.1, 0.8, "1.6s")}</rect>)
+    if (M.tap) out.push(<rect key={`mt${r.id}`} x={d.x0 - 5} y={d.y - 5} width={d.x1 - d.x0 + 10} height={g.bh + 10} rx={7} fill="none" stroke={YELLOW} strokeWidth={1.6}>{breathe(0.1, 0.5, "2.2s")}</rect>)
+  }
+  for (const m of M.marks) {
+    const e = m.t0 === undefined ? 1 : clamp((S.time - m.t0) / 0.5, 0, 1)
+    const x = g.X(m.at), y = g.y(m.line)
+    out.push(<line key={`mk${m.line}-${m.at}`} x1={x} y1={y - 7} x2={x} y2={y + g.bh + 7} stroke={m.col ?? QUIET} strokeOpacity={0.8 * e} strokeWidth={1.4} />)
+  }
+  M.braces.forEach(b => {
+    const e = clamp((S.time - b.t0) / 0.6, 0, 1)
+    if (e <= 0) return
+    const y = g.y(b.line)
+    const xa = g.X(b.from) + 2, xb0 = g.X(b.to) - 2
+    const xb = xa + (xb0 - xa) * e
+    const yy = b.side === "up" ? y - 14 : y + g.bh + 14, dir = b.side === "up" ? 1 : -1
+    out.push(<path key={`mbr${b.line}${b.side}${b.from}${b.to}`} d={`M${xa},${yy + dir * 7} L${xa},${yy} L${xb},${yy} L${xb},${yy + dir * 7}`} fill="none" stroke={b.col} strokeWidth={1.9} strokeLinejoin="round" />)
+  })
+  return <g opacity={M.vis.v}>{out}</g>
+}
+
 function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   const Q = S.question, b = L.question
   if (!Q || !b) return null
@@ -704,8 +850,8 @@ function Labels({ S }: { S: Scene }) {
         const op = l.op * (l.fade ? clamp((S.time - born) / l.fade, 0, 1) : 1)
         if (op < 0.01 || !l.tex) return null
         return (
-          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: op, ...(l.words ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
-            {l.words ? <span>{l.tex}</span> : <Tex tex={l.tex} />}
+          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: op, whiteSpace: "nowrap", ...(l.words || l.phrase ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
+            {l.phrase ? <Phrase text={l.tex} /> : l.words ? <span>{l.tex}</span> : <Tex tex={l.tex} />}
           </div>
         )
       })}
