@@ -26,7 +26,7 @@ import { type Beat, type Walk, look, watch, room, ask, askBoxes, multiBox, inQue
 // ── helpers ──────────────────────────────────────────────────────────────
 
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
-const keys = (S: Scene, eq = 2.4) => { resetBeat(S); room(S, true, eq) }
+const keys = (S: Scene, eq = 2.4, rows?: number) => { resetBeat(S); room(S, true, eq, rows) }
 const n = (v: number) => groupNum(v)
 const D = "\\text{\\textdollar}"
 const m = (v: number | string) => `${D}${typeof v === "number" ? n(v) : v}`
@@ -202,7 +202,7 @@ const SIMPLIFY: Beat[] = [
   ...inQuestion(Q_S20A, [
     qIntro("x1-intro", S => { keys(S); units(S, { name: "$75$ g", v: 75 }, { name: "$3$ kg", v: 3000 }) }),
     ask("x1-g", "How many grams is $3$ kg?", S => { keys(S); units(S, { name: "$75$ g", v: 75 }, { name: "$3$ kg", v: 3000 }) }, {
-      answer: 3000, lead: "3 \\text{ kg}", after: words(" g"),
+      calc: true, answer: 3000, lead: "3 \\text{ kg}", after: words(" g"),
       slips: [{ v: "300", say: "$1$ kg is $1000$ g." }, { v: "30", say: "$1$ kg is $1000$ g." }],
       walk: [
         { say: "$1$ kg is $1000$ g.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -285,7 +285,7 @@ const SHARING: Beat[] = [
     ],
   }),
   ask("sh-one", `$${m(40)}$ is spread over the $8$ parts. What is one part worth?`, S => { keys(S); shareBar(S, AS, { total: m(40) }) }, {
-    answer: 5, lead: words("One part"),
+    calc: true, answer: 5, lead: words("One part"),
     slips: [{ v: "8", say: "That's how many parts. Share $40$ between them." }, { v: "13.3", say: "Share between all $8$ parts, not $3$." }],
     walk: [
       { say: "All $8$ parts together make $40$.", show: S => shareBar(S, AS, { total: m(40), pulse: ["a", "s"] }) },
@@ -294,7 +294,7 @@ const SHARING: Beat[] = [
     then: S => fillEach(S, (S2, k) => shareBar(S2, [{ ...AS[0] }, { ...AS[1] }], { total: m(40), each: "5", lit: { a: range(0, Math.min(3, k)), s: range(0, Math.max(0, k - 3)) } }), 8, 0.22),
   }),
   ask("sh-ali", "So how much does Ali get?", S => { keys(S); shareBar(S, AS, { total: m(40), each: "5", pulse: ["a"] }) }, {
-    answer: 15, lead: words("Ali"),
+    calc: true, answer: 15, lead: words("Ali"),
     slips: [{ v: "5", say: "That's one part. Ali has $3$ parts." }, { v: "25", say: "That's Sara's share. Ali has the $3$ blue parts." }],
     walk: [
       { say: "Ali has $3$ parts.", show: S => shareBar(S, AS, { total: m(40), each: "5", pulse: ["a"] }) },
@@ -303,7 +303,7 @@ const SHARING: Beat[] = [
     then: S => shareBar(S, AS, { total: m(40), each: "5", shares: { a: "15" } }),
   }),
   ask("sh-sara", "And how much does Sara get?", S => { keys(S); shareBar(S, AS, { total: m(40), each: "5", shares: { a: "15" }, pulse: ["s"] }) }, {
-    answer: 25, lead: words("Sara"),
+    calc: true, answer: 25, lead: words("Sara"),
     walk: [
       { say: "Sara has $5$ parts.", show: S => shareBar(S, AS, { total: m(40), each: "5", shares: { a: "15" }, pulse: ["s"] }) },
       { say: "Each part is $5$.", show: S => shareBar(S, AS, { total: m(40), each: "5", shares: { a: "15" }, lit: { s: range(0, 5) } }) },
@@ -316,7 +316,7 @@ const SHARING: Beat[] = [
   ...inQuestion(Q_W24, [
     qIntro("y1-intro", S => { keys(S); shareBar(S, AP, { total: m(280) }) }),
     ask("y1-one", "There are $7$ parts. What is one part worth?", S => { keys(S); shareBar(S, AP, { total: m(280) }) }, {
-      answer: 40, lead: words("One part"),
+      calc: true, answer: 40, lead: words("One part"),
       slips: [{ v: "140", say: "That shares it between $2$. There are $7$ parts altogether." }, { v: "56", say: "That shares it between $5$. There are $7$ parts altogether." }],
       walk: [
         { say: "$2 + 5 = 7$ parts make $280$.", show: S => shareBar(S, AP, { total: m(280), pulse: ["a", "p"] }) },
@@ -325,7 +325,7 @@ const SHARING: Beat[] = [
       then: S => fillEach(S, (S2, k) => shareBar(S2, AP, { total: m(280), each: "40", lit: { a: range(0, Math.min(2, k)), p: range(0, Math.max(0, k - 2)) } }), 7, 0.22),
     }),
     ask("y1-ask", "So what is Pablo's share?", S => { keys(S); shareBar(S, AP, { total: m(280), each: "40", pulse: ["p"] }) }, {
-      answer: 200, lead: words("Pablo"),
+      calc: true, answer: 200, lead: words("Pablo"),
       slips: [{ v: "80", say: "That's Amber's share. Pablo has the $5$ pink parts." }],
       walk: [
         { say: "Pablo has $5$ parts.", show: S => shareBar(S, AP, { total: m(280), each: "40", pulse: ["p"] }) },
@@ -337,7 +337,7 @@ const SHARING: Beat[] = [
   ...inQuestion(Q_W17, [
     qIntro("y2-intro", S => { keys(S); shareBar(S, BRO, { total: m(200) }) }),
     ask("y2-one", "What is one part worth?", S => { keys(S); shareBar(S, BRO, { total: m(200) }) }, {
-      answer: 40, lead: words("One part"),
+      calc: true, answer: 40, lead: words("One part"),
       slips: [{ v: "100", say: "There are $2 + 3 = 5$ parts, not $2$." }],
       walk: [
         { say: "$2 + 3 = 5$ parts make $200$.", show: S => shareBar(S, BRO, { total: m(200), pulse: ["a", "b"] }) },
@@ -346,7 +346,7 @@ const SHARING: Beat[] = [
       then: S => shareBar(S, BRO, { total: m(200), each: "40" }),
     }),
     ask("y2-ask", "So what is the larger share?", S => { keys(S); shareBar(S, BRO, { total: m(200), each: "40" }) }, {
-      answer: 120, lead: words("Larger share"),
+      calc: true, answer: 120, lead: words("Larger share"),
       slips: [{ v: "80", say: "That's the smaller share. The larger share has $3$ parts." }],
       walk: [
         { say: "The larger share is the $3$ parts.", show: S => shareBar(S, BRO, { total: m(200), each: "40", pulse: ["b"] }) },
@@ -358,7 +358,7 @@ const SHARING: Beat[] = [
   ...inQuestion(Q_S25B, [
     qIntro("y3-intro", S => { keys(S); shareBar(S, DEF, { total: m(540) }) }),
     ask("y3-one", "How many parts are there, and what is one part worth?", S => { keys(S); shareBar(S, DEF, { total: m(540) }) }, {
-      answer: 45, lead: words("One part"),
+      calc: true, answer: 45, lead: words("One part"),
       slips: [{ v: "12", say: "That's how many parts. Share $540$ between them." }, { v: "108", say: "There are $4 + 5 + 3 = 12$ parts, not $5$." }],
       walk: [
         { say: "$4 + 5 + 3 = 12$ parts make $540$.", show: S => shareBar(S, DEF, { total: m(540), pulse: ["d", "e", "f"] }) },
@@ -367,7 +367,7 @@ const SHARING: Beat[] = [
       then: S => shareBar(S, DEF, { total: m(540), each: "45" }),
     }),
     ask("y3-ask", "So how much does Erika receive?", S => { keys(S); shareBar(S, DEF, { total: m(540), each: "45" }) }, {
-      answer: 225, lead: words("Erika"),
+      calc: true, answer: 225, lead: words("Erika"),
       slips: [{ v: "180", say: "That's Dan's share. Erika has $5$ parts." }],
       walk: [
         { say: "Erika has $5$ parts.", show: S => shareBar(S, DEF, { total: m(540), each: "45", pulse: ["e"] }) },
@@ -388,7 +388,7 @@ const SHARING: Beat[] = [
       then: S => shareBar(S, ANG, { total: "180^\\circ" }),
     }),
     ask("y4-one", "What is one part worth?", S => { keys(S); shareBar(S, ANG, { total: "180^\\circ" }) }, {
-      answer: 15, lead: words("One part"), after: "{}^\\circ",
+      calc: true, answer: 15, lead: words("One part"), after: "{}^\\circ",
       slips: [{ v: "60", say: "There are $3 + 4 + 5 = 12$ parts, not $3$." }],
       walk: [
         { say: "$3 + 4 + 5 = 12$ parts make $180^\\circ$.", show: S => shareBar(S, ANG, { total: "180^\\circ", pulse: ["a", "b", "c"] }) },
@@ -397,7 +397,7 @@ const SHARING: Beat[] = [
       then: S => shareBar(S, ANG, { total: "180^\\circ", each: "15^\\circ" }),
     }),
     ask("y4-ask", "So what is the smallest angle?", S => { keys(S); shareBar(S, ANG, { total: "180^\\circ", each: "15^\\circ" }) }, {
-      answer: 45, lead: words("Smallest angle"), after: "{}^\\circ",
+      calc: true, answer: 45, lead: words("Smallest angle"), after: "{}^\\circ",
       slips: [{ v: "75", say: "That's the biggest angle. The smallest has $3$ parts." }, { v: "15", say: "That's one part. The smallest angle has $3$ parts." }],
       walk: [
         { say: "The smallest angle has $3$ parts.", show: S => shareBar(S, ANG, { total: "180^\\circ", each: "15^\\circ", pulse: ["a"] }) },
@@ -408,7 +408,7 @@ const SHARING: Beat[] = [
   ...inQuestion(Q_W14, [
     qIntro("y5-intro", S => { keys(S); shareBar(S, W14, { total: m(360) }) }),
     ask("y5-one", "What is one part worth?", S => { keys(S); shareBar(S, W14, { total: m(360) }) }, {
-      answer: 45, lead: words("One part"),
+      calc: true, answer: 45, lead: words("One part"),
       walk: [
         { say: "$3 + 5 = 8$ parts make $360$.", show: S => shareBar(S, W14, { total: m(360), pulse: ["a", "b"] }) },
         { say: "Share $360$ between the $8$.", show: S => shareBar(S, W14, { total: m(360) }) },
@@ -428,7 +428,7 @@ const SHARING: Beat[] = [
       then: S => rowsBar(S, W14, { each: "45", litExtra: true, extra: words("difference") }),
     }),
     ask("y5-ask", "So what is the difference between the shares?", S => { keys(S); rowsBar(S, W14, { each: "45", litExtra: true, extra: words("difference") }) }, {
-      answer: 90, lead: words("Difference"),
+      calc: true, answer: 90, lead: words("Difference"),
       slips: [{ v: "45", say: "There are $2$ extra parts." }, { v: "225", say: "That's the larger share. We want how much more it is." }],
       walk: [
         { say: "The difference is the $2$ extra parts.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -455,7 +455,7 @@ const ONE: Beat[] = [
   ...inQuestion(Q_W16, [
     qIntro("z1-intro", S => { keys(S); shareBar(S, ABC, { total: "?", shares: { b: m(60) } }) }),
     ask("z1-one", "Ben's $3$ parts are $60$. What is one part worth?", S => { keys(S); shareBar(S, ABC, { total: "?", shares: { b: m(60) }, pulse: ["b"] }) }, {
-      answer: 20, lead: words("One part"),
+      calc: true, answer: 20, lead: words("One part"),
       slips: [{ v: "6", say: "There are $10$ parts altogether, but Ben's $60$ is only his $3$ parts." }, { v: "180", say: "That multiplies. Share Ben's $60$ between his $3$ parts." }],
       walk: [
         { say: "Ben has $3$ parts.", show: S => shareBar(S, ABC, { total: "?", shares: { b: m(60) }, pulse: ["b"] }) },
@@ -464,7 +464,7 @@ const ONE: Beat[] = [
       then: S => fillEach(S, (S2, k) => shareBar(S2, ABC, { total: "?", shares: { b: m(60) }, each: "20", lit: { a: range(0, Math.min(5, k)), b: range(0, Math.min(3, Math.max(0, k - 5))), c: range(0, Math.max(0, k - 8)) } }), 10, 0.2),
     }),
     ask("z1-ask", "So how much money is shared?", S => { keys(S); shareBar(S, ABC, { total: "?", shares: { b: m(60) }, each: "20" }) }, {
-      answer: 200, lead: words("Total"),
+      calc: true, answer: 200, lead: words("Total"),
       slips: [{ v: "60", say: "That's only Ben's share. We want all of it." }, { v: "100", say: "That's Ali's share. Count every part." }],
       walk: [
         { say: "There are $5 + 3 + 2 = 10$ parts.", show: S => shareBar(S, ABC, { total: "?", shares: { b: m(60) }, each: "20", pulse: ["a", "b", "c"] }) },
@@ -476,7 +476,7 @@ const ONE: Beat[] = [
   ...inQuestion(Q_S18, [
     qIntro("z2-intro", S => { keys(S); shareBar(S, SS, { total: "?", shares: { s: m(15) } }) }),
     ask("z2-one", "His $3$ spending parts are $15$. What is one part?", S => { keys(S); shareBar(S, SS, { total: "?", shares: { s: m(15) }, pulse: ["s"] }) }, {
-      answer: 5, lead: words("One part"),
+      calc: true, answer: 5, lead: words("One part"),
       walk: [
         { say: "Spending is $3$ parts.", show: S => shareBar(S, SS, { total: "?", shares: { s: m(15) }, pulse: ["s"] }) },
         { say: "Share $15$ between them.", show: S => shareBar(S, SS, { total: "?", shares: { s: m(15) } }) },
@@ -484,7 +484,7 @@ const ONE: Beat[] = [
       then: S => shareBar(S, SS, { total: "?", shares: { s: m(15) }, each: "5" }),
     }),
     ask("z2-ask", "So how much money was Ben given?", S => { keys(S); shareBar(S, SS, { total: "?", shares: { s: m(15) }, each: "5" }) }, {
-      answer: 20, lead: words("Given"),
+      calc: true, answer: 20, lead: words("Given"),
       slips: [{ v: "5", say: "That's what he saves. He was given all $4$ parts." }, { v: "15", say: "That's what he spends. He was given all $4$ parts." }],
       walk: [
         { say: "He was given all the parts: $3 + 1 = 4$.", show: S => shareBar(S, SS, { total: "?", shares: { s: m(15) }, each: "5", pulse: ["s", "v"] }) },
@@ -496,7 +496,7 @@ const ONE: Beat[] = [
   ...inQuestion(Q_S23A, [
     qIntro("z3-intro", S => { keys(S); shareBar(S, R354, { total: "?", shares: { a: "180" } }) }),
     ask("z3-one", "The shortest piece is $3$ parts. What is one part?", S => { keys(S); shareBar(S, R354, { total: "?", shares: { a: "180" }, pulse: ["a"] }) }, {
-      answer: 60, lead: words("One part"), after: words(" cm"),
+      calc: true, answer: 60, lead: words("One part"), after: words(" cm"),
       walk: [
         { say: "The shortest piece has $3$ parts.", show: S => shareBar(S, R354, { total: "?", shares: { a: "180" }, pulse: ["a"] }) },
         { say: "Share $180$ between them.", show: S => shareBar(S, R354, { total: "?", shares: { a: "180" } }) },
@@ -504,7 +504,7 @@ const ONE: Beat[] = [
       then: S => shareBar(S, R354, { total: "?", shares: { a: "180" }, each: "60" }),
     }),
     ask("z3-ask", "So how long is the longest piece?", S => { keys(S); shareBar(S, R354, { total: "?", shares: { a: "180" }, each: "60" }) }, {
-      answer: 300, lead: words("Longest"), after: words(" cm"),
+      calc: true, answer: 300, lead: words("Longest"), after: words(" cm"),
       slips: [{ v: "240", say: "That's the piece with $4$ parts. The longest has $5$." }],
       walk: [
         { say: "The longest piece has $5$ parts.", show: S => shareBar(S, R354, { total: "?", shares: { a: "180" }, each: "60", pulse: ["b"] }) },
@@ -516,7 +516,7 @@ const ONE: Beat[] = [
   ...inQuestion(Q_S23B, [
     qIntro("z4-intro", S => { keys(S); shareBar(S, R354, { total: "?", shares: { a: "180", b: "300" }, each: "60" }) }, { say: "Here is part (b) of the same question." }),
     ask("z4-ask", "What is the total length of rope?", S => { keys(S); shareBar(S, R354, { total: "?", shares: { a: "180", b: "300" }, each: "60" }) }, {
-      answer: 720, lead: words("Total"), after: words(" cm"),
+      calc: true, answer: 720, lead: words("Total"), after: words(" cm"),
       walk: [
         { say: "There are $3 + 5 + 4 = 12$ parts.", show: S => shareBar(S, R354, { total: "?", shares: { a: "180", b: "300" }, each: "60", pulse: ["a", "b", "c"] }) },
         { say: "Each part is $60$ cm.", show: S => shareBar(S, R354, { total: "?", shares: { a: "180", b: "300" }, each: "60" }) },
@@ -551,7 +551,7 @@ function moreQ(p: string, q: string, who: Who[], diff: number, unit: { pre?: str
       then: S => rowsBar(S, who, { litExtra: true, extra: dTex }),
     }),
     ask(`${p}-one`, `${extra === 1 ? "That extra part is" : `Those $${extra}$ extra parts are`} the $${dTex}$ more. What is one part?`, S => { keys(S); rowsBar(S, who, { litExtra: true, extra: dTex }) }, {
-      answer: each, lead: words("One part"),
+      calc: true, answer: each, lead: words("One part"),
       slips: [{ v: String(diff / all), say: `The difference is only the $${extra}$ extra parts, not all of them.` }],
       walk: [
         { say: `The extra is $${extra}$ ${extra === 1 ? "part" : "parts"}.`, show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -560,7 +560,7 @@ function moreQ(p: string, q: string, who: Who[], diff: number, unit: { pre?: str
       then: S => rowsBar(S, who, { litExtra: true, extra: dTex, each: n(each) }),
     }),
     ask(`${p}-ask`, "So what is the total?", S => { keys(S); rowsBar(S, who, { litExtra: true, extra: dTex, each: n(each) }) }, {
-      answer: total, lead: words("Total"),
+      calc: true, answer: total, lead: words("Total"),
       slips: [{ v: String(each * who[1].parts), say: "That's only the longer row. Add the other row too." }, { v: String(diff), say: "That's the difference. We want both rows together." }],
       walk: [
         { say: `There are $${who[0].parts} + ${who[1].parts} = ${all}$ parts.`, show: S => { for (const r of S.mbar?.rows ?? []) r.pulse = true } },
@@ -619,7 +619,7 @@ const MIXING: Beat[] = [
   ...inQuestion(Q_S19, [
     qIntro("m1-intro", S => { keys(S); mix(S, { water: "$2$ litres" }) }),
     ask("m1-ml", "First, how many millilitres is $2$ litres?", S => { keys(S); mix(S, { water: "$2$ litres" }) }, {
-      answer: 2000, lead: "2 \\text{ litres}", after: words(" ml"),
+      calc: true, answer: 2000, lead: "2 \\text{ litres}", after: words(" ml"),
       slips: [{ v: "200", say: "$1$ litre is $1000$ ml." }],
       walk: [
         { say: "$1$ litre is $1000$ ml.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -628,7 +628,7 @@ const MIXING: Beat[] = [
       then: S => mix(S, { water: "$2000$ ml" }),
     }),
     ask("m1-one", "The $5$ water parts are $2000$ ml. What is one part?", S => { keys(S); mix(S, { water: "$2000$ ml" }) }, {
-      answer: 400, lead: words("One part"), after: words(" ml"),
+      calc: true, answer: 400, lead: words("One part"), after: words(" ml"),
       slips: [{ v: "250", say: "There are $5$ water parts. Share $2000$ between the $5$." }],
       walk: [
         { say: "Water has $5$ parts.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -637,7 +637,7 @@ const MIXING: Beat[] = [
       then: S => mix(S, { water: "$2000$ ml", each: "400" }),
     }),
     ask("m1-ask", "So how much fruit juice is used?", S => { keys(S); mix(S, { water: "$2000$ ml", each: "400" }) }, {
-      answer: 1200, lead: words("Juice"), after: words(" ml"),
+      calc: true, answer: 1200, lead: words("Juice"), after: words(" ml"),
       slips: [{ v: "1.2", say: "Give it in millilitres." }, { v: "750", say: "Each part is $400$ ml. Juice has $3$ parts." }],
       walk: [
         { say: "Juice has $3$ parts.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
@@ -650,7 +650,7 @@ const MIXING: Beat[] = [
     qIntro("m2-intro", S => { keys(S); grow(S) }),
     watch("m2-what", "$40$ becomes $5$ parts, and the answer is $8$ of those parts.", S => { keys(S); grow(S) }, 5),
     ask("m2-one", "What is one part?", S => { keys(S); grow(S) }, {
-      answer: 8, lead: words("One part"),
+      calc: true, answer: 8, lead: words("One part"),
       walk: [
         { say: "$40$ is $5$ parts.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
         { say: "Share $40$ between the $5$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = false } },
@@ -658,7 +658,7 @@ const MIXING: Beat[] = [
       then: S => grow(S, { each: "8" }),
     }),
     ask("m2-ask", "So what is $40$ increased in the ratio $5 : 8$?", S => { keys(S); grow(S, { each: "8" }) }, {
-      answer: 64, lead: words("Answer"),
+      calc: true, answer: 64, lead: words("Answer"),
       slips: [{ v: "25", say: "That makes it smaller. Increasing makes it bigger: $8$ parts." }],
       walk: [
         { say: "The new amount is $8$ parts.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -677,7 +677,7 @@ const MIXING: Beat[] = [
       ],
     }),
     ask("m3-ask", "As a percentage, what does Miriam receive?", S => { keys(S, 3.4); shareBar(S, MN, { total: words("all"), lit: { a: [0, 1] } }) }, {
-      answer: 40, dec: true, form: (_S, box) => row([atom("mf", "\\tfrac{2}{5}"), op("me", "="), box, atom("pct", "\\%")]),
+      calc: true, answer: 40, dec: false, form: (_S, box) => row([atom("mf", "\\tfrac{2}{5}"), op("me", "="), box, atom("pct", "\\%")]),
       slips: [{ v: "2", say: "Make it out of $100$." }, { v: "66.7", say: "Out of all $5$ parts, not $3$." }],
       walk: [
         { say: "Miriam has $2$ of the $5$ parts.", show: S => { S.eqLit = ["mf"] } },
@@ -688,7 +688,7 @@ const MIXING: Beat[] = [
   ]),
   watch("bv-intro", `Best value: $6$ eggs for $${m("1.50")}$, or $10$ eggs for $${m("2.40")}$?`, S => { keys(S); eggs(S) }, 5),
   ask("bv-a", `What does one egg cost in the box of $6$?`, S => { keys(S); eggs(S) }, {
-    answer: 0.25, lead: words("One egg"), dec: true,
+    calc: true, ops: "÷", answer: 0.25, lead: words("One egg"), dec: true,
     walk: [
       { say: "$6$ eggs cost $1.50$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
       { say: "Share $1.50$ between the $6$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = false } },
@@ -696,7 +696,7 @@ const MIXING: Beat[] = [
     then: S => eggs(S, { a: "0.25" }),
   }),
   ask("bv-b", "And one egg in the box of $10$?", S => { keys(S); eggs(S, { a: "0.25" }) }, {
-    answer: 0.24, lead: words("One egg"), dec: true,
+    calc: true, ops: "÷", answer: 0.24, lead: words("One egg"), dec: true,
     walk: [
       { say: "$10$ eggs cost $2.40$.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
       { say: "Share $2.40$ between the $10$.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = false } },
@@ -720,7 +720,7 @@ const MIXING: Beat[] = [
       then: S => soup(S, { promo: 360 }),
     }),
     ask("bv-x-a", "How many cents does $100$ g of the promotion tin cost?", S => { keys(S); soup(S, { promo: 360 }) }, {
-      answer: 22.2, lead: words("100 g"), after: words(" cents"), dec: true, max: 7,
+      calc: true, ops: "÷", answer: 22.2, lead: words("100 g"), after: words(" cents"), dec: true, max: 7,
       accept: v => Math.abs(v - 80 / 3.6) <= 0.031,
       slips: [{ v: "22", say: "Keep one more digit. The two tins are very close." }],
       walk: [
@@ -730,7 +730,7 @@ const MIXING: Beat[] = [
       then: S => soup(S, { promo: 360, a: "22.2" }),
     }),
     ask("bv-x-b", "And $100$ g of the $500$ g tin?", S => { keys(S); soup(S, { promo: 360, a: "22.2" }) }, {
-      answer: 22.4, lead: words("100 g"), after: words(" cents"), dec: true, max: 7,
+      calc: true, ops: "÷", answer: 22.4, lead: words("100 g"), after: words(" cents"), dec: true, max: 7,
       walk: [
         { say: "$500$ g is $5$ lots of $100$ g, and it costs $112$ cents.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
         { say: "Share $112$ between the $5$.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = false } },

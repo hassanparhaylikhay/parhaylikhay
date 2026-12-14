@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowRight, Delete, Minus, Plus, X } from "lucide-react"
+import { ArrowRight, ChevronLeft, ChevronRight, Delete, Minus, Plus, X } from "lucide-react"
 import styles from "./beats.module.css"
 import { Phrase, Tex } from "./Tex"
 
@@ -23,6 +23,8 @@ export default function Shell({
   closeHref,
   card = null,
   onSkipCard,
+  onBack = null,
+  onForward = null,
   children,
 }: {
   progress: number
@@ -38,6 +40,10 @@ export default function Shell({
   /** a section title over the board (see chapter.ts) */
   card?: { text: string; key: string; leaving: boolean } | null
   onSkipCard?: () => void
+  /** back one frame (null: hidden) */
+  onBack?: (() => void) | null
+  /** forward one frame, over frames already seen (null: hidden) */
+  onForward?: (() => void) | null
   children: React.ReactNode
 }) {
   return (
@@ -60,6 +66,16 @@ export default function Shell({
             {cta ? <span>{cta}</span> : <ArrowRight size={20} strokeWidth={1.8} />}
           </button>
         </div>
+      )}
+      {onBack && (
+        <button type="button" className={`${styles.nav} ${styles.navBack}`} onClick={onBack} aria-label="Back">
+          <ChevronLeft size={20} strokeWidth={1.8} />
+        </button>
+      )}
+      {onForward && (
+        <button type="button" className={`${styles.nav} ${styles.navForward}`} onClick={onForward} aria-label="Forward">
+          <ChevronRight size={20} strokeWidth={1.8} />
+        </button>
       )}
       {card && (
         <div key={card.key} className={`${styles.card} ${card.leaving ? styles.cardLeaving : ""}`}

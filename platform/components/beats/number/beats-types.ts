@@ -23,7 +23,7 @@
 
 import { applyParts } from "../chapter"
 import { atom, row, op, frac, eqSlow, type ENode } from "../equation"
-import { type Scene, type Verdict, type NRegion, type StripItem, BLUE, PINK, CHALK, YELLOW, ORANGE, GREEN, QUIET, resetBeat, hops, squares, strip, nest, bars, later, say, parseExpr } from "./scene"
+import { type Scene, type Verdict, type NRegion, type StripItem, BLUE, PINK, CHALK, YELLOW, ORANGE, GREEN, QUIET, resetBeat, hops, squares, strip, nest, bars, later, say, parseExpr, exprTex } from "./scene"
 import { type Beat, type Walk, look, watch, room, ask, askFrac, askBoxes, askExpr, multiBox, tapStrip, nestSort, pickBeat, stack, lit, inQuestion, qIntro, fr, pw, withSay } from "./kit"
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -169,20 +169,10 @@ const WORDS: Beat[] = [
   }),
   ...inQuestion(Q_W14, [
     qIntro("w14-intro", S => { alone(S); room(S, true, 2.4) }),
-    ask("w14-41", "Let's take it in two steps. First, write forty one thousand in figures.", S => { alone(S); room(S, true, 2.4) }, {
-      answer: 41000,
-      form: (_S, box) => box,
-      above: () => atom("t1", "1\\,000", { col: QUIET }),
-      slips: [{ v: "41", say: "That's forty one. A thousand has three zeros." }, { v: "4100", say: "That's four thousand one hundred. Forty one thousand is $41$ thousands." }],
-      walk: [
-        { say: "A thousand is a $1$ and three zeros.", show: lit("t1") },
-        { say: "So forty one thousand is $41$ and three zeros.", tex: "41\\,\\square\\square\\square", show: lit("t1") },
-      ],
-    }),
-    ask("w14-q1a", "Now add six ones. What is forty one thousand and six?", S => { alone(S); room(S, true, 2.4) }, {
+    ask("w14-q1a", "Write forty one thousand and six in figures.", S => { alone(S); room(S, true, 2.4) }, {
       answer: 41006,
-      form: (_S, box) => box,
-      above: () => atom("t41", "41\\,000"),
+      // Show me how writes forty one thousand above the box first
+      form: (S, box) => (S.vals.w41 ? stack("w41", atom("t41", "41\\,000", { col: QUIET }), box) : box),
       slips: [
         { v: "416", say: "That's four hundred and sixteen. Forty one thousand has three digits after the $41$." },
         { v: "41600", say: "That's forty one thousand six hundred. The six is just six ones." },
@@ -190,8 +180,8 @@ const WORDS: Beat[] = [
         { v: "41060", say: "That's forty one thousand and sixty." },
       ],
       walk: [
-        { say: "Here is forty one thousand.", show: lit("t41") },
-        { say: "The six takes the place of the last zero, the ones.", tex: "41\\,00\\square", show: lit("t41") },
+        { say: "Forty one thousand is $41$ and three zeros.", show: S => { S.vals.w41 = 1; S.eqLit = ["t41"] } },
+        { say: "And six is six ones. It takes the place of the last zero.", tex: "41\\,00\\square", show: S => { S.vals.w41 = 1; S.eqLit = ["t41"] } },
       ],
     }),
   ]),
@@ -522,13 +512,15 @@ const RECIP: Beat[] = [
         { say: "Check: the number times its reciprocal makes $1$.", tex: "7 \\times \\frac{1}{\\square} = 1", show: lit("q", "one") },
       ],
     }),
-    askExpr("s25-b", "Now part (b). Write down any irrational number.", S => { resetBeat(S); room(S, true, 2.4); sq3(S, 1, 2, 4, { midLab: "?" }) }, {
+    askExpr("s25-b", "Now part (b). Write down any irrational number.", S => { resetBeat(S); room(S, true, 2.4); const Ns = nest(S, [], { show: ["N", "Z", "Q", "I"] }); Ns.lit = ["I"] }, {
       check: irrationalIn(),
       typed: "√2",
       walk: [
-        { say: "The side of a square of $2$ can't be written as a fraction.", show: S => { const Q = S.squares; if (Q) Q.items[1].pulse = true } },
-        { say: "The square root of any number that is not a square number is irrational. Use the $\\sqrt{\\;}$ key, or the $\\pi$ key.", tex: "\\sqrt{\\square}", show: S => { const Q = S.squares; if (Q) Q.items[1].pulse = true } },
+        { say: "Irrational numbers are the ones that can't be written as a fraction.", show: S => { if (S.nest) S.nest.lit = ["I"] } },
+        { say: "The square root of any number that is not a square number is irrational. Use the $\\sqrt{\\;}$ key, or the $\\pi$ key.", tex: "\\sqrt{\\square}", show: S => { if (S.nest) S.nest.lit = ["I", "Q"] } },
       ],
+      // the number typed goes into the irrational family
+      then: S => { const Ns = S.nest; if (Ns && S.input) { Ns.items = [...Ns.items, { id: "you", tex: exprTex(S.input.value), at: "I", col: ORANGE }]; Ns.lit = [] } },
     }),
   ]),
   ...inQuestion(Q_W25, [

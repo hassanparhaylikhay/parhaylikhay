@@ -36,10 +36,10 @@ const PICKS = {
   "factors-multiples-primes": "f36-square",
   "prime-factors": "ends72",
   "hcf-and-lcm": "venn-mid",
-  "types-of-number": "ir-10",
+  "types-of-number": "end",
   "powers-and-roots": "sq13-9",
   indices: "n-why",
-  "rounding-and-estimating": "rn-40",
+  "rounding-and-estimating": "rd-cut",
   "standard-form": "pt-same",
   surds: "sp-parts",
   "limits-of-accuracy": "ar-sway",
@@ -163,6 +163,8 @@ for (const slug of slugs) {
   await sleep(WAIT[slug] ?? 3200)
   // no buttons in a picture (the next arrow can sit just under a figure)
   await page.evaluate(() => document.querySelectorAll("button").forEach(b => { b.style.visibility = "hidden" }))
+  // no words in a picture either: the phrase, its note, a question card and the way out are hidden too
+  await page.evaluate(() => document.querySelectorAll("[class*=phraseWrap], [data-qcard], [class*=close], [class*=progress]").forEach(e => { e.style.visibility = "hidden" }))
   const png = await page.screenshot()
   const box = BY_HAND[slug] ? BY_HAND[slug].map(v => v * SCALE) : await figureBox(png)
   const file = path.join(OUT, `${slug}.webp`)

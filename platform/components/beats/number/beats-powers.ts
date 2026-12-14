@@ -300,7 +300,7 @@ const ROOTS: Beat[] = [
     },
     cta: "", ctaAfter: 4.6,
   },
-  watch("rt-sign", "The root sign asks: what number times itself makes $49$?", S => {
+  watch("rt-sign", "$\\sqrt{49}$ means the number that, times itself, makes $49$.", S => {
     resetBeat(S)
     room(S, false, 2.4)
     sq(S, 7)
@@ -392,7 +392,9 @@ const CUBES: Beat[] = [
       { say: "The small $3$ says three $3$s are multiplied.", tex: "3^3 = 3 \\times 3 \\times 3", show: lit("qe") },
       { say: "$3 \\times 3$ first, then times $3$ again.", tex: "3 \\times 3 = 9", show: S => { cubes(S, 3, 27, { big: true, labs: true }) } },
     ],
-    then: S => { const C = cubes(S, 3, 27, { big: true, labs: true, rate: 6 }); C.shownD = 0 },
+    then: S => { const C = cubes(S, 3, 27, { big: true, labs: true, rate: 9 }); C.shownD = 0 },
+    // 27 cubes at 9 a second, then a moment to see the whole cube
+    wait: 5200,
   }),
   {
     id: "cu-64",
@@ -499,7 +501,7 @@ const OTHERS: Beat[] = [
     ],
     then: S => { if (S.ladder) S.ladder.cols[4].bot = "32" },
   }),
-  ask("op-r4", "$\\sqrt[4]{16}$ asks: which number, four times multiplied, makes $16$?", S => {
+  ask("op-r4", "$\\sqrt[4]{16}$ means the number that makes $16$ when four of it are multiplied. What is it?", S => {
     resetBeat(S)
     room(S, true, 2.4)
     ladder(S, [1, 2, 3, 4].map(k => ({ id: `t${k}`, top: `2^{${k}}`, bot: String(2 ** k) })), { arrow: "\\times 2" })

@@ -10,7 +10,7 @@ import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest,
+  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue,
   type NRegion,
 } from "./scene"
 
@@ -45,7 +45,7 @@ export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], 
 /** The answer box, for a line's tail. */
 /** A long whole number in groups of three, as numbers are printed (41 006). */
 export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.calc && /[×÷+−=]/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
 /** The answer box up in an index's place: small and raised. */
 export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
 /** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
@@ -120,6 +120,10 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   dec?: boolean
   /** a minus may be typed first */
   neg?: boolean
+  /** × and ÷ on the keypad: the answer may be typed as the calculation that makes it */
+  calc?: boolean
+  /** a decimal calculation's one operation (two rows of keys) */
+  ops?: string
   /** the most digits */
   max?: number
   /** judges the typed number (right, wrong with a note, or not yet) */
@@ -129,7 +133,7 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, max: o.max, check: o.check ? (S2, inp) => o.check!(S2, Number(inp.value)) : undefined })
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, max: o.calc ? Math.max(o.max ?? 6, 18) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line

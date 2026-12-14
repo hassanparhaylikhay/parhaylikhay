@@ -525,24 +525,30 @@ function LadderView({ S, L }: { S: Scene; L: Layout }) {
   if (!Ld || Ld.vis.v < 0.01) return null
   const g = ladderGeom(S, Ld, drawnBox(S, L, "ladder"))
   const out: React.ReactNode[] = []
+  // a smooth arrow (a curve that dips, then rises) drawn from its start; its head rides on the tip as it is drawn
   const arc = (x0: number, x1: number, y: number, dir: number, e: number, k: string, col: string) => {
+    const cx = (x0 + x1) / 2, cy = y + dir * g.arcDip * 2
+    const at = (t: number): Vec => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * y]
+    const ee = e * e * (3 - 2 * e)
     const pts: string[] = []
-    const n = Math.max(2, Math.ceil(24 * e))
-    for (let s = 0; s <= n; s++) { const t = (s / 24); if (t > e) break; pts.push(`${(x0 + (x1 - x0) * t).toFixed(1)},${(y + dir * Math.sin(t * Math.PI) * g.size * 0.75).toFixed(1)}`) }
-    if (pts.length < 2) return
-    out.push(<polyline key={k} points={pts.join(" ")} fill="none" stroke={col} strokeWidth={1.8} strokeLinecap="round" />)
-    if (e >= 1) {
-      // a small head at the end
-      const hx = x1, hy = y
-      out.push(<path key={`${k}h`} d={`M ${hx - 7} ${hy + dir * 6} L ${hx} ${hy} L ${hx + 1} ${hy + dir * 8}`} fill="none" stroke={col} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />)
-    }
+    const n = 36
+    for (let s = 0; s <= n; s++) { const t = Math.min(ee, s / n); const p = at(t); pts.push(`${p[0].toFixed(1)},${p[1].toFixed(1)}`); if (s / n >= ee) break }
+    if (ee <= 0.02) return
+    out.push(<polyline key={k} points={pts.join(" ")} fill="none" stroke={col} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />)
+    // the head points along the curve at the tip
+    const tip = at(ee), back = at(Math.max(0, ee - 0.06))
+    const ang = Math.atan2(tip[1] - back[1], tip[0] - back[0])
+    const hl = Math.max(6, g.size * 0.26), hw = hl * 0.62
+    const p1: Vec = [tip[0] - hl * Math.cos(ang) + hw * Math.sin(ang), tip[1] - hl * Math.sin(ang) - hw * Math.cos(ang)]
+    const p2: Vec = [tip[0] - hl * Math.cos(ang) - hw * Math.sin(ang), tip[1] - hl * Math.sin(ang) + hw * Math.cos(ang)]
+    out.push(<path key={`${k}h`} d={`M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} L ${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L ${p2[0].toFixed(1)} ${p2[1].toFixed(1)} Z`} fill={col} stroke={col} strokeWidth={1.2} strokeLinejoin="round" />)
   }
   for (let i = 1; i < Ld.cols.length && Ld.arrow; i++) {
-    const e = clamp(Ld.shownD - i + 0.4, 0, 1)
+    const e = clamp((Ld.shownD - i + 0.4) / 0.9, 0, 1)
     if (e <= 0) continue
-    const x0 = g.x(i - 1) + g.size * 0.35, x1 = g.x(i) - g.size * 0.35
-    arc(x0, x1, g.botY + g.size * 0.7, 1, e, `la${i}`, YELLOW)
-    if (Ld.topArrow) arc(x0, x1, g.topY - g.size * 0.75, -1, e, `lq${i}`, QUIET)
+    const x0 = g.x(i - 1) + g.arcIn, x1 = g.x(i) - g.arcIn
+    arc(x0, x1, g.arcY, 1, e, `la${i}`, YELLOW)
+    if (Ld.topArrow) arc(x0, x1, g.arcTopY, -1, e, `lq${i}`, QUIET)
   }
   if (Ld.lit !== null && Ld.lit < Ld.cols.length && Ld.shownD > Ld.lit) {
     const x = g.x(Ld.lit)

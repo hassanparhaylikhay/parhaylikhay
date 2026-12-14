@@ -68,7 +68,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
 }) {
   const sceneRef = useRef<S | null>(null)
   if (sceneRef.current === null) sceneRef.current = engine.createScene()
-  const [view, setView] = useState<{ S: S; idx: number; frame: number; doneAt: number | null; walk: number; walkSince: number; card: ReturnType<typeof cardView>; fx: { p: Point; at: number; good: boolean; k: number }[] } | null>(null)
+  const [view, setView] = useState<{ S: S; idx: number; frame: number; doneAt: number | null; walk: number; walkSince: number; card: ReturnType<typeof cardView>; fx: { p: Point; at: number; good: boolean; k: number }[]; furthest: number; walks: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const idxRef = useRef(0)
   const doneFired = useRef(false)
@@ -83,12 +83,17 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   // a ring where the finger was, the moment a tap or a drop is right (green) or gets a note (soft grey)
   const tapFx = useRef<{ p: Point; at: number; good: boolean; k: number }[]>([])
   const lastP = useRef<Point>([0, 0])
+  // the furthest beat reached: a student who steps back can step forward again up to here, never past it
+  const furthest = useRef(0)
+  // how many times "Show me how" was opened on each beat: after two, the student may step past a question they are stuck on
+  const walks = useRef<Record<number, number>>({})
 
   const go = useCallback((n: number, titled = false) => {
     const S = sceneRef.current!
     if (advanceTimer.current) { clearTimeout(advanceTimer.current); advanceTimer.current = null }
     const next = Math.max(0, Math.min(beats.length - 1, n))
     idxRef.current = next
+    furthest.current = Math.max(furthest.current, next)
     // for scripted play-throughs (with ?debug): which beat is on
     if (typeof window !== "undefined" && (window as unknown as { __beatApi?: unknown }).__beatApi) (window as unknown as { __beatIdx?: number }).__beatIdx = next
     doneFired.current = false
@@ -169,7 +174,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         }
       }
       frame = (frame + 1) % 1_000_000
-      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1) })
+      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1), furthest: furthest.current, walks: walks.current[idxRef.current] ?? 0 })
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -194,6 +199,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     const c = ctaNow()
     const steps = b.walk
     if (c?.act === "showMe" && steps) {
+      walks.current[idxRef.current] = (walks.current[idxRef.current] ?? 0) + 1
       // start from the question as it was asked: hints from wrong answers go,
       // and each step then adds one thing
       b.enter(S)
@@ -213,6 +219,21 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     if (b.close && c?.act === "next") { window.location.assign(closeHref); return }
     go(b.restart ? 0 : idxRef.current + 1, true)
   }, [go, ctaNow, beats, closeHref])
+
+  // Back one beat; forward one beat, only over ground already covered (or past a question after two walkthroughs).
+  const canForward = useCallback(() => {
+    const i = idxRef.current
+    const st = beats[i]?.walk
+    const midWalk = !!st && walkAt.current >= 0 && walkAt.current < st.length
+    return i < beats.length - 1 && !beats[i].close && !midWalk && (i < furthest.current || (walks.current[i] ?? 0) >= 2)
+  }, [beats])
+  const goBack = useCallback(() => { if (idxRef.current > 0 && !(card.current && card.current.leaving === null)) go(idxRef.current - 1) }, [go])
+  const goForward = useCallback(() => {
+    if (card.current && card.current.leaving === null) return
+    if (!canForward()) return
+    const n = idxRef.current + 1
+    go(n, n > furthest.current)
+  }, [go, canForward])
 
   // Keyboard: digits for answers, Enter or the right arrow to continue,
   // the left arrow to step back.
@@ -236,12 +257,13 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         }
       }
       if (engine.onKey?.(S, e)) { S.typedAt = S.time; return }
-      if ((e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") && ctaReady()) { e.preventDefault(); onCta() }
-      if (e.key === "ArrowLeft" && idxRef.current > 0) go(idxRef.current - 1)
+      if ((e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") && ctaReady()) { e.preventDefault(); onCta(); return }
+      if (e.key === "ArrowRight" && canForward()) { e.preventDefault(); goForward() }
+      if (e.key === "ArrowLeft") goBack()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [go, onCta, ctaReady, liftCard, engine, beats])
+  }, [onCta, ctaReady, liftCard, engine, beats, canForward, goForward, goBack])
 
   const local = (e: React.PointerEvent): Point => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -276,6 +298,10 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const typing = !!S && !!S.input && S.vis.keypad.t > 0.5 && !(walking && w < (steps?.length ?? 0))
   const phrase = !S || waiting ? "" : walking && w < steps.length ? steps[w].say : walking ? TYPE_IT_IN : beat.say
   const { Stage } = engine
+  const idx = view?.idx ?? 0
+  const midWalk = walking && w < (steps?.length ?? 0)
+  const showBack = !!S && !waiting && idx > 0
+  const showForward = !!S && !waiting && !midWalk && idx < beats.length - 1 && !beat.close && (idx < (view?.furthest ?? 0) || (view?.walks ?? 0) >= 2)
 
   return (
     <Shell
@@ -290,6 +316,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       closeHref={closeHref}
       card={view?.card ?? null}
       onSkipCard={liftCard}
+      onBack={showBack ? goBack : null}
+      onForward={showForward ? goForward : null}
     >
       <div
         ref={rootRef}

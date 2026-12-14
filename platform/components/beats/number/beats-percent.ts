@@ -178,7 +178,7 @@ const MEANING: Beat[] = [
   ...inQuestion(Q_S20, [
     qIntro("x2-intro", S => { keys(S); hundred(S, []) }),
     ask("x2-g", "To make it out of $100$, cut the squares into $25$ equal groups. How many in each?", S => { keys(S); hundred(S, [], { groups: 25 }) }, {
-      answer: 4, lead: "100 \\div 25",
+      calc: true, answer: 4, lead: "100 \\div 25",
       walk: [
         { say: "Here are the $25$ groups.", show: S => { if (S.tiles) S.tiles.blocks = S.tiles.blocks.map(b => ({ ...b, pulse: true })) } },
         { say: "Count the squares in one of them.", show: S => { if (S.tiles) S.tiles.blocks = S.tiles.blocks.map((b, j) => ({ ...b, pulse: j === 0, col: j === 0 ? YELLOW : b.col })) } },
@@ -186,7 +186,7 @@ const MEANING: Beat[] = [
     }),
     {
       ...ask("x2-11", "$\\frac{11}{25}$ is $11$ groups. How many squares is that?", S => { keys(S); hundred(S, [], { groups: 25 }); lightGroups(S, 25, range(0, 11), 0.3) }, {
-        answer: 44, lead: "11 \\times 4",
+        calc: true, answer: 44, lead: "11 \\times 4",
         slips: [{ v: "11", say: "That's the groups. Each group has $4$ squares." }],
         walk: [
           { say: "Each group has $4$ squares.", show: S => { if (S.tiles) S.tiles.blocks = S.tiles.blocks.map((b, j) => ({ ...b, pulse: j === 0 })) } },
@@ -222,7 +222,7 @@ const OF: Beat[] = [
   watch("pa-intro", `Here is $${m(200)}$. All of it is $100\\%$.`, S => { keys(S); pbar(S, 1, { marks: ends100(m(200)) }) }, 4),
   watch("pa-10", "Cut it into $10$ equal parts. Each part is $10\\%$.", S => { keys(S); pbar(S, 10, { marks: [...ends100(m(200)), mk(10, "10\\%")] }) }, 4.6),
   ask("pa-10v", `What is $10\\%$ of $${m(200)}$?`, S => { keys(S); pbar(S, 10, { lit: [0], marks: [...ends100(m(200)), mk(10, "10\\%")] }) }, {
-    answer: 20, lead: `10\\% \\text{ of } ${m(200)}`,
+    calc: true, answer: 20, lead: `10\\% \\text{ of } ${m(200)}`,
     slips: [{ v: "10", say: "That's $10\\%$ of $100$. We have $200$." }, { v: "2000", say: "$10$ equal parts make $200$, so one part is smaller than $200$." }],
     walk: [
       { say: "$10$ equal parts make $200$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
@@ -232,7 +232,7 @@ const OF: Beat[] = [
   }),
   {
     ...ask("pa-30v", `$30\\%$ is $3$ of these parts. What is $30\\%$ of $${m(200)}$?`, S => { keys(S); pbar(S, 10, { vals: tens("20"), marks: [...ends100(m(200)), mk(30, "30\\%")] }); lightBlocks(S, [0, 1, 2]) }, {
-      answer: 60, lead: `30\\% \\text{ of } ${m(200)}`,
+      calc: true, answer: 60, lead: `30\\% \\text{ of } ${m(200)}`,
       slips: [{ v: "30", say: "Each part is worth $20$. Add up $3$ of them." }],
       walk: [
         { say: "Each part is $20$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
@@ -243,7 +243,7 @@ const OF: Beat[] = [
   },
   watch("pa-5", "$5\\%$ is half of $10\\%$.", S => { keys(S); pbar(S, 20, { lit: [0], marks: [...ends100(m(200)), mk(5, "5\\%")] }) }, 4.4),
   ask("pa-5v", `What is $5\\%$ of $${m(200)}$?`, S => { keys(S); pbar(S, 20, { lit: [0], marks: [...ends100(m(200)), mk(5, "5\\%")] }) }, {
-    answer: 10, lead: `5\\% \\text{ of } ${m(200)}`,
+    calc: true, answer: 10, lead: `5\\% \\text{ of } ${m(200)}`,
     slips: [{ v: "5", say: "$5\\%$ is half of $10\\%$. Half of $20$?" }],
     walk: [
       { say: "$10\\%$ of $200$ was $20$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.lit = [0, 1] } },
@@ -253,7 +253,7 @@ const OF: Beat[] = [
   }),
   watch("pa-1", "$1\\%$ is one tenth of $10\\%$.", S => { keys(S); onePct(S) }, 4.4),
   ask("pa-1v", `What is $1\\%$ of $${m(200)}$?`, S => { keys(S); onePct(S) }, {
-    answer: 2, lead: `1\\% \\text{ of } ${m(200)}`,
+    calc: true, answer: 2, lead: `1\\% \\text{ of } ${m(200)}`,
     slips: [{ v: "20", say: "That's $10\\%$. $1\\%$ is a tenth of it." }, { v: "1", say: "$1\\%$ of $100$ is $1$. We have $200$." }],
     walk: [
       { say: "$10\\%$ is $20$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.lit = range(0, 10) } },
@@ -265,7 +265,7 @@ const OF: Beat[] = [
   ...inQuestion(Q_S25A, [
     qIntro("x3-intro", S => { keys(S); pbar(S, 10, { marks: ends100("120") }) }),
     ask("x3-10", "First, what is $10\\%$ of $120$?", S => { keys(S); pbar(S, 10, { lit: [0], marks: [...ends100("120"), mk(10, "10\\%")] }) }, {
-      answer: 12, lead: "10\\% \\text{ of } 120",
+      calc: true, answer: 12, lead: "10\\% \\text{ of } 120",
       slips: [{ v: "1.2", say: "That's $1\\%$. $10\\%$ is one of the ten parts." }],
       walk: [
         { say: "$10$ equal parts make $120$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
@@ -275,7 +275,7 @@ const OF: Beat[] = [
     }),
     {
       ...ask("x3-ask", "So what is $70\\%$ of $120$?", S => { keys(S); pbar(S, 10, { vals: tens("12"), marks: [...ends100("120"), mk(70, "70\\%")] }); lightBlocks(S, range(0, 7), 0.4) }, {
-        answer: 84, lead: "70\\% \\text{ of } 120",
+        calc: true, answer: 84, lead: "70\\% \\text{ of } 120",
         slips: [{ v: "840", say: "Each part is $12$, and there are $7$ parts. Check your multiplying." }, { v: "70", say: "That's $70$ parts of $1$. Each part here is $12$." }],
         walk: [
           { say: "$70\\%$ is $7$ of the parts.", show: S => { const r = S.mbar?.rows[0]; if (r) r.lit = range(0, 7) } },
@@ -351,7 +351,7 @@ const AS: Beat[] = [
   ...inQuestion(Q_S25B, [
     qIntro("x5-intro", S => { keys(S, 3.4); hundred(S, []) }),
     ask("x5-f", "Write $8$ out of $25$ as a fraction out of $100$.", S => { keys(S, 3.4); hundred(S, [], { groups: 25 }) }, {
-      answer: 32, form: (_S, box) => row([frac("a", atom("at", "8"), atom("ab", "25")), op("e1", "="), frac("b", box, atom("bb", "100"))]),
+      calc: true, answer: 32, form: (_S, box) => row([frac("a", atom("at", "8"), atom("ab", "25")), op("e1", "="), frac("b", box, atom("bb", "100"))]),
       slips: [{ v: "8", say: "Each of the $25$ groups has $4$ squares. How many squares do $8$ groups make?" }],
       walk: [
         { say: "$100$ squares make $25$ groups of $4$.", show: S => { if (S.tiles) S.tiles.blocks = S.tiles.blocks.map((b, j) => ({ ...b, pulse: j === 0 })) } },
@@ -393,7 +393,7 @@ const sq10 = (S: Scene, o: Parameters<typeof rect>[3] = {}) => rect(S, 10, 10, {
 const CHANGE: Beat[] = [
   watch("pi-intro", `A bag costs $${m(40)}$. In a sale, the price is reduced by $10\\%$.`, S => { keys(S); bag(0)(S) }, 4.4),
   ask("pi-10", `What is $10\\%$ of $${m(40)}$?`, S => { keys(S); bag(0)(S) }, {
-    answer: 4, lead: `10\\% \\text{ of } ${m(40)}`,
+    calc: true, answer: 4, lead: `10\\% \\text{ of } ${m(40)}`,
     walk: [
       { say: "$10$ equal parts make $40$.", show: S => { for (const r of S.mbar?.rows ?? []) r.pulse = true } },
       { say: "One part is $40$ shared into $10$.", show: S => { for (const r of S.mbar?.rows ?? []) r.pulse = false } },
@@ -422,7 +422,7 @@ const CHANGE: Beat[] = [
   ...inQuestion(Q_W24, [
     qIntro("x6-intro", S => { keys(S); laptop(0)(S) }),
     ask("x6-10", "First, what is $10\\%$ of $800$?", S => { keys(S); laptop(0, [mk(10, "10\\%")])(S) }, {
-      answer: 80, lead: "10\\% \\text{ of } 800",
+      calc: true, answer: 80, lead: "10\\% \\text{ of } 800",
       walk: [
         { say: "$10\\%$ is one tenth.", show: S => { const r = S.mbar?.rows[0]; if (r) r.lit = [0, 1] } },
         { say: "Share $800$ into $10$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = true } },
@@ -503,7 +503,7 @@ const CHANGE: Beat[] = [
       then: S => sq10(S, { sw: 1, sh: -1, wTex: "11", hTex: "9" }),
     }),
     ask("x8-n", "How many squares are there now?", S => { keys(S); sq10(S, { sw: 1, sh: -1, wTex: "11", hTex: "9" }) }, {
-      answer: 99, lead: words("Area"),
+      calc: true, answer: 99, lead: words("Area"),
       slips: [{ v: "100", say: "The new column added $9$ squares, but the lost row had $11$." }],
       walk: [
         { say: "There are $9$ rows.", show: S => { if (S.rect) S.rect.lit = ["l"] } },
@@ -571,7 +571,7 @@ const PCHANGE: Beat[] = [
     look(S, ["eq"])
   }, 4.6),
   ask("pch-pct", "So the growth is what percent of $20$?", S => { keys(S, 3.4); changeBar(S, 20, 5, { cut: 4, vals: true }) }, {
-    answer: 25, form: (_S, box) => row([frac("c", atom("ct", "5"), atom("cb", "20")), op("e", "="), box, atom("pct", "\\%")]),
+    calc: true, answer: 25, form: (_S, box) => row([frac("c", atom("ct", "5"), atom("cb", "20")), op("e", "="), box, atom("pct", "\\%")]),
     slips: [{ v: "5", say: "That's the change in cm. As a percent, compare it with $20$." }, { v: "4", say: "It is one of $4$ equal parts. What percent is a quarter?" }],
     walk: [
       { say: "The growth is one of $4$ equal parts.", show: S => { const r = S.mbar?.rows.find(x => x.id === "u"); if (r) r.pulse = true } },
@@ -596,7 +596,7 @@ const PCHANGE: Beat[] = [
       then: S => changeBar(S, 25, 5, { cut: 5, vals: true }),
     }),
     ask("x9-ask", "So what is the percentage increase?", S => { keys(S, 3.4); changeBar(S, 25, 5, { cut: 5, vals: true }) }, {
-      answer: 20, dec: true, form: (_S, box) => row([frac("c", atom("ct", "5"), atom("cb", "25")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
+      calc: true, answer: 20, dec: false, form: (_S, box) => row([frac("c", atom("ct", "5"), atom("cb", "25")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
       slips: [{ v: "5", say: "That's the increase in kg. Compare it with the original $25$." }, { v: "16.7", say: "Compare with the original mass, $25$, not the new one." }],
       walk: [
         { say: "The increase is one of $5$ equal parts of $25$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "u"); if (r) r.pulse = true } },
@@ -608,7 +608,7 @@ const PCHANGE: Beat[] = [
   ...inQuestion(Q_S20A, [
     qIntro("y1-intro", S => { keys(S, 3.4); changeBar(S, 200, 50) }),
     ask("y1-ask", "What is the percentage increase in population?", S => { keys(S, 3.4); changeBar(S, 200, 50) }, {
-      answer: 25, form: (_S, box) => row([atom("pc", "\\text{Increase}"), op("e", "="), box, atom("pct", "\\%")]),
+      calc: true, answer: 25, form: (_S, box) => row([atom("pc", "\\text{Increase}"), op("e", "="), box, atom("pct", "\\%")]),
       slips: [{ v: "50", say: "That's the increase in people. As a percent, compare it with $200$." }, { v: "20", say: "Compare with the original, $200$, not the new $250$." }],
       walk: [
         { say: "The population went up by $50$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "u"); if (r) r.pulse = true } },
@@ -628,7 +628,7 @@ const PCHANGE: Beat[] = [
       then: S => changeBar(S, 200, 40, { up: false, drop: true }),
     }),
     ask("y2-ask", "So what is the percentage decrease?", S => { keys(S, 3.4); changeBar(S, 200, 40, { up: false, drop: true }) }, {
-      answer: 20, form: (_S, box) => row([frac("c", atom("ct", "40"), atom("cb", "200")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
+      calc: true, answer: 20, form: (_S, box) => row([frac("c", atom("ct", "40"), atom("cb", "200")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
       slips: [{ v: "25", say: "Compare with the original value, $200$, not $160$." }, { v: "40", say: "That's the decrease in dollars. As a percent, compare it with $200$." }],
       walk: [
         { say: "The decrease, $40$, goes on top.", show: S => { S.eqLit = ["ct"] } },
@@ -648,7 +648,7 @@ const PCHANGE: Beat[] = [
       then: S => changeBar(S, 90, 36, { cut: 10, vals: true }),
     }),
     ask("y3-ask", "Percentage profit compares the profit with what he paid. What is it?", S => { keys(S, 3.4); changeBar(S, 90, 36, { cut: 10, vals: true }) }, {
-      answer: 40, dec: true, form: (_S, box) => row([frac("c", atom("ct", "36"), atom("cb", "90")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
+      calc: true, answer: 40, dec: false, form: (_S, box) => row([frac("c", atom("ct", "36"), atom("cb", "90")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
       slips: [{ v: "28.6", say: "Compare with what he paid, $90$, not $126$." }, { v: "36", say: "That's the profit in dollars. As a percent, compare it with $90$." }],
       walk: [
         { say: "$90$ is $10$ blocks of $9$. Each block is $10\\%$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -667,7 +667,7 @@ const PCHANGE: Beat[] = [
       then: S => changeBar(S, 40, 160, { vals: true }),
     }),
     ask("y4-ask", "The profit is $4$ whole lots of $40$. What is her percentage profit?", S => { keys(S, 3.4); changeBar(S, 40, 160, { vals: true }) }, {
-      answer: 400, form: (_S, box) => row([frac("c", atom("ct", "160"), atom("cb", "40")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
+      calc: true, answer: 400, form: (_S, box) => row([frac("c", atom("ct", "160"), atom("cb", "40")), op("x", "\\times"), atom("h", "100"), op("e", "="), box, atom("pct", "\\%")]),
       slips: [{ v: "80", say: "Compare with what she paid, $40$, not $200$." }, { v: "4", say: "Multiply by $100$ to make it a percent." }],
       walk: [
         { say: "Each block of $40$ is $100\\%$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -707,7 +707,7 @@ const ORIGINAL: Beat[] = [
     cta: "", ctaAfter: 5.4,
   },
   ask("pr-one", "$4$ blocks make $48$. What is one block?", S => { keys(S); back(5, 1, { now: "48", nowAt: "80\\%" })(S) }, {
-    answer: 12, lead: words("One block"),
+    calc: true, answer: 12, lead: words("One block"),
     slips: [{ v: "9.6", say: "That's $20\\%$ of $48$. But the $20\\%$ was of the old price, not $48$." }],
     walk: [
       { say: "There are $4$ blue blocks.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -716,7 +716,7 @@ const ORIGINAL: Beat[] = [
     then: S => back(5, 1, { keep: "12", now: "48", nowAt: "80\\%" })(S),
   }),
   ask("pr-old", "The old price is all $5$ blocks. What was it?", S => { keys(S); back(5, 1, { keep: "12", offV: "12", now: "48", nowAt: "80\\%", drop: 1 })(S) }, {
-    answer: 60, lead: words("Old price"),
+    calc: true, answer: 60, lead: words("Old price"),
     slips: [{ v: "57.6", say: "Don't take $20\\%$ of $48$. Each block is $12$. Count all $5$." }, { v: "48", say: "That's the sale price. The old price is all $5$ blocks." }],
     walk: [
       { say: "Each block is $12$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -729,7 +729,7 @@ const ORIGINAL: Beat[] = [
     qIntro("z1-intro", S => { keys(S); back(4, 1, { now: "120", nowAt: "75\\%", drop: 0 })(S) }),
     watch("z1-left", "$25\\%$ came off, so $120$ is the $75\\%$ that is left: $3$ quarters.", S => { keys(S); back(4, 1, { now: "120", nowAt: "75\\%" })(S) }, 5),
     ask("z1-one", "What is one quarter?", S => { keys(S); back(4, 1, { now: "120", nowAt: "75\\%" })(S) }, {
-      answer: 40, lead: words("One quarter"),
+      calc: true, answer: 40, lead: words("One quarter"),
       slips: [{ v: "30", say: "That's a quarter of $120$. But $120$ is $3$ quarters, not $4$." }],
       walk: [
         { say: "$3$ blue quarters make $120$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -738,7 +738,7 @@ const ORIGINAL: Beat[] = [
       then: S => back(4, 1, { keep: "40", now: "120", nowAt: "75\\%" })(S),
     }),
     ask("z1-ask", "So what was the price before the sale?", S => { keys(S); back(4, 1, { keep: "40", offV: "40", now: "120", nowAt: "75\\%", drop: 1 })(S) }, {
-      answer: 160, lead: words("Price before"),
+      calc: true, answer: 160, lead: words("Price before"),
       slips: [{ v: "150", say: "That adds $25\\%$ of $120$. The $25\\%$ was of the old price. Count the quarters." }, { v: "90", say: "That takes $25\\%$ off again. We want the old price, which is bigger." }],
       walk: [
         { say: "Each quarter is $40$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -751,7 +751,7 @@ const ORIGINAL: Beat[] = [
     qIntro("z2-intro", S => { keys(S); back(25, 3, { now: "66", nowAt: "88\\%", drop: 0 })(S) }),
     watch("z2-four", "Both $88\\%$ and $12\\%$ can be cut into $4\\%$ blocks. The bar is $25$ of them.", S => { keys(S); back(25, 3, { now: "66", nowAt: "88\\%", drop: 1 })(S) }, 5.4),
     ask("z2-one", "The sale price is $22$ blocks. What is one block?", S => { keys(S); back(25, 3, { now: "66", nowAt: "88\\%" })(S) }, {
-      answer: 3, lead: "66 \\div 22",
+      calc: true, answer: 3, lead: "66 \\div 22",
       slips: [{ v: "7.92", say: "That's $12\\%$ of $66$. The $12\\%$ was of the original price." }],
       walk: [
         { say: "$22$ blue blocks make $66$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },
@@ -759,7 +759,7 @@ const ORIGINAL: Beat[] = [
       ],
     }),
     ask("z2-ask", "So what was the original price?", S => { keys(S); back(25, 3, { now: "66", nowAt: "88\\%", drop: 1 })(S) }, {
-      answer: 75, lead: words("Original price"),
+      calc: true, answer: 75, lead: words("Original price"),
       above: () => row([atom("a1", "\\text{One block} = 3")]),
       slips: [{ v: "73.92", say: "Don't add $12\\%$ of $66$. Each block is $3$. Count all $25$." }, { v: "66", say: "That's the sale price. The original is all $25$ blocks." }],
       walk: [
@@ -773,7 +773,7 @@ const ORIGINAL: Beat[] = [
     qIntro("z3-intro", S => { keys(S); salary(S) }),
     watch("z3-125", "Her salary went up by $25\\%$. So $18\\,750$ is $125\\%$: $5$ quarters.", S => { keys(S); salary(S) }, 5),
     ask("z3-one", "What is one quarter?", S => { keys(S); salary(S) }, {
-      answer: 3750, lead: "18\\,750 \\div 5",
+      calc: true, answer: 3750, lead: "18\\,750 \\div 5",
       slips: [{ v: "4687.5", say: "That shares it into $4$. $18\\,750$ is $5$ quarters." }],
       walk: [
         { say: "Four blue quarters and one yellow quarter make $18\\,750$.", show: S => { for (const r of S.mbar?.rows ?? []) r.pulse = true } },
@@ -782,7 +782,7 @@ const ORIGINAL: Beat[] = [
       then: S => salary(S, { vals: "3750" }),
     }),
     ask("z3-ask", "Her old salary is the $4$ blue quarters. What was it?", S => { keys(S); salary(S, { vals: "3750" }) }, {
-      answer: 15000, lead: words("Old salary"),
+      calc: true, answer: 15000, lead: words("Old salary"),
       slips: [{ v: "14062.5", say: "Don't take $25\\%$ of $18\\,750$ off. The $25\\%$ was of her old salary. Count the quarters." }],
       walk: [
         { say: "Each quarter is $3750$.", show: S => { const r = S.mbar?.rows.find(x => x.id === "k"); if (r) r.pulse = true } },

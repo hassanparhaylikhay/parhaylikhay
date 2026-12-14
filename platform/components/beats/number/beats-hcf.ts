@@ -18,8 +18,8 @@
 
 import { applyParts } from "../chapter"
 import { atom, row, op, eqSlow, type ENode } from "../equation"
-import { type Scene, type VRegion, BLUE, PINK, ORANGE, CHALK, YELLOW, GREEN, QUIET, resetBeat, lists, hops, venn, ptable, trees, treeRoot, later, say, over, primesOf, powTex } from "./scene"
-import { type Beat, type Walk, look, watch, room, ask, askBoxes, askProduct, stack, lit, inQuestion, qIntro, ghost } from "./kit"
+import { type Scene, type VRegion, type VItem, BLUE, PINK, ORANGE, CHALK, YELLOW, GREEN, QUIET, resetBeat, lists, hops, venn, ptable, trees, treeRoot, later, say, over, primesOf, powTex } from "./scene"
+import { type Beat, type Walk, look, watch, room, ask, askBoxes, askProduct, askValue, stack, lit, inQuestion, qIntro, ghost } from "./kit"
 
 // ── lists ────────────────────────────────────────────────────────────────
 
@@ -81,6 +81,9 @@ function twoHops(S: Scene, a: number, b: number, top: number, o: { drawn?: numbe
 function vennBoard(S: Scene, a: number, b: number, o: { shared?: boolean; keys?: boolean } = {}) {
   resetBeat(S)
   room(S, o.keys ?? true, 2.4)
+  // once the student has dragged the shared primes in, the diagram stays as they made it (nothing is reordered)
+  const made = o.shared ? (S.saved[`venn:${a}:${b}`] as VItem[] | undefined) : undefined
+  if (made) return venn(S, String(a), String(b), made.map(it => ({ ...it, pulse: false })))
   const pa = primesOf(a), pb = primesOf(b)
   if (!o.shared) return venn(S, String(a), String(b), [...pa.map((p, i) => ({ id: `a${i}`, tex: String(p), at: "A" as VRegion })), ...pb.map((p, i) => ({ id: `b${i}`, tex: String(p), at: "B" as VRegion }))])
   // shared: each pair is one prime in the middle
@@ -167,7 +170,11 @@ function vennDrag(id: string, text: string, a: number, b: number, o: { keys?: bo
         if (S2.vals.pairs >= need) {
           V.drag = false
           for (const x of V.items) x.pulse = false
-          later(S2, 3.6, S3 => { S3.got.add("done"); S3.flashGood = 1; S3.touched = "venn" })
+          later(S2, 3.6, S3 => {
+            S3.got.add("done"); S3.flashGood = 1; S3.touched = "venn"
+            // keep the diagram as the student made it, for the next steps
+            if (S3.venn) S3.saved[`venn:${a}:${b}`] = S3.venn.items.filter(x => x.gone === undefined).map(x => ({ id: x.id, tex: x.tex, at: x.at }))
+          })
         }
       }
       look(S)
@@ -176,6 +183,25 @@ function vennDrag(id: string, text: string, a: number, b: number, o: { keys?: bo
     advanceAfter: 2400,
   }
 }
+
+/** The factor trees of 12 and 18, every prime ringed. */
+function bigTrees(S: Scene) {
+  resetBeat(S)
+  room(S, true, 4.6)
+  trees(S)
+  treeRoot(S, "a", 12, [["a", 3, 4], ["ar", 2, 2]], "all")
+  treeRoot(S, "b", 18, [["b", 2, 9], ["br", 3, 3]], "all")
+  S.trees!.nodes.a.col = BLUE
+  S.trees!.nodes.b.col = PINK
+}
+/** 12 and 18 as their primes, each prime its own piece (so the shared ones can light up). */
+function primeRow(id: string, n: number, col: string, litIds: string[]): ENode {
+  const ps = primesOf(n)
+  const items: ENode[] = [atom(`${id}n`, String(n), { col }), op(`${id}e`, "=")]
+  ps.forEach((q, i) => { if (i) items.push(op(`${id}x${i}`, "\\times")); items.push(atom(`${id}${i}`, String(q), { pulse: litIds.includes(`${id}${i}`), col: litIds.includes(`${id}${i}`) ? YELLOW : undefined })) })
+  return row(items)
+}
+const twoPrimeRows = (litIds: string[]) => stack("w", primeRow("pa", 12, BLUE, litIds), primeRow("pb", 18, PINK, litIds))
 
 /** The primes of a number written out, blue or pink, for the working. */
 const primeLine = (id: string, n: number, col: string): ENode => row([atom(`${id}n`, String(n), { col }), op(`${id}e`, "="), atom(`${id}p`, primesOf(n).join(" \\times "))])
@@ -192,8 +218,9 @@ function vennAsk(id: string, text: string, a: number, b: number, which: "HCF" | 
         { say: "Every prime in both circles counts once.", show: S => { if (S.venn) S.venn.lit = ["A", "M", "B"] } },
         { say: "Multiply them all, one at a time.", tex: `\\text{LCM} = ${vennAll(a, b).join(" \\times ")}`, show: lit("ql") },
       ]
-  return ask(id, text, S => { const V = vennBoard(S, a, b, { shared: true }); V.lit = which === "HCF" ? ["M"] : [] }, {
-    answer: ans, lead: `\\text{${which}}`, walk, slips,
+  // the answer may be typed as the primes multiplied (2 × 2 × 7) or as the number they make
+  return askValue(id, text, S => { const V = vennBoard(S, a, b, { shared: true }); V.lit = which === "HCF" ? ["M"] : [] }, {
+    answer: ans, lead: `\\text{${which}}`, typed: String(ans), walk, slips,
     then: S => { if (S.venn) S.venn.lit = [] },
   })
 }
@@ -264,6 +291,24 @@ const MULTIPLES: Beat[] = [
     S.eqFn = () => row([atom("h", "\\text{LCM}"), op("e", "="), atom("v", "12")])
     look(S, ["eq"])
   }, 3.4),
+  {
+    id: "lcm-35",
+    say: "Now a new pair. Let's hop in $3$s and in $5$s.",
+    enter: S => {
+      // the last picture fades away first, so it is clear this is a different one
+      resetBeat(S)
+      room(S, true, 2.4)
+      later(S, 0.7, S2 => {
+        S2.hops = null
+        const H = twoHops(S2, 3, 5, 30, { drawn: 0 })
+        room(S2, true, 2.4)
+        over(S2, 5, (_S3, e) => { H.lines[0].n = 10 * e; H.lines[0].nD = H.lines[0].n; H.lines[1].n = 6 * e; H.lines[1].nD = H.lines[1].n }, 0.5)
+        look(S2)
+      })
+      look(S)
+    },
+    cta: "", ctaAfter: 7,
+  },
   ask("lcm-3-5", "What is the LCM of $3$ and $5$?", S => { twoHops(S, 3, 5, 30); room(S, true, 2.4) }, {
     answer: 15, lead: "\\text{LCM}",
     slips: [{ v: "30", say: "They land together at $30$, but there is a smaller one." }, { v: "1", say: "That is a factor they share. We want the smallest multiple they share." }],
@@ -363,18 +408,27 @@ const Q_S10 = "Written as a product of prime factors, $168 = 2^3 \\times 3 \\tim
 const Q_S20 = "Find the lowest common multiple (LCM) of $108$ and $180$."
 
 const VENN: Beat[] = [
-  watch("big", "Lists get long for big numbers. Let's use prime factors instead.", S => {
-    resetBeat(S)
-    room(S, true, 2.4)
-    trees(S)
-    treeRoot(S, "a", 12, [["a", 3, 4], ["ar", 2, 2]], "all")
-    treeRoot(S, "b", 18, [["b", 2, 9], ["br", 3, 3]], "all")
-    S.trees!.nodes.a.col = BLUE
-    S.trees!.nodes.b.col = PINK
+  watch("big", "Listing every factor is slow for big numbers. There is a quicker way.", S => {
+    factorLists(S, 12, 18)
     look(S)
-  }, 3.4),
-  vennFill("venn", "$12$'s primes go in the blue circle, and $18$'s in the pink one.", 12, 18),
-  vennDrag("venn-drag", "Drag each prime they share into the middle.", 12, 18),
+  }, 4),
+  watch("big-trees", "It uses prime factors. Here are the factor trees of $12$ and $18$.", S => { bigTrees(S); look(S) }, 4.4),
+  watch("big-primes", "So $12 = 2 \\times 2 \\times 3$, and $18 = 2 \\times 3 \\times 3$.", S => { bigTrees(S); S.eqFn = () => twoPrimeRows([]); look(S, ["eq"]) }, 4.6),
+  watch("big-share", "Both have a $2$ and a $3$. Those are the primes they share.", S => { bigTrees(S); S.eqFn = () => twoPrimeRows(["pa0", "pa2", "pb0", "pb1"]); look(S, ["eq"]) }, 5),
+  watch("big-hcf", "Multiply the primes they share: $2 \\times 3 = 6$. That is the HCF again.", S => {
+    bigTrees(S)
+    S.eqFn = () => stack("w2", twoPrimeRows(["pa0", "pa2", "pb0", "pb1"]), row([atom("h", "\\text{HCF}"), op("he", "="), atom("h2", "2"), op("hx", "\\times"), atom("h3", "3"), op("hf", "="), atom("h6", "6")]))
+    room(S, true, 4.6)
+    look(S, ["eq"])
+  }, 5),
+  {
+    id: "venn-intro",
+    say: "A Venn diagram keeps track of them. What they share goes in the middle.",
+    enter: S => { const V = vennBoard(S, 12, 18); V.items = []; later(S, 1.2, S2 => { if (S2.venn) S2.venn.lit = ["M"] }); look(S) },
+    cta: "", ctaAfter: 5,
+  },
+  vennFill("venn", "$12$'s primes go in the blue circle. $18$'s go in the pink one.", 12, 18, { eq: () => twoPrimeRows([]) }),
+  vennDrag("venn-drag", "Both have a $2$. Drag one $2$ into the middle, then do the same for the $3$.", 12, 18),
   watch("venn-mid", "The middle holds the primes both numbers share.", S => { const V = vennBoard(S, 12, 18, { shared: true }); V.lit = ["M"]; look(S) }, 2.8),
   vennAsk("venn-hcf", "Multiply the primes in the middle. What is the HCF?", 12, 18, "HCF"),
   watch("venn-same", "$6$, the same as the lists gave.", S => {
@@ -501,7 +555,7 @@ function tapPowers(id: string, text: string, nums: { n: number; name: string }[]
         P.rings = [...P.rings, { r, k, t0: S2.time }]
         if (P.res) P.res.pw[k] = es[r]
         S2.note = null
-        if (done.size === primes.length) { S2.got.add("done"); S2.flashGood = 1; S2.touched = "ptable" }
+        if (done.size === primes.length) { S2.got.add("done"); S2.flashGood = 1; S2.touched = "ptable"; S2.saved[`rings:${id}`] = P.rings.map(x => ({ ...x, t0: -99 })) }
       }
       look(S)
     },
@@ -509,6 +563,9 @@ function tapPowers(id: string, text: string, nums: { n: number; name: string }[]
     advanceAfter: 2400,
   }
 }
+
+/** The rings the student made in a tap beat (or these, when the beat was opened on its own). */
+const ringsMade = (S: Scene, id: string, fallback: { r: number; k: number; t0: number }[]) => ((S.saved[`rings:${id}`] as typeof fallback | undefined) ?? fallback).map(x => ({ ...x }))
 
 const N168 = { n: 168, name: "168" }, N140 = { n: 140, name: "140" }
 const N420 = { n: 420, name: "420" }, N1512 = { n: 1512, name: "1512" }
@@ -561,12 +618,12 @@ const POWERS: Beat[] = [
     qIntro("w22", S => { powerTable(S, [N420, N1512], [2, 3, 5, 7], null).rows.forEach(r => { r.pw = r.pw.map(() => null) }) }),
     tableFill("w22-fill", "Part (a) gave $420 = 2^2 \\times 3 \\times 5 \\times 7$. Let's line up both numbers in the table.", [N420, N1512], [2, 3, 5, 7], [0, 1], { eq: () => row([atom("a", "420", { col: BLUE }), op("e", "="), atom("b", powTex(420))]) }),
     tapPowers("w22-tap", "Which power of each prime goes in the HCF? Tap it in each column.", [N420, N1512], [2, 3, 5, 7], "HCF"),
-    ask("w22-q10b", "So what is the highest common factor of $420$ and $1512$?", S => {
+    askValue("w22-q10b", "So what is the highest common factor of $420$ and $1512$?", S => {
       const P = powerTable(S, [N420, N1512], [2, 3, 5, 7], "HCF")
       P.res!.pw = [2, 1, 0, 1]
-      P.rings = [{ r: 0, k: 0, t0: -99 }, { r: 0, k: 1, t0: -99 }, { r: 0, k: 3, t0: -99 }]
+      P.rings = ringsMade(S, "w22-tap", [{ r: 0, k: 0, t0: -99 }, { r: 0, k: 1, t0: -99 }, { r: 0, k: 3, t0: -99 }])
     }, {
-      answer: 84, lead: "\\text{HCF}",
+      answer: 84, lead: "\\text{HCF}", typed: "84",
       above: () => row([atom("h0", "\\text{HCF}"), op("e0", "="), atom("a0", "2^2 \\times 3 \\times 7")]),
       slips: [{ v: "42", say: "$2^2$ is $4$, not $2$." }],
       walk: [
@@ -580,12 +637,12 @@ const POWERS: Beat[] = [
     qIntro("w19", S => { powerTable(S, [NP, NQ], [2, 3, 5], null).rows.forEach(r => { r.pw = r.pw.map(() => null) }) }),
     tableFill("w19-fill", "Let's line up $p$ and $q$ in the table.", [NP, NQ], [2, 3, 5], [0, 1]),
     tapPowers("w19-tap", "Which power of each prime goes in the HCF? Tap it in each column.", [NP, NQ], [2, 3, 5], "HCF"),
-    ask("w19-q14a", "So what is the HCF of $p$ and $q$?", S => {
+    askValue("w19-q14a", "So what is the HCF of $p$ and $q$?", S => {
       const P = powerTable(S, [NP, NQ], [2, 3, 5], "HCF")
       P.res!.pw = [1, 1, 1]
-      P.rings = [{ r: 1, k: 0, t0: -99 }, { r: 0, k: 1, t0: -99 }, { r: 1, k: 2, t0: -99 }]
+      P.rings = ringsMade(S, "w19-tap", [{ r: 1, k: 0, t0: -99 }, { r: 0, k: 1, t0: -99 }, { r: 1, k: 2, t0: -99 }])
     }, {
-      answer: 30, lead: "\\text{HCF}",
+      answer: 30, lead: "\\text{HCF}", typed: "30",
       above: () => row([atom("h0", "\\text{HCF}"), op("e0", "="), atom("a0", "2 \\times 3 \\times 5")]),
       walk: [
         { say: "The result row holds $2$, $3$ and $5$.", show: S => { if (S.ptable) S.ptable.litCol = 0 } },
@@ -601,7 +658,7 @@ const POWERS: Beat[] = [
     askProduct("w19-q14b", "So what is the LCM of $p$, $q$ and $21$, as a product of primes?", S => {
       const P = powerTable(S, [NP, NQ, N21], [2, 3, 5, 7], "LCM")
       P.res!.pw = [3, 2, 2, 1]
-      P.rings = [{ r: 0, k: 0, t0: -99 }, { r: 1, k: 1, t0: -99 }, { r: 0, k: 2, t0: -99 }, { r: 2, k: 3, t0: -99 }]
+      P.rings = ringsMade(S, "w19-lcm-tap", [{ r: 0, k: 0, t0: -99 }, { r: 1, k: 1, t0: -99 }, { r: 0, k: 2, t0: -99 }, { r: 2, k: 3, t0: -99 }])
     }, {
       n: 12600, typed: "2^3*3^2*5^2*7", lead: "\\text{LCM}",
       walk: [
@@ -618,7 +675,7 @@ const POWERS: Beat[] = [
     askProduct("w24-q14", "So what is $2520$ as a product of its prime factors?", S => {
       const P = powerTable(S, [N120, N126], [2, 3, 5, 7], "LCM")
       P.res!.pw = [3, 2, 1, 1]
-      P.rings = [{ r: 0, k: 0, t0: -99 }, { r: 1, k: 1, t0: -99 }, { r: 0, k: 2, t0: -99 }, { r: 1, k: 3, t0: -99 }]
+      P.rings = ringsMade(S, "w24-tap", [{ r: 0, k: 0, t0: -99 }, { r: 1, k: 1, t0: -99 }, { r: 0, k: 2, t0: -99 }, { r: 1, k: 3, t0: -99 }])
     }, {
       n: 2520, typed: "2^3*3^2*5*7", lead: "2520",
       walk: [

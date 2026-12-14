@@ -369,6 +369,10 @@ export interface NumInput {
   boxNeg?: boolean[]
   /** a decimal point may be typed */
   dec?: boolean
+  /** × and ÷ may be typed: the keypad works the calculation out (2 × 2 × 7, 40 ÷ 8) */
+  calc?: boolean
+  /** the one operation a decimal calculation needs (÷ for a speed): two rows of keys, not three */
+  ops?: string
   /** a minus may be typed first (a temperature below zero) */
   neg?: boolean
   /** the most characters (default 6) */
@@ -861,7 +865,7 @@ export interface Layout {
 const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
 export const KEY_ROWS = 2
 /** the keypad's rows: three for surds (digits, √, + and −), else two */
-export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" ? 3 : KEY_ROWS)
+export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" || (S.input?.calc && S.input?.dec && !S.input?.ops) ? 3 : KEY_ROWS)
 export const isCompact = (S: Scene) => S.h < 700 || S.w < 560
 
 const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
@@ -903,7 +907,7 @@ export function layout(S: Scene): Layout {
   const { w, h } = S
   const compact = isCompact(S)
   // a long phrase (when the lesson tells the board its phrase) pushes the board down below it
-  const phraseBottom = Math.max(compact ? 112 : 136, S.sayNow ? phraseEnd(w, S.sayNow) + 6 : 0)
+  const phraseBottom = Math.max(compact ? 112 : 136, S.sayNow ? phraseEnd(w, S.sayNow) + 6 + (compact ? 26 : 30) : 0)
   const showingAny = PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5) || !!S.card
   // working with no picture is the page itself: it sits in the middle of the board, written bigger
   const alone = !showingAny && on(S, "eq")
@@ -1243,7 +1247,10 @@ export function ladderGeom(S: Scene, Ld: Ladder, box: Rect) {
   const gapY = Math.max(size * 1.4, Math.min(compact ? 62 : 88, room * 0.42, room - above - below))
   const cy = Math.max(box.y0 + above + gapY / 2, Math.min((box.y0 + box.y1) / 2 - size * 0.2, box.y1 - below - gapY / 2))
   const x = (i: number) => (box.x0 + box.x1) / 2 + (i - (n - 1) / 2) * colW
-  return { colW, size, x, topY: cy - gapY / 2, botY: cy + gapY / 2 }
+  const topY = cy - gapY / 2, botY = cy + gapY / 2
+  // an arrow from just under one value to just under the next, dipping in the middle, its label under the dip
+  const arcIn = colW * 0.16, arcDip = Math.min(colW * 0.26, size * 0.95)
+  return { colW, size, x, topY, botY, arcIn, arcDip, arcY: botY + size * 0.62, arcTopY: topY - size * 0.72 }
 }
 
 /** A list as on the paper: one row (or two on a narrow screen), evenly spaced. */
@@ -1802,8 +1809,8 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       out.push({ key: `ldb-${cl.id}`, tex: cl.bot, col: CHALK, at: [g.x(i), g.botY], size: g.size, op: Ld.vis.v * eb, pulse: Ld.lit === i })
       if (i > 0 && Ld.arrow) {
         const ea = clamp(Ld.shownD - i + 0.4, 0, 1)
-        out.push({ key: `lda-${cl.id}`, tex: Ld.arrow, col: YELLOW, at: [g.x(i - 0.5), g.botY + g.size * 1.75], size: g.size * 0.62, op: Ld.vis.v * ea })
-        if (Ld.topArrow) out.push({ key: `ldq-${cl.id}`, tex: Ld.topArrow, col: QUIET, at: [g.x(i - 0.5), g.topY - g.size * 2.1], size: g.size * 0.56, op: Ld.vis.v * ea })
+        out.push({ key: `lda-${cl.id}`, tex: Ld.arrow, col: YELLOW, at: [g.x(i - 0.5), g.arcY + g.arcDip + g.size * 0.55], size: g.size * 0.62, op: Ld.vis.v * ea })
+        if (Ld.topArrow) out.push({ key: `ldq-${cl.id}`, tex: Ld.topArrow, col: QUIET, at: [g.x(i - 0.5), g.arcTopY - g.arcDip - g.size * 0.55], size: g.size * 0.56, op: Ld.vis.v * ea })
       }
     })
   }
@@ -2276,9 +2283,35 @@ export function typeKey(S: Scene, key: string) {
   if (inp.kind === "surd") { typeSurd(inp, key); return }
   const max = inp.max ?? 6
   if (/^\d$/.test(key) && inp.value.length < max) inp.value += key
-  if (key === "." && inp.dec && !inp.value.includes(".") && inp.value.length < max) inp.value += inp.value && inp.value !== "-" ? "." : `${inp.value}0.`
+  // a point goes in the number being typed (after a × or ÷ it starts a new one)
+  const seg = inp.calc ? inp.value.split(/[×÷+−]/).pop() ?? "" : inp.value
+  if (key === "." && inp.dec && !seg.includes(".") && inp.value.length < max) inp.value += seg && seg !== "-" ? "." : "0."
+
   if (key === "−" && inp.neg && !inp.value) inp.value = "-"
+  const allowed = inp.ops ?? (inp.dec ? "×÷+−" : "×÷")
+  if (inp.calc && allowed.includes(key) && /\d$/.test(inp.value) && inp.value.length < 18) inp.value += key
 }
+
+/** A number typed, worked out: 2×2×7 is 28, 40÷8 is 5 (left to right); null while it is not finished. */
+export function calcValue(v: string): number | null {
+  if (!v || /[×÷+−.\-]$/.test(v)) return null
+  // + and − split it into terms; each term is worked out left to right with × and ÷
+  let total = 0
+  for (const t of v.match(/[+−]?[^+−]+/g) ?? []) {
+    const sign = t[0] === "−" ? -1 : 1
+    const body = t.replace(/^[+−]/, "")
+    const nums = body.split(/[×÷]/), ops = body.match(/[×÷]/g) ?? []
+    if (nums.some(x => x === "" || x === "-" || Number.isNaN(Number(x)))) return null
+    let out = Number(nums[0])
+    ops.forEach((o, i) => { const b = Number(nums[i + 1]); out = o === "×" ? out * b : out / b })
+    total += sign * out
+  }
+  return Number.isFinite(total) ? Number(total.toFixed(9)) : null
+}
+/** The value of a typed number (worked out when it holds × or ÷). */
+export const numValue = (inp: NumInput) => (inp.calc && /[×÷+−]/.test(inp.value) ? calcValue(inp.value) ?? NaN : Number(inp.value))
+/** How a typed calculation reads: 40 ÷ 8, and once it is right, 40 ÷ 8 = 5. */
+export const calcTex = (v: string) => v.replace(/×/g, " \\times ").replace(/÷/g, " \\div ").replace(/−/g, " - ").replace(/\+/g, " + ").replace(/=/g, " = ")
 
 /** A number written with a root or π: √ then digits (√12), digits then π (4π), or a plain number. */
 function typeExpr(inp: NumInput, key: string) {
@@ -2397,7 +2430,11 @@ export function surdSimplest(t: { c: number; r: number }[]): boolean {
 function check(S: Scene, inp: NumInput) {
   if (inp.kind === "num") {
     if (!inp.value || inp.value.endsWith(".") || inp.value === "-") return
-    const v = Number(inp.value)
+    const expr = inp.calc && /[×÷+−]/.test(inp.value)
+    if (expr && calcValue(inp.value) === null) return
+    const v = numValue(inp)
+    // a calculation that comes out right keeps its working and shows what it makes
+    const shown = () => { if (expr) inp.value = `${inp.value}=${groupNum(v)}` }
     if (inp.guess) {
       const hit = v === inp.answer
       inp.state = hit ? "right" : "guessed"
@@ -2407,13 +2444,13 @@ function check(S: Scene, inp: NumInput) {
     }
     if (inp.check) {
       const vd = inp.check(S, inp)
-      if (vd.v === "right") { right(S, inp); return }
+      if (vd.v === "right") { shown(); right(S, inp); return }
       if (vd.v === "notyet") { inp.fresh = true; inp.tries++; say(S, vd.say, "calm", 5); return }
-      wrong(S, inp, inp.value, vd.say)
+      wrong(S, inp, expr ? String(v) : inp.value, vd.say)
       return
     }
-    if (inp.accept ? inp.accept(v) : Math.abs(v - inp.answer) < 1e-9) { right(S, inp); return }
-    wrong(S, inp, inp.value)
+    if (inp.accept ? inp.accept(v) : Math.abs(v - inp.answer) < 1e-9) { shown(); right(S, inp); return }
+    wrong(S, inp, expr ? String(v) : inp.value, expr ? `That makes $${groupNum(v)}$.` : undefined)
     return
   }
   if (inp.kind === "product" && !parseProduct(inp.value)) return
@@ -2474,6 +2511,22 @@ export const SURD_KEYS: string[][] = [
   ["4", "5", "6", "+", "−"],
   ["1", "2", "3", "0", "go"],
 ]
+/** A whole number that may be worked out: digits, × and ÷. */
+export const CALC_KEYS: string[][] = [
+  ["1", "2", "3", "4", "5", "×", "back"],
+  ["6", "7", "8", "9", "0", "÷", "go"],
+]
+/** A decimal that may be worked out: laid out like a calculator. */
+export const CALC_DEC_KEYS: string[][] = [
+  ["7", "8", "9", "÷", "×", "back"],
+  ["4", "5", "6", "−", "+", "."],
+  ["1", "2", "3", "0", "go"],
+]
+/** A decimal with the one operation it needs (÷ for a speed). */
+export const calcOneKeys = (op: string): string[][] => [
+  ["1", "2", "3", "4", "5", ".", "back"],
+  ["6", "7", "8", "9", "0", op, "go"],
+]
 /** A product of primes: digits, ×, and a power. */
 export const PROD_KEYS: string[][] = [
   ["1", "2", "3", "4", "5", "6", "back"],
@@ -2484,6 +2537,7 @@ export function numKeyOf(key: string): string | null {
   if (key === "Backspace") return "back"
   if (key === "Enter") return "go"
   if (key === "*" || key === "x" || key === "X") return "×"
+  if (key === "/") return "÷"
   if (key === "^") return "xⁿ"
   if (key === ".") return "."
   if (key === "r" || key === "R") return "√"

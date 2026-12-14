@@ -33,7 +33,7 @@ import { type Beat, look, watch, room, ask, stack, inQuestion, qIntro, pickBeat,
 /** Working on its own. */
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 /** A picture with room kept for the keypad and a line of working. */
-const keys = (S: Scene, eq = 2.4) => { resetBeat(S); room(S, true, eq) }
+const keys = (S: Scene, eq = 2.4, rows?: number) => { resetBeat(S); room(S, true, eq, rows) }
 const n = (v: number) => groupNum(v)
 const words = (t: string) => `\\text{${t}}`
 
@@ -189,7 +189,7 @@ const FINDING: Beat[] = [
   },
   watch("st-kg", "A suitcase has a mass of $40$ kg, to the nearest $10$ kg.", S => { keys(S); kg(S) }, 4),
   ask("st-half", "It was rounded to the nearest $10$ kg. What is half of $10$?", S => { keys(S); kg(S) }, {
-    answer: 5, lead: "10 \\div 2",
+    calc: true, answer: 5, lead: "10 \\div 2",
     walk: [
       { say: "Halving shares $10$ into two equal parts.", show: S => { const l = S.hops?.lines[0]; if (l) l.runs = [{ from: 30, hop: 5, n: 2, nD: 0, col: YELLOW }] } },
       { say: "Count the steps in one of them.", show: S => { const l = S.hops?.lines[0]; if (l) l.runs = [{ from: 30, hop: 1, n: 5, nD: 0, col: YELLOW }] } },
@@ -491,7 +491,7 @@ const ADDING: Beat[] = [
     }),
     watch("x7-all", "Each of the $5$ bags could be as light as $75$ g.", S => { keys(S); rods(S, bags(-1), { st: bagSt(-1), bands: false }) }, 4.4),
     ask("x7-ask", "So what is the lower bound for $5$ bags?", S => { keys(S); rods(S, bags(-1), { st: bagSt(-1), bands: false, brace: { tex: words("5 bags") } }) }, {
-      answer: 375, lead: words("Lower bound"), after: words(" g"),
+      calc: true, answer: 375, lead: words("Lower bound"), after: words(" g"),
       slips: [
         { v: "400", say: "That's $5 \\times 80$. Each bag could be as light as $75$ g." },
         { v: "395", say: "That takes $5$ g off only once. Every bag could be $5$ g lighter." },
@@ -645,7 +645,7 @@ const AREAS: Beat[] = [
     then: S => { card8(S, { bands: true, sw: 1, sh: 1, wTex: "8.5", hTex: "5.5" }) },
   }),
   ask("ar-ask", "Work out the upper bound of the area.", S => { keys(S); card8(S, { bands: true, sw: 1, sh: 1, wTex: "8.5", hTex: "5.5" }) }, {
-    answer: 46.75, lead: words("Area"), after: "\\text{ cm}^2", dec: true,
+    calc: true, ops: "×", answer: 46.75, lead: words("Area"), after: "\\text{ cm}^2", dec: true,
     slips: [
       { v: "40", say: "That's $8 \\times 5$. Use the upper bounds." },
       { v: "28", say: "That's the distance round. The area is length times width." },
@@ -731,7 +731,7 @@ const AREAS: Beat[] = [
       then: S => field(S, { wTex: "355", hTex: "225", sw: 1, sh: 1 }),
     }),
     ask("y3-ask", "So what is the upper bound for the area of the field?", S => { keys(S); field(S, { wTex: "355", hTex: "225", sw: 1, sh: 1 }) }, {
-      answer: 79875, lead: words("Area"), after: "\\text{ m}^2",
+      calc: true, answer: 79875, lead: words("Area"), after: "\\text{ m}^2",
       slips: [
         { v: "77000", say: "That's $350 \\times 220$. Use the upper bounds." },
         { v: "74175", say: "That's the lower bound. We want the biggest area." },
@@ -841,7 +841,7 @@ const DIVIDING: Beat[] = [
       then: S => road(S, 4.15, 352.5, { span: 370, tex: "352.5 \\text{ km}" }),
     }),
     ask("z1-ask", "Work out the upper bound for the average speed.", S => { keys(S, 3.4); road(S, 4.15, 352.5, { span: 370, tex: "352.5 \\text{ km}" }) }, {
-      answer: 84.94, lead: undefined, dec: true, max: 8,
+      calc: true, ops: "÷", answer: 84.94, lead: undefined, dec: true, max: 8,
       form: (_S, box) => row([atom("sp", "\\text{Speed}"), op("se", "="), frac("sf", atom("st", "352.5"), atom("sb", "4.15")), op("se2", "="), box, atom("su", "\\text{ km/h}")]),
       accept: v => Math.abs(v - 352.5 / 4.15) <= 0.051,
       slips: [
@@ -887,7 +887,7 @@ const DIVIDING: Beat[] = [
       ],
     }),
     ask("z2-ask", "Work out the lower bound of her average speed.", S => { keys(S, 3.4); zara(S) }, {
-      answer: 20.1, dec: true, max: 8,
+      calc: true, ops: "÷", answer: 20.1, dec: true, max: 8,
       form: (_S, box) => row([atom("sp", "\\text{Speed}"), op("se", "="), frac("sf", atom("st", "497.5"), atom("sb", "24.75")), op("se2", "="), box, atom("su", "\\text{ m/s}")]),
       accept: v => Math.abs(v - 497.5 / 24.75) <= 0.0051,
       slips: [
@@ -945,7 +945,7 @@ const DIVIDING: Beat[] = [
       then: S => plate(S, { hTex: "2.5", wTex: "?", sh: 1 }),
     }),
     ask("z4-ask", "So what is the lower bound for the length?", S => { keys(S, 3.4); plate(S, { hTex: "2.5", wTex: "?", sh: 1, inTex: "7.5" }) }, {
-      answer: 3, dec: true,
+      calc: true, ops: "÷", answer: 3, dec: true,
       form: (_S, box) => row([atom("lg", "\\text{Length}"), op("le", "="), frac("lf", atom("lt", "7.5"), atom("lb", "2.5")), op("le2", "="), box, atom("lu", "\\text{ cm}")]),
       slips: [
         { v: "5", say: "That uses the smallest width. A wide rectangle is shorter, so use $2.5$." },
@@ -1010,7 +1010,7 @@ const PERIM: Beat[] = [
       ],
     }),
     ask("p2-hp", "So half of the perimeter is at least what?", S => { keys(S, 4.6); tile(S, { wTex: "?", lit: ["b", "l"] }) }, {
-      answer: 13.175, lead: "26.35 \\div 2", dec: true, max: 7,
+      calc: true, ops: "÷", answer: 13.175, lead: "26.35 \\div 2", dec: true, max: 7,
       slips: [{ v: "13.2", say: "Keep every digit. Don't round in the middle of a question." }],
       walk: [
         { say: "One length and one width are half of the perimeter.", show: S => { if (S.rect) S.rect.lit = ["b", "l"] } },
@@ -1032,7 +1032,7 @@ const PERIM: Beat[] = [
       notes: { 1: "Taking away less leaves more. We want the length small." },
     }),
     ask("p2-ask", "Work out the lower bound of the length.", S => { keys(S, 4.6); tile(S, { wTex: "?", hTex: "5.45", sh: 1, lit: ["b"] }) }, {
-      answer: 7.725, dec: true, max: 7,
+      calc: true, ops: "−", answer: 7.725, dec: true, max: 7,
       form: (_S, box) => row([atom("lg", "\\text{Length}"), op("le", "="), atom("lv", "13.175"), op("lm", "-"), atom("lw", "5.45"), op("le2", "="), box]),
       above: () => halfLine("13.175"),
       slips: [
