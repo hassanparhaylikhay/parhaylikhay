@@ -8,7 +8,7 @@ import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
-  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit,
+  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
 } from "./scene"
 
 /**
@@ -47,6 +47,9 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <RodsView S={S} L={L} />
           <RectView S={S} L={L} />
           <MBarView S={S} L={L} />
+          <YearsView S={S} L={L} />
+          <DLineView S={S} L={L} />
+          <SetsView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -717,6 +720,178 @@ function MBarView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<path key={`mbr${b.line}${b.side}${b.from}${b.to}`} d={`M${xa},${yy + dir * 7} L${xa},${yy} L${xb},${yy} L${xb},${yy + dir * 7}`} fill="none" stroke={b.col} strokeWidth={1.9} strokeLinejoin="round" />)
   })
   return <g opacity={M.vis.v}>{out}</g>
+}
+
+/** A curved arrow drawn from its start; its head rides on the tip as it is drawn. `bow` lifts the curve's middle (negative is up). */
+function curveArrow(out: React.ReactNode[], a: Vec, b: Vec, bow: number, e: number, k: string, col: string, head: number) {
+  const ee = e * e * (3 - 2 * e)
+  if (ee <= 0.02) return
+  const c: Vec = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) + bow]
+  const at = (t: number): Vec => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]]
+  const pts: string[] = []
+  const n = 36
+  for (let s0 = 0; s0 <= n; s0++) { const t = Math.min(ee, s0 / n); const p = at(t); pts.push(`${p[0].toFixed(1)},${p[1].toFixed(1)}`); if (s0 / n >= ee) break }
+  out.push(<polyline key={k} points={pts.join(" ")} fill="none" stroke={col} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />)
+  const tip = at(ee), back = at(Math.max(0, ee - 0.06))
+  const ang = Math.atan2(tip[1] - back[1], tip[0] - back[0])
+  const hl = head, hw = hl * 0.62
+  const p1: Vec = [tip[0] - hl * Math.cos(ang) + hw * Math.sin(ang), tip[1] - hl * Math.sin(ang) - hw * Math.cos(ang)]
+  const p2: Vec = [tip[0] - hl * Math.cos(ang) - hw * Math.sin(ang), tip[1] - hl * Math.sin(ang) + hw * Math.cos(ang)]
+  out.push(<path key={`${k}h`} d={`M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} L ${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L ${p2[0].toFixed(1)} ${p2[1].toFixed(1)} Z`} fill={col} stroke={col} strokeWidth={1.2} strokeLinejoin="round" />)
+}
+
+/** The Venn board: regions shaded or lit (each drawn as the rectangle cut by its circles), the circles, the rectangle, dots, rings round tapped elements. */
+function SetsView({ S, L }: { S: Scene; L: Layout }) {
+  const V = S.sets
+  if (!V || V.vis.v < 0.01) return null
+  const g = setsGeom(S, V, drawnBox(S, L, "sets"))
+  const out: React.ReactNode[] = []
+  const defs: React.ReactNode[] = []
+  const flash = S.flashGood > 0 && S.touched === "sets"
+  g.circles.forEach((k, i) => defs.push(<clipPath key={`vc${i}`} id={`nb-vc${i}`}><circle cx={k.c[0]} cy={k.c[1]} r={k.r} /></clipPath>))
+  /** A region filled: the rectangle, kept inside its circles and outside the others. */
+  // a layer in pink or yellow is drawn as hatching (those colours go muddy as a fill on the dark board)
+  for (const col of [PINK, YELLOW]) defs.push(<pattern key={`vh${col}`} id={`nb-vh${col.slice(1)}`} patternUnits="userSpaceOnUse" width={9} height={9} patternTransform="rotate(45)"><line x1={0} y1={0} x2={0} y2={9} stroke={col} strokeWidth={2.2} /></pattern>)
+  const region = (m: number, fill: string, op: number, key: string) => {
+    defs.push(
+      <mask key={`vm${key}`} id={`nb-vm${key}`} maskUnits="userSpaceOnUse" x={0} y={0} width={S.w} height={S.h}>
+        <rect x={g.x0} y={g.y0} width={g.W} height={g.H} fill="white" />
+        {g.circles.map((k, i) => (m & (1 << i) ? null : <circle key={i} cx={k.c[0]} cy={k.c[1]} r={k.r} fill="black" />))}
+      </mask>,
+    )
+    let body: React.ReactNode = <rect x={g.x0} y={g.y0} width={g.W} height={g.H} fill={fill} fillOpacity={op} />
+    g.circles.forEach((_, i) => { if (m & (1 << i)) body = <g clipPath={`url(#nb-vc${i})`}>{body}</g> })
+    out.push(<g key={`vr${key}`} mask={`url(#nb-vm${key})`}>{body}</g>)
+  }
+  V.layers.forEach((ly, li) => {
+    const e = clamp((S.time - ly.t0) / 0.7, 0, 1)
+    const hatch = ly.col === PINK || ly.col === YELLOW
+    if (e > 0) for (const m of ly.masks) region(m, hatch ? `url(#nb-vh${ly.col.slice(1)})` : ly.col, (hatch ? 0.55 : 0.2) * e, `l${li}-${m}`)
+  })
+  for (const sh of V.shade) {
+    const e = clamp((S.time - sh.t0) / 0.5, 0, 1)
+    if (e > 0) region(sh.m, flash ? GREEN : CHALK, (flash ? 0.3 : 0.26) * e, `s${sh.m}`)
+  }
+  if (V.xi) out.push(<rect key="vrect" x={g.x0} y={g.y0} width={g.W} height={g.H} fill="none" stroke={CHALK} strokeOpacity={0.85} strokeWidth={2} />)
+  V.defs.forEach((d, i) => {
+    const k = g.circles[i]
+    out.push(<circle key={`vk${d.id}`} cx={k.c[0]} cy={k.c[1]} r={k.r} fill="none" stroke={d.col} strokeWidth={2.4} />)
+    if (V.lit.includes(d.id)) out.push(<circle key={`vkl${d.id}`} cx={k.c[0]} cy={k.c[1]} r={k.r} fill="none" stroke={d.col} strokeWidth={6} strokeOpacity={0.5}>{breathe(0.15, 0.7, "1.6s")}</circle>)
+  })
+  // people as dots: a dot in one lit circle takes its colour, in two lit circles it is counted twice (yellow)
+  for (const [mk, cnt] of Object.entries(V.dots)) {
+    const m = Number(mk)
+    const sl = g.slots(m, cnt, g.sz * 0.95)
+    const litIn = V.defs.filter((d, i) => V.lit.includes(d.id) && m & (1 << i))
+    const col = litIn.length >= 2 ? YELLOW : litIn.length === 1 ? litIn[0].col : CHALK
+    sl.forEach((q, j) => out.push(<circle key={`vd${m}-${j}`} cx={q[0]} cy={q[1]} r={Math.max(3.5, g.sz * 0.22)} fill={col} fillOpacity={litIn.length ? 0.95 : 0.6} />))
+  }
+  if (g.tray && V.items.some(i => i.at === null)) out.push(<line key="vtray" x1={g.x0 + g.W * 0.15} y1={g.trayY + g.sz * 0.9} x2={g.x0 + g.W * 0.85} y2={g.trayY + g.sz * 0.9} stroke={QUIET} strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="4 6" />)
+  const places = setItemPlaces(V, g)
+  for (const it of V.items) {
+    const q = S.labD[`vs-${it.id}`] ?? places[it.id]
+    if (!q) continue
+    if (it.ring !== undefined) out.push(<PenRing key={`vring${it.id}`} k={`vring${it.id}`} c={q} r={g.sz * 0.85} t0={it.ring} now={S.time} col={GREEN} />)
+    if (V.drag && it.at === null && !(S.drag?.kind === "sets" && S.drag.id === it.id)) out.push(<circle key={`vq${it.id}`} cx={q[0]} cy={q[1]} r={g.sz * 0.95} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.1, 0.55, "2.2s")}</circle>)
+  }
+  return <g opacity={V.vis.v}><defs>{defs}</defs>{out}</g>
+}
+
+/** The double number line: two matched lines, pairs joined by dashed lines, arrows over the top line and under the bottom one. */
+function DLineView({ S, L }: { S: Scene; L: Layout }) {
+  const D = S.dline
+  if (!D || D.vis.v < 0.01) return null
+  const g = dlineGeom(S, D, drawnBox(S, L, "dline"))
+  const out: React.ReactNode[] = []
+  for (const [y, col, k] of [[g.yA, D.aCol, "a"], [g.yB, D.bCol, "b"]] as [number, string, string][]) {
+    out.push(<line key={`dl${k}`} x1={g.x0} y1={y} x2={g.x1 + 6} y2={y} stroke={col} strokeOpacity={0.85} strokeWidth={2.2} strokeLinecap="round" />)
+    out.push(<line key={`dz${k}`} x1={g.x0} y1={y - 7} x2={g.x0} y2={y + 7} stroke={QUIET} strokeWidth={1.6} />)
+  }
+  for (const p of D.pairs) {
+    const e = clamp((S.time - p.t0) / 0.6, 0, 1)
+    if (e <= 0) continue
+    const x = g.X(p.b)
+    const col = p.col ?? CHALK
+    out.push(<line key={`dta${p.id}`} x1={x} y1={g.yA - 8} x2={x} y2={g.yA + 8} stroke={D.aCol} strokeWidth={2} opacity={e} />)
+    out.push(<line key={`dtb${p.id}`} x1={x} y1={g.yB - 8} x2={x} y2={g.yB + 8} stroke={D.bCol} strokeWidth={2} opacity={e} />)
+    out.push(<line key={`dj${p.id}`} x1={x} y1={g.yA + 10} x2={x} y2={g.yA + 10 + (g.yB - g.yA - 20) * e} stroke={col} strokeOpacity={0.6} strokeWidth={1.5} strokeDasharray="5 5" />)
+    if (p.pulse) out.push(<rect key={`dp${p.id}`} x={x - 22} y={g.yA - g.sz * 1.7} width={44} height={g.yB - g.yA + g.sz * 3.5} rx={10} fill="none" stroke={CHALK} strokeWidth={1.8}>{breathe(0.1, 0.8, "1.6s")}</rect>)
+  }
+  for (const h of D.hops) {
+    const pa = D.pairs.find(p => p.id === h.from), pb = D.pairs.find(p => p.id === h.to)
+    if (!pa || !pb) continue
+    const e = clamp((S.time - h.t0) / 0.9, 0, 1)
+    const xa = g.X(pa.b), xb = g.X(pb.b)
+    const inset = Math.min(10, Math.abs(xb - xa) * 0.15) * Math.sign(xb - xa)
+    curveArrow(out, [xa + inset, g.yA - g.sz * 1.8], [xb - inset, g.yA - g.sz * 1.8], -g.sz * 1.4, e, `dha${h.from}-${h.to}`, h.col, Math.max(6, g.sz * 0.34))
+    if (g.mirror) curveArrow(out, [xa + inset, g.yB + g.sz * 1.85], [xb - inset, g.yB + g.sz * 1.85], g.sz * 1.4, e, `dhb${h.from}-${h.to}`, h.col, Math.max(6, g.sz * 0.34))
+  }
+  return <g opacity={D.vis.v}>{out}</g>
+}
+
+/** The year chart: columns on a floor, pieces stacked in them, arrows between their tops, brackets and a target line. */
+function YearsView({ S, L }: { S: Scene; L: Layout }) {
+  const Y = S.years
+  if (!Y || Y.vis.v < 0.01) return null
+  const g = yearsGeom(S, Y, drawnBox(S, L, "years"))
+  const out: React.ReactNode[] = []
+  const flash = S.flashGood > 0 && S.touched === "years"
+  const fx0 = g.x0 + g.slotW * 0.5 - g.cw * 0.95, fx1 = g.x0 + g.used - g.slotW * 0.5 + g.cw * 0.95
+  out.push(<line key="yfl" x1={fx0} y1={g.floorY} x2={fx1} y2={g.floorY} stroke={QUIET} strokeWidth={1.4} strokeLinecap="round" />)
+  const tops: Record<string, number> = {}
+  for (const c of Y.cols) {
+    const d = yColDrawn(S, g, c)
+    if (!d) continue
+    tops[c.id] = d.top
+    const x0 = d.x - g.cw / 2
+    const cop = c.faded ? 0.4 : 1
+    c.segs.forEach((sg, j) => {
+      const ds = d.segs[j]
+      const h = ds.y0 - ds.y1
+      if (h < 0.4) return
+      // pink and orange over the dark board go muddy when filled strongly: their edges carry the colour
+      const lit = Y.lit.includes(`${c.id}:${j}`)
+      const fillOp = sg.gone ? 0.03 : lit ? (sg.col === BLUE ? 0.36 : 0.22) : sg.col === BLUE ? 0.16 : sg.col === YELLOW ? 0.1 : 0.05
+      out.push(<rect key={`ys${c.id}-${j}`} x={x0} y={ds.y1} width={g.cw} height={h} fill={sg.col} fillOpacity={fillOp * cop} stroke={flash && !sg.gone ? GREEN : sg.col} strokeOpacity={0.95 * cop} strokeWidth={2} strokeDasharray={sg.gone ? "6 4" : undefined} strokeLinejoin="round" />)
+      if (Y.tap && !sg.gone && !lit) out.push(<rect key={`yq${c.id}-${j}`} x={x0 - 3} y={ds.y1 - 3} width={g.cw + 6} height={h + 6} rx={5} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.1, 0.5, "2.2s")}</rect>)
+      if (sg.pulse) out.push(<rect key={`yp${c.id}-${j}`} x={x0 - 4} y={ds.y1 - 4} width={g.cw + 8} height={h + 8} rx={5} fill="none" stroke={CHALK} strokeWidth={2}>{breathe(0.1, 0.85, "1.6s")}</rect>)
+    })
+    if (c.pulse) out.push(<rect key={`ypc${c.id}`} x={x0 - 5} y={d.top - 5} width={g.cw + 10} height={g.floorY - d.top + 5} rx={6} fill="none" stroke={CHALK} strokeWidth={2}>{breathe(0.1, 0.85, "1.6s")}</rect>)
+    // the scale does not start at 0: the column is drawn cut, a zigzag gap near the floor
+    if (g.cut && d.segs.length && g.floorY - d.top > 30) {
+      const yb = g.floorY - 13, amp = 3.2, n = 6
+      const xs = Array.from({ length: n + 1 }, (_, i) => x0 - 4 + ((g.cw + 8) * i) / n)
+      const zig = (y: number) => xs.map((x, i) => `${x.toFixed(1)},${(y + (i % 2 ? amp : -amp)).toFixed(1)}`)
+      const upper = zig(yb - 3.5), lower = zig(yb + 3.5)
+      out.push(<polygon key={`yz${c.id}`} points={[...upper, ...lower.slice().reverse()].join(" ")} fill={BG} stroke="none" />)
+      out.push(<polyline key={`yzu${c.id}`} points={upper.join(" ")} fill="none" stroke={c.segs[0].col} strokeOpacity={0.9 * cop} strokeWidth={1.6} strokeLinejoin="round" />)
+      out.push(<polyline key={`yzl${c.id}`} points={lower.join(" ")} fill="none" stroke={c.segs[0].col} strokeOpacity={0.9 * cop} strokeWidth={1.6} strokeLinejoin="round" />)
+    }
+  }
+  for (const a of Y.arrows) {
+    const xa = S.dl[`yx:${a.from}`], xb = S.dl[`yx:${a.to}`]
+    if (xa === undefined || xb === undefined || tops[a.from] === undefined || tops[a.to] === undefined) continue
+    const e = clamp((S.time - a.t0) / 0.9, 0, 1)
+    const lift = g.lsz * 1.45
+    curveArrow(out, [xa + g.cw * 0.12, tops[a.from] - lift], [xb - g.cw * 0.12, tops[a.to] - lift], -g.sz * 2.0, e, `yar${a.from}-${a.to}`, a.col, Math.max(6, g.sz * 0.34))
+  }
+  for (const b of Y.braces) {
+    const x = S.dl[`yx:${b.col}`]
+    if (x === undefined) continue
+    const e = clamp((S.time - b.t0) / 0.6, 0, 1)
+    if (e <= 0) continue
+    const xl = x + g.cw / 2 + 8
+    const ya = Math.min(g.floorY, g.y(b.lo)) - 1, yb0 = Math.min(g.floorY, g.y(b.hi)) + 1
+    const ym = (ya + yb0) / 2
+    const yA = ym + (ya - ym) * e, yB = ym + (yb0 - ym) * e
+    out.push(<path key={`ybr${b.col}-${b.lo}-${b.hi}`} d={`M${xl},${yA} L${xl + 7},${yA} L${xl + 7},${yB} L${xl},${yB}`} fill="none" stroke={b.c} strokeWidth={1.9} strokeLinejoin="round" />)
+  }
+  if (Y.target) {
+    const e = clamp((S.time - Y.target.t0) / 0.8, 0, 1)
+    const y = g.y(Y.target.v)
+    out.push(<line key="ytg" x1={fx0} y1={y} x2={fx0 + (g.x0 + g.used + 4 - fx0) * e} y2={y} stroke={Y.target.col} strokeWidth={1.8} strokeDasharray="7 5" strokeLinecap="round" />)
+  }
+  return <g opacity={Y.vis.v}>{out}</g>
 }
 
 function QuestionCard({ S, L }: { S: Scene; L: Layout }) {

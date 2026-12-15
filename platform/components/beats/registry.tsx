@@ -57,6 +57,9 @@ import SurdsLesson from "./number/SurdsLesson"
 import BoundsLesson from "./number/BoundsLesson"
 import PercentLesson from "./number/PercentLesson"
 import RatioLesson from "./number/RatioLesson"
+import InterestLesson from "./number/InterestLesson"
+import TimeLesson from "./number/TimeLesson"
+import SetsLesson from "./number/SetsLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -310,6 +313,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Build a ratio from blocks, simplify it in the same units, share an amount, use one share or a difference to find the rest, scale a mixture, and find the best value.",
     topicHref: "/dashboard/maths/01/11",
     Lesson: RatioLesson,
+  },
+  "interest-growth-decay": {
+    title: "Interest, growth and decay",
+    description: "Watch money grow year by year: simple interest adds the same piece each year, compound interest multiplies by the same number, then depreciation, population growth and how many years to reach a target.",
+    topicHref: "/dashboard/maths/01/17",
+    Lesson: InterestLesson,
+  },
+  "time-speed-rates": {
+    title: "Time, speed and rates",
+    description: "Count on along a line of the day to find how long, read hours as decimals, then use rates, exchange rates and speed on a double number line, including average speed and time zones.",
+    topicHref: "/dashboard/maths/01/12",
+    Lesson: TimeLesson,
+  },
+  "sets": {
+    title: "Sets and Venn diagrams",
+    description: "Put elements into circles, find complements, intersections and unions, shade any set one part at a time, and count people in a Venn diagram without counting the middle twice.",
+    topicHref: "/dashboard/maths/01/02",
+    Lesson: SetsLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

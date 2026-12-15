@@ -6,14 +6,14 @@ import { eqCentre } from "../equation"
 import Stage from "./Stage"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom,
+  DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces,
 } from "./scene"
 
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) ? "pointer" : "default"),
-  keypadKeys: S => (S.input?.calc ? (S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) ? "pointer" : "default"),
+  keypadKeys: S => (S.input?.calc ? (S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: numKeyOf,
   debug: {
@@ -109,6 +109,27 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       return i < 0 ? null : [g.X(H.lines[i], v), g.y(i)]
     },
     /** the middle of block `i` of a row of the block bars */
+    /** the best place inside a region of the Venn board */
+    regionAt: (S: Scene, m: number) => {
+      const V = S.sets
+      if (!V) return null
+      return setsGeom(S, V, drawnBox(S, layout(S), "sets")).slots(m, 1, 1)[0] ?? null
+    },
+    /** where an element of the Venn board is drawn */
+    setItemAt: (S: Scene, id: string) => {
+      const V = S.sets
+      if (!V) return null
+      return S.labD[`vs-${id}`] ?? setItemPlaces(V, setsGeom(S, V, drawnBox(S, layout(S), "sets")))[id] ?? null
+    },
+    /** the middle of a piece of the year chart */
+    yearAt: (S: Scene, col: string, j: number) => {
+      const Y = S.years
+      const c = Y?.cols.find(x => x.id === col)
+      if (!Y || !c) return null
+      const d = yColDrawn(S, yearsGeom(S, Y, drawnBox(S, layout(S), "years")), c)
+      const sg = d?.segs[j]
+      return d && sg ? [d.x, (sg.y0 + sg.y1) / 2] : null
+    },
     blockAt: (S: Scene, row: string, i: number) => {
       const M = S.mbar
       const r = M?.rows.find(x => x.id === row)

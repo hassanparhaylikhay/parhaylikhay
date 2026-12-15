@@ -128,7 +128,8 @@ const FN_KEY_TEX: Record<string, string> = { "π": "\\pi", sin: "\\sin", cos: "\
 
 export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = false }: { top: number; cx?: number; onKey: (k: string) => void; rows?: string[][]; lit?: string[]; /** shown only to point at keys (a Show me how step): it takes no presses */ still?: boolean }) {
   // a calculator's = (a pad for writing primes has × too, but it is not a calculator: its key is the arrow)
-  const calc = rows.some(r => r.some(k => k.startsWith("sin") || k === "×")) && !rows.some(r => r.includes("xⁿ"))
+  // a calculator pad shows "=" (a product pad of primes, with its power key and no ÷, shows the arrow)
+  const calc = rows.some(r => r.some(k => k.startsWith("sin") || k === "×")) && (!rows.some(r => r.includes("xⁿ")) || rows.some(r => r.includes("÷")))
   // a keypad with SHIFT sets its function keys as maths, so they look the same shifted or not
   const shiftPad = rows.some(r => r.includes("SHIFT"))
   const row = (keys: string[], i: number) => (

@@ -10,7 +10,7 @@ import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue,
+  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum,
   type NRegion,
 } from "./scene"
 
@@ -26,7 +26,7 @@ export const watch = (id: string, say0: string, enter: (S: Scene) => void, after
 /** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
 export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? "" } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
-export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number) => { S.room = keyRows ? { keys, eq, keyRows } : { keys, eq } }
+export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number, side?: boolean) => { S.room = { keys, eq, ...(keyRows ? { keyRows } : {}), ...(side ? { side } : {}) } }
 
 /** A fraction in the working: ids `${id}t` (top) and `${id}b` (bottom). */
 export const fr = (id: string, t: string | number, b: string | number, o: { col?: string; tcol?: string; bcol?: string; pulse?: boolean; tpulse?: boolean; bpulse?: boolean } = {}): ENode =>
@@ -45,7 +45,7 @@ export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], 
 /** The answer box, for a line's tail. */
 /** A long whole number in groups of three, as numbers are printed (41 006). */
 export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.calc && /[×÷+−=]/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.calc && /[×÷+−=^∛]/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
 /** The answer box up in an index's place: small and raised. */
 export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
 /** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
@@ -124,6 +124,12 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   calc?: boolean
   /** a decimal calculation's one operation (two rows of keys) */
   ops?: string
+  /** a power key too (the calculator pad, three rows) */
+  pow?: boolean
+  /** a cube root key in place of the power key */
+  root?: boolean
+  /** a worked-out answer is shown to this many decimal places */
+  dp?: number
   /** the most digits */
   max?: number
   /** judges the typed number (right, wrong with a note, or not yet) */
@@ -133,7 +139,12 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, max: o.calc ? Math.max(o.max ?? 6, 18) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
+        const vd = o.check!(S2, numValue(inp))
+        // a wrong calculation says what it makes
+        if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
+        return vd
+      } : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
@@ -759,6 +770,150 @@ export function nestSort(id: string, text: string, board0: (S: Scene) => void, o
       look(S)
     },
     done: S => S.got.has("sorted"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+// ── the year chart ───────────────────────────────────────────────────────
+
+/**
+ * Tap pieces of the year chart ("col:j"). With `all`, every right piece must
+ * be tapped (lit one by one); else one right tap is enough. A wrong piece
+ * gets its own note.
+ */
+export function tapYear(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: string[]
+  all?: boolean
+  notes?: Record<string, string>
+  more?: string
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const Y = S.years
+      if (Y) { Y.tap = true; Y.want = [...o.right] }
+      S.onYearTap = (S2, col, j) => {
+        const T = S2.years
+        const key = `${col}:${j}`
+        if (!T || S2.got.has("tapped")) return
+        if (!o.right.includes(key)) { say(S2, o.notes?.[key] ?? o.notes?.[col] ?? "Not that one.", "wrong", 4.6); return }
+        if (T.lit.includes(key)) return
+        T.lit = [...T.lit, key]
+        T.want = o.right.filter(r => !T.lit.includes(r))
+        S2.flashGood = 1
+        S2.touched = "years"
+        if (!o.all || o.right.every(r => T.lit.includes(r))) { T.tap = false; S2.got.add("tapped"); S2.note = null; o.then?.(S2) }
+        else say(S2, o.more ?? "That's part of it. Is there more?", "calm", 600)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+// ── the Venn board ───────────────────────────────────────────────────────
+
+/** Drag each element from the tray into its region. A wrong region gets a note and the element goes back. */
+export function sortSets(id: string, text: string, board0: (S: Scene) => void, o: {
+  where: Record<string, number>
+  notes?: (id: string, to: number | null) => string | undefined
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const V = S.sets
+      if (V) { V.drag = true; for (const it of V.items) if (it.at === null) it.want = o.where[it.id] }
+      S.onSetDrop = (S2, sid, to) => {
+        const W = S2.sets
+        const it = W?.items.find(x => x.id === sid)
+        if (!W || !it || to === null) return
+        if (o.where[sid] !== to) { say(S2, o.notes?.(sid, to) ?? "Not there. Check which sets it belongs to.", "wrong", 4.8); return }
+        it.at = to
+        it.pulse = false
+        S2.note = null
+        if (W.items.every(x => x.at !== null)) { W.drag = false; S2.got.add("sorted"); S2.flashGood = 1; S2.touched = "sets"; o.then?.(S2) }
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("sorted"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+/** Tap the regions to shade. Each right one shades; a wrong one gets a note; done when all are shaded. */
+export function shadeSets(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: number[]
+  notes?: Record<number, string>
+  more?: string
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const V = S.sets
+      if (V) { V.tapRegions = true; V.want = o.right.filter(m => !V.shade.some(x => x.m === m)) }
+      S.onRegionTap = (S2, m) => {
+        const W = S2.sets
+        if (!W || S2.got.has("shaded") || W.shade.some(x => x.m === m)) return
+        if (!o.right.includes(m)) { say(S2, o.notes?.[m] ?? "Not that part. Look at what the set means.", "wrong", 4.8); return }
+        W.shade = [...W.shade, { m, t0: S2.time }]
+        W.want = o.right.filter(r => !W.shade.some(x => x.m === r))
+        if (W.want.length) { say(S2, o.more ?? "That's part of it. Is there more?", "calm", 600); return }
+        W.tapRegions = false
+        S2.got.add("shaded")
+        S2.note = null
+        S2.flashGood = 1
+        S2.touched = "sets"
+        o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("shaded"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+/** Tap the elements that answer the question (the elements of A' ∩ B). Each right one is ringed; a wrong one gets a note. */
+export function tapSetItems(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: string[]
+  notes?: Record<string, string>
+  more?: string
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const V = S.sets
+      if (V) { V.tapItems = true; V.want = [...o.right] }
+      S.onSetItemTap = (S2, sid) => {
+        const W = S2.sets
+        const it = W?.items.find(x => x.id === sid)
+        if (!W || !it || S2.got.has("tapped") || it.ring !== undefined) return
+        if (!o.right.includes(sid)) { say(S2, o.notes?.[sid] ?? "Not that one.", "wrong", 4.6); return }
+        it.ring = S2.time
+        W.want = o.right.filter(r => W.items.find(x => x.id === r)?.ring === undefined)
+        if (W.want.length) { say(S2, o.more ?? "That's one. Are there more?", "calm", 600); return }
+        W.tapItems = false
+        S2.got.add("tapped")
+        S2.note = null
+        S2.flashGood = 1
+        S2.touched = "sets"
+        o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
     advanceAfter: o.wait ?? 3600,
   }
 }

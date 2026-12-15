@@ -45,6 +45,9 @@ const PICKS = {
   "limits-of-accuracy": "ar-sway",
   percentages: "pc-34l",
   "ratio-and-proportion": "rs-3",
+  "interest-growth-decay": "cm-arrows",
+  "time-speed-rates": "rt-same",
+  sets: "ct-cof",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -105,6 +108,8 @@ const WAIT = {
   "dividing-decimals": 7000,
   "fractions-and-decimals": 6000,
   "recurring-decimals": 6000,
+  "interest-growth-decay": 5200,
+  "time-speed-rates": 4600,
 }
 
 const W = 1280, H = 800, SCALE = 2

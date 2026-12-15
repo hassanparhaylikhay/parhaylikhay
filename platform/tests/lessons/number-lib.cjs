@@ -107,6 +107,10 @@ async function playNumber(slug, name, special = {}) {
     await sleep(900)
   }
   /** Tap block i of a row of the block bars. */
+  const setDrop = async (id, m) => { const a = await api("setItemAt", id), b = await api("regionAt", m); if (!a || !b) return fail(`no set item ${id} or region ${m}`); await drag(a, b, 16); await sleep(900) }
+  const tapRegion = async m => { const p = await api("regionAt", m); if (!p) return fail(`no region ${m}`); await tap(p[0], p[1]); await sleep(700) }
+  const tapSetItem = async id => { const p = await api("setItemAt", id); if (!p) return fail(`no set item ${id}`); await tap(p[0], p[1]); await sleep(700) }
+  const tapYear = async (col, j) => { const p = await api("yearAt", col, j); if (!p) return fail(`no year piece ${col}:${j}`); await tap(p[0], p[1]); await sleep(700) }
   const tapBlock = async (row, i) => { const p = await api("blockAt", row, i); if (!p) return fail(`no block ${row}:${i}`); await tap(p[0], p[1]); await sleep(700) }
   /** Slide a number line's probe from one end of its range to the other. */
   const sweep = async line => {
@@ -133,6 +137,10 @@ async function playNumber(slug, name, special = {}) {
       line: S.onLineTap && S.lineWant ? S.lineWant : null,
       xcell: S.xgrid && S.xgrid.tap && S.onXCellTap && S.xgrid.want ? (S.xgrid.want.find(c => !S.xgrid.lit.includes(c)) || null) : null,
       block: S.mbar && S.mbar.tap && S.onBlockTap && S.mbar.want ? S.mbar.want[0] : null,
+      year: S.years && S.years.tap && S.onYearTap && S.years.want ? S.years.want[0] || null : null,
+      setDrag: S.sets && S.sets.drag && S.onSetDrop ? (S.sets.items.find(i => i.at === null && i.want !== undefined) || null) : null,
+      region: S.sets && S.sets.tapRegions && S.onRegionTap && S.sets.want && S.sets.want.length ? S.sets.want[0] : null,
+      setItem: S.sets && S.sets.tapItems && S.onSetItemTap && S.sets.want && S.sets.want.length ? S.sets.want[0] : null,
       probe: S.hops && !S.got.has("found") ? (S.hops.lines.find(l => l.probe && l.probe.drag) || {}).id || null : null,
     }
   })
@@ -176,6 +184,10 @@ async function playNumber(slug, name, special = {}) {
     if (L.line) { await tapLine(L.line.line, L.line.v); return true }
     if (L.xcell) { await tapXCell(L.xcell); return true }
     if (L.block) { const [r, i] = L.block.split(":"); await tapBlock(r, +i); return true }
+    if (L.year) { const [c, j] = L.year.split(":"); await tapYear(c, +j); return true }
+    if (L.setDrag) { await setDrop(L.setDrag.id, L.setDrag.want); return true }
+    if (L.region !== null && L.region !== undefined) { await tapRegion(L.region); return true }
+    if (L.setItem) { await tapSetItem(L.setItem); return true }
     if (L.probe) { await sweep(L.probe); return true }
     return false
   }
@@ -196,7 +208,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, tapBlock, sweep, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, sweep, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     if (!(await at(b.id))) break
