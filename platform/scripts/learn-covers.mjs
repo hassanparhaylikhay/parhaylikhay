@@ -48,6 +48,9 @@ const PICKS = {
   "interest-growth-decay": "cm-arrows",
   "time-speed-rates": "rt-same",
   sets: "ct-cof",
+  "negative-numbers": "ud-rest",
+  "order-of-operations": "wf-loose",
+  "ordering-numbers": "x2-col",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -110,6 +113,8 @@ const WAIT = {
   "recurring-decimals": 6000,
   "interest-growth-decay": 5200,
   "time-speed-rates": 4600,
+  "negative-numbers": 5600,
+  "ordering-numbers": 4400,
 }
 
 const W = 1280, H = 800, SCALE = 2

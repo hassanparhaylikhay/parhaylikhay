@@ -45,7 +45,7 @@ export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], 
 /** The answer box, for a line's tail. */
 /** A long whole number in groups of three, as numbers are printed (41 006). */
 export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.calc && /[×÷+−=^∛]/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.calc && /[×÷+−=^∛(]|\d-/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
 /** The answer box up in an index's place: small and raised. */
 export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
 /** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
@@ -128,6 +128,8 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   pow?: boolean
   /** a cube root key in place of the power key */
   root?: boolean
+  /** bracket keys (a calculator that takes brackets) */
+  br?: boolean
   /** a worked-out answer is shown to this many decimal places */
   dp?: number
   /** the most digits */
@@ -139,10 +141,10 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
         const vd = o.check!(S2, numValue(inp))
         // a wrong calculation says what it makes
-        if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
+        if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛(]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
         return vd
       } : undefined })
       S.eqFn = S2 => {
@@ -915,6 +917,182 @@ export function tapSetItems(id: string, text: string, board0: (S: Scene) => void
     },
     done: S => S.got.has("tapped"),
     advanceAfter: o.wait ?? 3600,
+  }
+}
+
+// ── the upright scale ────────────────────────────────────────────────────
+
+/** Tap the right point (or every right point, with `all`) on the scale. A wrong one gets its own note. */
+export function tapScale(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: string[]
+  all?: boolean
+  notes?: Record<string, string>
+  more?: string
+  then?: (S: Scene, pid: string) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const Sc = S.scale
+      if (Sc) { Sc.tap = true; Sc.want = [...o.right] }
+      S.onScalePt = (S2, pid) => {
+        const T = S2.scale
+        const q = T?.pts.find(x => x.id === pid)
+        if (!T || !q || S2.got.has("tapped") || q.ring !== undefined) return
+        if (!o.right.includes(pid)) { say(S2, o.notes?.[pid] ?? "Not that one.", "wrong", 4.6); return }
+        q.ring = S2.time
+        T.want = o.right.filter(r => T.pts.find(x => x.id === r)?.ring === undefined)
+        S2.flashGood = 1
+        S2.touched = "scale"
+        if (o.all && T.want.length) { say(S2, o.more ?? "That's one. Are there more?", "calm", 600); return }
+        T.tap = false
+        S2.got.add("tapped")
+        S2.note = null
+        o.then?.(S2, pid)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+/** Tap the scale's points in order (lowest first, say). Each right tap is ringed; `then` hears how many are done. */
+export function tapScaleOrder(id: string, text: string, board0: (S: Scene) => void, o: {
+  order: string[]
+  notes?: Record<string, string>
+  wrong?: string
+  each?: (S: Scene, k: number) => void
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const Sc = S.scale
+      if (Sc) { Sc.tap = true; Sc.want = [...o.order] }
+      S.vals.ord = 0
+      S.onScalePt = (S2, pid) => {
+        const T = S2.scale
+        const q = T?.pts.find(x => x.id === pid)
+        if (!T || !q || S2.got.has("tapped") || q.ring !== undefined) return
+        const k = S2.vals.ord ?? 0
+        if (o.order[k] !== pid) { say(S2, o.notes?.[pid] ?? o.wrong ?? "There is a lower one still to go.", "wrong", 4.6); return }
+        q.ring = S2.time
+        S2.vals.ord = k + 1
+        T.want = o.order.slice(k + 1)
+        S2.note = null
+        o.each?.(S2, k + 1)
+        if (k + 1 === o.order.length) { T.tap = false; S2.got.add("tapped"); S2.flashGood = 1; S2.touched = "scale"; o.then?.(S2) }
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+/** Drag the scale's level to a value and let go there. A let-go anywhere else gets a note (by where it is). */
+export function dragLevel(id: string, text: string, board0: (S: Scene) => void, o: {
+  to: number
+  note?: (v: number) => string | undefined
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      S.vals.levelWant = o.to
+      S.onScaleLevel = (S2, v, ended) => {
+        if (!ended || S2.got.has("placed")) return
+        if (Math.abs(v - o.to) > 1e-9) { say(S2, o.note?.(v) ?? "Not quite. Read the scale again.", "wrong", 4.6); return }
+        if (S2.scale) S2.scale.drag = null
+        S2.got.add("placed")
+        S2.flashGood = 1
+        S2.touched = "scale"
+        S2.note = null
+        o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("placed"),
+    advanceAfter: o.wait ?? 3200,
+  }
+}
+
+// ── the decimal column ───────────────────────────────────────────────────
+
+/** Tap the column's rows from the smallest up: each is ringed and numbered. */
+export function tapDOrder(id: string, text: string, board0: (S: Scene) => void, o: {
+  order: string[]
+  notes?: Record<string, string>
+  each?: (S: Scene, k: number) => void
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const D = S.dcol
+      if (D) { D.tap = true; D.want = [...o.order] }
+      S.vals.ord = 0
+      S.onDRowTap = (S2, rid) => {
+        const T = S2.dcol
+        const r = T?.rows.find(x => x.id === rid)
+        if (!T || !r || S2.got.has("tapped") || r.ring !== undefined) return
+        const k = S2.vals.ord ?? 0
+        if (o.order[k] !== rid) { say(S2, o.notes?.[rid] ?? "There is a smaller one still to go.", "wrong", 4.6); return }
+        r.ring = S2.time
+        r.note = String(k + 1)
+        S2.vals.ord = k + 1
+        T.want = o.order.slice(k + 1)
+        S2.note = null
+        o.each?.(S2, k + 1)
+        if (k + 1 === o.order.length) { T.tap = false; S2.got.add("tapped"); S2.flashGood = 1; S2.touched = "dcol"; o.then?.(S2) }
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3600,
+  }
+}
+
+// ── pieces of the working ────────────────────────────────────────────────
+
+/** Tap a piece of the working (a sign, a number): any of `right` is right. A wrong one gets its own note. */
+export function tapAtoms(id: string, text: string, board0: (S: Scene) => void, o: {
+  taps: string[]
+  right: string[]
+  notes?: Record<string, string>
+  wrong?: string
+  then?: (S: Scene, aid: string) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      S.atomTaps = [...o.taps]
+      S.atomWant = [...o.right]
+      S.onAtomTap = (S2, aid) => {
+        if (S2.got.has("tapped")) return
+        if (!o.right.includes(aid)) { say(S2, o.notes?.[aid] ?? o.wrong ?? "Not that one.", "wrong", 4.6); return }
+        S2.got.add("tapped")
+        S2.atomTaps = null
+        S2.flashGood = 1
+        S2.touched = "eq"
+        S2.note = null
+        o.then?.(S2, aid)
+      }
+      look(S, ["eq"])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3000,
   }
 }
 

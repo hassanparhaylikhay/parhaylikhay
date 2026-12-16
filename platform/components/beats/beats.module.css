@@ -606,3 +606,8 @@
 @media (prefers-reduced-motion: reduce) {
   .tapRing, .boxRight, .boxRight::after, .boxWrong, .boxWrong > *, .choiceRight, .choiceRight::after, .choiceWrong { animation-duration: 1ms; }
 }
+
+/* the number board's card of steps or rules: a formula never breaks across two lines */
+.nbCard :global(.katex) {
+  white-space: nowrap;
+}

@@ -3,12 +3,13 @@
 import styles from "../beats.module.css"
 import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
-import { eqCentre } from "../equation"
+import { eqCentre, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth,
 } from "./scene"
 
 /**
@@ -50,6 +51,10 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <YearsView S={S} L={L} />
           <DLineView S={S} L={L} />
           <SetsView S={S} L={L} />
+          <ScaleView S={S} L={L} />
+          <TblView S={S} L={L} />
+          <PacksView S={S} L={L} />
+          <DColView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -469,7 +474,7 @@ function StepsCard({ S, L }: { S: Scene; L: Layout }) {
         return (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: compact ? 14 : 20, opacity: lit ? 1 : 0.38, transition: "opacity .6s ease", fontSize: C.numbered ? (compact ? 18 : 25) : compact ? 28 : 44, color: CHALK, lineHeight: 1.35, justifyContent: C.numbered ? "flex-start" : "center" }}>
             {C.numbered && <span style={{ flex: "none", width: compact ? 30 : 40, height: compact ? 30 : 40, borderRadius: "50%", border: `2px solid ${BLUE}`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: compact ? 15 : 19, fontWeight: 600 }}>{i + 1}</span>}
-            <span><Phrase text={ln} /></span>
+            <span className={styles.nbCard}><Phrase text={ln} /></span>
           </div>
         )
       })}
@@ -795,6 +800,183 @@ function SetsView({ S, L }: { S: Scene; L: Layout }) {
     if (V.drag && it.at === null && !(S.drag?.kind === "sets" && S.drag.id === it.id)) out.push(<circle key={`vq${it.id}`} cx={q[0]} cy={q[1]} r={g.sz * 0.95} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.1, 0.55, "2.2s")}</circle>)
   }
   return <g opacity={V.vis.v}><defs>{defs}</defs>{out}</g>
+}
+
+/** A brace from p0 to p1, bulging out towards w (a unit vector) by 2q. */
+function bracePath(p0: Vec, p1: Vec, w: Vec, q0: number): string {
+  const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1
+  const u: Vec = [(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L]
+  const q = Math.min(q0, L / 4)
+  const m: Vec = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]
+  const P = (b: Vec, kw: number, ku: number) => `${(b[0] + w[0] * kw + u[0] * ku).toFixed(1)} ${(b[1] + w[1] * kw + u[1] * ku).toFixed(1)}`
+  return `M ${P(p0, 0, 0)} Q ${P(p0, q, 0)} ${P(p0, q, q)} L ${P(m, q, -q)} Q ${P(m, q, 0)} ${P(m, 2 * q, 0)} Q ${P(m, q, 0)} ${P(m, q, q)} L ${P(p1, q, -q)} Q ${P(p1, q, 0)} ${P(p1, 0, 0)}`
+}
+/** An arrow head at `tip`, pointing along `dir` (a unit vector). */
+const headAt = (tip: Vec, dir: Vec, size: number, col: string, k: string) => {
+  const b: Vec = [tip[0] - dir[0] * size, tip[1] - dir[1] * size], w = size * 0.6
+  return <path key={k} d={`M ${(b[0] - dir[1] * w).toFixed(1)} ${(b[1] + dir[0] * w).toFixed(1)} L ${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L ${(b[0] + dir[1] * w).toFixed(1)} ${(b[1] - dir[0] * w).toFixed(1)} Z`} fill={col} stroke={col} strokeWidth={1} strokeLinejoin="round" />
+}
+
+/** The upright scale: a thermometer's tube and liquid, or a plain line; marks, points, moves, hops and braces. */
+function ScaleView({ S, L }: { S: Scene; L: Layout }) {
+  const Sc = S.scale
+  if (!Sc || Sc.vis.v < 0.01) return null
+  const g = scaleGeom(S, Sc, drawnBox(S, L, "scale"))
+  const out: React.ReactNode[] = []
+  const lo = Math.min(g.a, g.b), hi = Math.max(g.a, g.b)
+  const off = (p: Vec, k: number): Vec => [p[0] + g.n[0] * k, p[1] + g.n[1] * k]
+  const along = (p: Vec, k: number): Vec => [p[0] + g.d[0] * k, p[1] + g.d[1] * k]
+  const flash = S.flashGood > 0 && S.touched === "scale"
+  const edge = flash ? GREEN : CHALK
+  const top = along(g.P(hi), g.tw ? g.tw * 0.7 : 10)
+  if (Sc.tube) {
+    // the tube is hollow: a thick outline, its inside cleared to the board; the bulb at the bottom
+    const bulb = along(g.P(lo), -g.tw * 1.45)
+    out.push(<line key="tbo" x1={bulb[0]} y1={bulb[1]} x2={top[0]} y2={top[1]} stroke={edge} strokeOpacity={0.6} strokeWidth={g.tw + 3} strokeLinecap="round" />)
+    out.push(<circle key="tbb" cx={bulb[0]} cy={bulb[1]} r={g.tw * 1.05} fill={BG} stroke={edge} strokeOpacity={0.6} strokeWidth={1.5} />)
+    out.push(<line key="tbi" x1={bulb[0]} y1={bulb[1]} x2={top[0]} y2={top[1]} stroke={BG} strokeWidth={g.tw} strokeLinecap="round" />)
+    const lv = clamp(S.dl.sclv ?? Sc.level ?? lo, lo - 0.6, hi)
+    const lt = g.P(lv)
+    out.push(<circle key="tbq" cx={bulb[0]} cy={bulb[1]} r={g.tw * 0.8} fill={BLUE} fillOpacity={0.9} />)
+    out.push(<line key="tbl" x1={bulb[0]} y1={bulb[1]} x2={lt[0]} y2={lt[1]} stroke={BLUE} strokeOpacity={0.9} strokeWidth={g.tw * 0.48} />)
+  } else {
+    const bot = along(g.P(lo), -10)
+    out.push(<line key="ax" x1={bot[0]} y1={bot[1]} x2={top[0]} y2={top[1]} stroke={edge} strokeOpacity={0.75} strokeWidth={2} strokeLinecap="round" />)
+  }
+  // marks: a long one at every number, short ones between (when there is room), the longest at 0
+  const step = Sc.tick
+  if (g.unit * step >= 3.5 || step === Sc.every) {
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) {
+      const vv = Number(v.toFixed(6))
+      const big = Math.abs(vv / Sc.every - Math.round(vv / Sc.every)) < 1e-6
+      const zero = Math.abs(vv) < 1e-9
+      const p = g.P(vv)
+      const k0 = g.tw ? g.tw / 2 + 2 : zero ? -10 : big ? -6 : -3.5
+      const k1 = g.tw ? g.tw / 2 + (zero ? 12 : big ? 9 : 5) : zero ? 10 : big ? 6 : 3.5
+      const a = off(p, k0), b = off(p, k1)
+      out.push(<line key={`tk${vv}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={CHALK} strokeOpacity={zero ? 0.95 : big ? 0.7 : 0.4} strokeWidth={zero ? 2.4 : big ? 1.6 : 1.1} />)
+    }
+  }
+  const side = g.tw ? g.tw / 2 : 0
+  // braces on the left (over, lying)
+  for (const b of Sc.braces) {
+    const e = clamp((S.time - b.t0) / 0.6, 0, 1)
+    if (e <= 0) continue
+    const lane = g.lane0 + 12 + (b.lane ?? 0) * g.sz * 2.3
+    const d = bracePath(off(g.P(b.lo), -lane), off(g.P(b.hi), -lane), [-g.n[0], -g.n[1]], 7)
+    out.push(<path key={`br${b.id}`} d={d} fill="none" stroke={b.col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" opacity={smooth(e)} />)
+    if (b.pulse) out.push(<path key={`brp${b.id}`} d={d} fill="none" stroke={b.col} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round">{breathe(0.1, 0.55, "1.5s")}</path>)
+  }
+  // moves: straight arrows grown at a steady pace; hops: arcs, a dot where each lands
+  for (const m of Sc.moves) {
+    const e = smooth(clamp((S.time - m.t0) / m.dur, 0, 1))
+    if (e <= 0) continue
+    const sg = Math.sign(m.to - m.from) || 1
+    const dir: Vec = [g.d[0] * sg, g.d[1] * sg]
+    if (m.arc) {
+      const a = g.P(m.from), b = g.P(m.to)
+      const h = Math.min(26, Math.abs(m.to - m.from) * g.unit * 0.5)
+      const pts: string[] = []
+      const n = Math.max(2, Math.ceil(24 * e))
+      for (let i = 0; i <= n; i++) { const t = (e * i) / n; const q = off([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], -(side + 3 + Math.sin(t * Math.PI) * h)); pts.push(`${q[0].toFixed(1)},${q[1].toFixed(1)}`) }
+      out.push(<polyline key={`mv${m.id}`} points={pts.join(" ")} fill="none" stroke={m.col} strokeWidth={2.3} strokeLinecap="round" />)
+      if (e >= 1) out.push(<circle key={`mvd${m.id}`} cx={b[0]} cy={b[1]} r={4.5} fill={m.col} />)
+      continue
+    }
+    const lane = g.lane0 + 18 + (m.lane ?? 0) * g.sz * 1.7
+    const a = off(g.P(m.from), -lane), b = off(g.P(m.to), -lane)
+    const tip: Vec = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]
+    // faint ties from the arrow's ends back to the scale, so its start and end can be read
+    const ta = off(g.P(m.from), -side - 3), tb = off(g.P(m.from + (m.to - m.from) * e), -side - 3)
+    out.push(<line key={`mta${m.id}`} x1={ta[0]} y1={ta[1]} x2={a[0]} y2={a[1]} stroke={m.col} strokeOpacity={0.45} strokeWidth={1.2} strokeDasharray="3 3" />)
+    out.push(<line key={`mtb${m.id}`} x1={tb[0]} y1={tb[1]} x2={tip[0]} y2={tip[1]} stroke={m.col} strokeOpacity={0.45} strokeWidth={1.2} strokeDasharray="3 3" />)
+    out.push(<circle key={`mvs${m.id}`} cx={a[0]} cy={a[1]} r={3} fill={m.col} />)
+    const hl = Math.min(9, Math.abs(m.to - m.from) * g.unit * e * 0.5)
+    const base: Vec = [tip[0] - dir[0] * hl * 0.8, tip[1] - dir[1] * hl * 0.8]
+    out.push(<line key={`mv${m.id}`} x1={a[0]} y1={a[1]} x2={base[0]} y2={base[1]} stroke={m.col} strokeWidth={2.6} strokeLinecap="round" />)
+    if (hl > 2) out.push(headAt(tip, dir, hl, m.col, `mvh${m.id}`))
+  }
+  // points: a dot, ringed when tapped right; tappable ones breathe
+  for (const q of Sc.pts) {
+    const e = clamp((S.time - q.t0) / 0.45, 0, 1)
+    if (e <= 0) continue
+    const c = g.P(q.v)
+    out.push(<circle key={`pt${q.id}`} cx={c[0]} cy={c[1]} r={6 * smooth(e)} fill={q.col} />)
+    if (q.ring !== undefined) out.push(<PenRing key={`pr${q.id}`} k={`pr${q.id}`} c={c} r={13} t0={q.ring} now={S.time} col={q.ringCol ?? GREEN} />)
+    else if (Sc.tap) out.push(<circle key={`pi${q.id}`} cx={c[0]} cy={c[1]} r={13} fill="none" stroke={YELLOW} strokeWidth={1.6}>{breathe(0.15, 0.75, "2s")}</circle>)
+    if (q.pulse) out.push(<circle key={`pp${q.id}`} cx={c[0]} cy={c[1]} r={11} fill="none" stroke={q.col} strokeWidth={2}>{breathe(0.1, 0.8, "1.5s")}</circle>)
+  }
+  if (Sc.drag && Sc.level !== null) out.push(handle(g.P(clamp(S.dl.sclv ?? Sc.level, lo, hi)), S.drag?.kind === "scale", "sch"))
+  return <g opacity={Sc.vis.v}>{out}</g>
+}
+
+/** The pattern table's arcs between answers (its rows are labels). */
+function TblView({ S, L }: { S: Scene; L: Layout }) {
+  const T = S.tbl
+  if (!T || T.vis.v < 0.01 || !T.arcs.length) return null
+  const g = tblGeom(S, T, drawnBox(S, L, "tbl"))
+  const out: React.ReactNode[] = []
+  const wMax = Math.max(0, ...T.rows.map(r => measure(r.r, g.sz).w))
+  const x = g.eqX + g.sz * 0.6 + wMax + g.sz * 0.35
+  for (const a of T.arcs) {
+    const e = smooth(clamp((S.time - a.t0) / 0.6, 0, 1))
+    if (e <= 0) continue
+    const y0 = g.y(a.from) + g.sz * 0.1, y1 = g.y(a.to) - g.sz * 0.1
+    const bow = g.sz * 0.9
+    const pts: string[] = []
+    for (let i = 0; i <= 20; i++) { const t = (e * i) / 20; const q: Vec = [x + Math.sin(t * Math.PI) * bow, y0 + (y1 - y0) * t]; pts.push(`${q[0].toFixed(1)},${q[1].toFixed(1)}`) }
+    out.push(<polyline key={`ta${a.from}-${a.to}`} points={pts.join(" ")} fill="none" stroke={a.col} strokeWidth={2.2} strokeLinecap="round" />)
+    if (e >= 0.98) out.push(headAt([x, y1], [-0.35, Math.sign(y1 - y0) * 0.94], 8, a.col, `tah${a.from}-${a.to}`))
+  }
+  return <g opacity={T.vis.v}>{out}</g>
+}
+
+/** Sweets: loose ones in yellow, packs as blue boxes of chalk sweets; packs made from the loose ones are pink. */
+function PacksView({ S, L }: { S: Scene; L: Layout }) {
+  const P = S.packs
+  if (!P || P.vis.v < 0.01) return null
+  const g = packsGeom(S, P, drawnBox(S, L, "packs"))
+  const out: React.ReactNode[] = []
+  if (!P.extra) for (let i = 0; i < P.loose; i++) {
+    const c = g.looseX(i)
+    out.push(<circle key={`ls${i}`} cx={c[0]} cy={c[1]} r={g.r * 1.15} fill={YELLOW} fillOpacity={0.9} />)
+    if (P.lit === "loose" || P.lit === "all") out.push(<circle key={`lsl${i}`} cx={c[0]} cy={c[1]} r={g.r * 1.15 + 6} fill="none" stroke={YELLOW} strokeWidth={1.8}>{breathe(0.15, 0.8, "1.6s")}</circle>)
+  }
+  for (let k = 0; k < g.nPacks; k++) {
+    const isNew = k < P.extra
+    const col = isNew ? PINK : BLUE
+    const e = clamp((S.time - P.t0 - (isNew ? 0.3 + k * 0.35 : 0)) / 0.5, 0, 1)
+    if (e <= 0) continue
+    const x = g.packX(k), y = g.cy - g.ph / 2
+    out.push(<rect key={`pk${k}`} x={x} y={y} width={g.pw} height={g.ph} rx={g.pw * 0.14} fill={col} fillOpacity={0.07 * e} stroke={col} strokeWidth={2} opacity={e} />)
+    for (let j = 0; j < P.per; j++) { const c = g.sweet(k, j); out.push(<circle key={`ps${k}-${j}`} cx={c[0]} cy={c[1]} r={g.r} fill={CHALK} fillOpacity={0.85 * e} />) }
+    const lit = P.lit === "all" || (P.lit === "packs" && !isNew)
+    if (lit) out.push(<rect key={`pkl${k}`} x={x - 4} y={y - 4} width={g.pw + 8} height={g.ph + 8} rx={g.pw * 0.18} fill="none" stroke={col} strokeWidth={1.8}>{breathe(0.15, 0.8, "1.6s")}</rect>)
+  }
+  return <g opacity={P.vis.v}>{out}</g>
+}
+
+/** The decimal column: a lit column of places, rows ringed when tapped, tappable rows breathe. */
+function DColView({ S, L }: { S: Scene; L: Layout }) {
+  const D = S.dcol
+  if (!D || D.vis.v < 0.01) return null
+  const g = dcolGeom(S, D, drawnBox(S, L, "dcol"))
+  const out: React.ReactNode[] = []
+  const ys = D.rows.map((r, i) => S.dl[`dr:${r.id}`] ?? g.y(i))
+  const x0 = (D.rows.some(r => r.tex) ? g.leftX - Math.max(...D.rows.map(r => (r.tex ? measure(r.tex, g.sz * 0.9).w : 0))) : g.ptX - g.pw / 2 - g.intMax * g.dw) - g.sz * 0.35
+  const x1 = g.ptX + g.pw / 2 + g.fracMax * g.dw + g.sz * 0.35
+  if (D.lit !== null && ys.length) {
+    const cx = g.ptX + g.pw / 2 + D.lit * g.dw
+    out.push(<rect key="dlit" x={cx - 3} y={Math.min(...ys) - g.rowH * 0.48} width={g.dw + 6} height={Math.max(...ys) - Math.min(...ys) + g.rowH * 0.96} rx={8} fill={YELLOW} fillOpacity={0.06} stroke={YELLOW} strokeWidth={1.6}>{breathe(0.35, 0.95, "1.8s")}</rect>)
+  }
+  D.rows.forEach((r, i) => {
+    const y = ys[i]
+    if (r.ring !== undefined) {
+      const e = clamp((S.time - r.ring) / 0.45, 0, 1)
+      out.push(<rect key={`dr${r.id}`} x={x0} y={y - g.rowH * 0.44} width={x1 - x0} height={g.rowH * 0.88} rx={10} fill={GREEN} fillOpacity={0.05 * e} stroke={GREEN} strokeWidth={2} opacity={e} />)
+    } else if (D.tap) out.push(<rect key={`dt${r.id}`} x={x0} y={y - g.rowH * 0.44} width={x1 - x0} height={g.rowH * 0.88} rx={10} fill={CHALK} fillOpacity={0.03} stroke={YELLOW} strokeWidth={1.3}>{breathe(0.1, 0.5, "2.2s")}</rect>)
+  })
+  return <g opacity={D.vis.v}>{out}</g>
 }
 
 /** The double number line: two matched lines, pairs joined by dashed lines, arrows over the top line and under the bottom one. */

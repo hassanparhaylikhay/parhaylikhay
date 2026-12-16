@@ -60,6 +60,9 @@ import RatioLesson from "./number/RatioLesson"
 import InterestLesson from "./number/InterestLesson"
 import TimeLesson from "./number/TimeLesson"
 import SetsLesson from "./number/SetsLesson"
+import NegativeLesson from "./number/NegativeLesson"
+import OpOrderLesson from "./number/OpOrderLesson"
+import OrderingLesson from "./number/OrderingLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -331,6 +334,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Put elements into circles, find complements, intersections and unions, shade any set one part at a time, and count people in a Venn diagram without counting the middle twice.",
     topicHref: "/dashboard/maths/01/02",
     Lesson: SetsLesson,
+  },
+  "negative-numbers": {
+    title: "Negative numbers",
+    description: "Read a thermometer below zero, put temperatures in order, rise and drop across zero, find the difference, then add, take away, multiply and divide negative numbers.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: NegativeLesson,
+  },
+  "order-of-operations": {
+    title: "Order of operations",
+    description: "Why times comes before add, the written method one line at a time, left to right, brackets, powers, putting brackets in to make a sum right, and typing a fraction on a calculator.",
+    topicHref: "/dashboard/maths/01/06",
+    Lesson: OpOrderLesson,
+  },
+  "ordering-numbers": {
+    title: "Ordering numbers",
+    description: "Use the signs < and >, then put fractions, decimals, percentages, powers, roots, standard form and lengths in order, the way the exam asks.",
+    topicHref: "/dashboard/maths/01/05",
+    Lesson: OrderingLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

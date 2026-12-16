@@ -21,7 +21,7 @@
  */
 
 import { type Vec, type Rect, dist, clamp } from "../geometry"
-import { createBoard, eqSet, eqStep, eqHit, extent, row, type EqBoard, type ENode } from "../equation"
+import { createBoard, eqSet, eqStep, eqHit, extent, row, measure, type EqBoard, type ENode } from "../equation"
 
 export const CHALK = "#e8e6e0"
 export const BLUE = "#00abfa"
@@ -439,7 +439,60 @@ export interface Sets {
   vis: Spring
 }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets"] as const
+/**
+ * An upright number line: a thermometer (a tube, its bulb, the liquid up to
+ * a level) or a plain scale (a water gauge, a number line). It lies down
+ * (`lie`) to become the number line of a sum, and lies down by itself when
+ * its room is too short. Numbers sit on its right (under it, lying); moves,
+ * hops and braces on its left (over it). A move is an arrow grown at a
+ * steady pace, and may carry the level with it.
+ */
+export interface ScPt { id: string; v: number; tex?: string; col: string; t0: number; ring?: number; ringCol?: string; pulse?: boolean }
+export interface ScMove { id: string; from: number; to: number; col: string; tex?: string; t0: number; dur: number; carry?: boolean; arc?: boolean; lane?: number }
+export interface ScBrace { id: string; lo: number; hi: number; tex: string; col: string; t0: number; lane?: number; pulse?: boolean }
+export interface Scale {
+  a: number
+  b: number
+  /** a number every `every`; small marks every `tick` */
+  every: number
+  tick: number
+  tube: boolean
+  level: number | null
+  /** the unit, written over the top end (°C, m) */
+  unit?: string
+  /** the level can be dragged (whole steps of `snap`, from lo to hi) */
+  drag: { snap: number; lo: number; hi: number } | null
+  pts: ScPt[]
+  moves: ScMove[]
+  braces: ScBrace[]
+  /** points can be tapped */
+  tap: boolean
+  /** what a test taps next */
+  want?: string[]
+  lie: boolean
+  /** numbers below zero blue, above it yellow */
+  signs?: boolean
+  /** the number written under 0 stands out */
+  vis: Spring
+}
+/** How long a move takes: a steady pace, never rushed. */
+export const moveDur = (from: number, to: number) => Math.min(2.8, Math.max(1.7, Math.abs(to - from) * 0.2))
+/** Above zero is yellow, below zero blue. */
+export const zoneCol = (from: number, to: number) => ((from + to) / 2 >= 0 ? YELLOW : BLUE)
+
+/** A pattern table: rows like −3 × 2 = −6, lined up on the =, with arcs between answers (+3). */
+export interface TRow { id: string; l: string; r: string; lcol?: string; rcol?: string; t0: number; pulse?: boolean; rpulse?: boolean }
+export interface TArc { from: number; to: number; tex: string; col: string; t0: number }
+export interface Tbl { rows: TRow[]; arcs: TArc[]; vis: Spring }
+
+/** Sweets: some on their own, some in packs (2 + 3 × 4); `extra` packs drawn where the loose ones were. */
+export interface Packs { loose: number; packs: number; per: number; extra: number; lit: "packs" | "loose" | "all" | null; looseTex?: string; packsTex?: string; t0: number; vis: Spring }
+
+/** Decimals written under each other, points in a line, the number they came from on the left. */
+export interface DRow { id: string; dec: string; tex?: string; col?: string; ring?: number; note?: string; noteCol?: string; t0: number; /** the digits go on for ever (…) */ more?: boolean }
+export interface DCol { rows: DRow[]; pad: number; padT0: number; lit: number | null; tap: boolean; want?: string[]; sorted: boolean; vis: Spring }
+
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -465,6 +518,8 @@ export interface NumInput {
   pow?: boolean
   /** a cube root key in place of the power key (∛0.857375) */
   root?: boolean
+  /** bracket keys: a calculator that takes brackets ((4.6 + 2.9) ÷ (1.2 × 0.5)) */
+  br?: boolean
   /** a worked-out answer is shown to this many decimal places (money to the cent) */
   dp?: number
   /** a minus may be typed first (a temperature below zero) */
@@ -503,6 +558,7 @@ export type Drag =
   | { kind: "nest"; id: string; p: Vec; moved: number }
   | { kind: "probe"; line: string; moved: number }
   | { kind: "sets"; id: string; p: Vec; moved: number }
+  | { kind: "scale"; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; /** words with $maths$ in them */ phrase?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
@@ -535,6 +591,15 @@ export interface Scene {
   years: Years | null
   dline: DLine | null
   sets: Sets | null
+  scale: Scale | null
+  tbl: Tbl | null
+  packs: Packs | null
+  dcol: DCol | null
+  /** a point on the scale tapped; the level let go (or moved, while held) */
+  onScalePt: ((S: Scene, id: string) => void) | null
+  onScaleLevel: ((S: Scene, v: number, ended: boolean) => void) | null
+  /** a row of the decimal column tapped */
+  onDRowTap: ((S: Scene, id: string) => void) | null
   /** a region of the Venn board tapped (its mask), an element tapped, an element dropped (in a region, or off the rectangle: null) */
   onRegionTap: ((S: Scene, m: number) => void) | null
   onSetItemTap: ((S: Scene, id: string) => void) | null
@@ -629,7 +694,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, onScalePt: null, onScaleLevel: null, onDRowTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], dragTex: {}, onAtomDrop: null,
@@ -797,6 +862,89 @@ export function mbar(S: Scene, rowsIn: MRow[], o: { marks?: MMark[]; braces?: Om
   return M
 }
 export const segOf = (S: Scene, id: string) => S.bars?.segs.find(s => s.id === id) ?? null
+
+/** The upright scale. Points, moves and braces with the same ids keep their start time, so only new ones grow. */
+export function scale(S: Scene, o: {
+  a: number
+  b: number
+  every?: number
+  tick?: number
+  tube?: boolean
+  level?: number | null
+  /** where the liquid starts when the scale is new (default the bottom) */
+  levelFrom?: number
+  unit?: string
+  drag?: Scale["drag"]
+  pts?: (Omit<ScPt, "t0"> & { t0?: number })[]
+  moves?: (Omit<ScMove, "t0" | "dur" | "col"> & { col?: string; at?: number; dur?: number })[]
+  braces?: (Omit<ScBrace, "t0"> & { at?: number })[]
+  lie?: boolean
+  signs?: boolean
+}): Scale {
+  const old = S.scale && S.scale.vis.v > 0.01 ? S.scale : null
+  const Sc: Scale = {
+    a: o.a, b: o.b, every: o.every ?? 1, tick: o.tick ?? 1, tube: !!o.tube, level: o.level ?? null, unit: o.unit,
+    drag: o.drag ?? null, tap: false, lie: !!o.lie, signs: o.signs,
+    pts: (o.pts ?? []).map(q => ({ ...q, t0: q.t0 ?? old?.pts.find(x => x.id === q.id && Math.abs(x.v - q.v) < 1e-9)?.t0 ?? S.time + 0.2 })),
+    moves: (o.moves ?? []).map(m => {
+      const was = old?.moves.find(x => x.id === m.id && x.from === m.from && x.to === m.to)
+      return { id: m.id, from: m.from, to: m.to, col: m.col ?? zoneCol(m.from, m.to), tex: m.tex, carry: m.carry, arc: m.arc, lane: m.lane, t0: was ? was.t0 : S.time + (m.at ?? 0.3), dur: m.dur ?? moveDur(m.from, m.to) }
+    }),
+    braces: (o.braces ?? []).map(b => ({ id: b.id, lo: b.lo, hi: b.hi, tex: b.tex, col: b.col, lane: b.lane, pulse: b.pulse, t0: old?.braces.find(x => x.id === b.id && x.lo === b.lo && x.hi === b.hi)?.t0 ?? S.time + (b.at ?? 0.3) })),
+    vis: old ? old.vis : spring(),
+  }
+  if (!old) { delete S.dl.sca; delete S.dl.scb; delete S.dl.sct; S.dl.sclv = o.levelFrom ?? o.a }
+  Sc.vis.t = 1
+  S.scale = Sc
+  return Sc
+}
+/** Moves one after another: from the first value through each next one, each starting as the last one ends. */
+export function chain(vals: number[], o: { id?: string; at?: number; carry?: boolean; texs?: (string | undefined)[]; cols?: (string | undefined)[]; gap?: number } = {}): (Omit<ScMove, "t0" | "dur" | "col"> & { col?: string; at: number })[] {
+  const out: (Omit<ScMove, "t0" | "dur" | "col"> & { col?: string; at: number })[] = []
+  let at = o.at ?? 0.4
+  for (let i = 0; i + 1 < vals.length; i++) {
+    out.push({ id: `${o.id ?? "m"}${i}`, from: vals[i], to: vals[i + 1], at, carry: o.carry, tex: o.texs?.[i], col: o.cols?.[i] })
+    at += moveDur(vals[i], vals[i + 1]) + (o.gap ?? 0.5)
+  }
+  return out
+}
+/** When a chain of moves ends (seconds from now). */
+export const chainEnd = (vals: number[], at = 0.4, gap = 0.5) => vals.slice(1).reduce((t, v, i) => t + moveDur(vals[i], v) + gap, at) - gap
+
+/** A pattern table. Rows and arcs with the same ids keep their start time. */
+export function tbl(S: Scene, rows: (Omit<TRow, "t0"> & { t0?: number; at?: number })[], arcs: (Omit<TArc, "t0" | "col"> & { col?: string; at?: number })[] = []): Tbl {
+  const old = S.tbl && S.tbl.vis.v > 0.01 ? S.tbl : null
+  const T: Tbl = {
+    rows: rows.map(r => ({ ...r, t0: r.t0 ?? old?.rows.find(x => x.id === r.id && x.r === r.r)?.t0 ?? old?.rows.find(x => x.id === r.id)?.t0 ?? S.time + (r.at ?? 0.2) })),
+    arcs: arcs.map(a => ({ from: a.from, to: a.to, tex: a.tex, col: a.col ?? YELLOW, t0: old?.arcs.find(x => x.from === a.from && x.to === a.to)?.t0 ?? S.time + (a.at ?? 0.3) })),
+    vis: old ? old.vis : spring(),
+  }
+  T.vis.t = 1
+  S.tbl = T
+  return T
+}
+
+/** Sweets on their own and in packs. */
+export function packs(S: Scene, o: { loose: number; packs: number; per: number; extra?: number; lit?: Packs["lit"]; looseTex?: string; packsTex?: string }): Packs {
+  const old = S.packs && S.packs.vis.v > 0.01 ? S.packs : null
+  const P: Packs = { loose: o.loose, packs: o.packs, per: o.per, extra: o.extra ?? 0, lit: o.lit ?? null, looseTex: o.looseTex, packsTex: o.packsTex, t0: old ? old.t0 : S.time, vis: old ? old.vis : spring() }
+  P.vis.t = 1
+  S.packs = P
+  return P
+}
+
+/** A column of decimals. Rows with the same ids glide; padding zeros fade in (from `padT0`). */
+export function dcol(S: Scene, rows: (Omit<DRow, "t0"> & { t0?: number; at?: number })[], o: { pad?: number; lit?: number | null; sorted?: boolean } = {}): DCol {
+  const old = S.dcol && S.dcol.vis.v > 0.01 ? S.dcol : null
+  const pad = o.pad ?? 0
+  const D: DCol = {
+    rows: rows.map(r => ({ ...r, t0: r.t0 ?? old?.rows.find(x => x.id === r.id)?.t0 ?? S.time + (r.at ?? 0.2) })),
+    pad, padT0: old && old.pad === pad ? old.padT0 : S.time + 0.3, lit: o.lit ?? null, tap: false, sorted: !!o.sorted, vis: old ? old.vis : spring(),
+  }
+  D.vis.t = 1
+  S.dcol = D
+  return D
+}
 
 /** A Venn board. Shading and layers that stay the same keep their start time, so only new ones fade in. */
 export function vset(S: Scene, defs: SDef[], o: {
@@ -1051,7 +1199,7 @@ export interface Layout {
 const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
 export const KEY_ROWS = 2
 /** the keypad's rows: three for surds (digits, √, + and −), else two */
-export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" || (S.input?.calc && S.input?.dec && !S.input?.ops) ? 3 : KEY_ROWS)
+export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" || (S.input?.calc && ((S.input?.dec && !S.input?.ops) || S.input?.neg || S.input?.br)) ? 3 : KEY_ROWS)
 export const isCompact = (S: Scene) => S.h < 700 || S.w < 560
 
 const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
@@ -1067,6 +1215,10 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   years: () => 1,
   dline: () => 0.85,
   sets: () => 1.2,
+  scale: S => (S.scale?.lie ? 0.62 : 1.4),
+  tbl: S => 0.3 + 0.2 * (S.tbl?.rows.length ?? 3),
+  packs: () => 0.8,
+  dcol: S => 0.3 + 0.2 * (S.dcol?.rows.length ?? 3),
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -1304,10 +1456,13 @@ export function barsGeom(S: Scene, B: Bars, box: Rect) {
   const labelled = B.bars.some(b => b.label)
   const labW = labelled ? (compact ? 56 : 96) : 0
   const W = Math.min(compact ? 440 : 860, box.x1 - box.x0 - labW - (compact ? 8 : 40))
-  const gapIn = compact ? 8 : 12, gapOut = compact ? 18 : 30
+  let gapIn = compact ? 8 : 12, gapOut = compact ? 18 : 30
   const room = box.y1 - box.y0 - gapIn * Math.max(0, rowsN - B.bars.length) - gapOut * Math.max(0, B.bars.length - 1)
-  const h = Math.max(18, Math.min(compact ? 46 : 74, room / Math.max(1, rowsN) * 0.82))
-  const total = rowsN * h + gapIn * Math.max(0, rowsN - B.bars.length) + gapOut * Math.max(0, B.bars.length - 1)
+  let h = Math.max(18, Math.min(compact ? 46 : 74, room / Math.max(1, rowsN) * 0.82))
+  let total = rowsN * h + gapIn * Math.max(0, rowsN - B.bars.length) + gapOut * Math.max(0, B.bars.length - 1)
+  // a short box (a long question on a small phone): the bars and their gaps shrink together to fit
+  const fitK = Math.min(1, (box.y1 - box.y0 - 4) / Math.max(1, total))
+  if (fitK < 1) { h *= fitK; gapIn *= fitK; gapOut *= fitK; total *= fitK }
   const x0 = (box.x0 + box.x1) / 2 - W / 2 + labW / 2
   let y = (box.y0 + box.y1) / 2 - total / 2
   const rowsOf: Record<string, number[]> = {}
@@ -1459,11 +1614,15 @@ export function stripGeom(S: Scene, St: Strip, box: Rect) {
   const longest = Math.max(1, ...St.items.map(it => plainLen(`$${it.tex}$`)))
   const per0 = (compact ? 23 : 33) * (longest * 0.62 + 1)
   if (per > 1 && per === n && (box.x1 - box.x0 - 12) / per < Math.min(per0, compact ? 74 : 124) * 0.999 && per0 > (compact ? 74 : 124)) per = Math.ceil(n / 2)
+  // a list whose numbers would come out small in one row takes two rows instead
+  if (n > 2 && per === n && Math.min(compact ? 23 : 33, ((box.x1 - box.x0 - 12) / per) / (longest * 0.62 + 1)) < (compact ? 17 : 22)) per = Math.ceil(n / 2)
   const rows = Math.ceil(n / per)
   const slot = Math.min((box.x1 - box.x0 - 12) / per, Math.max(compact ? 74 : 124, per0))
-  const size = Math.min(compact ? 23 : 33, slot * 0.44, slot / (longest * 0.62 + 1))
+  const notes = St.items.some(it => it.note)
+  const fitH = (box.y1 - box.y0 - 4) / ((rows - 1) * 2.9 + 1.9 + (notes ? 1.5 : 0))
+  const size = Math.max(9, Math.min(compact ? 23 : 33, slot * 0.44, slot / (longest * 0.62 + 1), fitH))
   const rowH = size * 2.9
-  const cy = (box.y0 + box.y1) / 2 - size * 0.35
+  const cy = (box.y0 + box.y1) / 2 - size * (notes ? 0.7 : 0.1)
   const at = (i: number): Vec => {
     const r = Math.floor(i / per), inRow = r < rows - 1 ? per : n - per * (rows - 1), j = i - r * per
     return [(box.x0 + box.x1) / 2 + (j - (inRow - 1) / 2) * slot, cy + (r - (rows - 1) / 2) * rowH]
@@ -1680,6 +1839,109 @@ export function setItemPlaces(V: Sets, g: ReturnType<typeof setsGeom>): Record<s
   return out
 }
 
+/** Where the scale is: its ends, which way it runs (d, towards bigger numbers) and its numbers' side (n). */
+export function scaleGeom(S: Scene, Sc: Scale, box: Rect) {
+  const compact = isCompact(S)
+  const sz = compact ? 16 : 20
+  const a = S.dl.sca ?? Sc.a, b = S.dl.scb ?? Sc.b
+  const t = S.dl.sct ?? (scaleLies(S, Sc, box) ? 1 : 0)
+  const ang = (t * Math.PI) / 2
+  const d: Vec = [Math.sin(ang), -Math.cos(ang)]
+  const n: Vec = [Math.cos(ang), Math.sin(ang)]
+  const W = box.x1 - box.x0, H = box.y1 - box.y0
+  const tw = compact ? 15 : 20
+  const top = sz * 1.1 + (Sc.unit ? sz * 1.6 : 0), bot = sz * 0.9 + (Sc.tube ? tw * 1.9 : 0)
+  const lenV = Math.max(40, H - top - bot)
+  const cV: Vec = [box.x0 + W * 0.5 + sz * 1.4, box.y0 + top + lenV / 2]
+  const padH = compact ? 24 : 46
+  const lenH = Math.max(60, W - padH * 2 - (Sc.tube ? tw * 2 : 0))
+  const cH: Vec = [(box.x0 + box.x1) / 2 + (Sc.tube ? tw : 0), box.y0 + H * 0.6]
+  const len = lenV + (lenH - lenV) * t
+  const c: Vec = [cV[0] + (cH[0] - cV[0]) * t, cV[1] + (cH[1] - cV[1]) * t]
+  const unit = len / Math.max(1e-6, b - a)
+  const mid = (a + b) / 2
+  const P = (v: number): Vec => [c[0] + d[0] * (v - mid) * unit, c[1] + d[1] * (v - mid) * unit]
+  /** the value nearest a screen point (along the scale) */
+  const valueAt = (p: Vec) => mid + ((p[0] - c[0]) * d[0] + (p[1] - c[1]) * d[1]) / unit
+  /** how far a screen point is from the line */
+  const off = (p: Vec) => (p[0] - c[0]) * n[0] + (p[1] - c[1]) * n[1]
+  // points' labels on the left (over, lying); two too close along the line take two columns (rows)
+  const side = Sc.tube ? tw / 2 : 0
+  const psz = sz * 1.05
+  const ptOff: Record<string, number> = {}
+  let prevAlong = -Infinity, prevW = 0, prevExt = 0, prevShift = 0, maxOut = 0
+  for (const q of [...Sc.pts].filter(x => x.tex).sort((p, q) => p.v - q.v)) {
+    const w = measure(q.tex!, psz).w
+    const ext = w * (1 - t) + psz * 1.25 * t
+    const along = (q.v - mid) * unit
+    const need = (1 - t) * psz * 1.2 + t * (prevW / 2 + w / 2 + 8)
+    const shift = Math.abs(along - prevAlong) < need ? (prevShift ? 0 : prevExt + 8) : 0
+    ptOff[q.id] = side + 14 + shift + ext / 2
+    maxOut = Math.max(maxOut, shift + ext)
+    prevAlong = along; prevW = w; prevExt = ext; prevShift = shift
+  }
+  /** where moves and braces start, past the points' labels */
+  const lane0 = side + (maxOut ? 14 + maxOut + 6 : 0)
+  return { sz, a, b, d, n, P, valueAt, off, unit, len, c, t, tw: Sc.tube ? tw : 0, mid, ptOff, lane0, psz }
+}
+/** A scale lies down when asked to, or when its room is too short to stand up in. */
+export function scaleLies(S: Scene, Sc: Scale, box: Rect) { return Sc.lie || box.y1 - box.y0 < (isCompact(S) ? 150 : 190) }
+/** Where the pattern table's rows and its = are. */
+export function tblGeom(S: Scene, T: Tbl, box: Rect) {
+  const compact = isCompact(S)
+  const n = Math.max(1, T.rows.length)
+  const sz = Math.max(14, Math.min(compact ? 22 : 28, ((box.y1 - box.y0) / (n + 0.4)) * 0.56))
+  const rowH = sz * 1.7
+  const y0 = (box.y0 + box.y1) / 2 - (rowH * n) / 2
+  const y = (i: number) => y0 + rowH * (i + 0.5)
+  const eqX = (box.x0 + box.x1) / 2 - sz * 0.6
+  return { sz, rowH, y, eqX }
+}
+/** Where the sweets are: the loose ones on the left, then the packs (and extra packs where the loose ones were). */
+export function packsGeom(S: Scene, P: Packs, box: Rect) {
+  const compact = isCompact(S)
+  const W = box.x1 - box.x0, H = box.y1 - box.y0
+  const cols = P.per === 4 ? 2 : P.per
+  const rws = Math.ceil(P.per / cols)
+  const nPacks = P.packs + P.extra
+  // one pack: a box of sweets; the loose ones take a pack's room each, side by side
+  const units = nPacks + (P.extra ? 0 : P.loose * 0.55) + (P.extra ? 0 : 0.8)
+  const pw = Math.min(compact ? 64 : 92, (W * 0.92) / Math.max(1, units * 1.12), (H - 50) / Math.max(1, rws / cols) / 1.05)
+  const ph = (pw * rws) / cols
+  const gap = pw * 0.12
+  const r = Math.max(4, (pw / cols) * 0.26)
+  const total = units * (pw + gap)
+  const x0 = (box.x0 + box.x1) / 2 - total / 2
+  const cy = box.y0 + H * 0.45
+  const looseX = (i: number): Vec => [x0 + (i + 0.5) * pw * 0.55, cy]
+  const plusX = x0 + P.loose * pw * 0.55 + pw * 0.4
+  const packX = (k: number) => (P.extra ? x0 + k * (pw + gap) : x0 + P.loose * pw * 0.55 + pw * 0.8 + k * (pw + gap))
+  const sweet = (k: number, j: number): Vec => [packX(k) + ((j % cols) + 0.5) * (pw / cols), cy - ph / 2 + (Math.floor(j / cols) + 0.5) * (ph / rws)]
+  return { pw, ph, gap, r, x0, cy, looseX, plusX, packX, sweet, nPacks, total, labY: cy + ph / 2 + (compact ? 20 : 26) }
+}
+/** Where the decimal column's rows and its points are. */
+export function dcolGeom(S: Scene, D: DCol, box: Rect) {
+  const compact = isCompact(S)
+  const n = Math.max(1, D.rows.length)
+  const sz = Math.max(8, Math.min(compact ? 24 : 32, (box.y1 - box.y0 - 4) / (n * 1.55 + 0.2)))
+  const rowH = sz * 1.55
+  const dw = measure("0", sz).w, pw = measure(".", sz).w
+  const intMax = Math.max(1, ...D.rows.map(r => r.dec.split(".")[0].length))
+  const fracMax = Math.max(D.pad, ...D.rows.map(r => (r.dec.split(".")[1] ?? "").length)) + (D.rows.some(r => r.more) ? 1.6 : 0)
+  const leftW = Math.max(0, ...D.rows.map(r => (r.tex ? measure(r.tex, sz * 0.9).w : 0)))
+  const eqW = D.rows.some(r => r.tex) ? sz * 1.6 : 0
+  const body = leftW + eqW + intMax * dw + pw + fracMax * dw
+  const ptX = (box.x0 + box.x1) / 2 - body / 2 + leftW + eqW + intMax * dw + pw / 2
+  const y0 = (box.y0 + box.y1) / 2 - (rowH * n) / 2
+  const y = (i: number) => y0 + rowH * (i + 0.5)
+  return { sz, rowH, dw, pw, ptX, y, leftX: ptX - pw / 2 - intMax * dw - eqW, eqX: ptX - pw / 2 - intMax * dw - eqW / 2, fracMax, intMax }
+}
+/** The order the decimal column's rows sit in (smallest first when sorted). */
+export function dcolOrder(D: DCol): string[] {
+  const ids = D.rows.map(r => r.id)
+  return D.sorted ? [...D.rows].sort((p, q) => Number(p.dec) - Number(q.dec)).map(r => r.id) : ids
+}
+
 /** Where the double number line's two lines are, and the place of a value on the bottom scale. */
 export function dlineGeom(S: Scene, D: DLine, box: Rect) {
   const compact = isCompact(S)
@@ -1824,6 +2086,9 @@ function runActs(S: Scene) {
   }
 }
 
+/** Ease in and out (0 to 1). */
+export const smooth = (e: number) => e * e * (3 - 2 * e)
+
 export function step(S: Scene, dt: number) {
   const k = (f: number) => 1 - Math.pow(1 - f, dt * 60)
   const sp = (s: Spring, f = 0.1) => { s.v += (s.t - s.v) * k(f); if (Math.abs(s.t - s.v) < 0.002) s.v = s.t }
@@ -1945,6 +2210,34 @@ export function step(S: Scene, dt: number) {
   } else for (const key of Object.keys(S.dl)) if (key.startsWith("mr:")) delete S.dl[key]
   S.dline = fade(S.dline)
   S.sets = fade(S.sets)
+  S.scale = fade(S.scale)
+  if (S.scale) {
+    const Sc = S.scale
+    ez("sca", Sc.a, 0.05); ez("scb", Sc.b, 0.05)
+    ez("sct", scaleLies(S, Sc, drawnBox(S, L, "scale")) ? 1 : 0, 0.04)
+    if (Sc.level !== null) {
+      // a move that carries the level: the level waits at its start, then follows its tip
+      const carry = Sc.moves.filter(m => m.carry).sort((p, q) => p.t0 - q.t0)
+      let want = Sc.level
+      if (carry.length) {
+        if (S.time < carry[0].t0) want = carry[0].from
+        else { const m = [...carry].reverse().find(x => S.time >= x.t0)!; want = m.from + (m.to - m.from) * smooth(clamp((S.time - m.t0) / m.dur, 0, 1)) }
+      }
+      if (S.drag?.kind === "scale") S.dl.sclv = Sc.level
+      else ez("sclv", want, carry.length && S.time >= carry[0].t0 ? 0.6 : 0.035)
+    }
+  } else for (const key of ["sca", "scb", "sct", "sclv"]) delete S.dl[key]
+  S.tbl = fade(S.tbl)
+  S.packs = fade(S.packs)
+  S.dcol = fade(S.dcol)
+  if (S.dcol) {
+    const D = S.dcol
+    const g = dcolGeom(S, D, drawnBox(S, L, "dcol"))
+    const order = dcolOrder(D)
+    const live = new Set<string>()
+    order.forEach((id, i) => { live.add(`dr:${id}`); ez(`dr:${id}`, g.y(i), 0.045) })
+    for (const key of Object.keys(S.dl)) if (key.startsWith("dr:") && !live.has(key)) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("dr:")) delete S.dl[key]
   S.years = fade(S.years)
   if (S.years) {
     const Y = S.years
@@ -2100,7 +2393,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
     for (const b of B.bars) {
       if (!b.label) continue
       const ys = g.rowsOf[b.id]
-      out.push({ key: `bl-${b.id}`, tex: b.label, col: b.labelCol ?? CHALK, at: [g.labX - sz * 0.5, ys[0] + g.h / 2], size: sz * 1.1, op: B.vis.v * (b.op ?? 1), pulse: b.pulse })
+      out.push({ key: `bl-${b.id}`, tex: b.label, col: b.labelCol ?? CHALK, at: [g.labX - sz * 0.5, ys[0] + g.h / 2], size: Math.min(sz * 1.1, g.h * 0.75 + 8), op: B.vis.v * (b.op ?? 1), pulse: b.pulse })
     }
   }
   if (S.area && S.area.vis.v > 0.01) {
@@ -2361,6 +2654,105 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       out.push({ key: `mbr-${b.line}-${b.side}-${b.from}-${b.to}`, tex: b.tex, col: b.col, at: [x, b.side === "up" ? y - 18 - sz * 0.8 : y + g.bh + 18 + sz * 0.8], size: sz, op: M.vis.v * e, exact: true })
     })
   }
+  if (S.scale && S.scale.vis.v > 0.01) {
+    const Sc = S.scale
+    const g = scaleGeom(S, Sc, drawnBox(S, L, "scale"))
+    const op = Sc.vis.v
+    // how far a label reaches from its middle, across the line (its width upright, its height lying)
+    const halfN = (tex: string, size: number) => (measure(tex, size).w / 2) * (1 - g.t) + size * 0.62 * g.t
+    const at = (p: Vec, k: number): Vec => [p[0] + g.n[0] * k, p[1] + g.n[1] * k]
+    const lo = Math.min(g.a, g.b), hi = Math.max(g.a, g.b)
+    const tickOut = g.tw ? g.tw / 2 + 11 : 8
+    // the room each number needs along the line: its height upright, its width lying
+    const wide = Math.max(...[Sc.a, Sc.b].map(v => measure(groupNum(v), g.sz).w))
+    const need = (1 - g.t) * g.sz * 1.25 + g.t * (wide + 6)
+    let ev = Sc.every
+    for (const k of [2, 2.5, 2, 2, 2.5, 2]) { if (ev * g.unit >= need) break; ev *= k }
+    for (let v = Math.ceil(lo / ev - 1e-9) * ev; v <= hi + 1e-9; v += ev) {
+      const vv = Number(v.toFixed(6))
+      if (vv < Sc.a - 1e-9 || vv > Sc.b + 1e-9) continue
+      const tex = groupNum(vv)
+      const size = vv === 0 ? g.sz * 1.12 : g.sz
+      const col = Sc.signs ? (vv < 0 ? BLUE : vv > 0 ? YELLOW : CHALK) : CHALK
+      out.push({ key: `sc-${vv}`, tex, col, at: at(g.P(vv), tickOut + 7 + halfN(tex, size)), size, op: op * (vv === 0 ? 1 : 0.88), exact: true, fade: 0.5 })
+    }
+    if (Sc.unit && g.t < 0.95) { const p = g.P(hi); out.push({ key: "sc-unit", tex: Sc.unit, col: CHALK, at: [p[0] + g.d[0] * g.sz * 1.9 + g.n[0] * (tickOut + 12), p[1] + g.d[1] * g.sz * 1.9], size: g.sz * 1.05, op: op * 0.8 * (1 - g.t), exact: true }) }
+    const side = g.tw ? g.tw / 2 : 0
+    for (const q of Sc.pts) {
+      if (!q.tex || S.time < q.t0) continue
+      out.push({ key: `sp-${q.id}`, tex: q.tex, col: q.col, at: at(g.P(q.v), -(g.ptOff[q.id] ?? side + 14)), size: g.psz, op, exact: true, fade: 0.45, pulse: q.pulse })
+    }
+    for (const m of Sc.moves) {
+      if (!m.tex) continue
+      const e = clamp((S.time - m.t0) / m.dur, 0, 1)
+      if (e < 0.55) continue
+      const midP = g.P((m.from + m.to) / 2)
+      const lane = (m.arc ? side : g.lane0 + 18) + (m.lane ?? 0) * g.sz * 1.7
+      const bulge = m.arc ? 3 + Math.min(26, Math.abs(m.to - m.from) * g.unit * 0.5) : 0
+      out.push({ key: `sm-${m.id}`, tex: m.tex, col: m.col, at: at(midP, -(lane + bulge + 9 + halfN(m.tex, g.sz))), size: g.sz, op, exact: true, fade: 0.4 })
+    }
+    for (const b of Sc.braces) {
+      const e = clamp((S.time - b.t0) / 0.6, 0, 1)
+      if (e < 0.5) continue
+      const lane = g.lane0 + 12 + (b.lane ?? 0) * g.sz * 2.3
+      out.push({ key: `sb-${b.id}`, tex: b.tex, col: b.col, at: at(g.P((b.lo + b.hi) / 2), -(lane + 17 + halfN(b.tex, g.sz * 1.05))), size: g.sz * 1.05, op, exact: true, fade: 0.4 })
+    }
+  }
+  if (S.tbl && S.tbl.vis.v > 0.01) {
+    const T = S.tbl
+    const g = tblGeom(S, T, drawnBox(S, L, "tbl"))
+    const op = T.vis.v
+    T.rows.forEach((r, i) => {
+      if (S.time < r.t0) return
+      const y = g.y(i)
+      const wl = measure(r.l, g.sz).w, wr = measure(r.r, g.sz).w
+      out.push({ key: `tl-${r.id}`, tex: r.l, col: r.lcol ?? CHALK, at: [g.eqX - g.sz * 0.6 - wl / 2, y], size: g.sz, op, exact: true, fade: 0.5, pulse: r.pulse })
+      out.push({ key: `te-${r.id}`, tex: "=", col: QUIET, at: [g.eqX, y], size: g.sz, op, exact: true, fade: 0.5 })
+      out.push({ key: `tr-${r.id}-${r.r}`, tex: r.r, col: r.rcol ?? CHALK, at: [g.eqX + g.sz * 0.6 + wr / 2, y], size: g.sz, op, exact: true, fade: 0.5, pulse: r.rpulse })
+    })
+    const wMax = Math.max(0, ...T.rows.map(r => measure(r.r, g.sz).w))
+    for (const a of T.arcs) {
+      const e = clamp((S.time - a.t0) / 0.6, 0, 1)
+      if (e < 0.6) continue
+      const y = (g.y(a.from) + g.y(a.to)) / 2
+      out.push({ key: `ta-${a.from}-${a.to}`, tex: a.tex, col: a.col, at: [g.eqX + g.sz * 0.6 + wMax + g.sz * 1.5 + measure(a.tex, g.sz * 0.8).w / 2, y], size: g.sz * 0.8, op, exact: true, fade: 0.4 })
+    }
+  }
+  if (S.packs && S.packs.vis.v > 0.01) {
+    const P = S.packs
+    const g = packsGeom(S, P, drawnBox(S, L, "packs"))
+    const op = P.vis.v
+    const lsz = Math.max(15, Math.min(sz, g.pw * 0.32))
+    if (!P.extra && P.loose && P.looseTex) out.push({ key: "pk-l", tex: P.looseTex, col: YELLOW, at: [(g.looseX(0)[0] + g.looseX(P.loose - 1)[0]) / 2, g.labY], size: lsz, op, exact: true, fade: 0.5 })
+    if (!P.extra && P.loose) out.push({ key: "pk-plus", tex: "+", col: QUIET, at: [g.plusX, g.cy], size: lsz * 1.2, op, exact: true })
+    if (P.packsTex) out.push({ key: "pk-p", tex: P.packsTex, col: P.extra ? CHALK : BLUE, at: [(g.packX(0) + g.packX(g.nPacks - 1) + g.pw) / 2, g.labY], size: lsz, op, exact: true, fade: 0.5 })
+  }
+  if (S.dcol && S.dcol.vis.v > 0.01) {
+    const D = S.dcol
+    const g = dcolGeom(S, D, drawnBox(S, L, "dcol"))
+    const op = D.vis.v
+    for (const r of D.rows) {
+      if (S.time < r.t0) continue
+      const y = S.dl[`dr:${r.id}`] ?? g.y(D.rows.indexOf(r))
+      const col = r.col ?? CHALK
+      const [ip, fp = ""] = r.dec.split(".")
+      if (r.tex) {
+        const w = measure(r.tex, g.sz * 0.9).w
+        out.push({ key: `dt-${r.id}`, tex: r.tex, col, at: [g.leftX - w / 2, y], size: g.sz * 0.9, op, exact: true, fade: 0.5 })
+        out.push({ key: `de-${r.id}`, tex: "=", col: QUIET, at: [g.eqX, y], size: g.sz * 0.9, op, exact: true, fade: 0.5 })
+      }
+      const wi = measure(ip, g.sz).w
+      out.push({ key: `di-${r.id}`, tex: ip, col, at: [g.ptX - g.pw / 2 - wi / 2, y], size: g.sz, op, exact: true, fade: 0.5 })
+      if (fp || D.pad) out.push({ key: `dp-${r.id}`, tex: ".", col, at: [g.ptX, y], size: g.sz, op, exact: true, fade: 0.5 })
+      for (let j = 0; j < Math.max(fp.length, D.pad); j++) {
+        const zero = j >= fp.length
+        if (zero && S.time < D.padT0) continue
+        out.push({ key: `df-${r.id}-${j}`, tex: zero ? "0" : fp[j], col: zero ? QUIET : col, at: [g.ptX + g.pw / 2 + (j + 0.5) * g.dw, y], size: g.sz, op, exact: true, fade: zero ? 0.8 : 0.5 })
+      }
+      if (r.more) out.push({ key: `dm-${r.id}`, tex: "\\ldots", col, at: [g.ptX + g.pw / 2 + (Math.max(fp.length, D.pad) + 0.9) * g.dw, y], size: g.sz, op, exact: true, fade: 0.5 })
+      if (r.note) out.push({ key: `dn-${r.id}`, tex: r.note, col: r.noteCol ?? GREEN, at: [g.ptX + g.pw / 2 + g.fracMax * g.dw + g.sz * 1.1, y], size: g.sz * 0.75, op, exact: true, fade: 0.3 })
+    }
+  }
   if (S.sets && S.sets.vis.v > 0.01) {
     const V = S.sets
     const g = setsGeom(S, V, drawnBox(S, L, "sets"))
@@ -2503,6 +2895,9 @@ export function resetBeat(S: Scene) {
   S.onRegionTap = null
   S.onSetItemTap = null
   S.onSetDrop = null
+  S.onScalePt = null
+  S.onScaleLevel = null
+  S.onDRowTap = null
   S.onProbe = null
   S.cut = null
   S.overArcs = []
@@ -2552,6 +2947,16 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
   if (S.atomTaps && S.onAtomTap) {
     const id = eqHit(S.eq, p, S.atomTaps, touch ? 14 : 8)
     if (id) { S.onAtomTap(S, id); return false }
+  }
+  if (S.scale?.drag && S.scale.level !== null && S.scale.vis.t > 0.5) {
+    const Sc = S.scale
+    const g = scaleGeom(S, Sc, drawnBox(S, L, "scale"))
+    const v = g.valueAt(p)
+    if (Math.abs(g.off(p)) < tol(S) + 30 && v > Math.min(Sc.a, Sc.b) - 1.5 && v < Math.max(Sc.a, Sc.b) + 1.5) {
+      S.drag = { kind: "scale", moved: 0 }
+      levelTo(S, Sc, v)
+      return true
+    }
   }
   if (S.tiles?.drag && S.tiles.vis.t > 0.5) {
     const g = tilesGeom(S, S.tiles, drawnBox(S, L, "tiles"))
@@ -2625,6 +3030,7 @@ export function pointerMove(S: Scene, p: Vec) {
     return
   }
   if (d.kind === "venn" || d.kind === "nest" || d.kind === "sets") { d.moved += dist(p, d.p); d.p = p; return }
+  if (d.kind === "scale" && S.scale) { d.moved += 1; levelTo(S, S.scale, scaleGeom(S, S.scale, drawnBox(S, layout(S), "scale")).valueAt(p)); return }
   if (d.kind === "probe" && S.hops) {
     const l = S.hops.lines.find(x => x.id === d.line)
     if (l?.probe) { d.moved += 1; probeTo(S, l, hopsGeom(S, S.hops, drawnBox(S, layout(S), "hops")), p[0]) }
@@ -2638,6 +3044,7 @@ export function pointerUp(S: Scene) {
   S.drag = null
   if (!d) return
   if (d.kind === "tiles" && S.tiles) { S.onTiles?.(S, S.tiles.rows, true); return }
+  if (d.kind === "scale" && S.scale && S.scale.level !== null) { S.onScaleLevel?.(S, S.scale.level, true); return }
   if (d.kind === "venn" && S.venn) {
     if (d.moved < 6) return
     const g = vennGeom(S, S.venn, drawnBox(S, layout(S), "venn"))
@@ -2659,6 +3066,14 @@ export function pointerUp(S: Scene) {
   if (d.kind === "atom") { if (d.moved > 10) S.onAtomDrop?.(S, d.id, d.p) }
 }
 
+/** Set a dragged level to the step nearest a value, inside its range. */
+function levelTo(S: Scene, Sc: Scale, v: number) {
+  const D = Sc.drag
+  if (!D) return
+  const nv = clamp(Number((Math.round(v / D.snap) * D.snap).toFixed(6)), D.lo, D.hi)
+  if (nv !== Sc.level) { Sc.level = nv; S.onScaleLevel?.(S, nv, false) }
+}
+
 /** Move a probe to under the finger (to its step, inside its range); every value it passes is remembered. */
 function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number) {
   const P = l.probe
@@ -2676,6 +3091,29 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 }
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (S.scale?.tap && S.onScalePt && S.scale.vis.t > 0.5) {
+    const Sc = S.scale
+    const g = scaleGeom(S, Sc, drawnBox(S, L, "scale"))
+    // a point, or its label beside it
+    let best: string | null = null, bd = Infinity
+    for (const q of Sc.pts) {
+      const a = g.P(q.v)
+      const reach = (g.ptOff[q.id] ?? 30) + 24
+      const b: Vec = [a[0] - g.n[0] * reach, a[1] - g.n[1] * reach]
+      const t = clamp(((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (reach * reach), 0, 1)
+      const dd = dist(p, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+      if (dd < bd) { bd = dd; best = q.id }
+    }
+    if (best && bd < tol(S) + 12) { S.onScalePt(S, best); return }
+  }
+  if (S.dcol?.tap && S.onDRowTap && S.dcol.vis.t > 0.5) {
+    const D = S.dcol
+    const g = dcolGeom(S, D, drawnBox(S, L, "dcol"))
+    for (const r of D.rows) {
+      const y = S.dl[`dr:${r.id}`] ?? g.y(D.rows.indexOf(r))
+      if (Math.abs(p[1] - y) < g.rowH / 2 && p[0] > g.leftX - 160 && p[0] < g.ptX + g.fracMax * g.dw + g.sz * 2) { S.onDRowTap(S, r.id); return }
+    }
+  }
   if (S.sets && S.sets.vis.t > 0.5 && (S.sets.tapItems || S.sets.tapRegions)) {
     const V = S.sets
     const g = setsGeom(S, V, drawnBox(S, L, "sets"))
@@ -2814,9 +3252,13 @@ export function typeKey(S: Scene, key: string) {
   if (inp.kind === "expr") { typeExpr(inp, key); return }
   if (inp.kind === "surd") { typeSurd(inp, key); return }
   const max = inp.max ?? 6
-  if (/^\d$/.test(key) && inp.value.length < max) inp.value += key
+  // a digit never follows a closing bracket
+  if (/^\d$/.test(key) && inp.value.length < max && !inp.value.endsWith(")")) inp.value += key
+  // brackets: one opens at the start, after an operator or another bracket, or after a number (it multiplies); one closes a number
+  if (key === "(" && inp.calc && inp.br && inp.value.length < max) { inp.value += "("; return }
+  if (key === ")" && inp.calc && inp.br && /[\d)]$/.test(inp.value) && (inp.value.match(/\(/g) ?? []).length > (inp.value.match(/\)/g) ?? []).length) { inp.value += ")"; return }
   // a point goes in the number being typed (after a × or ÷ it starts a new one); never in a power
-  const factor = inp.calc ? inp.value.split(/[×÷+−]/).pop() ?? "" : inp.value
+  const factor = inp.calc ? inp.value.split(/[×÷+−()\-]/).pop() ?? "" : inp.value
   const seg = factor.split("^").pop() ?? ""
   if (key === "." && inp.dec && !seg.includes(".") && !factor.includes("^") && inp.value.length < max) inp.value += seg && seg !== "-" ? "." : "0."
   // the power key: the digits after it are the power (1.018^5)
@@ -2824,31 +3266,66 @@ export function typeKey(S: Scene, key: string) {
   // the cube root key starts a number (∛ then its digits)
   if (key === "∛" && inp.calc && inp.root && (inp.value === "" || /[×÷+−]$/.test(inp.value))) { inp.value += "∛"; return }
 
-  if (key === "−" && inp.neg && !inp.value) inp.value = "-"
-  const allowed = inp.ops ?? (inp.dec ? "×÷+−" : "×÷")
-  if (inp.calc && allowed.includes(key) && /\d$/.test(inp.value) && inp.value.length < 22) inp.value += key
+  // a minus that makes a number negative: at the start, or (in a calculation) after ×, ÷ or a bracket
+  if (key === "−" && inp.neg && (!inp.value || (inp.calc && /[×÷(]$/.test(inp.value)))) { inp.value += "-"; return }
+  if (key === "−" && inp.br && /(^|[×÷(])$/.test(inp.value)) { inp.value += "-"; return }
+  const allowed = inp.ops ?? (inp.dec || inp.br ? "×÷+−" : "×÷")
+  if (inp.calc && allowed.includes(key) && /[\d)]$/.test(inp.value) && inp.value.length < 22) inp.value += key
 }
 
-/** A number typed, worked out: 2×2×7 is 28, 40÷8 is 5 (left to right); null while it is not finished. */
+/**
+ * A number typed, worked out as a calculator does: brackets first, then
+ * powers and roots, then × and ÷ from the left, then + and − from the left.
+ * A "-" (typed at the start, or after ×, ÷ or a bracket) makes the next
+ * number negative; a number right before a bracket multiplies it. Null
+ * while it is not finished (2×, 3(2−, an open bracket).
+ */
 export function calcValue(v: string): number | null {
-  if (!v || /[×÷+−.\-^∛]$/.test(v)) return null
-  // + and − split it into terms; each term is worked out left to right with × and ÷
-  let total = 0
-  for (const t of v.match(/[+−]?[^+−]+/g) ?? []) {
-    const sign = t[0] === "−" ? -1 : 1
-    const body = t.replace(/^[+−]/, "")
-    const nums = body.split(/[×÷]/), ops = body.match(/[×÷]/g) ?? []
-    // a factor may carry a power: 1.018^5
-    const val = (x: string) => { if (x.startsWith("∛")) return Math.cbrt(Number(x.slice(1))); const [b, e] = x.split("^"); return e === undefined ? Number(b) : Math.pow(Number(b), Number(e)) }
-    if (nums.some(x => x === "" || x === "-" || x.replace(/^∛/, "").split("^").some(y => y === "" || Number.isNaN(Number(y))))) return null
-    let out = val(nums[0])
-    ops.forEach((o, i) => { const b = val(nums[i + 1]); out = o === "×" ? out * b : out / b })
-    total += sign * out
+  if (!v || /[×÷+−.\-^∛(]$/.test(v)) return null
+  let i = 0
+  const atom = (): number | null => {
+    if (v[i] === "(") { i++; const x = expr(); if (x === null || v[i] !== ")") return null; i++; return x }
+    if (v[i] === "∛") { i++; const x = atom(); return x === null ? null : Math.cbrt(x) }
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(v.slice(i))
+    if (!m) return null
+    i += m[0].length
+    return Number(m[0])
   }
-  return Number.isFinite(total) ? Number(total.toFixed(9)) : null
+  const power = (): number | null => {
+    const b = atom()
+    if (b === null) return null
+    if (v[i] !== "^") return b
+    i++
+    const e = atom()
+    return e === null ? null : Math.pow(b, e)
+  }
+  const unary = (): number | null => { if (v[i] === "-") { i++; const x = unary(); return x === null ? null : -x } return power() }
+  const term = (): number | null => {
+    let a = unary()
+    while (a !== null && (v[i] === "×" || v[i] === "÷" || v[i] === "(")) {
+      const o = v[i] === "(" ? "×" : v[i++]
+      const b = unary()
+      if (b === null) return null
+      a = o === "×" ? a * b : a / b
+    }
+    return a
+  }
+  function expr(): number | null {
+    let a = term()
+    while (a !== null && (v[i] === "+" || v[i] === "−")) {
+      const o = v[i++]
+      const b = term()
+      if (b === null) return null
+      a = o === "+" ? a + b : a - b
+    }
+    return a
+  }
+  const out = expr()
+  if (out === null || i !== v.length) return null
+  return Number.isFinite(out) ? Number(out.toFixed(9)) : null
 }
 /** The value of a typed number (worked out when it holds × or ÷). */
-export const numValue = (inp: NumInput) => (inp.calc && /[×÷+−^∛]/.test(inp.value) ? calcValue(inp.value) ?? NaN : Number(inp.value))
+export const numValue = (inp: NumInput) => (inp.calc && /[×÷+−^∛(]|\d-/.test(inp.value) ? calcValue(inp.value) ?? NaN : Number(inp.value))
 /** How a typed calculation reads: 40 ÷ 8, and once it is right, 40 ÷ 8 = 5. */
 export const calcTex = (v: string) => v.replace(/∛([\d.]*)/g, (_, x: string) => `\\sqrt[3]{${x || "\\square"}}`).replace(/\^(\d*)/g, (_, e: string) => `^{${e || "\\square"}}`).replace(/×/g, " \\times ").replace(/÷/g, " \\div ").replace(/−/g, " - ").replace(/\+/g, " + ").replace(/=/g, " = ")
 
@@ -2969,7 +3446,7 @@ export function surdSimplest(t: { c: number; r: number }[]): boolean {
 function check(S: Scene, inp: NumInput) {
   if (inp.kind === "num") {
     if (!inp.value || inp.value.endsWith(".") || inp.value === "-") return
-    const expr = inp.calc && /[×÷+−^∛]/.test(inp.value)
+    const expr = inp.calc && /[×÷+−^∛(]/.test(inp.value)
     if (expr && calcValue(inp.value) === null) return
     const v = numValue(inp)
     // a calculation that comes out right keeps its working and shows what it makes (money to the cent)
@@ -3018,7 +3495,7 @@ function wrong(S: Scene, inp: NumInput, as: string, note?: string) {
   inp.tries++
   inp.state = "wrong"
   inp.wrongAt = S.time
-  const slip = inp.slips?.find(s => s.v === as)
+  const slip = inp.slips?.find(s => s.v.replace(/−/g, "-") === as.replace(/−/g, "-"))
   if (slip) say(S, slip.say, "wrong", 4.6)
   else if (note) say(S, note, "wrong", 4.6)
   inp.onWrong?.(S, as)
@@ -3073,6 +3550,18 @@ export const CALC_ROOT_KEYS: string[][] = [
   ["4", "5", "6", "−", "+", "."],
   ["1", "2", "3", "0", "∛", "go"],
 ]
+/** A whole number that may be negative, worked out with × and ÷ (−8 × −5): laid out like a calculator. */
+export const CALC_NEG_KEYS: string[][] = [
+  ["7", "8", "9", "÷", "back"],
+  ["4", "5", "6", "×", "−"],
+  ["1", "2", "3", "0", "go"],
+]
+/** A calculator with brackets. */
+export const CALC_BR_KEYS: string[][] = [
+  ["7", "8", "9", "(", ")", "back"],
+  ["4", "5", "6", "×", "÷", "."],
+  ["1", "2", "3", "0", "+", "−", "go"],
+]
 /** A decimal with the one operation it needs (÷ for a speed). */
 export const calcOneKeys = (op: string): string[][] => [
   ["1", "2", "3", "4", "5", ".", "back"],
@@ -3095,6 +3584,7 @@ export function numKeyOf(key: string): string | null {
   if (key === "p" || key === "P") return "π"
   if (key === "-" || key === "−") return "−"
   if (key === "+") return "+"
+  if (key === "(" || key === ")") return key
   return null
 }
 
