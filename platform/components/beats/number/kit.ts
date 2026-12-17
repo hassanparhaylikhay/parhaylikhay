@@ -7,10 +7,10 @@
 
 import type { BeatOf } from "../beat"
 import type { WalkStep } from "../walk"
-import { atom, row, op, frac, eqSlow, type ENode, type EBox } from "../equation"
+import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum,
+  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum,
   type NRegion,
 } from "./scene"
 
@@ -42,10 +42,27 @@ export const ghost = (tex: string, id = "ghost"): ENode => atom(id, `\\phantom{$
 export const writeOn = (pieces: { node: ENode; tex: string; sign?: boolean }[], k: number): ENode =>
   row(pieces.map((p, i) => (i < k ? p.node : p.sign ? op(`wg${i}`, `\\phantom{${p.tex}}`) : ghost(p.tex, `wg${i}`))))
 
+/**
+ * A line that grows: `base` now, `more` written on after `at` seconds into room
+ * kept for it from the start (so the line never shifts). Pieces are single atoms.
+ */
+export function grow(S: Scene, base: ENode[], more: ENode[], at: number) {
+  const pieces = [...base, ...more].map(n => ({ node: n, tex: n.k === "a" ? n.tex : "", sign: n.k === "a" && !!n.op }))
+  S.vals.wk = base.length
+  S.eqFn = S2 => writeOn(pieces, S2.vals.wk ?? base.length)
+  later(S, at, S2 => { S2.vals.wk = pieces.length })
+}
+/** Two lines, the second written in after `at` seconds into room kept for it (the first never moves). */
+export function growDown(S: Scene, id: string, top: ENode, bottom: ENode, bottomTex: string, at: number) {
+  S.vals.wd = 0
+  S.eqFn = S2 => stack(id, top, (S2.vals.wd ?? 0) ? bottom : ghost(bottomTex, `${id}g`))
+  later(S, at, S2 => { S2.vals.wd = 1 })
+}
+
 /** The answer box, for a line's tail. */
 /** A long whole number in groups of three, as numbers are printed (41 006). */
 export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.calc && /[×÷+−=^∛(]|\d-/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.kind === "alg" ? algTex(S.input.value) : S.input?.calc && /[×÷+−=^∛(]|\d-/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
 /** The answer box up in an index's place: small and raised. */
 export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
 /** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
@@ -1093,6 +1110,191 @@ export function tapAtoms(id: string, text: string, board0: (S: Scene) => void, o
     },
     done: S => S.got.has("tapped"),
     advanceAfter: o.wait ?? 3000,
+  }
+}
+
+// ── algebra ──────────────────────────────────────────────────────────────
+
+/** The terms of an algebra answer at its top level, each with its sign: 3x² − 5x + 2 is ["3x²", "−5x", "+2"]. */
+export function topTerms(u: string): string[] {
+  const out: string[] = []
+  let depth = 0, cur = ""
+  for (let i = 0; i < u.length; i++) {
+    const ch = u[i]
+    if (ch === "(") depth++
+    if (ch === ")") depth--
+    if ((ch === "+" || ch === "−") && depth === 0 && cur && cur !== "−") { out.push(cur); cur = ch; continue }
+    cur += ch
+  }
+  if (cur) out.push(cur)
+  return out
+}
+/** A term's number in front and its letters (with powers): −3a²b is { c: −3, letters: { a: 2, b: 1 } }. */
+export function parseTerm(t: string): { c: number; letters: Record<string, number> } {
+  const sg = t.startsWith("−") ? -1 : 1
+  const body = t.replace(/^[+−]/, "")
+  const m = /^(\d*\.?\d*)(.*)$/.exec(body)!
+  const letters: Record<string, number> = {}
+  for (const mm of m[2].matchAll(/([a-z])(²?)/g)) letters[mm[1]] = (letters[mm[1]] ?? 0) + (mm[2] ? 2 : 1)
+  return { c: sg * (m[1] ? Number(m[1]) : 1), letters }
+}
+/** Is a typed answer the same as the target for every value of its letters? */
+export const algSame = (typed: string, target: string) => ALG_ENV.every(env => {
+  const a = algValue(typed, env), b = algValue(target, env)
+  return a !== null && b !== null && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b))
+})
+/** Is a right-sized answer finished, in the form asked for? A note when it is not. */
+export function algFinished(t: string, form: "simplified" | "expanded" | "factorised" | "any", target: string): string | null {
+  if (form === "any") return null
+  if (form === "factorised") {
+    const m = /^(.*?)\((.*)\)$/.exec(t)
+    if (!m || !m[1] || m[2].includes("(")) return "Take the common factor out, in front of one bracket."
+    const inner = topTerms(m[2]).map(parseTerm)
+    let g = 0
+    for (const x of inner) g = gcd(g, Math.round(Math.abs(x.c)))
+    const common = Object.keys(inner[0]?.letters ?? {}).filter(l => inner.every(x => x.letters[l]))
+    if (g > 1 || common.length) return "Something still goes into every term inside the bracket. Take that out too."
+    return null
+  }
+  if (t.includes("(")) return "Multiply out the brackets."
+  if (topTerms(t).length > topTerms(target).length) return "Some of these are like terms. Put them together."
+  if (/(^|[^\d.])1[a-z]/.test(t)) return "Write the letter on its own, without a $1$ in front."
+  return null
+}
+
+/**
+ * An algebra answer to type (Simplify 6x + 15 − 2x + 8): right when it has
+ * the target's value for every value of its letters AND is in the form asked
+ * for; right-sized but unfinished is "not yet", never wrong.
+ */
+export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: {
+  target: string
+  vars: string[]
+  form?: "simplified" | "expanded" | "factorised" | "any"
+  typed?: string
+  lead?: string
+  form2?: (S: Scene, box: ENode) => ENode
+  above?: (S: Scene) => ENode
+  slips?: { v: string; say: string }[]
+  notes?: (typed: string) => string | undefined
+  walk: Walk
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      startInput(S, {
+        kind: "alg", vars: o.vars, answer: 0, typed: o.typed ?? o.target, slips: o.slips,
+        check: (_S2, inp) => {
+          const t = inp.value
+          if (!algSame(t, o.target)) return { v: "wrong", say: o.notes?.(t) }
+          const left = algFinished(t, o.form ?? "simplified", o.target)
+          return left ? { v: "notyet", say: left } : { v: "right" }
+        },
+        onRight: S2 => o.then?.(S2),
+      })
+      S.eqFn = S2 => {
+        const line = o.form2 ? o.form2(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2)])
+        return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
+      }
+      look(S, ["eq", "keypad"])
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: o.wait ?? 3200,
+    walk: o.walk,
+  }
+}
+
+/** Tap a tile (any of `right`). A wrong one gets its own note. */
+export function tapTiles(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: string[]
+  notes?: Record<string, string>
+  wrong?: string
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const T = S.atiles
+      if (T) { T.tap = true; T.want = [...o.right] }
+      S.onTileTap = (S2, tid) => {
+        if (S2.got.has("tapped")) return
+        if (!o.right.includes(tid)) { say(S2, o.notes?.[tid] ?? o.wrong ?? "Not that one.", "wrong", 4.6); return }
+        if (S2.atiles) S2.atiles.tap = false
+        S2.got.add("tapped"); S2.flashGood = 1; S2.touched = "atiles"; S2.note = null
+        o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3400,
+  }
+}
+
+// ── moving across the = ──────────────────────────────────────────────────
+
+/**
+ * Drag a piece of the working over the =, then pick what it becomes on the
+ * other side. `then` sets the working's new shape (it glides there slowly).
+ */
+export function crossBeat(id: string, text: string, board0: (S: Scene) => void, o: {
+  /** the pieces carried together (one term), the first is the handle */
+  ids: string[]
+  label: string
+  options: string[]
+  answer: number
+  notes?: Record<number, string>
+  ask?: string
+  landed?: string
+  then: (S: Scene) => void
+  wait?: number
+  /** the = it crosses (its id in the working) */
+  eqId?: string
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      S.dragAtoms = [...o.ids]
+      S.crossEq = o.eqId ?? "eq"
+      for (const a of o.ids) S.dragTex[a] = o.label
+      S.vals.crossed = 0
+      S.onAtomDrop = (S2, _aid, at) => {
+        if (S2.vals.crossed) return
+        const e = eqCentre(S2.eq, S2.crossEq), a = eqCentre(S2.eq, o.ids[0])
+        if (!e || !a) return
+        const dir = a[0] < e[0] ? 1 : -1
+        const over = dir > 0 ? at[0] > e[0] + 6 : at[0] < e[0] - 6
+        if (!over || Math.abs(at[1] - e[1]) > S2.eq.size * 3.2) { say(S2, "Drag it over the $=$, to the other side.", "calm", 3); return }
+        S2.vals.crossed = 1
+        S2.dragAtoms = []
+        S2.eqLit = [...o.ids]
+        say(S2, o.ask ?? "What does it become over there?", "calm", 600)
+        show(S2, ["board", "eq", "chips"])
+        choose(S2, o.options, o.answer, (S3, k, right) => {
+          if (!right) { say(S3, o.notes?.[k] ?? "Moving across does the opposite.", "wrong", 4.2); return }
+          S3.note = null
+          // the picked choice stays (green) while the term travels, so the line does not jump
+          later(S3, 0.45, S4 => {
+            S4.eqLit = []
+            eqHop(S4.eq, o.ids, 1.6, 0.3)
+            o.then(S4)
+            S4.touched = "eq"
+            S4.flashGood = 0.6
+            if (o.landed) say(S4, o.landed, "calm", 600)
+            later(S4, 1.9, S5 => { S5.got.add("crossed") })
+          })
+        })
+      }
+      // room for the choices from the start, so the line never moves when they come
+      look(S, ["eq", "chips"])
+    },
+    done: S => S.got.has("crossed"),
+    advanceAfter: o.wait ?? 2600,
   }
 }
 

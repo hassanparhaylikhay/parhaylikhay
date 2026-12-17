@@ -51,6 +51,9 @@ const PICKS = {
   "negative-numbers": "ud-rest",
   "order-of-operations": "wf-loose",
   "ordering-numbers": "x2-col",
+  "algebra-basics": "lt-slide",
+  "expanding-and-factorising": "tb-p4",
+  "solving-equations": "bl-share",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -115,6 +118,9 @@ const WAIT = {
   "time-speed-rates": 4600,
   "negative-numbers": 5600,
   "ordering-numbers": 4400,
+  "algebra-basics": 5200,
+  "expanding-and-factorising": 3600,
+  "solving-equations": 4600,
 }
 
 const W = 1280, H = 800, SCALE = 2

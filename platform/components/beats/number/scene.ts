@@ -492,7 +492,28 @@ export interface Packs { loose: number; packs: number; per: number; extra: numbe
 export interface DRow { id: string; dec: string; tex?: string; col?: string; ring?: number; note?: string; noteCol?: string; t0: number; /** the digits go on for ever (…) */ more?: boolean }
 export interface DCol { rows: DRow[]; pad: number; padT0: number; lit: number | null; tap: boolean; want?: string[]; sorted: boolean; vis: Spring }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol"] as const
+/**
+ * Algebra tiles: x a blue bar (a length that is not a whole number of
+ * units, so it reads as unknown), y a pink bar, x² a blue square of side x,
+ * 1 a small yellow square; a negative tile is hollow and dashed. Tiles sit in
+ * rows (or on the two pans of a balance), grouped; same ids glide. A bar can
+ * be filled with a number of unit cells (substitution); two tiles can meet
+ * and vanish (a zero pair).
+ */
+export interface ATile { id: string; k: "x" | "y" | "x2" | "1"; /** the letter it is written with, when not x or y (a blue a, a pink b) */ v?: string; neg?: boolean; row?: number; g?: string; side?: "L" | "R"; fill?: number; lit?: boolean; meet?: { at: string; t0: number }; /** scene time it is lifted off (it rises and fades) */ off?: number; t0: number }
+export interface ATiles { tiles: ATile[]; balance: { tilt: number } | null; tap: boolean; want?: string[]; vis: Spring }
+export const XLEN = 3.6, YLEN = 2.4
+/** How much of a tile shows: it fades in, and fades as it meets its pair or is lifted off. */
+export const tileShow = (S: { time: number }, t: ATile) =>
+  smooth(clamp((S.time - t.t0) / 0.5, 0, 1)) * (t.meet ? 1 - clamp((S.time - t.meet.t0 - 0.6) / 0.6, 0, 1) : 1) * (t.off !== undefined ? 1 - smooth(clamp((S.time - t.off - 0.2) / 0.6, 0, 1)) : 1)
+/** How far (in tile units) a lifted tile has risen. */
+export const tileLift = (S: { time: number }, t: ATile) => (t.off !== undefined ? 1.4 * smooth(clamp((S.time - t.off) / 0.8, 0, 1)) : 0)
+
+/** The area box: a rectangle cut into parts; sides labelled; parts written in. */
+export interface ABCol { tex: string; w: number; col: string; ask?: boolean }
+export interface ABox { cols: ABCol[]; rows: ABCol[]; cells: (string | null)[][]; lit: string[]; even: boolean; t0: number; vis: Spring }
+
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -503,7 +524,9 @@ export interface Link { ids: string[]; t0: number; col: string }
 
 /** A number typed: one box, several boxes (a fraction, a mixed number, a split, a time), or a product of primes. */
 export interface NumInput {
-  kind: "num" | "multi" | "product" | "expr" | "surd"
+  kind: "num" | "multi" | "product" | "expr" | "surd" | "alg"
+  /** the letters an algebra answer may use */
+  vars?: string[]
   value: string
   /** multi boxes that take a decimal point, and ones that take a minus in front (a power of ten) */
   boxDec?: boolean[]
@@ -595,9 +618,15 @@ export interface Scene {
   tbl: Tbl | null
   packs: Packs | null
   dcol: DCol | null
+  atiles: ATiles | null
+  abox: ABox | null
+  /** arcs over the working from one piece to others (expanding: the outside term to each inside term) */
+  claws: { from: string; to: string; col: string; t0: number }[]
   /** a point on the scale tapped; the level let go (or moved, while held) */
   onScalePt: ((S: Scene, id: string) => void) | null
   onScaleLevel: ((S: Scene, v: number, ended: boolean) => void) | null
+  /** an algebra tile tapped */
+  onTileTap: ((S: Scene, id: string) => void) | null
   /** a row of the decimal column tapped */
   onDRowTap: ((S: Scene, id: string) => void) | null
   /** a region of the Venn board tapped (its mask), an element tapped, an element dropped (in a region, or off the rectangle: null) */
@@ -651,6 +680,8 @@ export interface Scene {
   lineWant: { line: string; v: number } | null
   /** pieces of the working that can be carried; where one was let go */
   dragAtoms: string[]
+  /** the = a piece is carried across (its id in the working) */
+  crossEq: string
   dragTex: Record<string, string>
   onAtomDrop: ((S: Scene, id: string, at: Vec) => void) | null
   onTiles: ((S: Scene, rows: number, ended: boolean) => void) | null
@@ -694,10 +725,10 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, onScalePt: null, onScaleLevel: null, onDRowTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, claws: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
-    atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], dragTex: {}, onAtomDrop: null,
+    atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null, onStripTap: null, onNestDrop: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null,
@@ -944,6 +975,30 @@ export function dcol(S: Scene, rows: (Omit<DRow, "t0"> & { t0?: number; at?: num
   D.vis.t = 1
   S.dcol = D
   return D
+}
+
+/** Algebra tiles. Tiles with the same ids glide from where they were; new ones fade in (from t0). */
+export function atiles(S: Scene, tiles: (Omit<ATile, "t0"> & { t0?: number; at?: number })[], o: { balance?: { tilt: number } } = {}): ATiles {
+  const old = S.atiles && S.atiles.vis.v > 0.01 ? S.atiles : null
+  const T: ATiles = {
+    tiles: tiles.map(t => ({ ...t, t0: t.t0 ?? old?.tiles.find(x => x.id === t.id)?.t0 ?? S.time + (t.at ?? 0.2) })),
+    balance: o.balance ?? null, tap: false, vis: old ? old.vis : spring(),
+  }
+  T.vis.t = 1
+  S.atiles = T
+  return T
+}
+/** n tiles of a kind, ids `${p}0`.. */
+export const tileRun = (p: string, k: ATile["k"], n: number, o: Partial<Omit<ATile, "id" | "k" | "t0">> & { at?: number; step?: number } = {}) =>
+  Array.from({ length: n }, (_, i) => ({ id: `${p}${i}`, k, ...o, at: o.at !== undefined ? o.at + i * (o.step ?? 0) : undefined }))
+
+/** The area box. Its cells fade in as they are written. */
+export function abox(S: Scene, cols: ABCol[], rows: ABCol[], cells: (string | null)[][], o: { lit?: string[]; even?: boolean } = {}): ABox {
+  const old = S.abox && S.abox.vis.v > 0.01 ? S.abox : null
+  const A: ABox = { cols, rows, cells, lit: o.lit ?? [], even: !!o.even, t0: old ? old.t0 : S.time, vis: old ? old.vis : spring() }
+  A.vis.t = 1
+  S.abox = A
+  return A
 }
 
 /** A Venn board. Shading and layers that stay the same keep their start time, so only new ones fade in. */
@@ -1199,7 +1254,7 @@ export interface Layout {
 const on = (S: Scene, k: VisKey) => S.vis[k].t > 0.5
 export const KEY_ROWS = 2
 /** the keypad's rows: three for surds (digits, √, + and −), else two */
-export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" || (S.input?.calc && ((S.input?.dec && !S.input?.ops) || S.input?.neg || S.input?.br)) ? 3 : KEY_ROWS)
+export const keyRowsOf = (S: Scene) => S.room.keyRows ?? (S.input?.kind === "surd" || S.input?.kind === "alg" || (S.input?.calc && ((S.input?.dec && !S.input?.ops) || S.input?.neg || S.input?.br)) ? 3 : KEY_ROWS)
 export const isCompact = (S: Scene) => S.h < 700 || S.w < 560
 
 const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
@@ -1219,6 +1274,8 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   tbl: S => 0.3 + 0.2 * (S.tbl?.rows.length ?? 3),
   packs: () => 0.8,
   dcol: S => 0.3 + 0.2 * (S.dcol?.rows.length ?? 3),
+  atiles: S => (S.atiles?.balance ? 1.2 : 0.35 + 0.3 * Math.max(1, ...(S.atiles?.tiles.map(t => (t.row ?? 0) + 1) ?? [1]))),
+  abox: () => 1.1,
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -1280,7 +1337,8 @@ export function layout(S: Scene): Layout {
     const W = Math.min(w - 2 * side, compact ? 9999 : 820)
     const plain = S.question.text.replace(/\\[a-zA-Z]+/g, "x").replace(/[{}$^_]/g, "")
     const perLine = Math.max(18, (W - (compact ? 28 : 40)) / (size * 0.5))
-    const lines = Math.ceil(plain.length / perLine) + (/\\d?frac/.test(S.question.text) ? 0.7 : 0)
+    // a card can keep the paper's own line breaks ("\n")
+    const lines = plain.split("\n").reduce((a, ln) => a + Math.max(1, Math.ceil(ln.length / perLine)), 0) + (/\\d?frac/.test(S.question.text) ? 0.7 : 0)
     // under the longest phrase of the question's steps, so the card keeps one place through them all
     const top = phraseEnd(w, S.question.say ?? "") + 12
     qCard = { W, hq: lines * size * 1.5 + (compact ? 20 : 28) + (compact ? 16 : 18), size, top }
@@ -1839,6 +1897,89 @@ export function setItemPlaces(V: Sets, g: ReturnType<typeof setsGeom>): Record<s
   return out
 }
 
+/** A tile's size in units: [length, height] (a bar's length follows its fill). */
+export function tileSize(S: Scene, t: ATile): [number, number] {
+  if (t.k === "1") return [1, 1]
+  if (t.k === "x2") { const sd = S.dl[`tf:${t.id}`] ?? (t.fill ?? XLEN); return [sd, sd] }
+  const base = t.k === "x" ? XLEN : YLEN
+  return [S.dl[`tf:${t.id}`] ?? (t.fill ?? base), 1]
+}
+/** Where each tile sits (its top-left corner) and the size of a unit, rows from the top (or on the two pans of a balance). */
+export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
+  const compact = isCompact(S)
+  const W = box.x1 - box.x0, H = box.y1 - box.y0
+  const gap = 0.32, ggap = 1.3
+  const live = T.tiles
+  const at: Record<string, Vec> = {}
+  if (T.balance) {
+    const sides: ("L" | "R")[] = ["L", "R"]
+    // each pan holds its tiles in rows of at most `perRow` units
+    const panW = (W * 0.42)
+    const want = Math.max(...sides.map(sd => live.filter(t => (t.side ?? "L") === sd).reduce((a, t) => a + tileSize(S, t)[0] + gap, 0)), 4)
+    const u = Math.max(8, Math.min(compact ? 22 : 30, (panW / Math.min(want, 9)), (H * 0.42) / 3))
+    const perRow = panW / u
+    const tilt = S.dl.btilt ?? T.balance.tilt
+    const cx = (box.x0 + box.x1) / 2, beamY = box.y0 + H * 0.62
+    const arm = W * 0.27
+    const ang = tilt * 0.16
+    const panAt = (sd: "L" | "R"): Vec => { const k = sd === "L" ? -1 : 1; return [cx + k * arm * Math.cos(ang), beamY + k * arm * Math.sin(ang)] }
+    // each tray as wide as its widest row of tiles, with a little room either end
+    const pw: Record<"L" | "R", number> = { L: arm * 0.7, R: arm * 0.7 }
+    for (const sd of sides) {
+      const pc = panAt(sd)
+      let x = 0, y = 0, rowH = 1
+      const mine = live.filter(t => (t.side ?? "L") === sd)
+      const rows: { t: ATile; x: number; y: number }[] = []
+      for (const t of mine) {
+        const [l, h] = tileSize(S, t)
+        if (x > 0 && x + l > perRow) { y += rowH + gap; x = 0; rowH = 1 }
+        rows.push({ t, x, y }); x += l + gap; rowH = Math.max(rowH, h)
+      }
+      // the first row sits on the pan and the rest stack above it, each row centred (a full row under a short one)
+      const rowW: Record<number, number> = {}, rowHt: Record<number, number> = {}
+      for (const r of rows) { const [l, h] = tileSize(S, r.t); rowW[r.y] = Math.max(rowW[r.y] ?? 0, r.x + l); rowHt[r.y] = Math.max(rowHt[r.y] ?? 1, h) }
+      for (const r of rows) at[r.t.id] = [pc[0] - (rowW[r.y] * u) / 2 + r.x * u, pc[1] - 8 - (r.y + rowHt[r.y]) * u]
+      pw[sd] = Math.max(pw[sd], Math.max(0, ...Object.values(rowW)) * u + 1.2 * u)
+    }
+    return { u, at, beamY, cx, arm, ang, panAt, pw }
+  }
+  // rows: tiles in order, a wider gap between groups; each row centred
+  const nRows = Math.max(1, ...live.map(t => (t.row ?? 0) + 1))
+  const rowsOf = Array.from({ length: nRows }, (_, r) => live.filter(t => (t.row ?? 0) === r))
+  const widths = rowsOf.map(rw => rw.reduce((a, t, i) => a + tileSize(S, t)[0] + (i ? (rw[i - 1].g !== t.g ? ggap : gap) : 0), 0))
+  const heights = rowsOf.map(rw => Math.max(1, ...rw.map(t => tileSize(S, t)[1])))
+  const totalH = heights.reduce((a, h) => a + h, 0) + (nRows - 1) * 0.9
+  const u = Math.max(8, Math.min(compact ? 26 : 38, (W - 24) / Math.max(4, ...widths), (H - 20) / Math.max(1.5, totalH + 0.9)))
+  let y = (box.y0 + box.y1) / 2 - (totalH * u) / 2
+  rowsOf.forEach((rw, r) => {
+    let x = (box.x0 + box.x1) / 2 - (widths[r] * u) / 2
+    rw.forEach((t, i) => {
+      if (i) x += (rw[i - 1].g !== t.g ? ggap : gap) * u
+      const [l, h] = tileSize(S, t)
+      at[t.id] = [x, y + ((heights[r] - h) * u) / 2]
+      x += l * u
+    })
+    y += (heights[r] + 0.9) * u
+  })
+  return { u, at, beamY: 0, cx: 0, arm: 0, ang: 0, panAt: (): Vec => [0, 0], pw: { L: 0, R: 0 } }
+}
+/** Where the area box's parts are. */
+export function aboxGeom(S: Scene, A: ABox, box: Rect) {
+  const compact = isCompact(S)
+  const sz = compact ? 17 : 22
+  const labL = Math.max(...A.rows.map(r => measure(r.tex, sz).w)) + 16
+  const labT = sz * 1.6
+  const Wu = A.even ? A.cols.length : A.cols.reduce((a, c) => a + c.w, 0)
+  const Hu = A.even ? A.rows.length : A.rows.reduce((a, r) => a + r.w, 0)
+  const k = Math.min((box.x1 - box.x0 - labL - 16) / Wu, (box.y1 - box.y0 - labT - 10) / Hu, compact ? 70 : 96)
+  const W = Wu * k, H = Hu * k
+  const x0 = (box.x0 + box.x1) / 2 - W / 2 + labL / 2, y0 = (box.y0 + box.y1) / 2 - H / 2 + labT / 2
+  const xs = [x0], ys = [y0]
+  A.cols.forEach(c => xs.push(xs[xs.length - 1] + (A.even ? 1 : c.w) * k))
+  A.rows.forEach(r => ys.push(ys[ys.length - 1] + (A.even ? 1 : r.w) * k))
+  return { sz, x0, y0, W, H, xs, ys, k }
+}
+
 /** Where the scale is: its ends, which way it runs (d, towards bigger numbers) and its numbers' side (n). */
 export function scaleGeom(S: Scene, Sc: Scale, box: Rect) {
   const compact = isCompact(S)
@@ -2228,6 +2369,27 @@ export function step(S: Scene, dt: number) {
     }
   } else for (const key of ["sca", "scb", "sct", "sclv"]) delete S.dl[key]
   S.tbl = fade(S.tbl)
+  S.atiles = fade(S.atiles)
+  if (S.atiles) {
+    const T = S.atiles
+    if (T.balance) ez("btilt", T.balance.tilt, 0.04); else delete S.dl.btilt
+    // a filled bar grows (or shrinks) to its number of cells; tiles glide to their places
+    for (const t of T.tiles) if (t.k !== "1") ez(`tf:${t.id}`, t.fill ?? (t.k === "y" ? YLEN : XLEN), 0.05)
+    const g = atilesGeom(S, T, drawnBox(S, L, "atiles"))
+    const live = new Set<string>()
+    for (const t of T.tiles) {
+      let p = g.at[t.id]
+      if (!p) continue
+      if (t.meet) { const q = g.at[t.meet.at]; if (q) { const e = smooth(clamp((S.time - t.meet.t0) / 1.2, 0, 1)); p = [p[0] + (q[0] - p[0]) * e * 0.5, p[1] + (q[1] - p[1]) * e * 0.5] } }
+      live.add(`ta:${t.id}`)
+      if (t.off !== undefined) p = [p[0], p[1] - tileLift(S, t) * g.u]
+      if (S.dl[`ta:${t.id}x`] === undefined) { S.dl[`ta:${t.id}x`] = p[0]; S.dl[`ta:${t.id}y`] = p[1] }
+      const fast = t.meet || t.off !== undefined
+      ez(`ta:${t.id}x`, p[0], fast ? 0.5 : 0.06); ez(`ta:${t.id}y`, p[1], fast ? 0.5 : 0.06)
+    }
+    for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") && !live.has(key.slice(0, -1))) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") || key.startsWith("tf:")) delete S.dl[key]
+  S.abox = fade(S.abox)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
   if (S.dcol) {
@@ -2270,6 +2432,8 @@ export function step(S: Scene, dt: number) {
   // the working
   let node = S.eqFn ? S.eqFn(S) : null
   if (node && S.eqLit.length) litPieces(node, new Set(S.eqLit))
+  // what can be carried glows yellow until it is let go
+  if (node && S.dragAtoms.length) grabPieces(node, new Set(S.dragAtoms))
   let size = L.eqSize
   const roomW = L.keypadCx !== undefined ? (L.board.x1 - L.board.x0) : S.w - 40
   const fits = (n: ENode, sz: number) => extent(n, sz).w <= roomW
@@ -2307,6 +2471,13 @@ export function step(S: Scene, dt: number) {
   if (S.note && S.time > S.note.until) S.note = null
 }
 
+/** Mark the pieces that can be carried to glow. */
+function grabPieces(n: ENode, ids: Set<string>) {
+  if (n.k === "a") { if (ids.has(n.id)) n.grab = true; return }
+  if (n.k === "row") { for (const c of n.items) grabPieces(c, ids); return }
+  if (n.k === "frac") { grabPieces(n.num, ids); grabPieces(n.den, ids); return }
+  if (n.k === "paren") grabPieces(n.child, ids)
+}
 /** Mark the pieces with these ids to breathe (the tree is built fresh every frame, so this is safe). */
 function litPieces(n: ENode, ids: Set<string>) {
   if (n.k === "a") { if (ids.has(n.id)) n.pulse = true; return }
@@ -2698,6 +2869,34 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       out.push({ key: `sb-${b.id}`, tex: b.tex, col: b.col, at: at(g.P((b.lo + b.hi) / 2), -(lane + 17 + halfN(b.tex, g.sz * 1.05))), size: g.sz * 1.05, op, exact: true, fade: 0.4 })
     }
   }
+  if (S.atiles && S.atiles.vis.v > 0.01) {
+    const T = S.atiles
+    const g = atilesGeom(S, T, drawnBox(S, L, "atiles"))
+    for (const t of T.tiles) {
+      if (t.k === "1") continue
+      const x = S.dl[`ta:${t.id}x`], y = S.dl[`ta:${t.id}y`]
+      if (x === undefined) continue
+      const [l, h] = tileSize(S, t)
+      const e = tileShow(S, t)
+      const filled = t.fill !== undefined
+      const name = t.k === "x2" ? `${t.v ?? "x"}^2` : (t.v ?? t.k)
+      const tex = filled ? String(t.k === "x2" ? t.fill! * t.fill! : t.fill) : `${t.neg ? "-" : ""}${name}`
+      out.push({ key: `at-${t.id}`, tex, col: filled ? CHALK : t.k === "y" ? PINK : BLUE, at: [x + (l * g.u) / 2, y + (h * g.u) / 2], size: Math.min(g.u * (t.k === "x2" ? 0.9 : 0.72), sz * 1.1), op: T.vis.v * e, exact: true })
+    }
+  }
+  if (S.abox && S.abox.vis.v > 0.01) {
+    const A = S.abox
+    const g = aboxGeom(S, A, drawnBox(S, L, "abox"))
+    const op = A.vis.v
+    A.cols.forEach((c, j) => out.push({ key: `abc-${j}`, tex: c.ask ? "?" : c.tex, col: c.ask ? PINK : c.col, at: [(g.xs[j] + g.xs[j + 1]) / 2, g.y0 - g.sz * 0.85], size: g.sz, op, exact: true, fade: 0.4 }))
+    A.rows.forEach((r, i) => out.push({ key: `abr-${i}`, tex: r.ask ? "?" : r.tex, col: r.ask ? PINK : r.col, at: [g.x0 - 10 - measure(r.ask ? "?" : r.tex, g.sz).w / 2, (g.ys[i] + g.ys[i + 1]) / 2], size: g.sz, op, exact: true, fade: 0.4 }))
+    A.cells.forEach((row, i) => row.forEach((tex, j) => {
+      if (!tex) return
+      const cw = g.xs[j + 1] - g.xs[j], ch = g.ys[i + 1] - g.ys[i]
+      const size = Math.min(g.sz * 1.05, cw / Math.max(1.4, measure(tex, g.sz).w / g.sz + 0.6), ch * 0.5)
+      out.push({ key: `abx-${i}-${j}-${tex}`, tex, col: CHALK, at: [(g.xs[j] + g.xs[j + 1]) / 2, (g.ys[i] + g.ys[i + 1]) / 2], size, op, exact: true, fade: 0.6, enter: [0, -6] })
+    }))
+  }
   if (S.tbl && S.tbl.vis.v > 0.01) {
     const T = S.tbl
     const g = tblGeom(S, T, drawnBox(S, L, "tbl"))
@@ -2876,6 +3075,7 @@ export function resetBeat(S: Scene) {
   S.atomWant = null
   S.lineWant = null
   S.dragAtoms = []
+  S.crossEq = "eq"
   S.dragTex = {}
   S.onAtomDrop = null
   S.onTiles = null
@@ -2898,9 +3098,11 @@ export function resetBeat(S: Scene) {
   S.onScalePt = null
   S.onScaleLevel = null
   S.onDRowTap = null
+  S.onTileTap = null
   S.onProbe = null
   S.cut = null
   S.overArcs = []
+  S.claws = []
   S.acts = []
   S.act = null
   S.tick = null
@@ -3091,6 +3293,16 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 }
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (S.atiles?.tap && S.onTileTap && S.atiles.vis.t > 0.5) {
+    const T = S.atiles
+    const g = atilesGeom(S, T, drawnBox(S, L, "atiles"))
+    for (const t of T.tiles) {
+      const x = S.dl[`ta:${t.id}x`], y = S.dl[`ta:${t.id}y`]
+      if (x === undefined) continue
+      const [l, h] = tileSize(S, t)
+      if (p[0] > x - 8 && p[0] < x + l * g.u + 8 && p[1] > y - 8 && p[1] < y + h * g.u + 8) { S.onTileTap(S, t.id); return }
+    }
+  }
   if (S.scale?.tap && S.onScalePt && S.scale.vis.t > 0.5) {
     const Sc = S.scale
     const g = scaleGeom(S, Sc, drawnBox(S, L, "scale"))
@@ -3251,6 +3463,7 @@ export function typeKey(S: Scene, key: string) {
   if (inp.kind === "product") { typeProduct(inp, key); return }
   if (inp.kind === "expr") { typeExpr(inp, key); return }
   if (inp.kind === "surd") { typeSurd(inp, key); return }
+  if (inp.kind === "alg") { typeAlg(inp, key); return }
   const max = inp.max ?? 6
   // a digit never follows a closing bracket
   if (/^\d$/.test(key) && inp.value.length < max && !inp.value.endsWith(")")) inp.value += key
@@ -3405,6 +3618,50 @@ function typeMulti(S: Scene, inp: NumInput, key: string) {
   if (b.length < (inp.boxDec?.[f] ? 5 : 4)) inp.boxes[f] += key
 }
 
+/**
+ * An algebra answer typed: digits, the question's letters, + and −, brackets
+ * and a square (on the letter or bracket before it). A letter after a number
+ * or bracket multiplies it, as on paper.
+ */
+function typeAlg(inp: NumInput, key0: string) {
+  const vars = inp.vars ?? ["x"]
+  // the keyboard turns some letters into calculator keys: turn them back
+  const key = key0 === "×" && vars.includes("x") ? "x" : key0 === "√" && vars.includes("r") ? "r" : key0 === "π" && vars.includes("p") ? "p" : key0
+  const v = inp.value
+  const last = v.slice(-1)
+  if (v.length >= 26 && key !== "back") return
+  if (/^\d$/.test(key)) { if (!/[a-z)²]/.test(last)) inp.value += key; return }
+  if (vars.includes(key)) { if (last !== ".") inp.value += key; return }
+  if (key === "+" || key === "−") {
+    if (/[\da-z)²]/.test(last)) { inp.value += key; return }
+    if (key === "−" && (v === "" || last === "(")) inp.value += key
+    return
+  }
+  if (key === "(") { if (last !== ".") inp.value += "("; return }
+  if (key === ")") { if (/[\da-z)²]/.test(last) && (v.match(/\(/g) ?? []).length > (v.match(/\)/g) ?? []).length) inp.value += ")"; return }
+  if (key === "x²" || key === "xⁿ") { if (/[a-z)]/.test(last)) inp.value += "²"; return }
+  if (key === "." && /\d$/.test(v) && !/\d*\.\d*$/.test(v.split(/[^\d.]/).pop() ?? "")) inp.value += "."
+}
+/** The value of an algebra answer at given letters (null while unfinished). */
+export function algValue(v: string, env: Record<string, number>): number | null {
+  if (!v || /[+−(.]$/.test(v)) return null
+  // letters become their values in brackets, with a × wherever two things touch
+  let out = ""
+  for (let i = 0; i < v.length; i++) {
+    const ch = v[i], prev = v[i - 1]
+    const touch = i > 0 && /[\da-z)²]/.test(prev) && (/[a-z(]/.test(ch))
+    if (touch) out += "×"
+    if (/[a-z]/.test(ch)) out += env[ch] === undefined ? "NaN" : `(${env[ch] < 0 ? "-" : ""}${Math.abs(env[ch])})`
+    else if (ch === "²") out += "^2"
+    else out += ch
+  }
+  if (out.includes("NaN")) return null
+  // a minus at the start, or just inside a bracket, makes the next thing negative
+  return calcValue(out.replace(/(^|\()−/g, "$1-"))
+}
+/** An algebra answer as it is written: 3x(x + 4), x² − 5x. */
+export const algTex = (v: string) => v.replace(/²/g, "^{2}").replace(/\+/g, " + ").replace(/−/g, " - ").replace(/\( - /g, "(-").replace(/^ - /, "-")
+
 /** A surd typed: digits, √ (its digits follow), + and − between terms (− also in front): 3√7, 2√7−4, −6−3√5. */
 function typeSurd(inp: NumInput, key: string) {
   const v = inp.value
@@ -3472,6 +3729,7 @@ function check(S: Scene, inp: NumInput) {
   if (inp.kind === "product" && !parseProduct(inp.value)) return
   if (inp.kind === "expr" && !parseExpr(inp.value)) return
   if (inp.kind === "surd" && !parseSurd(inp.value)) return
+  if (inp.kind === "alg" && algValue(inp.value, ALG_ENV[0]) === null) return
   const verdict = inp.check ? inp.check(S, inp) : { v: "wrong" as const }
   if (verdict.v === "right") { right(S, inp); return }
   if (verdict.v === "notyet") {
@@ -3550,6 +3808,14 @@ export const CALC_ROOT_KEYS: string[][] = [
   ["4", "5", "6", "−", "+", "."],
   ["1", "2", "3", "0", "∛", "go"],
 ]
+/** Values the letters take when an algebra answer is checked (any equivalent answer agrees at all of them). */
+export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.37 + k * 0.91 + i * 0.173 * (k % 2 ? -1 : 1)).toFixed(4))])))
+/** The keys of an algebra answer: digits, its letters and brackets, + and −, the square. */
+export const algKeys = (vars: string[]): string[][] => [
+  ["7", "8", "9", ...vars.slice(0, 2), "(", ")"],
+  ["4", "5", "6", "+", "−", "x²", ...vars.slice(2, 3)],
+  ["1", "2", "3", "0", "back", "go"],
+]
 /** A whole number that may be negative, worked out with × and ÷ (−8 × −5): laid out like a calculator. */
 export const CALC_NEG_KEYS: string[][] = [
   ["7", "8", "9", "÷", "back"],
@@ -3585,6 +3851,7 @@ export function numKeyOf(key: string): string | null {
   if (key === "-" || key === "−") return "−"
   if (key === "+") return "+"
   if (key === "(" || key === ")") return key
+  if (/^[a-z]$/.test(key)) return key
   return null
 }
 

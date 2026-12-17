@@ -39,8 +39,8 @@ async function playNumber(slug, name, special = {}) {
     const note = S.note && S.note.text.replace(/\\color\{[^}]*\}/g, "").replace(/[{}$\\]/g, "")
     return { note, tone: S.note && S.note.tone, input: S.input && S.input.state, fresh: !!(S.input && S.input.fresh), got: [...S.got] }
   })
-  const KEY = { "^": "xⁿ", "*": "×", "/": "÷", "\n": "Check" }
-  const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "\n": "Enter" }
+  const KEY = { "^": "xⁿ", "*": "×", "/": "÷", "²": "x²", "\n": "Check" }
+  const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "\n": "Enter" }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
     if (TOUCH) {
@@ -150,6 +150,8 @@ async function playNumber(slug, name, special = {}) {
       setDrag: S.sets && S.sets.drag && S.onSetDrop ? (S.sets.items.find(i => i.at === null && i.want !== undefined) || null) : null,
       region: S.sets && S.sets.tapRegions && S.onRegionTap && S.sets.want && S.sets.want.length ? S.sets.want[0] : null,
       setItem: S.sets && S.sets.tapItems && S.onSetItemTap && S.sets.want && S.sets.want.length ? S.sets.want[0] : null,
+      tile: S.atiles && S.atiles.tap && S.onTileTap && S.atiles.want && S.atiles.want.length ? S.atiles.want[0] : null,
+      cross: S.dragAtoms && S.dragAtoms.length && S.onAtomDrop && !S.vals.crossed ? true : null,
       scalePt: S.scale && S.scale.tap && S.onScalePt && S.scale.want && S.scale.want.length ? S.scale.want[0] : null,
       level: S.scale && S.scale.drag && S.onScaleLevel && S.vals.levelWant !== undefined && !S.got.has("placed") ? S.vals.levelWant : null,
       drow: S.dcol && S.dcol.tap && S.onDRowTap && S.dcol.want && S.dcol.want.length ? S.dcol.want[0] : null,
@@ -201,6 +203,8 @@ async function playNumber(slug, name, special = {}) {
     if (L.region !== null && L.region !== undefined) { await tapRegion(L.region); return true }
     if (L.setItem) { await tapSetItem(L.setItem); return true }
     if (L.probe) { await sweep(L.probe); return true }
+    if (L.tile) { const p = await api("tileAt", L.tile); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
+    if (L.cross) { const d = await api("crossDrop"); if (!d) return false; await drag(d[0], d[1], 20); await sleep(900); return true }
     if (L.scalePt) { await tapScalePt(L.scalePt); return true }
     if (L.level !== null && L.level !== undefined) { await dragLevel(L.level); return true }
     if (L.drow) { await tapDRow(L.drow); return true }

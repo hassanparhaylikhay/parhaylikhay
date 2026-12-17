@@ -33,6 +33,8 @@ export interface EAtom {
   col?: string
   /** an operator (=, ×, ÷): a little more room either side */
   op?: boolean
+  /** written touching the piece before it, as a term is (the x of 3x, the 2 of a leading −2) */
+  glue?: boolean
   /** a new piece flies in from this screen point */
   from?: Vec
   /** seconds that flight takes (a slow, eased arc); without it the piece springs in */
@@ -207,7 +209,11 @@ function lay(n: ENode, size: number): Laid {
       if (i > 0) {
         const prev = n.items[i - 1]
         const isOp = (q: ENode) => q.k === "a" && !!q.op
-        x += (isOp(prev) || isOp(it) ? 0.3 : n.gap ?? 0.17) * size
+        const is = (q: ENode, t: string) => q.k === "a" && q.tex === t
+        // a bracket hugs what it holds, and what it multiplies: 3(x + 2), (x + 1)(x - 4)
+        const hug = is(prev, "(") || is(it, ")") || (is(it, "(") && !isOp(prev))
+        const minus = it.k === "a" && /^-/.test(it.tex) && !isOp(prev)
+        x += (it.k === "a" && it.glue ? 0.02 : hug ? 0.05 : isOp(prev) || isOp(it) || minus ? 0.3 : n.gap ?? 0.17) * size
       }
       for (const a of b.atoms) out.atoms.push({ ...a, x: a.x + x })
       for (const r of b.bars) out.bars.push({ ...r, x: r.x + x })
@@ -247,7 +253,7 @@ export function extent(n: ENode, size: number): { w: number; up: number; down: n
 export interface Drawn {
   x: number; y: number; w: number; base: number; h: number; op: number; node: EAtom | EBox
   /** a timed flight: in from a point (curving in over the line), or a slow glide to a new place */
-  flight?: { from: Vec; t0: number; dur: number; glide?: boolean; straight?: boolean }
+  flight?: { from: Vec; t0: number; dur: number; glide?: boolean; straight?: boolean; hop?: boolean }
   /** where it belonged last frame, to notice it being given a new place */
   tx?: number
   ty?: number
@@ -282,7 +288,7 @@ export interface EqBoard {
   /** lay out with no glide next frame (a beat opened cold) */
   snap: boolean
   /** until when every move is a slow, timed glide (an algebra step the student should watch) */
-  slow: { until: number; dur: number; straight?: boolean } | null
+  slow: { until: number; dur: number; straight?: boolean; hop?: string[] } | null
 }
 
 /**
@@ -291,9 +297,15 @@ export interface EqBoard {
  * round each other (a fraction turning over). Bars and brackets follow
  * slowly too.
  */
-export function eqSlow(B: EqBoard, dur = 1.2, window = 0.4, straight = false) {
-  B.slow = { until: B.time + window + dur, dur, straight }
+export function eqSlow(B: EqBoard, dur = 1.2, window = 0.4, straight = false, hop?: string[]) {
+  B.slow = { until: B.time + window + dur, dur, straight, hop }
 }
+/**
+ * Slow moves where the pieces carried across the others (a term taken over
+ * the =) hop over the top of the line, or dip under it on their way into a
+ * denominator, while the rest slide along the line to make room.
+ */
+export const eqHop = (B: EqBoard, ids: string[], dur = 1.6, window = 0.3) => eqSlow(B, dur, window, false, ids)
 
 export function createBoard(): EqBoard {
   return { node: null, size: 28, cx: 0, cy: 0, atoms: {}, bars: {}, parens: {}, gone: [], goneTo: {}, goneFade: {}, time: 0, tilt: { v: 0, t: 0 }, stand: { v: 0, t: 0 }, snap: false, slow: null }
@@ -362,9 +374,24 @@ export function eqStep(B: EqBoard, dt: number) {
       d.w = a.w; d.base = a.base; d.h = a.h
       // given a new place while moves are slow: a timed glide there
       if (slow && !d.flight && d.tx !== undefined && d.ty !== undefined && Math.hypot(tx - d.tx, ty - d.ty) > 1.5) {
-        d.flight = { from: [d.x, d.y], t0: B.time, dur: slow.dur, glide: true, straight: slow.straight }
+        d.flight = { from: [d.x, d.y], t0: B.time, dur: slow.dur, glide: true, straight: slow.straight, hop: !!slow.hop?.includes(a.id) }
       }
       d.tx = tx; d.ty = ty
+      if (d.flight?.glide && d.flight.hop) {
+        // over the top of the line (or, going down into a denominator, down first and then along under it)
+        const u = Math.min(1, (B.time - d.flight.t0) / d.flight.dur)
+        const e = u * u * (3 - 2 * u)
+        const [fx, fy] = d.flight.from
+        // down into a denominator (its place is under the line's middle), else over the top
+        const down = ty - a.base + a.h / 2 > B.cy + 0.2 * B.size
+        const cx = down ? fx : (fx + tx) / 2, cy = down ? ty + 0.4 * B.size : Math.min(fy, ty) - 2.2 * B.size
+        const q = 1 - e
+        d.x = q * q * fx + 2 * q * e * cx + e * e * tx
+        d.y = q * q * fy + 2 * q * e * cy + e * e * ty
+        d.op += (1 - d.op) * k(0.14)
+        if (u >= 1) delete d.flight
+        continue
+      }
       if (d.flight?.glide) {
         // eased, bowing a little to one side: down to the left, up to the right
         const u = Math.min(1, (B.time - d.flight.t0) / d.flight.dur)

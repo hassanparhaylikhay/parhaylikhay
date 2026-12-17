@@ -132,6 +132,8 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
   const calc = rows.some(r => r.some(k => k.startsWith("sin") || k === "×")) && (!rows.some(r => r.includes("xⁿ")) || rows.some(r => r.includes("÷")))
   // a keypad with SHIFT sets its function keys as maths, so they look the same shifted or not
   const shiftPad = rows.some(r => r.includes("SHIFT"))
+  // an algebra pad (it has letters): its square key squares what is before it, so it shows an empty box squared
+  const algPad = rows.some(r => r.some(k => /^[a-z]$/.test(k)))
   const row = (keys: string[], i: number) => (
     <div key={i} className={styles.keyRow}>
       {keys.map((k, j) => (
@@ -139,7 +141,7 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
           onPointerDown={e => { e.preventDefault(); if (!still) onKey(k) }}
           tabIndex={still ? -1 : undefined}
           aria-label={still ? undefined : k === "go" ? "Check" : k === "back" ? "Delete" : k}>
-          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc ? "=" : <ArrowRight size={20} strokeWidth={2} />) : (shiftPad || ["x²", "x³", "xⁿ", "√", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : k}
+          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/.test(k) ? <Tex tex={k} /> : k}
         </button>
       ))}
     </div>

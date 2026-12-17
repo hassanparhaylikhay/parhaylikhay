@@ -63,6 +63,9 @@ import SetsLesson from "./number/SetsLesson"
 import NegativeLesson from "./number/NegativeLesson"
 import OpOrderLesson from "./number/OpOrderLesson"
 import OrderingLesson from "./number/OrderingLesson"
+import AlgebraLesson from "./number/AlgebraLesson"
+import ExpandLesson from "./number/ExpandLesson"
+import EquationsLesson from "./number/EquationsLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -352,6 +355,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Use the signs < and >, then put fractions, decimals, percentages, powers, roots, standard form and lengths in order, the way the exam asks.",
     topicHref: "/dashboard/maths/01/05",
     Lesson: OrderingLesson,
+  },
+  "algebra-basics": {
+    title: "Algebra basics",
+    description: "Letters for numbers as algebra tiles, substitution (negative numbers in brackets), and collecting like terms, with past paper questions.",
+    topicHref: "/dashboard/maths/02/01",
+    Lesson: AlgebraLesson,
+  },
+  "expanding-and-factorising": {
+    title: "Expanding and factorising",
+    description: "Multiply out one bracket and two brackets with tiles, an area box and a grid, simplify, and factorise by taking out the biggest common factor.",
+    topicHref: "/dashboard/maths/02/02",
+    Lesson: ExpandLesson,
+  },
+  "solving-equations": {
+    title: "Solving linear equations",
+    description: "Keep the balance, then move terms across the equals sign: negative terms, x on both sides, brackets and formulas, with past paper questions.",
+    topicHref: "/dashboard/maths/02/05",
+    Lesson: EquationsLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

@@ -9,7 +9,7 @@ import {
   type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom,
 } from "./scene"
 
 /**
@@ -55,6 +55,8 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <TblView S={S} L={L} />
           <PacksView S={S} L={L} />
           <DColView S={S} L={L} />
+          <ATilesView S={S} L={L} />
+          <ABoxView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -979,6 +981,68 @@ function DColView({ S, L }: { S: Scene; L: Layout }) {
   return <g opacity={D.vis.v}>{out}</g>
 }
 
+/** Algebra tiles: bars, squares and units; hollow when negative; a filled bar shows its unit cells; a balance under them when there is one. */
+function ATilesView({ S, L }: { S: Scene; L: Layout }) {
+  const T = S.atiles
+  if (!T || T.vis.v < 0.01) return null
+  const g = atilesGeom(S, T, drawnBox(S, L, "atiles"))
+  const out: React.ReactNode[] = []
+  if (T.balance) {
+    const pl = g.panAt("L"), pr = g.panAt("R")
+    const level = Math.abs(S.dl.btilt ?? T.balance.tilt) < 0.03
+    const col = level && S.flashGood > 0 && S.touched === "atiles" ? GREEN : CHALK
+    out.push(<path key="bf" d={`M ${g.cx} ${g.beamY} L ${g.cx - 22} ${g.beamY + 46} L ${g.cx + 22} ${g.beamY + 46} Z`} fill={CHALK} fillOpacity={0.06} stroke={CHALK} strokeOpacity={0.6} strokeWidth={1.6} strokeLinejoin="round" />)
+    out.push(<line key="bb" x1={pl[0]} y1={pl[1]} x2={pr[0]} y2={pr[1]} stroke={col} strokeWidth={3} strokeLinecap="round" />)
+    out.push(<circle key="bp" cx={g.cx} cy={g.beamY} r={4.5} fill={CHALK} />)
+    // a flat tray under each side's tiles (its lips turned up), on a short post at the beam's end
+    for (const [k, pc] of [["L", pl], ["R", pr]] as ["L" | "R", Vec][]) {
+      const h = g.pw[k] / 2, y = pc[1] - 7
+      out.push(<path key={`pan${k}`} d={`M ${pc[0] - h - 5} ${y - 6} L ${pc[0] - h} ${y} L ${pc[0] + h} ${y} L ${pc[0] + h + 5} ${y - 6}`} fill="none" stroke={col} strokeOpacity={0.85} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />)
+      out.push(<line key={`post${k}`} x1={pc[0]} y1={y} x2={pc[0]} y2={pc[1]} stroke={col} strokeOpacity={0.6} strokeWidth={2} />)
+    }
+  }
+  for (const t of T.tiles) {
+    const x = S.dl[`ta:${t.id}x`], y = S.dl[`ta:${t.id}y`]
+    if (x === undefined) continue
+    const [l, h] = tileSize(S, t)
+    const w = l * g.u, hh = h * g.u
+    const e = tileShow(S, t)
+    if (e <= 0.01) continue
+    const col = t.k === "y" ? PINK : t.k === "1" ? YELLOW : BLUE
+    const fo = t.neg ? 0.04 : t.k === "1" ? 0.5 : t.k === "x2" ? 0.14 : 0.24
+    out.push(<rect key={`tl${t.id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, g.u * 0.18)} fill={col} fillOpacity={fo} stroke={col} strokeWidth={t.neg ? 1.8 : 2} strokeDasharray={t.neg ? "5 4" : undefined} opacity={e} />)
+    if (t.fill !== undefined && t.k !== "1") for (let i = 1; i < Math.round(l); i++) {
+      out.push(<line key={`tc${t.id}${i}`} x1={x + i * g.u} y1={y + 3} x2={x + i * g.u} y2={y + hh - 3} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
+      if (t.k === "x2") out.push(<line key={`tr${t.id}${i}`} x1={x + 3} y1={y + i * g.u} x2={x + w - 3} y2={y + i * g.u} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
+    }
+    if (T.tap && !t.meet && t.off === undefined) out.push(<rect key={`tt${t.id}`} x={x - 4} y={y - 4} width={w + 8} height={hh + 8} rx={7} fill="none" stroke={YELLOW} strokeWidth={1.4}>{breathe(0.1, 0.55, "2.2s")}</rect>)
+    if (t.lit) out.push(<rect key={`tg${t.id}`} x={x - 3} y={y - 3} width={w + 6} height={hh + 6} rx={7} fill="none" stroke={col} strokeWidth={2}>{breathe(0.15, 0.85, "1.5s")}</rect>)
+  }
+  return <g opacity={T.vis.v}>{out}</g>
+}
+
+/** The area box: the rectangle, its parts, a lit part breathing. */
+function ABoxView({ S, L }: { S: Scene; L: Layout }) {
+  const A = S.abox
+  if (!A || A.vis.v < 0.01) return null
+  const g = aboxGeom(S, A, drawnBox(S, L, "abox"))
+  const out: React.ReactNode[] = []
+  A.rows.forEach((r, i) => A.cols.forEach((c, j) => {
+    const x0 = g.xs[j], x1 = g.xs[j + 1], y0 = g.ys[i], y1 = g.ys[i + 1]
+    const tint = c.col === YELLOW && r.col === YELLOW ? YELLOW : c.col === PINK || r.col === PINK ? PINK : BLUE
+    const written = !!A.cells[i]?.[j]
+    out.push(<rect key={`ab${i}-${j}`} x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill={tint} fillOpacity={written ? 0.08 : 0.02} />)
+    if (A.lit.includes(`${i}-${j}`)) out.push(<rect key={`abl${i}-${j}`} x={x0 + 4} y={y0 + 4} width={x1 - x0 - 8} height={y1 - y0 - 8} rx={6} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.3, 1, "1.6s")}</rect>)
+  }))
+  out.push(<rect key="abo" x={g.x0} y={g.y0} width={g.W} height={g.H} fill="none" stroke={S.flashGood > 0 && S.touched === "abox" ? GREEN : CHALK} strokeOpacity={0.85} strokeWidth={2.2} />)
+  for (let j = 1; j < A.cols.length; j++) out.push(<line key={`abv${j}`} x1={g.xs[j]} y1={g.y0} x2={g.xs[j]} y2={g.y0 + g.H} stroke={CHALK} strokeOpacity={0.55} strokeWidth={1.6} />)
+  for (let i = 1; i < A.rows.length; i++) out.push(<line key={`abh${i}`} x1={g.x0} y1={g.ys[i]} x2={g.x0 + g.W} y2={g.ys[i]} stroke={CHALK} strokeOpacity={0.55} strokeWidth={1.6} />)
+  // the sides' lengths: a short tick at each cut along the top and the left
+  A.cols.forEach((c, j) => out.push(<line key={`abct${j}`} x1={g.xs[j] + 3} y1={g.y0 - 6} x2={g.xs[j + 1] - 3} y2={g.y0 - 6} stroke={c.ask ? PINK : c.col} strokeOpacity={0.8} strokeWidth={2} strokeLinecap="round" />))
+  A.rows.forEach((r, i) => out.push(<line key={`abrt${i}`} x1={g.x0 - 6} y1={g.ys[i] + 3} x2={g.x0 - 6} y2={g.ys[i + 1] - 3} stroke={r.ask ? PINK : r.col} strokeOpacity={0.8} strokeWidth={2} strokeLinecap="round" />))
+  return <g opacity={A.vis.v}>{out}</g>
+}
+
 /** The double number line: two matched lines, pairs joined by dashed lines, arrows over the top line and under the bottom one. */
 function DLineView({ S, L }: { S: Scene; L: Layout }) {
   const D = S.dline
@@ -1084,7 +1148,7 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   return (
     <div data-qcard="" style={{ position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, minHeight: b.y1 - b.y0, boxSizing: "border-box", padding: L.compact ? "9px 14px 11px" : "12px 20px 14px", borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", background: "rgba(232,230,224,0.035)", color: CHALK, fontSize: b.size, lineHeight: 1.5, opacity: ee * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)`, pointerEvents: "none" }}>
       <div style={{ fontSize: L.compact ? 11 : 12, color: QUIET, marginBottom: L.compact ? 3 : 5, fontWeight: 500 }}>Past paper question</div>
-      <Phrase text={Q.text} />
+      {Q.text.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)}
     </div>
   )
 }
@@ -1110,7 +1174,7 @@ function Boxes({ S }: { S: Scene }) {
 
 /** Over the working: the dashed cut after a digit (rounding), and the point's hops over the digits, one a time. */
 function OverWorking({ S }: { S: Scene }) {
-  if ((!S.cut && !S.overArcs.length) || S.vis.eq.v < 0.01) return null
+  if ((!S.cut && !S.overArcs.length && !S.claws.length) || S.vis.eq.v < 0.01) return null
   const out: React.ReactNode[] = []
   const sz = S.eq.size
   if (S.cut) {
@@ -1119,6 +1183,23 @@ function OverWorking({ S }: { S: Scene }) {
     if (d && e > 0) {
       const x = d.x + d.w + sz * 0.06, ym = d.y - d.base + d.h / 2, half = d.h * 0.66
       out.push(<line key="cut" x1={x} y1={ym - half * e} x2={x} y2={ym + half * e} stroke={S.cut.col} strokeWidth={2.4} strokeDasharray="5 5" strokeLinecap="round" />)
+    }
+  }
+  // claws: from the outside term over to each inside term
+  for (const [i, c] of S.claws.entries()) {
+    const a = S.eq.atoms[c.from], b = S.eq.atoms[c.to]
+    if (!a || !b) continue
+    const e = smooth(clamp((S.time - c.t0) / 0.7, 0, 1))
+    if (e <= 0) continue
+    const pa: Vec = [a.x + a.w / 2, a.y - a.base - sz * 0.08], pb: Vec = [b.x + b.w / 2, b.y - b.base - sz * 0.08]
+    const top = Math.min(pa[1], pb[1]) - sz * 0.45 - Math.abs(pb[0] - pa[0]) * 0.18
+    const at = (t: number): Vec => [(1 - t) * (1 - t) * pa[0] + 2 * (1 - t) * t * ((pa[0] + pb[0]) / 2) + t * t * pb[0], (1 - t) * (1 - t) * pa[1] + 2 * (1 - t) * t * top + t * t * pb[1]]
+    const pts: string[] = []
+    for (let k = 0; k <= 24; k++) { const q = at((e * k) / 24); pts.push(`${q[0].toFixed(1)},${q[1].toFixed(1)}`) }
+    out.push(<polyline key={`cw${i}`} points={pts.join(" ")} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" />)
+    if (e > 0.96) {
+      const tip = at(1), back = at(0.92), ang = Math.atan2(tip[1] - back[1], tip[0] - back[0]), hl = sz * 0.22
+      out.push(<path key={`cwh${i}`} d={`M ${tip[0] - hl * Math.cos(ang - 0.5)} ${tip[1] - hl * Math.sin(ang - 0.5)} L ${tip[0]} ${tip[1]} L ${tip[0] - hl * Math.cos(ang + 0.5)} ${tip[1] - hl * Math.sin(ang + 0.5)}`} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />)
     }
   }
   for (const [i, a] of S.overArcs.entries()) {
