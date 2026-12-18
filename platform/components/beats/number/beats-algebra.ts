@@ -23,6 +23,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, eqSlow, type ENode } from "../equation"
 import { type Scene, type ATile, BLUE, PINK, YELLOW, XLEN, YLEN, resetBeat, say, later, atiles, tileRun, abox } from "./scene"
 import { type Beat, look, watch, room, ask, askAlg, stack, inQuestion, qIntro, withSay, tapTiles, grow, growDown } from "./kit"
+import { likeMistakes } from "./poly"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -268,7 +269,7 @@ const LIKE: Beat[] = [
     later(S, 1, S2 => { atiles(S2, tilesOf(["2x", "+3", "+4x", "+1"], { regroup: true })); S2.atiles!.tiles.sort((a, b) => (a.k === b.k ? 0 : a.k === "x" ? -1 : 1)) })
   }, 6.4),
   askAlg("lt-ask1", "Simplify $3x + 5 + 2x + 1$.", S => { keys(S); atiles(S, tilesOf(["3x", "+5", "+2x", "+1"])) }, {
-    target: "5x+6", vars: ["x"], lead: "3x + 5 + 2x + 1",
+    target: "5x+6", vars: ["x"], mistakes: likeMistakes(["3x", "5", "2x", "1"]), lead: "3x + 5 + 2x + 1",
     slips: [{ v: "11x", say: "The numbers have no $x$. Keep them apart from the $x$ terms." }, { v: "6x+5", say: "There are $3x$ and $2x$, so $5x$." }],
     walk: [
       { say: "The $x$ terms are $3x$ and $2x$.", show: S => { for (const t of S.atiles?.tiles ?? []) t.lit = t.k === "x" } },
@@ -295,7 +296,7 @@ const LIKE: Beat[] = [
     cta: "", ctaAfter: 6.2,
   },
   askAlg("lt-ask2", "Simplify $7y - 3y + 2$.", S => { keys(S); atiles(S, tilesOf(["7y", "−3y", "+2"])) }, {
-    target: "4y+2", vars: ["y"], lead: "7y - 3y + 2",
+    target: "4y+2", vars: ["y"], mistakes: likeMistakes(["7y", "−3y", "2"]), lead: "7y - 3y + 2",
     slips: [{ v: "10y+2", say: "The $-$ goes with the $3y$. It takes $3y$ away." }, { v: "6y", say: "The $2$ has no $y$, so it stays on its own." }],
     walk: [
       { say: "$7y$ and $-3y$ are like terms.", show: S => { for (const t of S.atiles?.tiles ?? []) t.lit = t.k === "y" } },
@@ -313,7 +314,7 @@ const LIKE_X: Beat[] = [
   ...inQuestion("Simplify $3a - a + 2a$.", [
     qIntro("x1-intro", S => { keys(S); S.eqFn = () => termsRow("t", ["3a", "−a", "+2a"]); look(S, ["eq"]) }),
     askAlg("x1-ask", "Simplify $3a - a + 2a$. A single $a$ means $1a$.", S => { keys(S) }, {
-      target: "4a", vars: ["a"], lead: "3a - a + 2a",
+      target: "4a", vars: ["a"], mistakes: likeMistakes(["3a", "−a", "2a"]), lead: "3a - a + 2a",
       slips: [{ v: "6a", say: "The $-a$ takes one $a$ away." }, { v: "5a", say: "Add $3a$ and $2a$, then take one $a$ away." }],
       walk: [
         { say: "$-a$ is the same as $-1a$.", show: S => { S.eqLit = ["ql"] } },
@@ -328,7 +329,7 @@ const LIKE_X: Beat[] = [
       keys(S); S.eqFn = () => termsRow("t", ["6x", "+15", "−2x", "+8"])
       S.boxes = [{ ids: ["t0"], col: BLUE, t0: -9 }, { ids: ["ts2", "t2"], col: BLUE, t0: -9 }, { ids: ["ts1", "t1"], col: YELLOW, t0: S.time + 0.3 }, { ids: ["ts3", "t3"], col: YELLOW, t0: S.time + 0.6 }]
     }, {
-      target: "4x+23", vars: ["x"], form2: (_S, box) => stack("w", termsRow("t", ["6x", "+15", "−2x", "+8"]), row([op("e1", "="), box])),
+      target: "4x+23", vars: ["x"], mistakes: likeMistakes(["6x", "15", "−2x", "8"]), form2: (_S, box) => stack("w", termsRow("t", ["6x", "+15", "−2x", "+8"]), row([op("e1", "="), box])),
       slips: [{ v: "8x+23", say: "The $-$ goes with the $2x$. It takes $2x$ away." }, { v: "27x", say: "Numbers and $x$ terms are not like terms." }],
       walk: [
         { say: "The $x$ terms make $6x - 2x$.", show: S => { S.eqLit = ["t0", "ts2", "t2"] } },
@@ -339,7 +340,7 @@ const LIKE_X: Beat[] = [
   ...inQuestion("(a) Simplify $6r + 7s - r + 3s$.", [
     qIntro("x3-intro", S => { keys(S); S.eqFn = () => termsRow("t", ["6r", "+7s", "−r", "+3s"]); look(S, ["eq"]) }),
     askAlg("x3-ask", "Collect the $r$ terms, then the $s$ terms.", S => { keys(S) }, {
-      target: "5r+10s", vars: ["r", "s"], form2: (_S, box) => stack("w", termsRow("t", ["6r", "+7s", "−r", "+3s"]), row([op("e1", "="), box])),
+      target: "5r+10s", vars: ["r", "s"], mistakes: likeMistakes(["6r", "7s", "−r", "3s"]), form2: (_S, box) => stack("w", termsRow("t", ["6r", "+7s", "−r", "+3s"]), row([op("e1", "="), box])),
       slips: [{ v: "7r+10s", say: "The $-r$ takes one $r$ away." }, { v: "15rs", say: "$r$ terms and $s$ terms are not like terms." }],
       walk: [
         { say: "The $r$ terms are $6r$ and $-r$.", show: S => { S.eqLit = ["t0", "ts2", "t2"] } },
@@ -350,7 +351,7 @@ const LIKE_X: Beat[] = [
   ...inQuestion("(a) Simplify.\n$2a - 3b + 4b - 5a$", [
     qIntro("x4-intro", S => { keys(S); S.eqFn = () => termsRow("t", ["2a", "−3b", "+4b", "−5a"]); look(S, ["eq"]) }),
     askAlg("x4-ask", "Collect the $a$ terms and the $b$ terms. Watch the signs.", S => { keys(S) }, {
-      target: "−3a+b", vars: ["a", "b"], form2: (_S, box) => stack("w", termsRow("t", ["2a", "−3b", "+4b", "−5a"]), row([op("e1", "="), box])),
+      target: "−3a+b", vars: ["a", "b"], mistakes: likeMistakes(["2a", "−3b", "4b", "−5a"]), form2: (_S, box) => stack("w", termsRow("t", ["2a", "−3b", "+4b", "−5a"]), row([op("e1", "="), box])),
       slips: [{ v: "3a+b", say: "$2a - 5a$ goes below zero. It is $-3a$." }, { v: "−3a+7b", say: "The $-$ goes with the $3b$. It takes $3b$ away." }, { v: "−3a+1b", say: "Write $b$, not $1b$." }],
       walk: [
         { say: "The $a$ terms are $2a$ and $-5a$.", tex: "2 - 5", show: S => { S.eqLit = ["t0", "ts3", "t3"] } },
@@ -361,7 +362,7 @@ const LIKE_X: Beat[] = [
   ...inQuestion("(a) Simplify.\n$7a - 4b - 2a + b$", [
     qIntro("x5-intro", S => { keys(S); S.eqFn = () => termsRow("t", ["7a", "−4b", "−2a", "+b"]); look(S, ["eq"]) }),
     askAlg("x5-ask", "Simplify it.", S => { keys(S) }, {
-      target: "5a−3b", vars: ["a", "b"], form2: (_S, box) => stack("w", termsRow("t", ["7a", "−4b", "−2a", "+b"]), row([op("e1", "="), box])),
+      target: "5a−3b", vars: ["a", "b"], mistakes: likeMistakes(["7a", "−4b", "−2a", "b"]), form2: (_S, box) => stack("w", termsRow("t", ["7a", "−4b", "−2a", "+b"]), row([op("e1", "="), box])),
       slips: [{ v: "5a−5b", say: "The $+b$ adds one $b$ back." }, { v: "9a−3b", say: "The $-$ goes with the $2a$. It takes $2a$ away." }],
       walk: [
         { say: "The $a$ terms are $7a$ and $-2a$.", show: S => { S.eqLit = ["t0", "ts2", "t2"] } },

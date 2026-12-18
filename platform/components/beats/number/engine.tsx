@@ -6,14 +6,14 @@ import { eqCentre } from "../equation"
 import Stage from "./Stage"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, ilineGeom, fmachGeom,
+  DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, ilineGeom, fmachGeom, curveGeom,
 } from "./scene"
 
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
   cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) ? "pointer" : "default"),
-  keypadKeys: S => (S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
+  keypadKeys: S => (S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.sq ? CALC_SQ_KEYS : S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => S.keyHint,
   keyOf: numKeyOf,
   debug: {
@@ -118,6 +118,10 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       return [x + (l * g.u) / 2, y + (h * g.u) / 2]
     },
     /** a point on the inequality line: "v:-3" (a number), "c:2" (a circle), "side:1" (that side of the only circle) */
+    curveAt: (S: Scene, x: string) => {
+      if (!S.curve) return null
+      return curveGeom(S, S.curve, drawnBox(S, layout(S), "curve")).P(Number(x), 0)
+    },
     ilineAt: (S: Scene, hint: string) => {
       if (!S.iline) return null
       const g = ilineGeom(S, S.iline, drawnBox(S, layout(S), "iline"))

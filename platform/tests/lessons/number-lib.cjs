@@ -157,6 +157,7 @@ async function playNumber(slug, name, special = {}) {
       drow: S.dcol && S.dcol.tap && S.onDRowTap && S.dcol.want && S.dcol.want.length ? S.dcol.want[0] : null,
       probe: S.hops && !S.got.has("found") ? (S.hops.lines.find(l => l.probe && l.probe.drag) || {}).id || null : null,
       iline: S.iline && S.iline.tap && S.onILineTap && S.iline.want && S.iline.want.length ? S.iline.want[0] : null,
+      curve: S.curve && S.curve.tap && S.onCurveTap && S.curve.want && S.curve.want.length ? String(S.curve.want[0]) : null,
       fm: S.fmach && S.fmach.tap && S.onFmTap && S.fmach.want && S.fmach.want.length ? S.fmach.want[0] : null,
     }
   })
@@ -210,6 +211,7 @@ async function playNumber(slug, name, special = {}) {
     if (L.scalePt) { await tapScalePt(L.scalePt); return true }
     if (L.level !== null && L.level !== undefined) { await dragLevel(L.level); return true }
     if (L.drow) { await tapDRow(L.drow); return true }
+    if (L.curve) { const p = await api("curveAt", L.curve); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.iline) { const p = await api("ilineAt", L.iline); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.fm) { const p = await api("fmAt", L.fm); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     return false

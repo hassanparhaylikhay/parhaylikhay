@@ -148,7 +148,12 @@ function system(s: Sys): Beat[] {
   }, {
     answer: res[2], calc: true, neg: true,
     form: S => { const [t, b] = pair(S, true, { op: true, strike: S.vals.kt ?? S.time }); return block(S, p, t, b, v, resLn({ box: true })) },
-    slips: [{ v: String(add ? top[2] - bot[2] : top[2] + bot[2]), say: add ? "You are adding the lines, so add the numbers too." : "You are taking away, so take the numbers away too." }],
+    slips: [
+      { v: String(add ? top[2] - bot[2] : top[2] + bot[2]), say: add ? "You are adding the lines, so add the numbers too." : "You are taking away, so take the numbers away too." },
+      // a minus in the number column read as a plus, or lost when taking away a negative
+      ...(bot[2] < 0 ? [{ v: String(add ? top[2] - bot[2] : top[2] - Math.abs(bot[2])), say: add ? `Adding $${neg(bot[2])}$ makes it smaller.` : `Taking away $${neg(bot[2])}$ is the same as adding $${-bot[2]}$.` }] : []),
+      ...(top[2] < 0 ? [{ v: String(add ? -top[2] + bot[2] : -top[2] - bot[2]), say: `The top number is $${neg(top[2])}$, below zero.` }] : []),
+    ].filter(m => Number(m.v) !== res[2]),
     walk: colWalk,
   }))
   // with one of the letter left (x = 4) the line already says it; only 3x = 12 or -x = 3 needs a divide
@@ -156,7 +161,10 @@ function system(s: Sys): Beat[] {
     answer: found, calc: true, neg: true, dec: true, accept: x => Math.abs(x - found) < 0.0051,
     // only the line it comes from: the columns were the last step
     form: (_S, box) => stack(`${p}w1`, row([atom(`${p}rv`, term(res[keep], fv), { col: keep ? PINK : BLUE }), op(`${p}re`, "="), atom(`${p}rk`, neg(res[2]))]), row([atom(`${p}fv`, fv), op(`${p}fe`, "="), box])),
-    slips: res[keep] < 0 ? [{ v: neg(-found), say: `It is $${term(res[keep], fv)}$, so divide by $${neg(res[keep])}$.` }] : [],
+    slips: [
+      ...(res[keep] < 0 ? [{ v: neg(-found), say: `It is $${term(res[keep], fv)}$, so divide by $${neg(res[keep])}$.` }] : [{ v: neg(-found), say: "Check the sign." }]),
+      ...(res[2] !== 0 ? [{ v: String(res[keep] / res[2]), say: `It is $${neg(res[2])}$ divided by $${neg(res[keep])}$, not the other way round.` }] : []),
+    ].filter(m => Math.abs(Number(m.v) - found) > 1e-9),
     walk: [
       { say: `It is $${neg(res[2])}$ divided by $${neg(res[keep])}$.`, show: S => { S.eqLit = [`${p}rv`, `${p}rk`] } },
       { say: "Type what that makes.", show: S => { S.eqLit = [`${p}fv`] } },
@@ -168,6 +176,7 @@ function system(s: Sys): Beat[] {
     : `${term(other[0], kv)} ${other[1] < 0 ? "-" : "+"} ${Math.abs(other[1]) === 1 ? "" : `${Math.abs(other[1])} \\times `}${found < 0 ? `(${neg(found)})` : neg(found)} = ${neg(other[2])}`
   beats.push(ask(`${p}-two`, s.texts?.two ?? `Put $${fv} = ${neg(found)}$ into the ${s.into === "a" ? "first" : "second"} equation. What is $${kv}$?`, S => { board(S) }, {
     answer: second, calc: true, neg: true, dec: true, accept: x => Math.abs(x - second) < 0.0051,
+    slips: second !== 0 ? [{ v: String(-second), say: `Check the sign. Moving $${found < 0 ? `(${neg(found)})` : neg(found)}$ across changes its sign.` }] : [],
     form: (_S, box) => stack(`${p}w2`, row([atom(`${p}pq`, eqTex(other, v)), op(`${p}pa`, "\\Rightarrow"), atom(`${p}pu`, put)]), row([atom(`${p}kv`, kv), op(`${p}ke`, "="), box])),
     walk: [
       { say: `$${fv}$ is $${neg(found)}$ there.`, show: S => { S.eqLit = [`${p}pu`] } },

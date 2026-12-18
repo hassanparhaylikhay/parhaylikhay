@@ -23,6 +23,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, frac, eqHop, type ENode } from "../equation"
 import { type Scene, type FBox, BLUE, PINK, YELLOW, CHALK, resetBeat, say, later, fmach } from "./scene"
 import { type Beat, look, watch, room, askAlg, stack, inQuestion, qIntro, withSay, pickBeat, tapAtoms, crossBeat } from "./kit"
+import { P, expandMistakes, factorMistakes } from "./poly"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -212,7 +213,7 @@ const TWICE: Beat[] = [
     qIntro("x7-intro", at(F7.s0)),
     crossBeat("x7-a", "First clear the fraction. Drag $t - 5$ over the $=$.", at(F7.s0), { ids: ["jt2", "js", "j5"], label: "t - 5", options: ["$\\times (t - 5)$", "$\\div (t - 5)$", "$-(t - 5)$"], answer: 0, notes: { 1: "$t - 5$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = F7.s1 } }),
     askAlg("x7-exp", "Multiply out the bracket.", at(F7.s1), {
-      target: "rt−5r", vars: ["r", "t"], form: "expanded",
+      target: "rt−5r", vars: ["r", "t"], form: "expanded", mistakes: expandMistakes("r", ["t", "−5"]),
       form2: (_S, box) => stack("w", F7.s1(), row([box, op("e2", "="), A("j2b", "2t")])),
       slips: [{ v: "rt−5", say: "The $r$ multiplies the $5$ as well." }],
       walk: [{ say: "$r \\times t$, then $r \\times (-5)$.", show: S => { S.eqLit = ["jr", "jt2", "j5"] } }, { say: "Type both terms.", show: S => { S.eqLit = ["e2"] } }],
@@ -220,7 +221,7 @@ const TWICE: Beat[] = [
     crossBeat("x7-b", "Get the $t$ terms on the left. First move the $-5r$ across.", at(F7.s2), { ids: ["jc", "jb"], label: "-5r", options: ["$+5r$", "$-5r$", "$\\div 5r$"], answer: 0, notes: { 1: MOVE }, then: S => { S.eqFn = F7.s3 } }),
     crossBeat("x7-c", "Now bring the $2t$ over to the left.", at(F7.s3), { ids: ["j2", "jt"], label: "2t", options: ["$-2t$", "$+2t$", "$\\div 2t$"], answer: 0, notes: { 1: MOVE }, then: S => { S.eqFn = F7.s4 } }),
     askAlg("x7-fac", "Both terms on the left have $t$. Take it out as a common factor.", at(F7.s4), {
-      target: "t(r−2)", vars: ["r", "t"], form: "factorised",
+      target: "t(r−2)", vars: ["r", "t"], form: "factorised", mistakes: factorMistakes("t", ["r", "−2"]),
       form2: (_S, box) => stack("w", F7.s4(), row([box, op("e2", "="), A("jc2", "5r")])),
       walk: [{ say: "$rt$ is $t \\times r$, and $2t$ is $t \\times 2$.", show: S => { S.eqLit = ["ja", "jt"] } }, { say: "So $t$ times a bracket.", show: S => { S.eqLit = ["e2"] } }],
     }),
@@ -230,19 +231,19 @@ const TWICE: Beat[] = [
   ...inQuestion("Rearrange the formula to make $a$ the subject.\n$w = \\frac{2a + 5}{3a - 1}$", [
     qIntro("x8-intro", S => { keys(S); show(() => row([A("q", "w = \\dfrac{2a + 5}{3a - 1}")]))(S) }),
     askAlg("x8-mul", "Times both sides by $3a - 1$, and multiply out the left side.", S => { keys(S) }, {
-      target: "3aw−w", vars: ["a", "w"], form: "expanded",
+      target: "3aw−w", vars: ["a", "w"], form: "expanded", mistakes: expandMistakes("w", ["3a", "−1"]),
       form2: (_S, box) => stack("w", row([A("q", "w = \\dfrac{2a + 5}{3a - 1}")]), row([box, op("e2", "="), A("r", "2a + 5")])),
       slips: [{ v: "3aw−1", say: "The $w$ multiplies the $-1$ as well." }],
       walk: [{ say: "It is $w(3a - 1)$.", tex: "w(3a - 1)", show: S => { S.eqLit = ["q"] } }, { say: "Multiply $w$ by each term.", show: S => { S.eqLit = ["e2"] } }],
     }),
     askAlg("x8-col", "Get the $a$ terms on the left and the rest on the right. What is the left side now?", S => { keys(S) }, {
-      target: "3aw−2a", vars: ["a", "w"], form: "simplified",
+      target: "3aw−2a", vars: ["a", "w"], form: "simplified", mistakes: [{ p: P("3aw+2a"), say: "$2a$ moves across to the left, so it becomes $-2a$." }, { p: P("3aw−w"), say: "Bring the $2a$ over to the left, with the $3aw$." }],
       form2: (_S, box) => stack("w", row([A("q", "3aw - w = 2a + 5")]), row([box, op("e2", "="), A("r", "w + 5")])),
       slips: [{ v: "3aw+2a", say: "$2a$ moves across, so it becomes $-2a$." }],
       walk: [{ say: "The $a$ terms are $3aw$ and $2a$.", show: S => { S.eqLit = ["q"] } }, { say: "Move $2a$ across, and $-w$ the other way.", show: S => { S.eqLit = ["r"] } }],
     }),
     askAlg("x8-fac", "Take out $a$ as a common factor.", S => { keys(S) }, {
-      target: "a(3w−2)", vars: ["a", "w"], form: "factorised",
+      target: "a(3w−2)", vars: ["a", "w"], form: "factorised", mistakes: factorMistakes("a", ["3w", "−2"]),
       form2: (_S, box) => stack("w", row([A("q", "3aw - 2a = w + 5")]), row([box, op("e2", "="), A("r", "w + 5")])),
       walk: [{ say: "Both terms have $a$.", show: S => { S.eqLit = ["q"] } }, { say: "So $a$ times a bracket.", show: S => { S.eqLit = ["e2"] } }],
     }),

@@ -57,6 +57,9 @@ const PICKS = {
   "changing-the-subject": "fm-read",
   "simultaneous-equations": "tb-take",
   "inequalities": "ng-flip",
+  "factorising-further": "fq-see",
+  "quadratic-equations": "pz-two",
+  "algebraic-fractions": "as-cancel",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -127,6 +130,9 @@ const WAIT = {
   "changing-the-subject": 4200,
   "simultaneous-equations": 4200,
   "inequalities": 4800,
+  "factorising-further": 5400,
+  "quadratic-equations": 4400,
+  "algebraic-fractions": 4600,
 }
 
 const W = 1280, H = 800, SCALE = 2

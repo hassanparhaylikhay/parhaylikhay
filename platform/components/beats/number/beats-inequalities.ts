@@ -25,6 +25,7 @@ import { atom, row, op } from "../equation"
 import { type Scene, type IRay, BLUE, PINK, YELLOW, resetBeat, say, later, iline, atiles, tileRun } from "./scene"
 import { type Beat, look, watch, room, ask, askAlg, askBoxes, stack, inQuestion, qIntro, withSay, pickBeat, multiBox, growDown } from "./kit"
 import { parseEq, solve } from "./linear"
+import { expandMistakes } from "./poly"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -325,7 +326,7 @@ const THREE: Beat[] = [
   ...inQuestion("(a) (i) Solve the inequality $10 < 3(x + 1) \\le 24$.", [
     qIntro("x9-intro", S => { keys(S); S.eqFn = () => row([atom("q", "10 < 3(x + 1) \\le 24")]); look(S, ["eq"]) }),
     askAlg("x9-exp", "First multiply out the bracket in the middle.", S => { keys(S) }, {
-      target: "3x+3", vars: ["x"], form: "expanded",
+      target: "3x+3", vars: ["x"], form: "expanded", mistakes: expandMistakes("3", ["x", "1"]),
       form2: (_S, box) => stack("w", row([atom("q", "10 < 3(x + 1) \\le 24")]), row([atom("a", "10"), op("r1", "<"), box, op("r2", "\\le"), atom("b", "24")])),
       slips: [{ v: "3x+1", say: "The $3$ multiplies the $1$ as well." }],
       walk: [{ say: "$3 \\times x$ and $3 \\times 1$.", show: S => { S.eqLit = ["q"] } }, { say: "Type both terms.", show: S => { S.eqLit = ["r1", "r2"] } }],

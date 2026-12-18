@@ -69,6 +69,9 @@ import EquationsLesson from "./number/EquationsLesson"
 import InequalitiesLesson from "./number/InequalitiesLesson"
 import SimultaneousLesson from "./number/SimultaneousLesson"
 import SubjectLesson from "./number/SubjectLesson"
+import FactorFurtherLesson from "./number/FactorFurtherLesson"
+import QuadEqLesson from "./number/QuadEqLesson"
+import AlgFracLesson from "./number/AlgFracLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -367,7 +370,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "expanding-and-factorising": {
     title: "Expanding and factorising",
-    description: "Multiply out one bracket and two brackets with tiles, an area box and a grid, simplify, and factorise by taking out the biggest common factor.",
+    description: "Multiply out one bracket and two brackets with tiles, a grid and arrows, simplify, and factorise by taking out the biggest common factor, numbers and letters.",
     topicHref: "/dashboard/maths/02/02",
     Lesson: ExpandLesson,
   },
@@ -394,6 +397,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "A function machine undone in reverse order, then moving terms across a formula: fractions, square roots, and the subject in two places, with past paper questions.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: SubjectLesson,
+  },
+  "factorising-further": {
+    title: "Factorising further",
+    description: "Factorise four terms in pairs, a square take away a square, and quadratics by finding two numbers that multiply and add, with a number in front of x squared too, with past paper questions.",
+    topicHref: "/dashboard/maths/02/02",
+    Lesson: FactorFurtherLesson,
+  },
+  "quadratic-equations": {
+    title: "Quadratic equations",
+    description: "Why there are two answers (tap where the curve meets the x-axis), solving by factorising, completing the square, and the quadratic formula to 2 decimal places, with past paper questions.",
+    topicHref: "/dashboard/maths/02/05",
+    Lesson: QuadEqLesson,
+  },
+  "algebraic-fractions": {
+    title: "Algebraic fractions",
+    description: "The number fraction first, then the same with letters: cancel factors (never terms), multiply and divide, add with a common bottom, and brackets on the bottom, with past paper questions.",
+    topicHref: "/dashboard/maths/02/03",
+    Lesson: AlgFracLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

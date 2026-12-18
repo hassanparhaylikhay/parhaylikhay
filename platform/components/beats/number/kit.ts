@@ -8,9 +8,10 @@
 import type { BeatOf } from "../beat"
 import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
+import { diagnose, factorLeft, fracLeft, parsePoly, type Mistake } from "./poly"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum,
+  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum, curveY,
   type NRegion,
 } from "./scene"
 
@@ -147,6 +148,8 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   root?: boolean
   /** bracket keys (a calculator that takes brackets) */
   br?: boolean
+  /** brackets and a square root key (the quadratic formula) */
+  sq?: boolean
   /** a worked-out answer is shown to this many decimal places */
   dp?: number
   /** the most digits */
@@ -158,10 +161,10 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
+      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
         const vd = o.check!(S2, numValue(inp))
         // a wrong calculation says what it makes
-        if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛(]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
+        if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛√(]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
         return vd
       } : undefined })
       S.eqFn = S2 => {
@@ -1116,6 +1119,52 @@ export function tapAtoms(id: string, text: string, board0: (S: Scene) => void, o
   }
 }
 
+// ── a graph ──────────────────────────────────────────────────────────────
+
+/**
+ * Tap where the curve meets the x-axis: each crossing in `right`, in any
+ * order, is marked as it is found. A wrong place says where the curve is
+ * there instead.
+ */
+export function tapCurve(id: string, text: string, board0: (S: Scene) => void, o: {
+  right: number[]
+  /** the label under a crossing found (x = 2) */
+  mark?: (x: number) => string
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const C = S.curve
+      if (C) { C.tap = true; C.want = [...o.right] }
+      S.onCurveTap = (S2, x) => {
+        const K = S2.curve
+        if (!K || !K.tap) return
+        if (!o.right.includes(x)) {
+          const y = curveY(K, x)
+          say(S2, `At $x = ${x}$ the curve is at $y = ${Number(y.toFixed(2))}$, not on the $x$-axis.`, "wrong", 4.6)
+          return
+        }
+        if (K.pts.some(q => q.id === `hit${x}`)) return
+        K.pts = [...K.pts, { id: `hit${x}`, x, y: 0, tex: o.mark?.(x) ?? String(x), col: GREEN, t0: S2.time, below: true }]
+        K.want = (K.want ?? []).filter(v => v !== x)
+        S2.flashGood = 1
+        S2.touched = "curve"
+        if (K.want.length) { say(S2, "That's one. Where else does it meet the $x$-axis?", "calm", 600); return }
+        K.tap = false
+        S2.got.add("tapped")
+        S2.note = null
+        o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 3200,
+  }
+}
+
 // ── algebra ──────────────────────────────────────────────────────────────
 
 /** The terms of an algebra answer at its top level, each with its sign: 3x² − 5x + 2 is ["3x²", "−5x", "+2"]. */
@@ -1142,29 +1191,64 @@ export function parseTerm(t: string): { c: number; letters: Record<string, numbe
   return { c: sg * (m[1] ? Number(m[1]) : 1), letters }
 }
 /** Is a typed answer the same as the target for every value of its letters? */
-/** Letters all positive (for answers with a square root). */
-export const POS_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.21 + k * 0.67 + i * 0.137).toFixed(4))])))
+export { POS_ENV }
 export const algSame = (typed: string, target: string, envs = ALG_ENV) => envs.every(env => {
   const a = algValue(typed, env), b = algValue(target, env)
   return a !== null && b !== null && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b))
 })
 /** Is a right-sized answer finished, in the form asked for? A note when it is not. */
-export function algFinished(t: string, form: "simplified" | "expanded" | "factorised" | "any", target: string): string | null {
+export function algFinished(t: string, form: "simplified" | "expanded" | "factorised" | "fraction" | "any", target: string): string | null {
+  return algUnfinished(t, form, target)?.say ?? null
+}
+/**
+ * What is left to do to a right-sized answer, if anything. `carry`: the
+ * student's line is right so far and stays in the working, and the next line
+ * finishes it (`next` says how).
+ */
+export function algUnfinished(t: string, form: "simplified" | "expanded" | "factorised" | "fraction" | "any", target: string): { say: string; carry: boolean; next?: string } | null {
   if (form === "any") return null
-  if (form === "factorised") {
-    const m = /^(.*?)\((.*)\)$/.exec(t)
-    if (!m || !m[1] || m[2].includes("(")) return "Take the common factor out, in front of one bracket."
-    const inner = topTerms(m[2]).map(parseTerm)
-    let g = 0
-    for (const x of inner) g = gcd(g, Math.round(Math.abs(x.c)))
-    const common = Object.keys(inner[0]?.letters ?? {}).filter(l => inner.every(x => x.letters[l]))
-    if (g > 1 || common.length) return "Something still goes into every term inside the bracket. Take that out too."
-    return null
-  }
-  if (t.includes("(")) return "Multiply out the brackets."
-  if (topTerms(t).length > topTerms(target).length) return "Some of these are like terms. Put them together."
-  if (/(^|[^\d.])1[a-z]/.test(t)) return "Write the letter on its own, without a $1$ in front."
+  if (form === "fraction") return fracLeft(t)
+  if (form === "factorised") return factorLeft(t, parsePoly(target) ?? {})
+  if (t.includes("(")) return { say: "Multiply out the brackets.", carry: true, next: "That's right so far. Now multiply out the bracket that is left." }
+  if (topTerms(t).length > topTerms(target).length) return { say: "Some of these are like terms. Put them together.", carry: true, next: "That's right so far. Now put the like terms together." }
+  if (/(^|[^\d.])1[a-z]/.test(t)) return { say: "Write the letter on its own, without a $1$ in front.", carry: false }
   return null
+}
+/** A ÷ that is missing its brackets: the answer is right once the whole top and the whole bottom are bracketed. */
+function divNote(t: string, target: string): string | undefined {
+  let depth = 0, at = -1
+  for (let i = 0; i < t.length; i++) { if (t[i] === "(") depth++; else if (t[i] === ")") depth--; else if (depth === 0 && t[i] === "÷") at = i }
+  if (at <= 0) return undefined
+  const L = t.slice(0, at), R = t.slice(at + 1)
+  const fixed = [`(${L})÷(${R})`, `(${L})÷${R}`, `${L}÷(${R})`].some(c => algSame(c, target, POS_ENV))
+  return fixed ? "Put brackets round the whole top and the whole bottom, so the line divides all of it." : undefined
+}
+/** A line the student typed, a piece per term (ids `${id}s${i}` sign, `${id}t${i}` term), to carry forward. */
+export function typedLine(t: string, id: string): ENode {
+  const items: ENode[] = []
+  topTerms(t).forEach((term, i) => {
+    const neg = term.startsWith("−")
+    const body = term.replace(/^[+−]/, "")
+    if (i > 0 || neg) items.push(op(`${id}s${i}`, neg ? "-" : "+"))
+    items.push(atom(`${id}t${i}`, algTex(body), { glue: i === 0 && neg }))
+  })
+  return row(items)
+}
+/** Boxes round the like terms of a typed line, a colour for each kind. */
+function likeBoxes(S: Scene, t: string, id: string) {
+  const kinds: Record<string, number[]> = {}
+  topTerms(t).forEach((term, i) => {
+    if (term.includes("(")) return
+    const ls = parseTerm(term).letters
+    const k = Object.keys(ls).sort().map(l => `${l}${ls[l]}`).join("")
+    ;(kinds[k] ??= []).push(i)
+  })
+  const cols = [BLUE, PINK, YELLOW, ORANGE]
+  let c = 0
+  S.boxes = Object.values(kinds).filter(g => g.length > 1).flatMap(g => {
+    const col = cols[c++ % cols.length]
+    return g.map((i, n) => ({ ids: [...(i > 0 || topTerms(t)[i].startsWith("−") ? [`${id}s${i}`] : []), `${id}t${i}`], col, t0: S.time + 0.4 + n * 0.25 }))
+  })
 }
 
 /**
@@ -1175,7 +1259,7 @@ export function algFinished(t: string, form: "simplified" | "expanded" | "factor
 export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: {
   target: string
   vars: string[]
-  form?: "simplified" | "expanded" | "factorised" | "any"
+  form?: "simplified" | "expanded" | "factorised" | "fraction" | "any"
   typed?: string
   lead?: string
   form2?: (S: Scene, box: ENode) => ENode
@@ -1187,6 +1271,12 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
   wait?: number
   /** extra keys for a formula: ÷, and sqrt for a root (its letters are then checked at positive values) */
   algOps?: string[]
+  /** the mistakes students make on this question (worked out by poly.ts), each with its note */
+  mistakes?: Mistake[]
+  /** a right, finished answer that is not the one this step needs (3(−2d − e) where the pair needs −3(2d + e)): what to say */
+  prefer?: (typed: string) => string | undefined
+  /** other answers that are right too (the same equation times −1) */
+  also?: string[]
 }): Beat {
   return {
     id, say: text,
@@ -1194,16 +1284,34 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
       board0(S)
       startInput(S, {
         kind: "alg", vars: o.vars, answer: 0, typed: o.typed ?? o.target, slips: o.slips, algOps: o.algOps,
-        check: (_S2, inp) => {
+        check: (S2, inp) => {
           const t = inp.value
-          if (!algSame(t, o.target, o.algOps ? POS_ENV : ALG_ENV)) return { v: "wrong", say: o.notes?.(t) }
-          const left = algFinished(t, o.form ?? "simplified", o.target)
-          return left ? { v: "notyet", say: left } : { v: "right" }
+          // wrong: the mistake it shows (a known one, else where it differs from the answer)
+          if (!algSame(t, o.target, o.algOps ? POS_ENV : ALG_ENV) && !(o.also ?? []).some(x => algSame(t, x, o.algOps ? POS_ENV : ALG_ENV))) return { v: "wrong", say: divNote(t, o.target) ?? diagnose(t, o.target, o.mistakes, o.notes) }
+          const left = algUnfinished(t, o.form ?? "simplified", o.target)
+          if (!left) { const pf = o.prefer?.(t); return pf ? { v: "notyet", say: pf } : { v: "right" } }
+          // right so far: the student's line stays, and the next line finishes it
+          if (left.carry && S2.algLines.length < 3 && !S2.algLines.includes(t)) {
+            const k = S2.algLines.length
+            S2.algLines.push(t)
+            inp.value = ""
+            if (left.next?.includes("like terms")) likeBoxes(S2, t, `al${k}`)
+            return { v: "notyet", say: left.next ?? left.say, hold: true }
+          }
+          return { v: "notyet", say: left.say }
         },
         onRight: S2 => o.then?.(S2),
       })
       S.eqFn = S2 => {
-        const line = o.form2 ? o.form2(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2)])
+        const base = (box: ENode) => (o.form2 ? o.form2(S2, box) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), box]))
+        let line: ENode
+        if (!S2.algLines.length) line = base(boxNode(S2))
+        else {
+          // the student's own lines, then the box on a line of its own
+          line = base(typedLine(S2.algLines[0], "al0"))
+          S2.algLines.slice(1).forEach((t, i) => { line = stack(`alw${i + 1}`, line, row([op(`ale${i + 1}`, "="), typedLine(t, `al${i + 1}`)])) })
+          line = stack("alwb", line, row([op("aleb", "="), boxNode(S2)]))
+        }
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
       }
       look(S, ["eq", "keypad"])

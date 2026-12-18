@@ -9,7 +9,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY,
 } from "./scene"
 
 /**
@@ -59,6 +59,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <ABoxView S={S} L={L} />
           <ILineView S={S} L={L} />
           <FMachView S={S} L={L} />
+          <CurveView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -74,6 +75,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
   )
 }
 
+const AXIS = "#888780"
 const breathe = (lo: number, hi: number, dur = "1.8s") => <animate attributeName="opacity" values={`${lo};${hi};${lo}`} dur={dur} repeatCount="indefinite" />
 
 /** A ring drawn like a pen round a number: it starts a little to the left of the top and goes round once and a bit, over half a second. */
@@ -1046,6 +1048,45 @@ function ABoxView({ S, L }: { S: Scene; L: Layout }) {
 }
 
 /** The inequality number line: the line and its marks, then rays (a thick line from each circle, an arrow off an open end), the student's own circles and direction, picked integers and points. */
+/** The graph: a faint grid, the axes, the curve drawn left to right, its marked points. */
+function CurveView({ S, L }: { S: Scene; L: Layout }) {
+  const C = S.curve
+  if (!C || C.vis.v < 0.01) return null
+  const g = curveGeom(S, C, drawnBox(S, L, "curve"))
+  const out: React.ReactNode[] = []
+  for (let x = Math.ceil(C.x0); x <= C.x1; x++) out.push(<line key={`gx${x}`} x1={g.P(x, 0)[0]} y1={g.Y0} x2={g.P(x, 0)[0]} y2={g.Y1} stroke={GRID} strokeWidth={1} />)
+  for (let y = Math.ceil(C.y0); y <= C.y1; y++) out.push(<line key={`gy${y}`} x1={g.X0} y1={g.P(0, y)[1]} x2={g.X1} y2={g.P(0, y)[1]} stroke={GRID} strokeWidth={1} />)
+  const ax = C.y0 <= 0 && C.y1 >= 0 ? 0 : C.y0
+  const ay = C.x0 <= 0 && C.x1 >= 0 ? 0 : C.x0
+  const lit = C.axisLit || C.tap
+  out.push(<line key="ax" x1={g.X0} y1={g.P(0, ax)[1]} x2={g.X1 + 8} y2={g.P(0, ax)[1]} stroke={lit ? YELLOW : AXIS} strokeWidth={lit ? 3 : 2}>{lit ? breathe(0.55, 1, "1.8s") : null}</line>)
+  out.push(<line key="ay" x1={g.P(ay, 0)[0]} y1={g.Y1} x2={g.P(ay, 0)[0]} y2={g.Y0 - 8} stroke={AXIS} strokeWidth={2} />)
+  // the curve, drawn from left to right over 1.6 s, kept inside the grid
+  const e = smooth(clamp((S.time - C.t0) / 1.6, 0, 1))
+  if (e > 0) {
+    const xe = C.x0 + (C.x1 - C.x0) * e
+    const n = 120
+    let d = ""
+    let pen = false
+    for (let i = 0; i <= n; i++) {
+      const x = C.x0 + ((xe - C.x0) * i) / n
+      const y = curveY(C, x)
+      if (y < C.y0 - 0.02 || y > C.y1 + 0.02) { pen = false; continue }
+      const [px, py] = g.P(x, y)
+      d += `${pen ? "L" : "M"} ${px.toFixed(1)} ${py.toFixed(1)} `
+      pen = true
+    }
+    out.push(<path key="cv" d={d} fill="none" stroke={C.col} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />)
+  }
+  for (const q of C.pts) {
+    const u = clamp((S.time - q.t0) / 0.4, 0, 1)
+    if (u <= 0) continue
+    const [px, py] = g.P(q.x, q.y)
+    out.push(<circle key={`p${q.id}`} cx={px} cy={py} r={7 * (1 + 0.4 * Math.sin(Math.PI * u))} fill={q.col} opacity={u} />)
+  }
+  return <g opacity={C.vis.v}>{out}</g>
+}
+
 function ILineView({ S, L }: { S: Scene; L: Layout }) {
   const I = S.iline
   if (!I || I.vis.v < 0.01) return null

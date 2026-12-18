@@ -11,6 +11,7 @@
 import { atom, row, op, frac, type ENode } from "../equation"
 import { type Scene, resetBeat } from "./scene"
 import { type Beat, type Walk, room, ask, askAlg, stack, crossBeat } from "./kit"
+import { likeMistakes } from "./poly"
 
 const keys = (S: Scene, eq = 3) => { resetBeat(S); room(S, true, eq, 3, true) }
 
@@ -133,9 +134,17 @@ export function solve(pre: string, start: LEq, steps: Step[], o: { first?: (S: S
         { say: `It is $${sideTex(cur[st.side], cur.v)}$.`, show: S => { S.eqLit = lit } },
         { say: st.say2 ?? (hasX ? "Add their numbers. Then type it." : "Type what that makes."), show: S => { S.eqLit = [`${p2}eq`] } },
       ]
+      // the usual slips, worked out for this line: a sign lost (moving across, or a minus read as a plus), all the signs dropped
+      const cs = cur[st.side].map(t => t.c)
+      const total = res.reduce((a, t) => a + t.c, 0)
+      const termStr = (t: LT) => `${t.c < 0 ? "−" : ""}${t.x && Math.abs(t.c) === 1 ? "" : fmt(Math.abs(t.c))}${t.x ? cur.v : ""}`
+      const auto = [
+        ...cs.map(c => ({ v: fmt(total - 2 * c), say: `It is $${sideTex(cur[st.side], cur.v)}$. The $${fmt(Math.abs(c))}$ ${c < 0 ? "is taken away" : "is added"}.` })),
+        { v: fmt(cs.reduce((a, c) => a + Math.abs(c), 0)), say: "Watch the signs. A minus takes away." },
+      ].filter(m => Math.abs(Number(m.v) - total) > 1e-9)
       beats.push(hasX
-        ? askAlg(id, st.text, board, { target, vars: [cur.v], form: "simplified", form2: form, slips: st.slips, walk })
-        : ask(id, st.text, board, { calc: true, neg: true, dec: true, answer: res.reduce((a, t) => a + t.c, 0), typed: target, form, slips: st.slips, walk }))
+        ? askAlg(id, st.text, board, { target, vars: [cur.v], form: "simplified", form2: form, slips: st.slips, walk, mistakes: likeMistakes(cur[st.side].map(termStr)) })
+        : ask(id, st.text, board, { calc: true, neg: true, dec: true, answer: total, typed: target, form, slips: [...(st.slips ?? []), ...auto], walk }))
       prev = { q: cur, n: cn }
       q = next; n = cn + 1
     } else {
@@ -147,11 +156,18 @@ export function solve(pre: string, start: LEq, steps: Step[], o: { first?: (S: S
         { say: `It is $${fmt(top)}$ divided by $${fmt(d.c)}$.`, show: S => { S.eqLit = [...idsOf(sideNodes(cur[d.side], cur.v, p)), `${p}${d.id}c`] } },
         { say: st.say2 ?? "Type what that makes.", show: S => { S.eqLit = [`${pre}fx`] } },
       ]
+      // the usual slips: divided the wrong way up, the sign wrong, taken away or multiplied instead of divided
+      const auto = [
+        ...(top !== 0 ? [{ v: fmt(d.c / top), say: `It is $${fmt(top)}$ divided by $${fmt(d.c)}$, not the other way round.` }] : []),
+        { v: fmt(-ans), say: d.c < 0 ? "Dividing by a negative number changes the sign." : top < 0 ? "A negative divided by a positive is negative." : "Check the sign." },
+        { v: fmt(top - d.c), say: `The $${fmt(d.c)}$ multiplies $${cur.v}$, so divide by it.` },
+        { v: fmt(top * d.c), say: "Divide, don't multiply." },
+      ].filter(m => Math.abs(Number(m.v) - ans) > 1e-9)
       beats.push(ask(id, st.text, S => { keys(S); o.first?.(S); o.pic?.(S, i, false) }, {
         calc: true, neg: true, dec: true, answer: ans, dp: st.dp ?? 3, typed: Number.isInteger(ans * 10) ? fmt(ans).replace("-", "−") : `${fmt(cur[cur.div!.side].reduce((a, t) => a + t.c, 0)).replace("-", "−")}÷${fmt(cur.div!.c)}`,
         accept: v => Math.abs(v - ans) < 0.0051,
         form: (_S, box) => stack(`w${pre}`, lineNode(cur, p), row([atom(`${pre}fx`, cur.v), op("fe", relTex(cur.rel)), box])),
-        slips: st.slips, walk,
+        slips: [...(st.slips ?? []), ...auto], walk,
       }))
     }
   })

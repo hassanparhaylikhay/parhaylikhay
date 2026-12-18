@@ -111,7 +111,13 @@
 /* A short correction under the phrase. It never replaces the phrase. */
 /* inside the phrase block, so it always sits under the phrase's last line */
 .note {
-  margin-top: 10px;
+  /* the board's own colour behind it: unseen on the board, readable over a question card under the phrase */
+  width: fit-content;
+  max-width: 100%;
+  margin: 10px auto 0;
+  padding: 2px 12px 4px;
+  border-radius: 10px;
+  background: rgba(13, 18, 22, 0.94);
   text-align: center;
   font-size: 16px;
   line-height: 1.35;

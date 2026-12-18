@@ -24,6 +24,11 @@ import { atom, row, op, eqSlow, eqHop } from "../equation"
 import { type Scene, YELLOW, resetBeat, later, atiles } from "./scene"
 import { type Beat, look, watch, room, askAlg, stack, inQuestion, qIntro, withSay } from "./kit"
 import { parseEq, lineNode, moved, divided, solve } from "./linear"
+import { P, add, expandMistakes, type Mistake } from "./poly"
+
+/** Mistakes in a bracket, the rest of the side right. */
+const plus = (ms: Mistake[], rest: string): Mistake[] => ms.map(m => ({ p: add(m.p, P(rest)), say: m.say }))
+
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -158,7 +163,7 @@ const BRACKETS: Beat[] = [
   ...inQuestion("(b) Solve $3(x - 4) + 5 = 7$.", [
     qIntro("x5-intro", S => { keys(S); S.eqFn = () => row([atom("l0", "3(x - 4) + 5 = 7")]); look(S, ["eq"]) }),
     askAlg("x5-exp", "First expand the bracket and simplify the left side.", S => { keys(S) }, {
-      target: "3x−7", vars: ["x"], form: "simplified", form2: (_S, box) => stack("w", row([atom("l0", "3(x - 4) + 5 = 7")]), row([box, op("eq", "="), atom("r7", "7")])),
+      target: "3x−7", vars: ["x"], form: "simplified", mistakes: plus(expandMistakes("3", ["x", "−4"]), "5"), form2: (_S, box) => stack("w", row([atom("l0", "3(x - 4) + 5 = 7")]), row([box, op("eq", "="), atom("r7", "7")])),
       slips: [{ v: "3x−4+5", say: "The $3$ multiplies the $4$ as well." }, { v: "3x+1", say: "$3 \\times (-4)$ is $-12$, and $-12 + 5$ is $-7$." }],
       walk: [{ say: "$3(x - 4)$ is $3x - 12$.", tex: "3x - 12 + 5", show: S => { S.eqLit = ["l0"] } }, { say: "Then put the numbers together.", show: S => { S.eqLit = ["r7"] } }],
     }),
@@ -172,7 +177,7 @@ const BRACKETS: Beat[] = [
   ...inQuestion("Solve.\n$4(2x - 3) + 5(x + 5) = 20$", [
     qIntro("x6-intro", S => { keys(S); S.eqFn = () => row([atom("l0", "4(2x - 3) + 5(x + 5) = 20")]); look(S, ["eq"]) }),
     askAlg("x6-exp", "Expand both brackets and simplify the left side.", S => { keys(S) }, {
-      target: "13x+13", vars: ["x"], form: "simplified", form2: (_S, box) => stack("w", row([atom("l0", "4(2x - 3) + 5(x + 5) = 20")]), row([box, op("eq", "="), atom("r20", "20")])),
+      target: "13x+13", vars: ["x"], form: "simplified", mistakes: [...plus(expandMistakes("4", ["2x", "−3"]), "5x+25"), ...plus(expandMistakes("5", ["x", "5"]), "8x−12")], form2: (_S, box) => stack("w", row([atom("l0", "4(2x - 3) + 5(x + 5) = 20")]), row([box, op("eq", "="), atom("r20", "20")])),
       slips: [{ v: "13x+2", say: "Each number outside multiplies both terms inside." }, { v: "10x+13", say: "$4 \\times 2x$ is $8x$, and $8x + 5x$ is $13x$." }],
       walk: [{ say: "The brackets give $8x - 12$ and $5x + 25$.", tex: "8x - 12 + 5x + 25", show: S => { S.eqLit = ["l0"] } }, { say: "Collect the like terms.", show: S => { S.eqLit = ["r20"] } }],
     }),
@@ -186,7 +191,7 @@ const BRACKETS: Beat[] = [
   ...inQuestion("(b) Solve $3x = 1 - 5(x + 4)$.", [
     qIntro("x7-intro", S => { keys(S); S.eqFn = () => row([atom("l0", "3x = 1 - 5(x + 4)")]); look(S, ["eq"]) }),
     askAlg("x7-exp", "Expand the bracket and simplify the right side. The $-5$ multiplies both terms.", S => { keys(S) }, {
-      target: "−5x−19", vars: ["x"], form: "simplified", form2: (_S, box) => stack("w", row([atom("l0", "3x = 1 - 5(x + 4)")]), row([atom("l3", "3x"), op("eq", "="), box])),
+      target: "−5x−19", vars: ["x"], form: "simplified", mistakes: plus(expandMistakes("−5", ["x", "4"]), "1"), form2: (_S, box) => stack("w", row([atom("l0", "3x = 1 - 5(x + 4)")]), row([atom("l3", "3x"), op("eq", "="), box])),
       slips: [{ v: "−5x+21", say: "$-5 \\times 4$ is $-20$." }, { v: "−5x+5", say: "$-5 \\times 4$ is $-20$, and $1 - 20$ is $-19$." }],
       walk: [{ say: "$-5(x + 4)$ is $-5x - 20$.", tex: "1 - 5x - 20", show: S => { S.eqLit = ["l0"] } }, { say: "Then put the numbers together.", show: S => { S.eqLit = ["l3"] } }],
     }),
