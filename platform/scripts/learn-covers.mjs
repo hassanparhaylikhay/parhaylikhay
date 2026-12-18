@@ -54,6 +54,9 @@ const PICKS = {
   "algebra-basics": "lt-slide",
   "expanding-and-factorising": "tb-p4",
   "solving-equations": "bl-share",
+  "changing-the-subject": "fm-read",
+  "simultaneous-equations": "tb-take",
+  "inequalities": "ng-flip",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -121,6 +124,9 @@ const WAIT = {
   "algebra-basics": 5200,
   "expanding-and-factorising": 3600,
   "solving-equations": 4600,
+  "changing-the-subject": 4200,
+  "simultaneous-equations": 4200,
+  "inequalities": 4800,
 }
 
 const W = 1280, H = 800, SCALE = 2

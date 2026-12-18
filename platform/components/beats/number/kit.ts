@@ -194,15 +194,18 @@ export function askBoxes(id: string, text: string, board0: (S: Scene) => void, o
   walk: Walk
   then?: (S: Scene, vals: number[]) => void
   wait?: number
+  /** boxes that take a minus first, or a decimal point */
+  boxNeg?: boolean[]
+  boxDec?: boolean[]
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
       startInput(S, {
-        kind: "multi", shape: o.shape, boxes: Array(o.n).fill(""), answer: o.answer, typed: o.typed,
-        check: (S2, inp) => o.check(S2, inp.boxes.map(Number)),
-        onRight: S2 => o.then?.(S2, S2.input!.boxes.map(Number)),
+        kind: "multi", shape: o.shape, boxes: Array(o.n).fill(""), answer: o.answer, typed: o.typed, boxNeg: o.boxNeg, boxDec: o.boxDec,
+        check: (S2, inp) => o.check(S2, inp.boxes.map(b => Number(b.replace("−", "-")))),
+        onRight: S2 => o.then?.(S2, S2.input!.boxes.map(b => Number(b.replace("−", "-")))),
       })
       S.eqFn = S2 => (o.above && !tightAbove(S2) ? stack("work", o.above(S2), o.form(S2)) : o.form(S2))
       look(S, ["eq", "keypad"])
@@ -1139,7 +1142,9 @@ export function parseTerm(t: string): { c: number; letters: Record<string, numbe
   return { c: sg * (m[1] ? Number(m[1]) : 1), letters }
 }
 /** Is a typed answer the same as the target for every value of its letters? */
-export const algSame = (typed: string, target: string) => ALG_ENV.every(env => {
+/** Letters all positive (for answers with a square root). */
+export const POS_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.21 + k * 0.67 + i * 0.137).toFixed(4))])))
+export const algSame = (typed: string, target: string, envs = ALG_ENV) => envs.every(env => {
   const a = algValue(typed, env), b = algValue(target, env)
   return a !== null && b !== null && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b))
 })
@@ -1180,16 +1185,18 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
   walk: Walk
   then?: (S: Scene) => void
   wait?: number
+  /** extra keys for a formula: ÷, and sqrt for a root (its letters are then checked at positive values) */
+  algOps?: string[]
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
       startInput(S, {
-        kind: "alg", vars: o.vars, answer: 0, typed: o.typed ?? o.target, slips: o.slips,
+        kind: "alg", vars: o.vars, answer: 0, typed: o.typed ?? o.target, slips: o.slips, algOps: o.algOps,
         check: (_S2, inp) => {
           const t = inp.value
-          if (!algSame(t, o.target)) return { v: "wrong", say: o.notes?.(t) }
+          if (!algSame(t, o.target, o.algOps ? POS_ENV : ALG_ENV)) return { v: "wrong", say: o.notes?.(t) }
           const left = algFinished(t, o.form ?? "simplified", o.target)
           return left ? { v: "notyet", say: left } : { v: "right" }
         },

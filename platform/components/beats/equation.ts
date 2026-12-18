@@ -66,7 +66,7 @@ export interface EBox {
 }
 
 export interface ERow { k: "row"; items: ENode[]; /** em between plain pieces (default 0.17) */ gap?: number }
-export interface EFrac { k: "frac"; id: string; num: ENode; den: ENode; col?: string }
+export interface EFrac { k: "frac"; id: string; num: ENode; den: ENode; col?: string; /** the two lines start at the same place (lines of working in columns), not centred */ left?: boolean }
 /** Brackets round a piece, drawn to fit it: as tall as what is inside, with it in their middle. */
 export interface EParen { k: "paren"; id: string; child: ENode; col?: string }
 export type ENode = EAtom | EBox | ERow | EFrac | EParen
@@ -74,7 +74,7 @@ export type ENode = EAtom | EBox | ERow | EFrac | EParen
 export const atom = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, ...more })
 export const op = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, op: true, ...more })
 export const row = (items: ENode[], gap?: number): ERow => ({ k: "row", items, gap })
-export const frac = (id: string, num: ENode, den: ENode, col?: string): EFrac => ({ k: "frac", id, num, den, col })
+export const frac = (id: string, num: ENode, den: ENode, col?: string, left?: boolean): EFrac => ({ k: "frac", id, num, den, col, left })
 export const paren = (id: string, child: ENode, col?: string): EParen => ({ k: "paren", id, child, col })
 
 // ── measuring ────────────────────────────────────────────────────────────
@@ -231,7 +231,7 @@ function lay(n: ENode, size: number): Laid {
   const nBase = axis - 0.17 * size - N.desc
   const dBase = axis + 0.2 * size + D.asc
   const out: Laid = { w, asc: N.asc - nBase, desc: dBase + D.desc, atoms: [], bars: [{ id: n.id, x: 0, y: axis, w, col: n.col ?? "#e8e6e0" }], parens: [] }
-  const nx = (w - N.w) / 2, dx = (w - D.w) / 2
+  const nx = n.left ? 0.15 * size : (w - N.w) / 2, dx = n.left ? 0.15 * size : (w - D.w) / 2
   for (const a of N.atoms) out.atoms.push({ ...a, x: a.x + nx, y: a.y + nBase })
   for (const r of N.bars) out.bars.push({ ...r, x: r.x + nx, y: r.y + nBase })
   for (const q of N.parens) out.parens.push({ ...q, x: q.x + nx, top: q.top + nBase, bot: q.bot + nBase })
@@ -382,9 +382,11 @@ export function eqStep(B: EqBoard, dt: number) {
         const u = Math.min(1, (B.time - d.flight.t0) / d.flight.dur)
         const e = u * u * (3 - 2 * u)
         const [fx, fy] = d.flight.from
-        // down into a denominator (its place is under the line's middle), else over the top
+        // down into a denominator (its place is under the line's middle): down first, then along;
+        // up out of one: along underneath first, then up; else over the top of the line
         const down = ty - a.base + a.h / 2 > B.cy + 0.2 * B.size
-        const cx = down ? fx : (fx + tx) / 2, cy = down ? ty + 0.4 * B.size : Math.min(fy, ty) - 2.2 * B.size
+        const up = !down && fy - a.base + a.h / 2 > B.cy + 0.2 * B.size
+        const cx = down ? fx : up ? tx : (fx + tx) / 2, cy = down ? ty + 0.4 * B.size : up ? fy + 0.4 * B.size : Math.min(fy, ty) - 2.2 * B.size
         const q = 1 - e
         d.x = q * q * fx + 2 * q * e * cx + e * e * tx
         d.y = q * q * fy + 2 * q * e * cy + e * e * ty

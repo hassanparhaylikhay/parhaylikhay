@@ -6,10 +6,10 @@ import EquationView from "../EquationView"
 import { eqCentre, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
-  type Scene, type Layout, type NRegion, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
+  type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom,
 } from "./scene"
 
 /**
@@ -57,6 +57,8 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <DColView S={S} L={L} />
           <ATilesView S={S} L={L} />
           <ABoxView S={S} L={L} />
+          <ILineView S={S} L={L} />
+          <FMachView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -1041,6 +1043,107 @@ function ABoxView({ S, L }: { S: Scene; L: Layout }) {
   A.cols.forEach((c, j) => out.push(<line key={`abct${j}`} x1={g.xs[j] + 3} y1={g.y0 - 6} x2={g.xs[j + 1] - 3} y2={g.y0 - 6} stroke={c.ask ? PINK : c.col} strokeOpacity={0.8} strokeWidth={2} strokeLinecap="round" />))
   A.rows.forEach((r, i) => out.push(<line key={`abrt${i}`} x1={g.x0 - 6} y1={g.ys[i] + 3} x2={g.x0 - 6} y2={g.ys[i + 1] - 3} stroke={r.ask ? PINK : r.col} strokeOpacity={0.8} strokeWidth={2} strokeLinecap="round" />))
   return <g opacity={A.vis.v}>{out}</g>
+}
+
+/** The inequality number line: the line and its marks, then rays (a thick line from each circle, an arrow off an open end), the student's own circles and direction, picked integers and points. */
+function ILineView({ S, L }: { S: Scene; L: Layout }) {
+  const I = S.iline
+  if (!I || I.vis.v < 0.01) return null
+  const g = ilineGeom(S, I, drawnBox(S, L, "iline"))
+  const out: React.ReactNode[] = []
+  const xl = g.x0 - 22, xr = g.x1 + 22
+  out.push(<line key="ax" x1={xl} y1={g.y} x2={xr} y2={g.y} stroke={CHALK} strokeOpacity={0.6} strokeWidth={2} />)
+  out.push(<path key="axr" d={`M ${xr + 9} ${g.y} L ${xr - 2} ${g.y - 6} L ${xr - 2} ${g.y + 6} Z`} fill={CHALK} fillOpacity={0.6} />)
+  for (let v = Math.ceil(I.a); v <= I.b; v++) out.push(<line key={`t${v}`} x1={g.P(v)[0]} y1={g.y - 7} x2={g.P(v)[0]} y2={g.y + 7} stroke={CHALK} strokeOpacity={0.55} strokeWidth={1.6} />)
+  // a stretch of the line, grown over e (0 to 1) from `from` towards `to`, an arrow at an open end
+  const span = (key: string, from: number, to: number, col: string, e: number, arrow: boolean) => {
+    const xa = from, xb = from + (to - from) * e
+    out.push(<line key={key} x1={xa} y1={g.y} x2={xb} y2={g.y} stroke={col} strokeWidth={5} strokeLinecap="round" />)
+    if (arrow && e > 0.98) { const s = Math.sign(to - from); out.push(<path key={`${key}a`} d={`M ${xb + s * 12} ${g.y} L ${xb - s * 2} ${g.y - 8} L ${xb - s * 2} ${g.y + 8} Z`} fill={col} />) }
+  }
+  const circle = (key: string, v: number, filled: boolean, col: string, e: number, fillT?: number) => {
+    const [x, y] = g.P(v)
+    const pop = fillT !== undefined ? 1 + 0.35 * Math.sin(Math.PI * clamp((S.time - fillT) / 0.45, 0, 1)) : 1
+    out.push(<circle key={key} cx={x} cy={y} r={g.r * (0.6 + 0.4 * e) * pop} fill={filled ? col : BG} stroke={col} strokeWidth={2.6} opacity={e} />)
+  }
+  for (const r of I.rays) {
+    const e = smooth(clamp((S.time - r.t0) / 0.9, 0, 1))
+    const lo = r.lo === null ? xl : g.P(r.lo)[0], hi = r.hi === null ? xr : g.P(r.hi)[0]
+    if (r.lo !== null) span(`rl${r.id}`, lo, r.hi === null ? hi : (lo + hi) / 2, r.col, e, r.hi === null)
+    if (r.hi !== null) span(`rh${r.id}`, hi, r.lo === null ? lo : (lo + hi) / 2, r.col, e, r.lo === null)
+    if (r.lo !== null) circle(`cl${r.id}`, r.lo, r.loIn, r.col, clamp((S.time - r.t0) / 0.35, 0, 1))
+    if (r.hi !== null) circle(`ch${r.id}`, r.hi, r.hiIn, r.col, clamp((S.time - r.t0) / 0.35, 0, 1))
+  }
+  // the student's own: a stretch between two circles, or from one circle the way they chose
+  if (I.ends.length === 2) {
+    const [a, b] = [...I.ends].sort((p, q) => p.v - q.v)
+    const e = smooth(clamp((S.time - Math.max(a.t0, b.t0)) / 0.8, 0, 1))
+    const xa = g.P(a.v)[0], xb = g.P(b.v)[0]
+    span("ea", xa, (xa + xb) / 2, I.col, e, false); span("eb", xb, (xa + xb) / 2, I.col, e, false)
+  } else if (I.ends.length === 1 && I.dir !== 0) {
+    const e = smooth(clamp((S.time - I.dirT0) / 0.9, 0, 1))
+    span("ed", g.P(I.ends[0].v)[0], I.dir > 0 ? xr : xl, I.col, e, true)
+  }
+  I.ends.forEach((en, k) => {
+    circle(`ec${k}`, en.v, en.filled, I.col, clamp((S.time - en.t0) / 0.35, 0, 1), en.fillT)
+    if (I.tap === "circles") out.push(<circle key={`ei${k}`} cx={g.P(en.v)[0]} cy={g.y} r={g.r + 8} fill="none" stroke={YELLOW} strokeWidth={1.6}>{breathe(0.15, 0.7, "1.8s")}</circle>)
+  })
+  // which way? a faint arrow each side of the circle, breathing
+  if (I.tap === "side" && I.ends.length === 1) {
+    const x = g.P(I.ends[0].v)[0]
+    for (const s of [-1, 1]) out.push(<path key={`sd${s}`} d={`M ${x + s * 50} ${g.y - 36} L ${x + s * 72} ${g.y - 24} L ${x + s * 50} ${g.y - 12}`} fill="none" stroke={YELLOW} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">{breathe(0.2, 0.9, "1.6s")}</path>)
+  }
+  // numbers that can be tapped breathe faintly under their marks
+  if (I.tap === "ints" || I.tap === "vals") for (let v = Math.ceil(I.a); v <= I.b; v++) if (!I.picks.includes(v)) out.push(<circle key={`ti${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r * 0.7} fill="none" stroke={YELLOW} strokeWidth={1.3}>{breathe(0.08, 0.45, "2.2s")}</circle>)
+  for (const v of I.picks) {
+    const u = clamp((S.time - (I.pickT[v] ?? -9)) / 0.4, 0, 1)
+    out.push(<circle key={`pk${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r * 0.85 * (1 + 0.4 * Math.sin(Math.PI * u))} fill={YELLOW} stroke={YELLOW} strokeWidth={2} />)
+  }
+  for (const v of I.rings) out.push(<circle key={`rg${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r + 9} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.2, 0.9, "1.5s")}</circle>)
+  for (const q of I.pts) {
+    if (q.dot === false) continue
+    const x = g.P(S.dl[`ip:${q.id}`] ?? q.v)[0]
+    out.push(<circle key={`pt${q.id}`} cx={x} cy={g.y} r={g.r * 0.8} fill={q.col} opacity={clamp((S.time - q.t0) / 0.5, 0, 1)} />)
+  }
+  return <g opacity={I.vis.v}>{out}</g>
+}
+
+/** The function machine: the subject, its steps in boxes, the answer, arrows between; the undo row under it with arrows the other way, each undo joined to the step it undoes. */
+function FMachView({ S, L }: { S: Scene; L: Layout }) {
+  const F = S.fmach
+  if (!F || F.vis.v < 0.01) return null
+  const g = fmachGeom(S, F, drawnBox(S, L, "fmach"))
+  const out: React.ReactNode[] = []
+  const shape = (b: FBox, i: number, y: number, k: string) => {
+    const e = clamp((S.time - b.t0) / 0.5, 0, 1)
+    const x = g.x(i)
+    if (b.kind === "op") out.push(<rect key={k} x={x - g.opW / 2} y={y - g.opH / 2} width={g.opW} height={g.opH} rx={10} fill={b.col} fillOpacity={0.1} stroke={b.col} strokeWidth={2} opacity={e} />)
+    else out.push(<circle key={k} cx={x} cy={y} r={g.valR} fill={b.col} fillOpacity={0.08} stroke={b.col} strokeOpacity={0.8} strokeWidth={1.8} opacity={e} />)
+    if (b.lit) out.push(<rect key={`${k}l`} x={x - (b.kind === "op" ? g.opW / 2 : g.valR) - 5} y={y - (b.kind === "op" ? g.opH / 2 : g.valR) - 5} width={(b.kind === "op" ? g.opW : g.valR * 2) + 10} height={(b.kind === "op" ? g.opH : g.valR * 2) + 10} rx={13} fill="none" stroke={b.col} strokeWidth={2}>{breathe(0.2, 0.9, "1.5s")}</rect>)
+    if (F.tap && b.kind === "op" && y === g.yTop) out.push(<rect key={`${k}t`} x={x - g.opW / 2 - 6} y={y - g.opH / 2 - 6} width={g.opW + 12} height={g.opH + 12} rx={14} fill="none" stroke={YELLOW} strokeWidth={1.4}>{breathe(0.1, 0.55, "2.2s")}</rect>)
+  }
+  const half = (b: FBox) => (b.kind === "op" ? g.opW / 2 : g.valR)
+  const arrow = (k: string, xa: number, xb: number, y: number, e: number) => {
+    if (e <= 0) return
+    const s = Math.sign(xb - xa), xe = xa + (xb - xa) * e
+    out.push(<line key={k} x1={xa} y1={y} x2={xe} y2={y} stroke={CHALK} strokeOpacity={0.6} strokeWidth={1.8} />)
+    out.push(<path key={`${k}h`} d={`M ${xe} ${y} L ${xe - s * 8} ${y - 5} L ${xe - s * 8} ${y + 5} Z`} fill={CHALK} fillOpacity={0.6 * e} />)
+  }
+  F.top.forEach((b, i) => {
+    shape(b, i, g.yTop, `ft${b.id}`)
+    const n = F.top[i + 1]
+    if (n) arrow(`fa${i}`, g.x(i) + half(b) + 4, g.x(i + 1) - half(n) - 4, g.yTop, clamp((S.time - n.t0 + 0.2) / 0.5, 0, 1))
+  })
+  F.bot.forEach((b, i) => {
+    if (!b) return
+    shape(b, i, g.yBot, `fb${b.id}`)
+    const n = F.bot[i + 1]
+    if (n) arrow(`fr${i}`, g.x(i + 1) - half(n) - 4, g.x(i) + half(b) + 4, g.yBot, clamp((S.time - b.t0 + 0.2) / 0.5, 0, 1))
+    // an undo joined to the step it undoes
+    const t = F.top[i]
+    if (b.kind === "op" && t) out.push(<line key={`fj${i}`} x1={g.x(i)} y1={g.yTop + g.opH / 2 + 5} x2={g.x(i)} y2={g.yBot - g.opH / 2 - 5} stroke={b.col} strokeOpacity={0.55 * clamp((S.time - b.t0) / 0.5, 0, 1)} strokeWidth={1.6} strokeDasharray="4 5" />)
+  })
+  return <g opacity={F.vis.v}>{out}</g>
 }
 
 /** The double number line: two matched lines, pairs joined by dashed lines, arrows over the top line and under the bottom one. */

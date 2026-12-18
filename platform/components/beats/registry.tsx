@@ -66,6 +66,9 @@ import OrderingLesson from "./number/OrderingLesson"
 import AlgebraLesson from "./number/AlgebraLesson"
 import ExpandLesson from "./number/ExpandLesson"
 import EquationsLesson from "./number/EquationsLesson"
+import InequalitiesLesson from "./number/InequalitiesLesson"
+import SimultaneousLesson from "./number/SimultaneousLesson"
+import SubjectLesson from "./number/SubjectLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -373,6 +376,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Keep the balance, then move terms across the equals sign: negative terms, x on both sides, brackets and formulas, with past paper questions.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: EquationsLesson,
+  },
+  "inequalities": {
+    title: "Inequalities",
+    description: "Inequality signs on a number line you draw on, integers, solving like an equation, dividing by a negative, and three-part inequalities, with past paper questions.",
+    topicHref: "/dashboard/maths/02/06",
+    Lesson: InequalitiesLesson,
+  },
+  "simultaneous-equations": {
+    title: "Simultaneous equations",
+    description: "Two equations at once: a balance, then lining them up and adding or taking away to get rid of a letter, making them match first, with past paper questions.",
+    topicHref: "/dashboard/maths/02/05",
+    Lesson: SimultaneousLesson,
+  },
+  "changing-the-subject": {
+    title: "Changing the subject",
+    description: "A function machine undone in reverse order, then moving terms across a formula: fractions, square roots, and the subject in two places, with past paper questions.",
+    topicHref: "/dashboard/maths/02/05",
+    Lesson: SubjectLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

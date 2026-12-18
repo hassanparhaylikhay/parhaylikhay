@@ -39,7 +39,7 @@ async function playNumber(slug, name, special = {}) {
     const note = S.note && S.note.text.replace(/\\color\{[^}]*\}/g, "").replace(/[{}$\\]/g, "")
     return { note, tone: S.note && S.note.tone, input: S.input && S.input.state, fresh: !!(S.input && S.input.fresh), got: [...S.got] }
   })
-  const KEY = { "^": "xⁿ", "*": "×", "/": "÷", "²": "x²", "\n": "Check" }
+  const KEY = { "^": "xⁿ", "*": "×", "/": "÷", "²": "x²", "-": "−", "\n": "Check" }
   const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "\n": "Enter" }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
@@ -156,6 +156,8 @@ async function playNumber(slug, name, special = {}) {
       level: S.scale && S.scale.drag && S.onScaleLevel && S.vals.levelWant !== undefined && !S.got.has("placed") ? S.vals.levelWant : null,
       drow: S.dcol && S.dcol.tap && S.onDRowTap && S.dcol.want && S.dcol.want.length ? S.dcol.want[0] : null,
       probe: S.hops && !S.got.has("found") ? (S.hops.lines.find(l => l.probe && l.probe.drag) || {}).id || null : null,
+      iline: S.iline && S.iline.tap && S.onILineTap && S.iline.want && S.iline.want.length ? S.iline.want[0] : null,
+      fm: S.fmach && S.fmach.tap && S.onFmTap && S.fmach.want && S.fmach.want.length ? S.fmach.want[0] : null,
     }
   })
   /** Do one thing the board asks for; false when it asks for nothing this helper knows. */
@@ -208,6 +210,8 @@ async function playNumber(slug, name, special = {}) {
     if (L.scalePt) { await tapScalePt(L.scalePt); return true }
     if (L.level !== null && L.level !== undefined) { await dragLevel(L.level); return true }
     if (L.drow) { await tapDRow(L.drow); return true }
+    if (L.iline) { const p = await api("ilineAt", L.iline); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
+    if (L.fm) { const p = await api("fmAt", L.fm); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     return false
   }
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */

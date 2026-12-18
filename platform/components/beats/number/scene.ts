@@ -513,7 +513,38 @@ export const tileLift = (S: { time: number }, t: ATile) => (t.off !== undefined 
 export interface ABCol { tex: string; w: number; col: string; ask?: boolean }
 export interface ABox { cols: ABCol[]; rows: ABCol[]; cells: (string | null)[][]; lit: string[]; even: boolean; t0: number; vis: Spring }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox"] as const
+/** A number line for inequalities: shown rays (a circle at each end, open or filled, an arrow off an open-ended side), picked integers, points, and the student's own circles and direction. */
+export interface IRay { id: string; lo: number | null; hi: number | null; loIn: boolean; hiIn: boolean; col: string; t0: number }
+export interface IPt { id: string; v: number; tex: string; col: string; t0: number; /** false: only its label (it names a ray's end) */ dot?: boolean }
+export interface IEnd { v: number; filled: boolean; t0: number; fillT?: number }
+export interface ILine {
+  a: number
+  b: number
+  rays: IRay[]
+  pts: IPt[]
+  picks: number[]
+  /** numbers ringed to look at */
+  rings: number[]
+  /** when each pick was made (it pops in) */
+  pickT: Record<number, number>
+  /** the student's own circles, and which way the values go (0: not yet) */
+  ends: IEnd[]
+  dir: -1 | 0 | 1
+  dirT0: number
+  col: string
+  /** what a tap does: pick integers, put a circle at a number, fill a circle, choose a side */
+  tap: "ints" | "vals" | "circles" | "side" | null
+  /** what a test taps next: "v:-3" a number, "c:2" a circle, "side:1" a side */
+  want?: string[]
+  /** the letter at the right-hand end */
+  v?: string
+  vis: Spring
+}
+/** A function machine: the subject through its steps (top, left to right), and the undo row under it (built right to left). */
+export interface FBox { id: string; tex: string; kind: "val" | "op"; col: string; lit?: boolean; t0: number }
+export interface FMach { top: FBox[]; bot: (FBox | null)[]; tap: boolean; want?: string[]; vis: Spring }
+
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -527,6 +558,8 @@ export interface NumInput {
   kind: "num" | "multi" | "product" | "expr" | "surd" | "alg"
   /** the letters an algebra answer may use */
   vars?: string[]
+  /** an algebra pad's extra keys: ÷ and √ for a formula (in place of the square) */
+  algOps?: string[]
   value: string
   /** multi boxes that take a decimal point, and ones that take a minus in front (a power of ten) */
   boxDec?: boolean[]
@@ -620,6 +653,10 @@ export interface Scene {
   dcol: DCol | null
   atiles: ATiles | null
   abox: ABox | null
+  iline: ILine | null
+  fmach: FMach | null
+  onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
+  onFmTap: ((S: Scene, id: string) => void) | null
   /** arcs over the working from one piece to others (expanding: the outside term to each inside term) */
   claws: { from: string; to: string; col: string; t0: number }[]
   /** a point on the scale tapped; the level let go (or moved, while held) */
@@ -725,7 +762,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, claws: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, onILineTap: null, onFmTap: null, claws: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -991,6 +1028,36 @@ export function atiles(S: Scene, tiles: (Omit<ATile, "t0"> & { t0?: number; at?:
 /** n tiles of a kind, ids `${p}0`.. */
 export const tileRun = (p: string, k: ATile["k"], n: number, o: Partial<Omit<ATile, "id" | "k" | "t0">> & { at?: number; step?: number } = {}) =>
   Array.from({ length: n }, (_, i) => ({ id: `${p}${i}`, k, ...o, at: o.at !== undefined ? o.at + i * (o.step ?? 0) : undefined }))
+
+/** The inequality number line. Rays, points and circles that stay keep their start, so only new ones grow in. */
+export function iline(S: Scene, o: { a: number; b: number; rays?: Omit<IRay, "t0">[]; pts?: Omit<IPt, "t0">[]; picks?: number[]; rings?: number[]; ends?: { v: number; filled: boolean }[]; dir?: -1 | 0 | 1; col?: string; v?: string; at?: number }): ILine {
+  const old = S.iline && S.iline.vis.v > 0.01 ? S.iline : null
+  const at = S.time + (o.at ?? 0.3)
+  const I: ILine = {
+    a: o.a, b: o.b,
+    rays: (o.rays ?? []).map(r => { const p = old?.rays.find(q => q.id === r.id); return { ...r, t0: p && p.lo === r.lo && p.hi === r.hi ? p.t0 : at } }),
+    pts: (o.pts ?? []).map(q => ({ ...q, t0: old?.pts.find(w => w.id === q.id)?.t0 ?? at })),
+    picks: o.picks ?? [],
+    rings: o.rings ?? [],
+    pickT: Object.fromEntries((o.picks ?? []).map(v => [v, old?.pickT[v] ?? S.time])),
+    ends: (o.ends ?? []).map(e => { const p = old?.ends.find(w => w.v === e.v); return { ...e, t0: p?.t0 ?? at, fillT: p && p.filled !== e.filled ? S.time : p?.fillT } }),
+    dir: o.dir ?? 0, dirT0: old && old.dir === (o.dir ?? 0) ? old.dirT0 : S.time,
+    col: o.col ?? BLUE, tap: null, v: o.v ?? "x",
+    vis: old ? old.vis : spring(),
+  }
+  I.vis.t = 1
+  S.iline = I
+  return I
+}
+/** A function machine (top row, left to right) and its undo row (under it). */
+export function fmach(S: Scene, top: Omit<FBox, "t0">[], bot: (Omit<FBox, "t0"> | null)[] = [], o: { at?: number; step?: number } = {}): FMach {
+  const old = S.fmach && S.fmach.vis.v > 0.01 ? S.fmach : null
+  const born = (b: Omit<FBox, "t0">, i: number) => old?.top.find(x => x?.id === b.id)?.t0 ?? old?.bot.find(x => x?.id === b.id)?.t0 ?? S.time + (o.at ?? 0.3) + i * (o.step ?? 0)
+  const F: FMach = { top: top.map((b, i) => ({ ...b, t0: born(b, i) })), bot: bot.map((b, i) => (b ? { ...b, t0: born(b, i) } : null)), tap: false, vis: old ? old.vis : spring() }
+  F.vis.t = 1
+  S.fmach = F
+  return F
+}
 
 /** The area box. Its cells fade in as they are written. */
 export function abox(S: Scene, cols: ABCol[], rows: ABCol[], cells: (string | null)[][], o: { lit?: string[]; even?: boolean } = {}): ABox {
@@ -1276,6 +1343,8 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   dcol: S => 0.3 + 0.2 * (S.dcol?.rows.length ?? 3),
   atiles: S => (S.atiles?.balance ? 1.2 : 0.35 + 0.3 * Math.max(1, ...(S.atiles?.tiles.map(t => (t.row ?? 0) + 1) ?? [1]))),
   abox: () => 1.1,
+  iline: () => 0.55,
+  fmach: S => (S.fmach?.bot.some(b => b) ? 0.95 : 0.6),
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -1349,7 +1418,8 @@ export function layout(S: Scene): Layout {
     if (qCard) {
       const per = S.eq.size > 0 ? S.eqRoom.v / S.eq.size : 0
       const room = y - 8 - top
-      if (per * eqSize > room) eqSize = Math.max(eqSize * 0.72, (eqSize * Math.max(room, 0)) / (per * eqSize))
+      // (as small as 62%: lines of working in columns under a long question on a phone)
+      if (per * eqSize > room) eqSize = Math.max(eqSize * 0.62, (eqSize * Math.max(room, 0)) / (per * eqSize))
       eqY = (top + y) / 2 + eqSize * 0.4
       eqTop = top
       aloneBottom = y - 8
@@ -1963,6 +2033,34 @@ export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
   })
   return { u, at, beamY: 0, cx: 0, arm: 0, ang: 0, panAt: (): Vec => [0, 0], pw: { L: 0, R: 0 } }
 }
+/** Where the inequality line is: its numbers along it, the line's height, the circles' size. */
+export function ilineGeom(S: Scene, I: ILine, box: Rect) {
+  const compact = isCompact(S)
+  const sz = compact ? 15 : 19
+  const pad = compact ? 26 : 48
+  const x0 = box.x0 + pad, x1 = box.x1 - pad - (I.v ? sz : 0)
+  const unit = (x1 - x0) / Math.max(1, I.b - I.a)
+  const y = box.y0 + (box.y1 - box.y0) * 0.5
+  const P = (v: number): Vec => [x0 + (v - I.a) * unit, y]
+  const valueAt = (x: number) => I.a + (x - x0) / unit
+  const every = unit < sz * 1.7 ? 2 : 1
+  return { sz, x0, x1, y, unit, P, valueAt, every, r: compact ? 7 : 9 }
+}
+/** Where the function machine's boxes are: a column each, the top row and the undo row under it. */
+export function fmachGeom(S: Scene, F: FMach, box: Rect) {
+  const compact = isCompact(S)
+  const n = F.top.length
+  const W = box.x1 - box.x0, H = box.y1 - box.y0
+  const colW = Math.min(compact ? 92 : 150, W / n)
+  const x = (i: number) => (box.x0 + box.x1) / 2 + (i - (n - 1) / 2) * colW
+  const two = F.bot.some(b => b)
+  const gap = Math.min(compact ? 86 : 116, H * 0.5)
+  const yTop = two ? (box.y0 + box.y1) / 2 - gap / 2 : (box.y0 + box.y1) / 2
+  const sz = compact ? 18 : 24
+  const opW = Math.min(colW * 0.62, compact ? 56 : 86), opH = compact ? 36 : 48, valR = compact ? 19 : 27
+  return { x, yTop, yBot: yTop + gap, sz, opW, opH, valR, colW }
+}
+
 /** Where the area box's parts are. */
 export function aboxGeom(S: Scene, A: ABox, box: Rect) {
   const compact = isCompact(S)
@@ -2390,6 +2488,9 @@ export function step(S: Scene, dt: number) {
     for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") && !live.has(key.slice(0, -1))) delete S.dl[key]
   } else for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") || key.startsWith("tf:")) delete S.dl[key]
   S.abox = fade(S.abox)
+  S.iline = fade(S.iline)
+  if (S.iline) for (const q of S.iline.pts) ez(`ip:${q.id}`, q.v, 0.06)
+  S.fmach = fade(S.fmach)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
   if (S.dcol) {
@@ -2884,6 +2985,24 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       out.push({ key: `at-${t.id}`, tex, col: filled ? CHALK : t.k === "y" ? PINK : BLUE, at: [x + (l * g.u) / 2, y + (h * g.u) / 2], size: Math.min(g.u * (t.k === "x2" ? 0.9 : 0.72), sz * 1.1), op: T.vis.v * e, exact: true })
     }
   }
+  if (S.iline && S.iline.vis.v > 0.01) {
+    const I = S.iline
+    const g = ilineGeom(S, I, drawnBox(S, L, "iline"))
+    const op = I.vis.v
+    for (let v = Math.ceil(I.a); v <= I.b; v++) if ((v - Math.ceil(I.a)) % g.every === 0) out.push({ key: `il-n${v}`, tex: String(v), col: CHALK, at: [g.P(v)[0], g.y + g.sz * 1.35], size: g.sz, op: op * 0.9, exact: true, fade: 0.4 })
+    if (I.v) out.push({ key: "il-v", tex: I.v, col: QUIET, at: [g.x1 + 30, g.y + g.sz * 1.35], size: g.sz, op, exact: true, fade: 0.4 })
+    for (const q of I.pts) {
+      const x = g.P(S.dl[`ip:${q.id}`] ?? q.v)[0]
+      out.push({ key: `il-p${q.id}`, tex: q.tex, col: q.col, at: [x, g.y - g.sz * 1.5], size: g.sz * 1.1, op: op * clamp((S.time - q.t0) / 0.5, 0, 1), exact: true })
+    }
+  }
+  if (S.fmach && S.fmach.vis.v > 0.01) {
+    const F = S.fmach
+    const g = fmachGeom(S, F, drawnBox(S, L, "fmach"))
+    const put = (b: FBox, i: number, y: number) => out.push({ key: `fm-${b.id}`, tex: b.tex, col: b.col, at: [g.x(i), y], size: g.sz, op: F.vis.v * clamp((S.time - b.t0) / 0.5, 0, 1), exact: true })
+    F.top.forEach((b, i) => put(b, i, g.yTop))
+    F.bot.forEach((b, i) => { if (b) put(b, i, g.yBot) })
+  }
   if (S.abox && S.abox.vis.v > 0.01) {
     const A = S.abox
     const g = aboxGeom(S, A, drawnBox(S, L, "abox"))
@@ -3099,6 +3218,8 @@ export function resetBeat(S: Scene) {
   S.onScaleLevel = null
   S.onDRowTap = null
   S.onTileTap = null
+  S.onILineTap = null
+  S.onFmTap = null
   S.onProbe = null
   S.cut = null
   S.overArcs = []
@@ -3293,6 +3414,17 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 }
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (S.iline?.tap && S.onILineTap && S.iline.vis.t > 0.5) {
+    const I = S.iline
+    const g = ilineGeom(S, I, drawnBox(S, L, "iline"))
+    if (Math.abs(p[1] - g.y) < 54 && p[0] > g.x0 - 34 && p[0] < g.x1 + 34) { S.onILineTap(S, { v: clamp(Math.round(g.valueAt(p[0])), Math.ceil(I.a), Math.floor(I.b)), x: p[0] }); return }
+  }
+  if (S.fmach?.tap && S.onFmTap && S.fmach.vis.t > 0.5) {
+    const F = S.fmach
+    const g = fmachGeom(S, F, drawnBox(S, L, "fmach"))
+    const i = F.top.findIndex((b, j) => b.kind === "op" && Math.abs(p[0] - g.x(j)) < g.opW / 2 + 12 && Math.abs(p[1] - g.yTop) < g.opH / 2 + 12)
+    if (i >= 0) { S.onFmTap(S, F.top[i].id); return }
+  }
   if (S.atiles?.tap && S.onTileTap && S.atiles.vis.t > 0.5) {
     const T = S.atiles
     const g = atilesGeom(S, T, drawnBox(S, L, "atiles"))
@@ -3499,6 +3631,7 @@ export function calcValue(v: string): number | null {
   const atom = (): number | null => {
     if (v[i] === "(") { i++; const x = expr(); if (x === null || v[i] !== ")") return null; i++; return x }
     if (v[i] === "∛") { i++; const x = atom(); return x === null ? null : Math.cbrt(x) }
+    if (v[i] === "√") { i++; const x = atom(); return x === null || x < 0 ? null : Math.sqrt(x) }
     const m = /^(\d+\.?\d*|\.\d+)/.exec(v.slice(i))
     if (!m) return null
     i += m[0].length
@@ -3640,16 +3773,18 @@ function typeAlg(inp: NumInput, key0: string) {
   if (key === "(") { if (last !== ".") inp.value += "("; return }
   if (key === ")") { if (/[\da-z)²]/.test(last) && (v.match(/\(/g) ?? []).length > (v.match(/\)/g) ?? []).length) inp.value += ")"; return }
   if (key === "x²" || key === "xⁿ") { if (/[a-z)]/.test(last)) inp.value += "²"; return }
+  if (key === "÷") { if (/[\da-z)²]/.test(last)) inp.value += "÷"; return }
+  if (key === "sqrt" || (key === "√" && inp.algOps?.includes("sqrt"))) { if (last !== ".") inp.value += "√("; return }
   if (key === "." && /\d$/.test(v) && !/\d*\.\d*$/.test(v.split(/[^\d.]/).pop() ?? "")) inp.value += "."
 }
 /** The value of an algebra answer at given letters (null while unfinished). */
 export function algValue(v: string, env: Record<string, number>): number | null {
-  if (!v || /[+−(.]$/.test(v)) return null
+  if (!v || /[+−(.÷√]$/.test(v)) return null
   // letters become their values in brackets, with a × wherever two things touch
   let out = ""
   for (let i = 0; i < v.length; i++) {
     const ch = v[i], prev = v[i - 1]
-    const touch = i > 0 && /[\da-z)²]/.test(prev) && (/[a-z(]/.test(ch))
+    const touch = i > 0 && /[\da-z)²]/.test(prev) && (/[a-z(√]/.test(ch))
     if (touch) out += "×"
     if (/[a-z]/.test(ch)) out += env[ch] === undefined ? "NaN" : `(${env[ch] < 0 ? "-" : ""}${Math.abs(env[ch])})`
     else if (ch === "²") out += "^2"
@@ -3659,8 +3794,46 @@ export function algValue(v: string, env: Record<string, number>): number | null 
   // a minus at the start, or just inside a bracket, makes the next thing negative
   return calcValue(out.replace(/(^|\()−/g, "$1-"))
 }
-/** An algebra answer as it is written: 3x(x + 4), x² − 5x. */
-export const algTex = (v: string) => v.replace(/²/g, "^{2}").replace(/\+/g, " + ").replace(/−/g, " - ").replace(/\( - /g, "(-").replace(/^ - /, "-")
+/** An algebra answer as it is written: 3x(x + 4), x² − 5x; a ÷ as a fraction and √ as a root (while typing, what is missing is an empty box). */
+export const algTex = (v: string) => (/[÷√]/.test(v) ? formulaTex(v) : plainAlgTex(v))
+function formulaTex(v: string): string {
+  let i = 0
+  type N = { tex: string; inner?: string }
+  const gap = "\\square"
+  const primary = (): N => {
+    const ch = v[i]
+    if (ch === undefined) return { tex: gap }
+    if (ch === "(") {
+      i++
+      const e = expr()
+      if (v[i] === ")") { i++; return { tex: `(${e})`, inner: e } }
+      return { tex: `(${e}`, inner: e }
+    }
+    if (ch === "√") { i++; const p = primary(); return { tex: `\\sqrt{${p.inner ?? p.tex}}` } }
+    const m = /^(\d+\.?\d*|[a-z])/.exec(v.slice(i))
+    if (m) { i += m[0].length; return { tex: m[0] } }
+    return { tex: gap }
+  }
+  const postfix = (): N => { let p = primary(); while (v[i] === "²") { i++; p = { tex: `${p.tex}^{2}` } } return p }
+  const unary = (): N => { if (v[i] === "−") { i++; const p = unary(); return { tex: `-${p.tex}` } } return postfix() }
+  const term = (): string => {
+    let cur = unary()
+    for (;;) {
+      if (v[i] === "÷") { i++; const d = unary(); cur = { tex: `\\frac{${cur.inner ?? cur.tex}}{${d.inner ?? d.tex}}` }; continue }
+      if (i < v.length && /[\da-z(√]/.test(v[i])) { const n = unary(); cur = { tex: `${cur.tex}${n.tex}` }; continue }
+      return cur.tex
+    }
+  }
+  const expr = (): string => {
+    let out = v[i] === undefined ? gap : term()
+    while (v[i] === "+" || v[i] === "−") { const o = v[i] === "+" ? " + " : " - "; i++; out += o + (v[i] === undefined || v[i] === ")" ? gap : term()) }
+    return out
+  }
+  let out = ""
+  while (i < v.length) { out += expr(); if (v[i] === ")") { out += ")"; i++ } }
+  return out
+}
+const plainAlgTex = (v: string) => v.replace(/²/g, "^{2}").replace(/\+/g, " + ").replace(/−/g, " - ").replace(/\( - /g, "(-").replace(/^ - /, "-")
 
 /** A surd typed: digits, √ (its digits follow), + and − between terms (− also in front): 3√7, 2√7−4, −6−3√5. */
 function typeSurd(inp: NumInput, key: string) {
@@ -3811,9 +3984,9 @@ export const CALC_ROOT_KEYS: string[][] = [
 /** Values the letters take when an algebra answer is checked (any equivalent answer agrees at all of them). */
 export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.37 + k * 0.91 + i * 0.173 * (k % 2 ? -1 : 1)).toFixed(4))])))
 /** The keys of an algebra answer: digits, its letters and brackets, + and −, the square. */
-export const algKeys = (vars: string[]): string[][] => [
+export const algKeys = (vars: string[], ops: string[] = ["x²"]): string[][] => [
   ["7", "8", "9", ...vars.slice(0, 2), "(", ")"],
-  ["4", "5", "6", "+", "−", "x²", ...vars.slice(2, 3)],
+  ["4", "5", "6", "+", "−", ...ops, ...vars.slice(2, 3)],
   ["1", "2", "3", "0", "back", "go"],
 ]
 /** A whole number that may be negative, worked out with × and ÷ (−8 × −5): laid out like a calculator. */
