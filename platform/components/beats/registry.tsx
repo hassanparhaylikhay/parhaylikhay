@@ -72,6 +72,9 @@ import SubjectLesson from "./number/SubjectLesson"
 import FactorFurtherLesson from "./number/FactorFurtherLesson"
 import QuadEqLesson from "./number/QuadEqLesson"
 import AlgFracLesson from "./number/AlgFracLesson"
+import AlgIndicesLesson from "./number/AlgIndicesLesson"
+import FracEqLesson from "./number/FracEqLesson"
+import SeqLesson from "./number/SeqLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -415,6 +418,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "The number fraction first, then the same with letters: cancel factors (never terms), multiply and divide, add with a common bottom, and brackets on the bottom, with past paper questions.",
     topicHref: "/dashboard/maths/02/03",
     Lesson: AlgFracLesson,
+  },
+  "indices-in-algebra": {
+    title: "Indices in algebra",
+    description: "The rules of indices with letters: multiplying, dividing, powers of brackets, fractions in brackets with negative and fractional powers, and unknown indices, with past paper questions.",
+    topicHref: "/dashboard/maths/02/04",
+    Lesson: AlgIndicesLesson,
+  },
+  "equations-with-fractions": {
+    title: "Equations with fractions",
+    description: "Clear the fractions first: a number on the bottom moves across as a times, multiply every term by a common bottom, x on the bottom in brackets, and the quadratics that come out, with past paper questions.",
+    topicHref: "/dashboard/maths/02/05",
+    Lesson: FracEqLesson,
+  },
+  "sequences": {
+    title: "Sequences",
+    description: "Counter patterns, the term-to-term rule and the nth term: finding it for linear sequences, powers, two sequences joined, and quadratic sequences by second differences, with past paper questions.",
+    topicHref: "/dashboard/maths/02/07",
+    Lesson: SeqLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

@@ -23,8 +23,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   const click = async () => { const el = await page.$("[class*=ctaWrap] button"); const b = await el.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) }
   const waitBtn = async (want, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { const b = await btn(); if (b !== null && (want === undefined || b === want)) return true; await sleep(100) } return false }
   // keypad signs typed on a keyboard: ÷ is /, × is *, √ is r, − is -, a square is ^
-  const KB = { "÷": "/", "×": "*", "√": "r", "−": "-", "²": "^" }
-  const type = async str => { for (const ch of str) { await page.keyboard.press(KB[ch] || ch); await sleep(50) } await page.keyboard.press("Enter"); await sleep(500) }
+  // a power typed as ^{...}: ^ opens it, } closes it (the same key again), { is not a key
+  const KB = { "÷": "/", "×": "*", "√": "r", "−": "-", "²": "^", "}": "^" }
+  const type = async str => { for (const ch of str) { if (ch === "{") continue; await page.keyboard.press(KB[ch] || ch); await sleep(50) } await page.keyboard.press("Enter"); await sleep(500) }
   const open = async n => {
     await page.goto(`${BASE}?debug&beat=${n}`, { waitUntil: "load" })
     await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0 && window.__beatApi)
@@ -62,7 +63,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
         if (kind === "cols") { const w = await page.evaluate(() => window.__beatApi.colWant(window.__beatScene)); await page.keyboard.press(String(w === null ? 5 : (w + 1) % 10)); await sleep(500); continue }
         // several boxes (a fraction, a mixed number, a split, a time): a number in each, Enter between
         const boxes = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.boxes ? window.__beatScene.input.boxes.length : 0)
-        await type(kind === "frac" ? `${k}\n${k}` : kind === "multi" ? Array(boxes).fill(k + 1).join("\n") : String(answer + k + Math.ceil(tolv)))
+        // an algebra answer's "answer" is 0 (it is checked by its value): a number it never is
+        await type(kind === "frac" ? `${k}\n${k}` : kind === "multi" ? Array(boxes).fill(k + 1).join("\n") : kind === "alg" ? String(96 + k) : String(answer + k + Math.ceil(tolv)))
       }
       if (!(await waitBtn("Show me how", 3000))) { bad.push(`${q.id}: no "Show me how" after 3 wrong answers`); continue }
     }

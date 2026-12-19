@@ -73,7 +73,7 @@ function twoRoots(roots: [number, number], why: Record<string, string>, more: { 
 }
 /** The boxes for x = [ ] or x = [ ], under the working. */
 const rootsForm = (above: () => ENode) => (S: Scene) => lines("rw", above(), row([atom("rx1", "x"), op("re1", "="), multiBox(S, 0), op("ror", "\\text{or}"), atom("rx2", "x"), op("re2", "="), multiBox(S, 1)]))
-function askRoots(id: string, text: string, board0: (S: Scene) => void, o: { roots: [number, number]; why: Record<string, string>; more?: { v: number; say: string }[]; above: () => ENode; walk: Walk; dec?: boolean }): Beat {
+export function askRoots(id: string, text: string, board0: (S: Scene) => void, o: { roots: [number, number]; why: Record<string, string>; more?: { v: number; say: string }[]; above: () => ENode; walk: Walk; dec?: boolean }): Beat {
   return askBoxes(id, text, board0, {
     n: 2, shape: undefined, typed: `${fmt(o.roots[0]).replace("-", "−")}\n${fmt(o.roots[1]).replace("-", "−")}`, answer: o.roots[0],
     boxNeg: [true, true], boxDec: o.dec ? [true, true] : undefined,
@@ -330,14 +330,14 @@ const SQUARE: Beat[] = [
 
 const FORMULA = `x = \\dfrac{-${c(BLUE, "b")} \\pm \\sqrt{${c(BLUE, "b")}^2 - 4${c(YELLOW, "a")}${c(PINK, "c")}}}{2${c(YELLOW, "a")}}`
 const formulaRow = () => row([atom("fm", FORMULA)])
-const abcRow = (p: string, a: string, b: string, cc: string, v = "x") => row([atom(`${p}a`, `${a}${v}^2`, { col: YELLOW }), op(`${p}s1`, b.startsWith("−") ? "-" : "+"), atom(`${p}b`, `${b.replace(/^[−+]/, "")}${v}`, { col: BLUE }), op(`${p}s2`, cc.startsWith("−") ? "-" : "+", { col: PINK }), atom(`${p}c`, cc.replace(/^[−+]/, ""), { col: PINK }), op(`${p}e`, "="), atom(`${p}z`, "0")])
+export const abcRow = (p: string, a: string, b: string, cc: string, v = "x") => row([atom(`${p}a`, `${a}${v}^2`, { col: YELLOW }), op(`${p}s1`, b.startsWith("−") ? "-" : "+"), atom(`${p}b`, `${b.replace(/^[−+]/, "")}${v}`, { col: BLUE }), op(`${p}s2`, cc.startsWith("−") ? "-" : "+", { col: PINK }), atom(`${p}c`, cc.replace(/^[−+]/, ""), { col: PINK }), op(`${p}e`, "="), atom(`${p}z`, "0")])
 
 /**
  * One answer of the formula, to 2 decimal places, on the calculator (the
  * top in brackets). The usual slips are named: only the root divided, 2 not
  * 2a, +b for −b, the other answer, chopped not rounded.
  */
-function formulaAsk(id: string, text: string, board0: (S: Scene) => void, o: { a: number; b: number; c: number; sign: 1 | -1; form: (S: Scene, box: ENode) => ENode; walk: Walk }): Beat {
+export function formulaAsk(id: string, text: string, board0: (S: Scene) => void, o: { a: number; b: number; c: number; sign: 1 | -1; form: (S: Scene, box: ENode) => ENode; walk: Walk }): Beat {
   const D = o.b * o.b - 4 * o.a * o.c
   const r = Math.sqrt(D)
   const root = (-o.b + o.sign * r) / (2 * o.a)
@@ -368,7 +368,7 @@ function formulaAsk(id: string, text: string, board0: (S: Scene) => void, o: { a
   })
 }
 /** b² − 4ac, typed or worked out; a slip with the sign of c, or −b², is named. */
-function discAsk(id: string, text: string, board0: (S: Scene) => void, o: { a: number; b: number; c: number; form: (S: Scene, box: ENode) => ENode; walk: Walk }): Beat {
+export function discAsk(id: string, text: string, board0: (S: Scene) => void, o: { a: number; b: number; c: number; form: (S: Scene, box: ENode) => ENode; walk: Walk }): Beat {
   const D = o.b * o.b - 4 * o.a * o.c
   return ask(id, text, board0, {
     answer: D, neg: true, calc: true, br: true, max: 22,

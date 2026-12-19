@@ -9,7 +9,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY, seqGeom,
 } from "./scene"
 
 /**
@@ -60,6 +60,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <ILineView S={S} L={L} />
           <FMachView S={S} L={L} />
           <CurveView S={S} L={L} />
+          <SeqView S={S} L={L} />
         </g>
       </svg>
       <Labels S={S} />
@@ -1085,6 +1086,62 @@ function CurveView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<circle key={`p${q.id}`} cx={px} cy={py} r={7 * (1 + 0.4 * Math.sin(Math.PI * u))} fill={q.col} opacity={u} />)
   }
   return <g opacity={C.vis.v}>{out}</g>
+}
+
+function SeqView({ S, L }: { S: Scene; L: Layout }) {
+  const Q = S.seq
+  if (!Q || Q.vis.v < 0.01) return null
+  const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)
+  const out: React.ReactNode[] = []
+  const sz = g.size
+  // the counters of each pattern, standing on one line, each over its own column
+  for (const p of g.pats) {
+    const pw = Math.max(1, ...p.dots.map(d => d.x + 1)), ph = Math.max(1, ...p.dots.map(d => d.y + 1))
+    const left = g.x(p.i) - ((pw - 1) * g.d) / 2, top = g.patTop + (g.patH - ph) * g.d + g.d * 0.5
+    p.dots.forEach((d, k) => {
+      const u = clamp((S.time - p.t0 - k * 0.025) / 0.3, 0, 1)
+      if (u <= 0) return
+      out.push(<circle key={`sd${p.n}-${k}`} cx={left + d.x * g.d} cy={top + d.y * g.d} r={g.d * 0.36 * (1 + 0.25 * Math.sin(Math.PI * u))} fill={d.col} opacity={u} />)
+    })
+  }
+  // a cell to tap glows yellow; a lit cell has a yellow box; a ringed one a green ring
+  for (const r of g.rows) {
+    const y = g.rowY[r.id]
+    r.cells.forEach((c, i) => {
+      if (c === null) return
+      const key = `${r.id}:${i}`
+      const box = (col: string, k: string, extra?: React.ReactNode) => <rect key={k} x={g.x(i) - g.colW * 0.42} y={y - sz * 0.78} width={g.colW * 0.84} height={sz * 1.56} rx={sz * 0.35} fill="none" stroke={col} strokeWidth={2}>{extra}</rect>
+      if (Q.ring.includes(key)) out.push(box(GREEN, `sr${key}`))
+      else if (r.lit?.includes(i)) out.push(box(YELLOW, `sl${key}`, breathe(0.45, 1, "1.8s")))
+      else if (Q.tap === r.id) out.push(box(YELLOW, `st${key}`, breathe(0.12, 0.4, "2.2s")))
+    })
+  }
+  // hops over the terms, drawn from one term to the next, with an arrowhead where they land
+  for (const h of g.hops) {
+    const p = g.hop(h)
+    const e = smooth(clamp((S.time - h.t0) / 0.6, 0, 1))
+    if (e <= 0) continue
+    const cx = (p.xa + p.xb) / 2, cy = p.yb + p.dir * sz * 1.05
+    let d = ""
+    for (let k = 0; k <= 24; k++) {
+      const u = (k / 24) * e, q = 1 - u
+      const px = q * q * p.xa + 2 * q * u * cx + u * u * p.xb, py = q * q * p.yb + 2 * q * u * cy + u * u * p.yb
+      d += `${k ? "L" : "M"} ${px.toFixed(1)} ${py.toFixed(1)} `
+    }
+    out.push(<path key={`sh${h.row}-${h.i}-${h.level ?? 0}`} d={d} fill="none" stroke={h.col} strokeWidth={2} strokeLinecap="round" />)
+    if (e >= 1) out.push(<path key={`sha${h.row}-${h.i}-${h.level ?? 0}`} d={`M ${p.xb} ${p.yb} l ${-sz * 0.3} ${p.dir * sz * 0.18} M ${p.xb} ${p.yb} l ${sz * 0.02} ${p.dir * sz * 0.34}`} stroke={h.col} strokeWidth={2} strokeLinecap="round" fill="none" />)
+  }
+  // arrows down from one row to the next
+  for (const q of Q.downs) {
+    if (g.rowY[q.from] === undefined || g.rowY[q.to] === undefined) continue
+    const ya = g.rowY[q.from] + sz * 0.62, yb = g.rowY[q.to] - sz * 0.72
+    const e = smooth(clamp((S.time - q.t0) / 0.6, 0, 1))
+    if (e <= 0) continue
+    const x = g.x(q.i), ye = ya + (yb - ya) * e
+    out.push(<line key={`sv${q.from}-${q.to}-${q.i}`} x1={x} y1={ya} x2={x} y2={ye} stroke={q.col} strokeWidth={2} strokeLinecap="round" />)
+    if (e >= 1) out.push(<path key={`sva${q.from}-${q.to}-${q.i}`} d={`M ${x - sz * 0.22} ${yb - sz * 0.26} L ${x} ${yb} L ${x + sz * 0.22} ${yb - sz * 0.26}`} stroke={q.col} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />)
+  }
+  return <g opacity={Q.vis.v}>{out}</g>
 }
 
 function ILineView({ S, L }: { S: Scene; L: Layout }) {

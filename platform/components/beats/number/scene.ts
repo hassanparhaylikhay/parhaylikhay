@@ -567,7 +567,53 @@ export interface Curve {
 }
 export const curveY = (C: { a: number; b: number; c: number }, x: number) => C.a * x * x + C.b * x + C.c
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve"] as const
+/**
+ * A sequence written as on paper: rows of terms in columns (the positions n,
+ * the terms, a times table under them, the student's own rule), hops between
+ * neighbouring terms with the change written over them (+6), a second row of
+ * hops over the first for the second differences, arrows down from one row
+ * to another (−5), and counter patterns drawn over their columns (the part
+ * that grows blue, the part that stays pink, the new counters yellow).
+ */
+export interface SRow { id: string; label?: string; cells: (string | null)[]; col?: string; cellCols?: (string | undefined)[]; t0: number; lit?: number[] }
+export interface SHop { row: string; i: number; tex: string; col: string; t0: number; level?: number; /** drawn under the row (a row over it has arrows coming down) */ below?: boolean }
+export interface SDown { from: string; to: string; i: number; tex?: string; col: string; t0: number }
+export interface SDot { x: number; y: number; col: string }
+export interface SPat { n: number; i: number; dots: SDot[]; t0: number; name?: string }
+export interface Seq {
+  rows: SRow[]
+  hops: SHop[]
+  downs: SDown[]
+  pats: SPat[]
+  cols: number
+  /** the row whose cells can be tapped */
+  tap: string | null
+  /** "row:i" cells still to tap (for the tests) */
+  want?: string[]
+  /** "row:i" cells ringed */
+  ring: string[]
+  vis: Spring
+}
+type Timed<T> = Omit<T, "t0"> & { at?: number }
+/** A sequence on the board; rows, hops and patterns already up keep their timing (they are not drawn again). */
+export function seq(S: Scene, o: { rows: Timed<SRow>[]; hops?: Timed<SHop>[]; downs?: Timed<SDown>[]; pats?: Timed<SPat>[]; cols?: number; ring?: string[] }): Seq {
+  const old = S.seq && S.seq.vis.v > 0.01 ? S.seq : null
+  const t = (at: number | undefined, prev: number | undefined) => prev ?? S.time + (at ?? 0.2)
+  const Q: Seq = {
+    rows: o.rows.map(({ at, ...r }) => ({ ...r, t0: t(at, old?.rows.find(w => w.id === r.id && w.cells.join("|") === r.cells.join("|"))?.t0) })),
+    hops: (o.hops ?? []).map(({ at, ...h }) => ({ ...h, t0: t(at, old?.hops.find(w => w.row === h.row && w.i === h.i && (w.level ?? 0) === (h.level ?? 0) && w.tex === h.tex && !!w.below === !!h.below)?.t0) })),
+    downs: (o.downs ?? []).map(({ at, ...d }) => ({ ...d, t0: t(at, old?.downs.find(w => w.from === d.from && w.to === d.to && w.i === d.i && w.tex === d.tex)?.t0) })),
+    pats: (o.pats ?? []).map(({ at, ...p }) => ({ ...p, t0: t(at, old?.pats.find(w => w.n === p.n && w.dots.length === p.dots.length)?.t0) })),
+    cols: o.cols ?? Math.max(1, ...o.rows.map(r => r.cells.length)),
+    tap: null, ring: o.ring ?? [],
+    vis: old ? old.vis : spring(),
+  }
+  Q.vis.t = 1
+  S.seq = Q
+  return Q
+}
+
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -682,6 +728,8 @@ export interface Scene {
   fmach: FMach | null
   curve: Curve | null
   onCurveTap: ((S: Scene, x: number) => void) | null
+  seq: Seq | null
+  onSeqTap: ((S: Scene, row: string, i: number) => void) | null
   onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
   onFmTap: ((S: Scene, id: string) => void) | null
   /** arcs over the working from one piece to others (expanding: the outside term to each inside term) */
@@ -791,7 +839,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -1393,6 +1441,7 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   iline: () => 0.55,
   fmach: S => (S.fmach?.bot.some(b => b) ? 0.95 : 0.6),
   curve: () => 1.5,
+  seq: S => seqWeight(S.seq),
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -2113,6 +2162,77 @@ export function curveGeom(S: Scene, C: Curve, box: Rect) {
   const every = unit < sz * 0.9 ? 5 : unit < sz * 1.7 ? 2 : 1
   return { sz, unit, P, xAt, every, X0, X1: X0 + w, Y0, Y1: Y0 + h }
 }
+/**
+ * How tall a sequence is, in the units the layout shares out (patterns over
+ * it take more). `cut` leaves things out when the room is short: 1 the
+ * positions row, 2 the second differences, 3 every hop, 4 the patterns.
+ */
+function seqUnits(Q: Seq, cut = 0) {
+  const spare = (r: SRow, k: number) => k === 0 && (r.id === "n" || r.id === "pn") && Q.rows.length >= 2 && !Q.downs.some(d => d.from === r.id || d.to === r.id)
+  const rows = Q.rows.filter((r, k) => !(cut >= 1 && spare(r, k)))
+  const hops = cut >= 3 ? [] : cut >= 2 ? Q.hops.filter(h => !h.level) : Q.hops
+  const pats = cut >= 4 ? [] : Q.pats
+  const lv = (id: string) => Math.max(0, ...hops.filter(h => h.row === id && !h.below).map(h => (h.level ?? 0) + 1))
+  const lvB = (id: string) => Math.max(0, ...hops.filter(h => h.row === id && h.below).map(h => (h.level ?? 0) + 1))
+  const patH = pats.length ? Math.max(1, ...pats.flatMap(p => p.dots.map(d => d.y + 1))) : 0
+  let u = pats.length ? patH * 0.85 + 1.7 : 0
+  rows.forEach((r, k) => {
+    u += (lv(r.id) + lvB(r.id)) * 1.25 + 1.5
+    const next = rows[k + 1]
+    if (next) u += Q.downs.some(d => d.from === r.id && d.to === next.id) ? 1.6 : 0.35
+  })
+  return { u: u + 0.4, lv, lvB, patH, rows, hops, pats }
+}
+const seqWeight = (Q: Seq | null) => (Q ? 0.3 + 0.13 * seqUnits(Q).u : 1)
+/** Where a sequence's columns, rows, hops and patterns are. */
+export function seqGeom(S: Scene, Q: Seq, box: Rect, L?: Layout) {
+  const compact = isCompact(S)
+  const n = Math.max(1, Q.cols)
+  const labels = Q.rows.map(r => (r.label ? plainLen(r.label) : 0))
+  const labW = Math.max(...labels) > 0 ? Math.min(compact ? 74 : 150, Math.max(...labels) * (compact ? 7.2 : 9.6) + 18) : 0
+  const W = box.x1 - box.x0 - labW - 8
+  const colW = Math.min(compact ? 66 : 124, W / n)
+  const longest = Math.max(1, ...Q.rows.flatMap(r => r.cells.map(c => (c ? plainLen(`$${c}$`) : 1))))
+  // never into the working under it (a small phone under a long question card has no room left at all)
+  const H = Math.min(box.y1, L && S.eqFn ? L.eqTop - 6 : Infinity) - box.y0
+  // in a short room, leave out what helps least until the numbers can be read; with no room, nothing
+  const least = compact ? 11 : 14
+  let cut = 0
+  while (cut < 4 && H / seqUnits(Q, cut).u < least) cut++
+  const none = H / seqUnits(Q, 4).u < least * 0.8
+  const fit = seqUnits(Q, cut)
+  const { u, lv, lvB, patH } = fit
+  const rows = none ? [] : fit.rows, hops = none ? [] : fit.hops, pats = none ? [] : fit.pats
+  const size = Math.max(9, Math.min(compact ? 22 : 34, colW * 0.42, colW / (longest * 0.6 + 0.7), H / u))
+  // the labels and the columns centred together
+  const x0 = (box.x0 + box.x1) / 2 - (labW + n * colW) / 2 + labW
+  const x = (i: number) => x0 + colW * (i + 0.5)
+  let y = box.y0 + (H - u * size) / 2 + 0.2 * size
+  const patW = pats.length ? Math.max(1, ...pats.flatMap(p => p.dots.map(d => d.x + 1))) : 1
+  const d = Math.min(size * 0.85, (colW * 0.88) / Math.max(1, patW - 0.2))
+  const patTop = y + (patH * size * 0.85 - patH * d)
+  if (pats.length) y += patH * size * 0.85 + 1.7 * size
+  const rowY: Record<string, number> = {}
+  rows.forEach((r, k) => {
+    y += lv(r.id) * 1.25 * size
+    rowY[r.id] = y + 0.75 * size
+    y += (1.5 + lvB(r.id) * 1.25) * size
+    const next = rows[k + 1]
+    if (next) y += (Q.downs.some(q => q.from === r.id && q.to === next.id) ? 1.6 : 0.35) * size
+  })
+  /** a hop's ends and its top: level 0 from term to term, each level up between the middles of the hops under it */
+  const hop = (h: SHop) => {
+    const L = h.level ?? 0
+    const xa = x(h.i) + (L * colW) / 2 + colW * 0.14, xb = x(h.i + 1) + (L * colW) / 2 - colW * 0.14
+    if (h.below) {
+      const yb = rowY[h.row] + size * (0.62 + L * 1.25)
+      return { xa, xb, yb, top: yb + size * 0.62, dir: 1 }
+    }
+    const yb = rowY[h.row] - size * (0.62 + L * 1.25)
+    return { xa, xb, yb, top: yb - size * 0.62, dir: -1 }
+  }
+  return { size, colW, x, rowY, patTop, d, patH, labX: x0 - labW / 2 - 4, hop, rows, hops, pats }
+}
 /** Where the function machine's boxes are: a column each, the top row and the undo row under it. */
 export function fmachGeom(S: Scene, F: FMach, box: Rect) {
   const compact = isCompact(S)
@@ -2561,6 +2681,7 @@ export function step(S: Scene, dt: number) {
   if (S.iline) for (const q of S.iline.pts) ez(`ip:${q.id}`, q.v, 0.06)
   S.fmach = fade(S.fmach)
   S.curve = fade(S.curve)
+  S.seq = fade(S.seq)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
   if (S.dcol) {
@@ -3093,6 +3214,36 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       else out.push({ key: `cv-p${q.id}`, tex: q.tex, col: q.col, at: [px, py - g.sz * 1.6], size: g.sz * 1.2, op: op * u, exact: true })
     }
   }
+  if (S.seq && S.seq.vis.v > 0.01) {
+    const Q = S.seq
+    const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)
+    const op = Q.vis.v
+    for (const r of g.rows) {
+      const y = g.rowY[r.id]
+      const u0 = clamp((S.time - r.t0) / 0.5, 0, 1)
+      if (r.label) out.push({ key: `sq-l${r.id}`, tex: r.label, col: r.col ?? DIM, at: [g.labX, y], size: g.size * (r.label.includes("$") ? 0.8 : 0.64), op: op * u0, phrase: true, exact: true })
+      r.cells.forEach((c, i) => {
+        if (!c) return
+        const u = clamp((S.time - r.t0 - i * 0.22) / 0.45, 0, 1)
+        out.push({ key: `sq-c${r.id}-${i}-${c}`, tex: c, col: r.cellCols?.[i] ?? r.col ?? CHALK, at: [g.x(i), y], size: g.size, op: op * u, exact: true, fade: 0.5, enter: [0, -8] })
+      })
+    }
+    for (const h of g.hops) {
+      const p = g.hop(h)
+      const u = clamp((S.time - h.t0 - 0.5) / 0.4, 0, 1)
+      out.push({ key: `sq-h${h.row}-${h.i}-${h.level ?? 0}`, tex: h.tex, col: h.col, at: [(p.xa + p.xb) / 2, p.top + p.dir * g.size * 0.3], size: g.size * 0.62, op: op * u, exact: true, fade: 0.4 })
+    }
+    for (const q of Q.downs) {
+      const y0 = g.rowY[q.from], y1 = g.rowY[q.to]
+      if (y0 === undefined || y1 === undefined) continue
+      const u = clamp((S.time - q.t0 - 0.6) / 0.4, 0, 1)
+      if (q.tex) out.push({ key: `sq-d${q.from}-${q.to}-${q.i}`, tex: q.tex, col: q.col, at: [g.x(q.i) + g.colW * 0.3, (y0 + y1) / 2], size: g.size * 0.6, op: op * u, exact: true, fade: 0.4 })
+    }
+    for (const p of g.pats) {
+      const u = clamp((S.time - p.t0) / 0.5, 0, 1)
+      out.push({ key: `sq-p${p.n}`, tex: p.name ?? `Pattern ${p.n}`, col: DIM, at: [g.x(p.i), g.patTop + g.patH * g.d + g.size * 0.75], size: g.size * 0.5, op: op * u, words: true, exact: true })
+    }
+  }
   if (S.abox && S.abox.vis.v > 0.01) {
     const A = S.abox
     const g = aboxGeom(S, A, drawnBox(S, L, "abox"))
@@ -3311,6 +3462,7 @@ export function resetBeat(S: Scene) {
   S.onILineTap = null
   S.onFmTap = null
   S.onCurveTap = null
+  S.onSeqTap = null
   S.onProbe = null
   S.cut = null
   S.overArcs = []
@@ -3506,6 +3658,15 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 }
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (S.seq?.tap && S.onSeqTap && S.seq.vis.t > 0.5) {
+    const Q = S.seq, row = Q.rows.find(r => r.id === Q.tap)
+    const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)
+    if (row && g.rowY[row.id] !== undefined) {
+      const y = g.rowY[row.id]
+      const i = row.cells.findIndex((c, k) => c !== null && Math.abs(p[0] - g.x(k)) < g.colW / 2 && Math.abs(p[1] - y) < Math.max(26, g.size))
+      if (i >= 0) { S.onSeqTap(S, row.id, i); return }
+    }
+  }
   if (S.curve?.tap && S.onCurveTap && S.curve.vis.t > 0.5) {
     const C = S.curve
     const g = curveGeom(S, C, drawnBox(S, L, "curve"))
@@ -3685,8 +3846,8 @@ export function typeKey(S: Scene, key: string) {
   const inp = S.input
   if (!inp || inp.state === "right" || inp.state === "guessed") return
   if (inp.kind === "multi") { typeMulti(S, inp, key); return }
-  if (key === "go") { check(S, inp); return }
-  if (key === "back") { inp.value = inp.value.slice(0, -1); inp.state = "idle"; inp.fresh = false; return }
+  if (key === "go") { if (inp.kind === "alg" && powOpen(inp.value) && !/[{+−÷.]$/.test(inp.value)) inp.value += "}"; check(S, inp); return }
+  if (key === "back") { inp.value = inp.value.slice(0, inp.value.endsWith("^{") ? -2 : -1); inp.state = "idle"; inp.fresh = false; return }
   if (inp.state === "wrong" || inp.fresh) inp.value = ""
   inp.state = "idle"
   inp.fresh = false
@@ -3862,24 +4023,42 @@ function typeAlg(inp: NumInput, key0: string) {
   const key = key0 === "×" && vars.includes("x") ? "x" : key0 === "√" && vars.includes("r") ? "r" : key0 === "π" && vars.includes("p") ? "p" : key0
   const v = inp.value
   const last = v.slice(-1)
-  if (v.length >= 26 && key !== "back") return
-  if (/^\d$/.test(key)) { if (!/[a-z)²]/.test(last)) inp.value += key; return }
+  if (v.length >= 32 && key !== "back") return
+  // a power (pad with xⁿ): xⁿ goes up into it, and xⁿ again comes back down; ÷ inside makes a fraction power
+  if (key === "xⁿ" && inp.algOps?.includes("xⁿ")) {
+    if (powOpen(v)) { if (!/[{+−÷.]$/.test(v)) inp.value += "}" }
+    else if (/[\da-z)²}]/.test(last)) inp.value += "^{"
+    return
+  }
+  if (powOpen(v)) {
+    const ex = v.slice(v.lastIndexOf("^{") + 2)
+    const le = ex.slice(-1)
+    if (/^\d$/.test(key)) { if (!/[a-z]/.test(le)) inp.value += key; return }
+    if (vars.includes(key)) { if (le !== ".") inp.value += key; return }
+    if (key === "−") { if (ex === "" || /[\da-z]/.test(le)) inp.value += key; return }
+    if (key === "+") { if (/[\da-z]/.test(le)) inp.value += key; return }
+    if (key === "÷") { if (/[\da-z]/.test(le) && !ex.includes("÷")) inp.value += key; return }
+    if (key === "." && /\d$/.test(ex) && !/\d*\.\d*$/.test(ex.split(/[^\d.]/).pop() ?? "")) inp.value += "."
+    return
+  }
+  if (/^\d$/.test(key)) { if (!/[a-z)²}]/.test(last)) inp.value += key; return }
   if (vars.includes(key)) { if (last !== ".") inp.value += key; return }
   if (key === "+" || key === "−") {
-    if (/[\da-z)²]/.test(last)) { inp.value += key; return }
+    if (/[\da-z)²}]/.test(last)) { inp.value += key; return }
     if (key === "−" && (v === "" || last === "(")) inp.value += key
     return
   }
   if (key === "(") { if (last !== ".") inp.value += "("; return }
-  if (key === ")") { if (/[\da-z)²]/.test(last) && (v.match(/\(/g) ?? []).length > (v.match(/\)/g) ?? []).length) inp.value += ")"; return }
+  if (key === ")") { if (/[\da-z)²}]/.test(last) && (v.match(/\(/g) ?? []).length > (v.match(/\)/g) ?? []).length) inp.value += ")"; return }
   if (key === "x²" || key === "xⁿ") { if (/[a-z)]/.test(last)) inp.value += "²"; return }
-  if (key === "÷") { if (/[\da-z)²]/.test(last)) inp.value += "÷"; return }
+  if (key === "÷") { if (/[\da-z)²}]/.test(last)) inp.value += "÷"; return }
   if (key === "sqrt" || (key === "√" && inp.algOps?.includes("sqrt"))) { if (last !== ".") inp.value += "√("; return }
   if (key === "." && /\d$/.test(v) && !/\d*\.\d*$/.test(v.split(/[^\d.]/).pop() ?? "")) inp.value += "."
 }
 /** The value of an algebra answer at given letters (null while unfinished). */
-export function algValue(v: string, env: Record<string, number>): number | null {
-  if (!v || /[+−(.÷√]$/.test(v)) return null
+export function algValue(v0: string, env: Record<string, number>): number | null {
+  if (!v0 || /[+−(.÷√{]$/.test(v0) || powOpen(v0)) return null
+  const v = v0.replace(/\^\{/g, "^(").replace(/\}/g, ")")
   // letters become their values in brackets, with a × wherever two things touch
   let out = ""
   for (let i = 0; i < v.length; i++) {
@@ -3895,7 +4074,16 @@ export function algValue(v: string, env: Record<string, number>): number | null 
   return calcValue(out.replace(/(^|\()−/g, "$1-"))
 }
 /** An algebra answer as it is written: 3x(x + 4), x² − 5x; a ÷ as a fraction and √ as a root (while typing, what is missing is an empty box). */
-export const algTex = (v: string) => (/[÷√]/.test(v) ? formulaTex(v) : plainAlgTex(v))
+export const algTex = (v: string) => (/[÷√^]/.test(v) ? formulaTex(v) : plainAlgTex(v))
+/** Is a power still open (xⁿ pressed, not yet closed)? */
+export const powOpen = (v: string) => (v.match(/\^\{/g) ?? []).length > (v.match(/\}/g) ?? []).length
+/** A power's own tex: 3÷4 as a fraction, n−1, −2 (an empty one is a small box). */
+function upTex(ex: string): string {
+  if (!ex) return "\\square"
+  const sign = (u: string) => u.replace(/−/g, "-").replace(/\+/g, "+")
+  if (ex.includes("÷")) { const [a, b] = ex.split("÷"); return `\\frac{${sign(a) || "\\square"}}{${sign(b) || "\\square"}}` }
+  return sign(ex)
+}
 function formulaTex(v: string): string {
   let i = 0
   type N = { tex: string; inner?: string }
@@ -3914,7 +4102,20 @@ function formulaTex(v: string): string {
     if (m) { i += m[0].length; return { tex: m[0] } }
     return { tex: gap }
   }
-  const postfix = (): N => { let p = primary(); while (v[i] === "²") { i++; p = { tex: `${p.tex}^{2}` } } return p }
+  const postfix = (): N => {
+    let p = primary()
+    for (;;) {
+      if (v[i] === "²") { i++; p = { tex: `${p.tex}^{2}` }; continue }
+      if (v[i] === "^" && v[i + 1] === "{") {
+        const end = v.indexOf("}", i)
+        const ex = end < 0 ? v.slice(i + 2) : v.slice(i + 2, end)
+        i = end < 0 ? v.length : end + 1
+        p = { tex: `{${p.tex}}^{${upTex(ex)}}` }
+        continue
+      }
+      return p
+    }
+  }
   const unary = (): N => { if (v[i] === "−") { i++; const p = unary(); return { tex: `-${p.tex}` } } return postfix() }
   const term = (): string => {
     let cur = unary()
@@ -4102,7 +4303,13 @@ export const CALC_ROOT_KEYS: string[][] = [
 /** Values the letters take when an algebra answer is checked (any equivalent answer agrees at all of them). */
 export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.37 + k * 0.91 + i * 0.173 * (k % 2 ? -1 : 1)).toFixed(4))])))
 /** The keys of an algebra answer: digits, its letters and brackets, + and −, the square. */
-export const algKeys = (vars: string[], ops: string[] = ["x²"]): string[][] => [
+export const algKeys = (vars: string[], ops: string[] = ["x²"]): string[][] => {
+  if (!ops.includes("xⁿ")) return algKeys0(vars, ops)
+  const r1 = ["7", "8", "9", ...vars.slice(0, 2), "(", ")"], r3 = ["1", "2", "3", "0"]
+  for (const k of [...ops.filter(o => o !== "xⁿ"), ...vars.slice(2)]) (r1.length < 7 ? r1 : r3).push(k)
+  return [r1, ["4", "5", "6", "+", "−", "xⁿ"], [...r3, "back", "go"]]
+}
+const algKeys0 = (vars: string[], ops: string[]): string[][] => [
   ["7", "8", "9", ...vars.slice(0, 2), "(", ")"],
   ["4", "5", "6", "+", "−", ...ops, ...vars.slice(2, 3)],
   ["1", "2", "3", "0", ...vars.slice(3, 4), "back", "go"],

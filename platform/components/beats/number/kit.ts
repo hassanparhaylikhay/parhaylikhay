@@ -9,6 +9,7 @@ import type { BeatOf } from "../beat"
 import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
 import { diagnose, factorLeft, fracLeft, parsePoly, type Mistake } from "./poly"
+import { monoLeft, monoNote } from "./mono"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
   show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum, curveY,
@@ -1165,6 +1166,48 @@ export function tapCurve(id: string, text: string, board0: (S: Scene) => void, o
   }
 }
 
+/**
+ * Tap a cell of the sequence (any of `right`, "row:i"); with `all`, every one
+ * of them, each ringed green as it is found. A wrong one gets its own note.
+ */
+export function tapSeq(id: string, text: string, board0: (S: Scene) => void, o: {
+  row: string
+  right: number[]
+  all?: boolean
+  notes?: Record<number, string>
+  wrong?: string
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      const Q = S.seq
+      if (Q) { Q.tap = o.row; Q.want = o.right.map(i => `${o.row}:${i}`) }
+      S.onSeqTap = (S2, row, i) => {
+        const K = S2.seq
+        if (!K || K.tap !== row) return
+        if (!o.right.includes(i)) { say(S2, o.notes?.[i] ?? o.wrong ?? "Not that one. Look again.", "wrong", 4.2); return }
+        const key = `${row}:${i}`
+        if (K.ring.includes(key)) return
+        K.ring = [...K.ring, key]
+        K.want = (K.want ?? []).filter(w => w !== key)
+        S2.flashGood = 1
+        S2.touched = "seq"
+        if (o.all && K.want.length) { say(S2, "That's one. Find the others.", "calm", 600); return }
+        K.tap = null
+        S2.got.add("tapped")
+        S2.note = null
+        o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 2600,
+  }
+}
+
 // ── algebra ──────────────────────────────────────────────────────────────
 
 /** The terms of an algebra answer at its top level, each with its sign: 3x² − 5x + 2 is ["3x²", "−5x", "+2"]. */
@@ -1173,8 +1216,8 @@ export function topTerms(u: string): string[] {
   let depth = 0, cur = ""
   for (let i = 0; i < u.length; i++) {
     const ch = u[i]
-    if (ch === "(") depth++
-    if (ch === ")") depth--
+    if (ch === "(" || ch === "{") depth++
+    if (ch === ")" || ch === "}") depth--
     if ((ch === "+" || ch === "−") && depth === 0 && cur && cur !== "−") { out.push(cur); cur = ch; continue }
     cur += ch
   }
@@ -1197,7 +1240,8 @@ export const algSame = (typed: string, target: string, envs = ALG_ENV) => envs.e
   return a !== null && b !== null && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b))
 })
 /** Is a right-sized answer finished, in the form asked for? A note when it is not. */
-export function algFinished(t: string, form: "simplified" | "expanded" | "factorised" | "fraction" | "any", target: string): string | null {
+export type AlgForm = "simplified" | "expanded" | "factorised" | "fraction" | "index" | "any"
+export function algFinished(t: string, form: AlgForm, target: string): string | null {
   return algUnfinished(t, form, target)?.say ?? null
 }
 /**
@@ -1205,8 +1249,9 @@ export function algFinished(t: string, form: "simplified" | "expanded" | "factor
  * student's line is right so far and stays in the working, and the next line
  * finishes it (`next` says how).
  */
-export function algUnfinished(t: string, form: "simplified" | "expanded" | "factorised" | "fraction" | "any", target: string): { say: string; carry: boolean; next?: string } | null {
+export function algUnfinished(t: string, form: AlgForm, target: string): { say: string; carry: boolean; next?: string } | null {
   if (form === "any") return null
+  if (form === "index") return monoLeft(t)
   if (form === "fraction") return fracLeft(t)
   if (form === "factorised") return factorLeft(t, parsePoly(target) ?? {})
   if (t.includes("(")) return { say: "Multiply out the brackets.", carry: true, next: "That's right so far. Now multiply out the bracket that is left." }
@@ -1259,7 +1304,7 @@ function likeBoxes(S: Scene, t: string, id: string) {
 export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: {
   target: string
   vars: string[]
-  form?: "simplified" | "expanded" | "factorised" | "fraction" | "any"
+  form?: AlgForm
   typed?: string
   lead?: string
   form2?: (S: Scene, box: ENode) => ENode
@@ -1277,6 +1322,8 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
   prefer?: (typed: string) => string | undefined
   /** other answers that are right too (the same equation times −1) */
   also?: string[]
+  /** after a wrong answer (a sequence writes out what the typed rule gives) */
+  onWrong?: (S: Scene, typed: string) => void
 }): Beat {
   return {
     id, say: text,
@@ -1287,7 +1334,11 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
         check: (S2, inp) => {
           const t = inp.value
           // wrong: the mistake it shows (a known one, else where it differs from the answer)
-          if (!algSame(t, o.target, o.algOps ? POS_ENV : ALG_ENV) && !(o.also ?? []).some(x => algSame(t, x, o.algOps ? POS_ENV : ALG_ENV))) return { v: "wrong", say: divNote(t, o.target) ?? diagnose(t, o.target, o.mistakes, o.notes) }
+          if (!algSame(t, o.target, o.algOps ? POS_ENV : ALG_ENV) && !(o.also ?? []).some(x => algSame(t, x, o.algOps ? POS_ENV : ALG_ENV))) {
+            o.onWrong?.(S2, t)
+            const own = o.notes ?? (o.form === "index" ? (u: string) => monoNote(u, o.target, o.vars) : undefined)
+            return { v: "wrong", say: divNote(t, o.target) ?? diagnose(t, o.target, o.mistakes, own) }
+          }
           const left = algUnfinished(t, o.form ?? "simplified", o.target)
           if (!left) { const pf = o.prefer?.(t); return pf ? { v: "notyet", say: pf } : { v: "right" } }
           // right so far: the student's line stays, and the next line finishes it

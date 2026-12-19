@@ -39,15 +39,16 @@ async function playNumber(slug, name, special = {}) {
     const note = S.note && S.note.text.replace(/\\color\{[^}]*\}/g, "").replace(/[{}$\\]/g, "")
     return { note, tone: S.note && S.note.tone, input: S.input && S.input.state, fresh: !!(S.input && S.input.fresh), got: [...S.got] }
   })
-  const KEY = { "^": "xⁿ", "*": "×", "/": "÷", "²": "x²", "-": "−", "\n": "Check" }
-  const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "\n": "Enter" }
+  // a power typed as ^{...}: ^ opens it, } closes it (the same key again), { is not a key
+  const KEY = { "^": "xⁿ", "}": "xⁿ", "*": "×", "/": "÷", "²": "x²", "-": "−", "\n": "Check" }
+  const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "}": "^", "\n": "Enter" }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
     if (TOUCH) {
-      for (const ch of str) { await tapSel(`button[aria-label="${KEY[ch] || ch}"]`); await sleep(70) }
+      for (const ch of str) { if (ch === "{") continue; await tapSel(`button[aria-label="${KEY[ch] || ch}"]`); await sleep(70) }
       await tapSel('button[aria-label="Check"]'); await sleep(800); return
     }
-    for (const ch of str) { await page.keyboard.press(PRESS[ch] || ch); await sleep(55) }
+    for (const ch of str) { if (ch === "{") continue; await page.keyboard.press(PRESS[ch] || ch); await sleep(55) }
     await page.keyboard.press("Enter"); await sleep(800)
   }
   const slip = async (str, re) => {
@@ -64,6 +65,7 @@ async function playNumber(slug, name, special = {}) {
     if (re) await expect(re.test(s.note || ""), `no calm note like ${re} for ${str}: ${s.note}`)
   }
   const noteLike = async (re, what) => { const s = await st(); await expect(re.test(s.note || ""), `${what}: no note like ${re} (${s.note})`) }
+  const tapSeqCell = async key => { const p = await api("seqAt", key); if (!p) return fail("no cell " + key); await tap(p[0], p[1]); await sleep(600) }
   const tapAtom = async id => { const p = await api("atomAt", id); if (!p) return fail("no piece " + id); await tap(p[0], p[1]); await sleep(700) }
   const tapCell = async v => { const p = await api("cellAt", v); if (!p) return fail("no cell " + v); await tap(p[0], p[1]); await sleep(500) }
   const tapLine = async (line, v) => { const p = await api("lineAt", line, v); if (!p) return fail("no line " + line); await tap(p[0], p[1]); await sleep(500) }
@@ -158,6 +160,7 @@ async function playNumber(slug, name, special = {}) {
       probe: S.hops && !S.got.has("found") ? (S.hops.lines.find(l => l.probe && l.probe.drag) || {}).id || null : null,
       iline: S.iline && S.iline.tap && S.onILineTap && S.iline.want && S.iline.want.length ? S.iline.want[0] : null,
       curve: S.curve && S.curve.tap && S.onCurveTap && S.curve.want && S.curve.want.length ? String(S.curve.want[0]) : null,
+      seq: S.seq && S.seq.tap && S.onSeqTap && S.seq.want && S.seq.want.length ? S.seq.want[0] : null,
       fm: S.fmach && S.fmach.tap && S.onFmTap && S.fmach.want && S.fmach.want.length ? S.fmach.want[0] : null,
     }
   })
@@ -212,6 +215,7 @@ async function playNumber(slug, name, special = {}) {
     if (L.level !== null && L.level !== undefined) { await dragLevel(L.level); return true }
     if (L.drow) { await tapDRow(L.drow); return true }
     if (L.curve) { const p = await api("curveAt", L.curve); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
+    if (L.seq) { const p = await api("seqAt", L.seq); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.iline) { const p = await api("ilineAt", L.iline); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.fm) { const p = await api("fmAt", L.fm); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     return false
@@ -233,7 +237,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     if (!(await at(b.id))) break

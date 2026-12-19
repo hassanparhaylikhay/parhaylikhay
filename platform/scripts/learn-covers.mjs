@@ -60,6 +60,9 @@ const PICKS = {
   "factorising-further": "fq-see",
   "quadratic-equations": "pz-two",
   "algebraic-fractions": "as-cancel",
+  "indices-in-algebra": "x6-each",
+  "equations-with-fractions": "tf-cancel",
+  "sequences": "nt-rule",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -133,6 +136,9 @@ const WAIT = {
   "factorising-further": 5400,
   "quadratic-equations": 4400,
   "algebraic-fractions": 4600,
+  "indices-in-algebra": 4600,
+  "equations-with-fractions": 4800,
+  "sequences": 5200,
 }
 
 const W = 1280, H = 800, SCALE = 2

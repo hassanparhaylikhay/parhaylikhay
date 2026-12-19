@@ -6,7 +6,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const L = process.env.LESSON, B = process.env.BEAT
 const OUT = outDir(`types-${L}-${B}`)
 const W = +(process.env.W || 1280), H = +(process.env.H || 800)
-const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^" }
+// a power typed as ^{...}: ^ opens it, } closes it (the same key again), { is not a key
+const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "}": "^" }
 ;(async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
   const page = await browser.newPage()
@@ -19,7 +20,7 @@ const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "
   await sleep(2600)
   let i = 0
   for (const t of (process.env.TYPES || "").split("|")) {
-    for (const ch of t) { await page.keyboard.press(PRESS[ch] || ch); await sleep(40) }
+    for (const ch of t) { if (ch === "{") continue; await page.keyboard.press(PRESS[ch] || ch); await sleep(40) }
     await page.keyboard.press("Enter")
     await sleep(1600)
     await page.screenshot({ path: `${OUT}/${String(i++).padStart(2, "0")}.png` })
