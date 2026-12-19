@@ -22,6 +22,7 @@
 
 import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSet, eqStep, eqHit, extent, row, measure, type EqBoard, type ENode } from "../equation"
+import { type Graph, type GHit, graphLabels, graphTap } from "./graph"
 
 export const CHALK = "#e8e6e0"
 export const BLUE = "#00abfa"
@@ -613,7 +614,7 @@ export function seq(S: Scene, o: { rows: Timed<SRow>[]; hops?: Timed<SHop>[]; do
   return Q
 }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq"] as const
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "graph"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -624,6 +625,8 @@ export interface Link { ids: string[]; t0: number; col: string }
 
 /** A number typed: one box, several boxes (a fraction, a mixed number, a split, a time), or a product of primes. */
 export interface NumInput {
+  /** a reading off a graph: anything this close to the answer is right too (tests type a wrong answer further off) */
+  tol?: number
   kind: "num" | "multi" | "product" | "expr" | "surd" | "alg"
   /** the letters an algebra answer may use */
   vars?: string[]
@@ -728,6 +731,9 @@ export interface Scene {
   fmach: FMach | null
   curve: Curve | null
   onCurveTap: ((S: Scene, x: number) => void) | null
+  /** a graph drawn as on the exam paper (graph.ts) */
+  graph: Graph | null
+  onGraph: ((S: Scene, hit: GHit) => void) | null
   seq: Seq | null
   onSeqTap: ((S: Scene, row: string, i: number) => void) | null
   onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
@@ -839,7 +845,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -1442,6 +1448,7 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   fmach: S => (S.fmach?.bot.some(b => b) ? 0.95 : 0.6),
   curve: () => 1.5,
   seq: S => seqWeight(S.seq),
+  graph: () => 1.7,
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -2681,6 +2688,7 @@ export function step(S: Scene, dt: number) {
   if (S.iline) for (const q of S.iline.pts) ez(`ip:${q.id}`, q.v, 0.06)
   S.fmach = fade(S.fmach)
   S.curve = fade(S.curve)
+  S.graph = fade(S.graph)
   S.seq = fade(S.seq)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
@@ -3214,6 +3222,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       else out.push({ key: `cv-p${q.id}`, tex: q.tex, col: q.col, at: [px, py - g.sz * 1.6], size: g.sz * 1.2, op: op * u, exact: true })
     }
   }
+  graphLabels(S, L, out)
   if (S.seq && S.seq.vis.v > 0.01) {
     const Q = S.seq
     const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)
@@ -3462,6 +3471,7 @@ export function resetBeat(S: Scene) {
   S.onILineTap = null
   S.onFmTap = null
   S.onCurveTap = null
+  S.onGraph = null
   S.onSeqTap = null
   S.onProbe = null
   S.cut = null
@@ -3658,6 +3668,7 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 }
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
+  if (graphTap(S, p, L)) return
   if (S.seq?.tap && S.onSeqTap && S.seq.vis.t > 0.5) {
     const Q = S.seq, row = Q.rows.find(r => r.id === Q.tap)
     const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)
@@ -3846,7 +3857,13 @@ export function typeKey(S: Scene, key: string) {
   const inp = S.input
   if (!inp || inp.state === "right" || inp.state === "guessed") return
   if (inp.kind === "multi") { typeMulti(S, inp, key); return }
-  if (key === "go") { if (inp.kind === "alg" && powOpen(inp.value) && !/[{+−÷.]$/.test(inp.value)) inp.value += "}"; check(S, inp); return }
+  if (key === "go") {
+    if (inp.kind === "alg" && powOpen(inp.value) && !/[{+−÷.]$/.test(inp.value)) inp.value += "}"
+    // a bracket left open at the end (a square root's) is closed, as a calculator does
+    if (inp.kind === "alg" && /[\da-z)²}]$/.test(inp.value) && !powOpen(inp.value)) inp.value += ")".repeat(Math.max(0, (inp.value.match(/\(/g) ?? []).length - (inp.value.match(/\)/g) ?? []).length))
+    check(S, inp)
+    return
+  }
   if (key === "back") { inp.value = inp.value.slice(0, inp.value.endsWith("^{") ? -2 : -1); inp.state = "idle"; inp.fresh = false; return }
   if (inp.state === "wrong" || inp.fresh) inp.value = ""
   inp.state = "idle"
@@ -4305,9 +4322,10 @@ export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromE
 /** The keys of an algebra answer: digits, its letters and brackets, + and −, the square. */
 export const algKeys = (vars: string[], ops: string[] = ["x²"]): string[][] => {
   if (!ops.includes("xⁿ")) return algKeys0(vars, ops)
-  const r1 = ["7", "8", "9", ...vars.slice(0, 2), "(", ")"], r3 = ["1", "2", "3", "0"]
-  for (const k of [...ops.filter(o => o !== "xⁿ"), ...vars.slice(2)]) (r1.length < 7 ? r1 : r3).push(k)
-  return [r1, ["4", "5", "6", "+", "−", "xⁿ"], [...r3, "back", "go"]]
+  const r1 = ["7", "8", "9", ...vars.slice(0, 2), "(", ")"], r2 = ["4", "5", "6", "+", "−", "xⁿ"], r3 = ["1", "2", "3", "0"]
+  // extra keys fill the rows in turn, so no row is wider than seven keys (a 360 px phone)
+  for (const k of [...ops.filter(o => o !== "xⁿ"), ...vars.slice(2)]) (r1.length < 7 ? r1 : r2.length < 7 ? r2 : r3).push(k)
+  return [r1, r2, [...r3, "back", "go"]]
 }
 const algKeys0 = (vars: string[], ops: string[]): string[][] => [
   ["7", "8", "9", ...vars.slice(0, 2), "(", ")"],

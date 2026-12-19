@@ -75,6 +75,9 @@ import AlgFracLesson from "./number/AlgFracLesson"
 import AlgIndicesLesson from "./number/AlgIndicesLesson"
 import FracEqLesson from "./number/FracEqLesson"
 import SeqLesson from "./number/SeqLesson"
+import PropLesson from "./number/PropLesson"
+import TravelLesson from "./number/TravelLesson"
+import SpeedLesson from "./number/SpeedLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -436,6 +439,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Counter patterns, the term-to-term rule and the nth term: finding it for linear sequences, powers, two sequences joined, and quadratic sequences by second differences, with past paper questions.",
     topicHref: "/dashboard/maths/02/07",
     Lesson: SeqLesson,
+  },
+  "proportion": {
+    title: "Proportion",
+    description: "Directly and inversely proportional: y = kx and y = k/x, finding k from one pair and using it, squares, cubes and roots, writing the formula from the words, and past paper questions.",
+    topicHref: "/dashboard/maths/02/08",
+    Lesson: PropLesson,
+  },
+  "travel-graphs": {
+    title: "Travel and conversion graphs",
+    description: "Read and draw conversion graphs, see a journey drawn as a distance-time graph, find speeds and average speeds from it, and complete journeys, with past paper questions.",
+    topicHref: "/dashboard/maths/02/09",
+    Lesson: TravelLesson,
+  },
+  "speed-time-graphs": {
+    title: "Speed-time graphs",
+    description: "What a speed-time graph shows, acceleration and deceleration from its gradient, distance as the area under it, finding an unknown speed or time, and drawing one, with past paper questions.",
+    topicHref: "/dashboard/maths/02/09",
+    Lesson: SpeedLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

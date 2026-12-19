@@ -5,6 +5,7 @@
  * primes), word picks, factor trees to split and ring, and the number square.
  */
 
+import type { GHit } from "./graph"
 import type { BeatOf } from "../beat"
 import type { WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
@@ -157,12 +158,14 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   max?: number
   /** judges the typed number (right, wrong with a note, or not yet) */
   check?: (S: Scene, v: number) => Verdict
+  /** a reading: right within this of the answer */
+  tol?: number
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { answer: o.answer, slips: o.slips, accept: o.accept, guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
+      startInput(S, { tol: o.tol, answer: o.answer, slips: o.slips, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - o.answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
         const vd = o.check!(S2, numValue(inp))
         // a wrong calculation says what it makes
         if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛√(]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
@@ -1200,6 +1203,47 @@ export function tapSeq(id: string, text: string, board0: (S: Scene) => void, o: 
         S2.got.add("tapped")
         S2.note = null
         o.then?.(S2)
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => S.got.has("tapped"),
+    advanceAfter: o.wait ?? 2600,
+  }
+}
+
+/**
+ * Tap the graph: a place on the grid, a section of a line, or an area.
+ * `check` says yes, or gives the note for that wrong tap (a wrong place
+ * says what it is: "That is 08 40.").
+ */
+export function tapGraph(id: string, text: string, board0: (S: Scene) => void, o: {
+  check: (S: Scene, hit: GHit) => true | string
+  then?: (S: Scene, hit: GHit) => void
+  /** hints, one more after each wrong tap from the third (Show me how is for typed answers) */
+  walk?: Walk
+  wait?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      let wrongs = 0
+      S.onGraph = (S2, hit) => {
+        if (S2.got.has("tapped")) return
+        const r = o.check(S2, hit)
+        if (r !== true) {
+          wrongs++
+          const hint = wrongs >= 3 && o.walk?.length ? o.walk[Math.min(wrongs - 3, o.walk.length - 1)] : null
+          if (hint) hint.show?.(S2)
+          say(S2, hint ? hint.say : r, hint ? "calm" : "wrong", hint ? 600 : 4.2)
+          return
+        }
+        if (S2.graph) S2.graph.tap = null
+        S2.got.add("tapped")
+        S2.note = null
+        S2.flashGood = 1
+        S2.touched = "graph"
+        o.then?.(S2, hit)
       }
       look(S, S.eqFn ? ["eq"] : [])
     },

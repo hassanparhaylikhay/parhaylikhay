@@ -3,6 +3,7 @@
 import styles from "../beats.module.css"
 import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
+import GraphView from "./GraphView"
 import { eqCentre, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
@@ -60,6 +61,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <ILineView S={S} L={L} />
           <FMachView S={S} L={L} />
           <CurveView S={S} L={L} />
+          <GraphView S={S} L={L} />
           <SeqView S={S} L={L} />
         </g>
       </svg>

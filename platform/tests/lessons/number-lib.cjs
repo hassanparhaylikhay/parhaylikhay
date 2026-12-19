@@ -45,7 +45,12 @@ async function playNumber(slug, name, special = {}) {
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
     if (TOUCH) {
-      for (const ch of str) { if (ch === "{") continue; await tapSel(`button[aria-label="${KEY[ch] || ch}"]`); await sleep(70) }
+      for (const ch of str) {
+        if (ch === "{") continue
+        // a square root is "√" on a calculator pad and "sqrt" on the algebra pad
+        const k = ch === "√" ? ((await page.$('button[aria-label="√"]')) ? "√" : "sqrt") : KEY[ch] || ch
+        await tapSel(`button[aria-label="${k}"]`); await sleep(70)
+      }
       await tapSel('button[aria-label="Check"]'); await sleep(800); return
     }
     for (const ch of str) { if (ch === "{") continue; await page.keyboard.press(PRESS[ch] || ch); await sleep(55) }
@@ -65,6 +70,7 @@ async function playNumber(slug, name, special = {}) {
     if (re) await expect(re.test(s.note || ""), `no calm note like ${re} for ${str}: ${s.note}`)
   }
   const noteLike = async (re, what) => { const s = await st(); await expect(re.test(s.note || ""), `${what}: no note like ${re} (${s.note})`) }
+  const tapGraphAt = async (x, y) => { const p = await api("graphAt", x, y); if (!p) return fail(`no graph point ${x},${y}`); await tap(p[0], p[1]); await sleep(700) }
   const tapSeqCell = async key => { const p = await api("seqAt", key); if (!p) return fail("no cell " + key); await tap(p[0], p[1]); await sleep(600) }
   const tapAtom = async id => { const p = await api("atomAt", id); if (!p) return fail("no piece " + id); await tap(p[0], p[1]); await sleep(700) }
   const tapCell = async v => { const p = await api("cellAt", v); if (!p) return fail("no cell " + v); await tap(p[0], p[1]); await sleep(500) }
@@ -162,6 +168,16 @@ async function playNumber(slug, name, special = {}) {
       curve: S.curve && S.curve.tap && S.onCurveTap && S.curve.want && S.curve.want.length ? String(S.curve.want[0]) : null,
       seq: S.seq && S.seq.tap && S.onSeqTap && S.seq.want && S.seq.want.length ? S.seq.want[0] : null,
       fm: S.fmach && S.fmach.tap && S.onFmTap && S.fmach.want && S.fmach.want.length ? S.fmach.want[0] : null,
+      // a graph tap: "x,y" a place on the grid, "line:seg" the middle of a section, else an area's middle
+      graph: (() => {
+        const G = S.graph
+        if (!G || !G.tap || !S.onGraph || !G.want || !G.want.length) return null
+        const w = G.want[0]
+        if (w.includes(",")) return w.split(",").map(Number)
+        if (w.includes(":")) { const [id, k] = w.split(":"); const l = G.lines.find(x => x.id === id); if (!l) return null; const a = l.pts[+k], b = l.pts[+k + 1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
+        const A = G.areas.find(x => x.id === w)
+        return A ? [A.pts.reduce((t, q) => t + q[0], 0) / A.pts.length, A.pts.reduce((t, q) => t + q[1], 0) / A.pts.length] : null
+      })(),
     }
   })
   /** Do one thing the board asks for; false when it asks for nothing this helper knows. */
@@ -216,6 +232,7 @@ async function playNumber(slug, name, special = {}) {
     if (L.drow) { await tapDRow(L.drow); return true }
     if (L.curve) { const p = await api("curveAt", L.curve); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.seq) { const p = await api("seqAt", L.seq); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
+    if (L.graph) { const p = await api("graphAt", L.graph[0], L.graph[1]); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.iline) { const p = await api("ilineAt", L.iline); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.fm) { const p = await api("fmAt", L.fm); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     return false
@@ -237,7 +254,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, tapGraphAt, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     if (!(await at(b.id))) break

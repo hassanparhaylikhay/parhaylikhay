@@ -1,6 +1,7 @@
 "use client"
 
 import type { BeatEngine } from "../BeatRunner"
+import { graphPoint } from "./graph"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
 import Stage from "./Stage"
@@ -126,6 +127,8 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       const g = seqGeom(S, S.seq, drawnBox(S, L, "seq"), L)
       return g.rowY[r] === undefined ? null : [g.x(Number(i)), g.rowY[r]]
     },
+    /** a world point of the graph on the screen */
+    graphAt: (S: Scene, x: number | string, y: number | string) => graphPoint(S, layout(S), Number(x), Number(y)),
     curveAt: (S: Scene, x: string) => {
       if (!S.curve) return null
       return curveGeom(S, S.curve, drawnBox(S, layout(S), "curve")).P(Number(x), 0)
