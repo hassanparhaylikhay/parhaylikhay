@@ -1222,12 +1222,17 @@ export function tapGraph(id: string, text: string, board0: (S: Scene) => void, o
   /** hints, one more after each wrong tap from the third (Show me how is for typed answers) */
   walk?: Walk
   wait?: number
+  /** several places to find, in any order: `key` names which one a right tap found; `each` marks it */
+  need?: number
+  key?: (hit: GHit) => string
+  each?: (S: Scene, found: string[], hit: GHit) => void
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
       let wrongs = 0
+      const found: string[] = []
       S.onGraph = (S2, hit) => {
         if (S2.got.has("tapped")) return
         const r = o.check(S2, hit)
@@ -1237,6 +1242,15 @@ export function tapGraph(id: string, text: string, board0: (S: Scene) => void, o
           if (hint) hint.show?.(S2)
           say(S2, hint ? hint.say : r, hint ? "calm" : "wrong", hint ? 600 : 4.2)
           return
+        }
+        if (o.need && o.key) {
+          const k = o.key(hit)
+          if (found.includes(k)) { say(S2, "You have found that one. Find another.", "calm", 3); return }
+          found.push(k)
+          o.each?.(S2, found, hit)
+          // the tests tap the places still to find
+          if (S2.graph?.want) S2.graph.want = S2.graph.want.filter(w => { const [x, y] = w.split(",").map(Number); return !found.includes(o.key!({ x, y })) })
+          if (found.length < o.need) { S2.note = null; S2.flashGood = 1; return }
         }
         if (S2.graph) S2.graph.tap = null
         S2.got.add("tapped")
@@ -1249,6 +1263,61 @@ export function tapGraph(id: string, text: string, board0: (S: Scene) => void, o
     },
     done: S => S.got.has("tapped"),
     advanceAfter: o.wait ?? 2600,
+  }
+}
+
+/**
+ * The student drags something on the graph: traces a curve, turns the ruler
+ * onto the tangent, or pulls a handle. `live` redraws as it moves; `check`
+ * (on letting go, or as it moves when `eager`) says done (true), a note, or
+ * nothing (null). A `free` beat is play: it waits for its arrow once the
+ * student has moved it for a while.
+ */
+export function dragGraph(id: string, text: string, board0: (S: Scene) => void, o: {
+  live?: (S: Scene, v: number) => void
+  check?: (S: Scene, v: number, done: boolean) => true | string | null
+  then?: (S: Scene) => void
+  /** hints after the third try that is let go short */
+  walk?: Walk
+  wait?: number
+  free?: boolean
+  minPlay?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      let tries = 0, moves = 0
+      const seen = new Set<number>()
+      S.onGraphDrag = (S2, _what, v, done) => {
+        if (S2.got.has("dragged")) return
+        o.live?.(S2, v)
+        moves++
+        seen.add(v)
+        // played with: moved a while, or through a few different values
+        if (moves > 8 || seen.size >= 3) S2.got.add("played")
+        if (!o.check) return
+        const r = o.check(S2, v, done)
+        if (r === true) {
+          S2.got.add("dragged")
+          S2.note = null
+          S2.flashGood = 1
+          S2.touched = "graph"
+          if (S2.graph?.ruler) S2.graph.ruler.turn = false
+          o.then?.(S2)
+          return
+        }
+        if (done && typeof r === "string") {
+          tries++
+          const hint = tries >= 3 && o.walk?.length ? o.walk[Math.min(tries - 3, o.walk.length - 1)] : null
+          if (hint) hint.show?.(S2)
+          say(S2, hint ? hint.say : r, hint ? "calm" : "wrong", hint ? 600 : 4.2)
+        }
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => (o.free ? S.got.has("played") : S.got.has("dragged")),
+    ...(o.free ? { free: true, minPlay: o.minPlay ?? 5, cta: "" } : { advanceAfter: o.wait ?? 2600 }),
   }
 }
 

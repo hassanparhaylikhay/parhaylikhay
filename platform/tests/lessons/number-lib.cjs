@@ -12,7 +12,7 @@ const smallestFactor = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) 
 
 async function playNumber(slug, name, special = {}) {
   const T = await open(slug, name)
-  const { page, next, tap, expect, fail, TOUCH, tapSel, api, drag } = T
+  const { page, next, tap, expect, fail, TOUCH, tapSel, api, drag, path } = T
 
   const beats = await page.evaluate(() => window.__beatApi.beats.map(b => ({ id: b.id, cta: b.cta, done: b.done })))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
@@ -168,6 +168,30 @@ async function playNumber(slug, name, special = {}) {
       curve: S.curve && S.curve.tap && S.onCurveTap && S.curve.want && S.curve.want.length ? String(S.curve.want[0]) : null,
       seq: S.seq && S.seq.tap && S.onSeqTap && S.seq.want && S.seq.want.length ? S.seq.want[0] : null,
       fm: S.fmach && S.fmach.tap && S.onFmTap && S.fmach.want && S.fmach.want.length ? S.fmach.want[0] : null,
+      // a graph drag, as world points to move the finger through: a trace along its line, the ruler's end
+      // turned onto the tangent, a handle pulled to S.vals.handleWant
+      gdrag: (() => {
+        const G = S.graph
+        if (!G || !S.onGraphDrag || S.got.has("dragged")) return null
+        if (G.trace && G.trace.u < 1) {
+          const l = G.lines.find(x => x.id === G.trace.line)
+          if (!l) return null
+          const n = 40, out = []
+          for (let i = 0; i <= n; i++) { const k = Math.min(l.pts.length - 1, Math.round((i / n) * (l.pts.length - 1))); out.push(l.pts[k]) }
+          return out
+        }
+        if (G.ruler && G.ruler.turn && G.ruler.m !== G.ruler.want) {
+          const R = G.ruler, out = []
+          for (let i = 0; i <= 16; i++) { const m = R.m + ((R.want - R.m) * i) / 16; out.push([R.at[0] + R.len, R.at[1] + m * R.len]) }
+          return out
+        }
+        if (G.handle && S.vals.handleWant !== undefined && Math.abs(G.handle.y - S.vals.handleWant) > 1e-6) {
+          const H = G.handle, out = []
+          for (let i = 0; i <= 12; i++) out.push([H.x, H.y + ((S.vals.handleWant - H.y) * i) / 12])
+          return out
+        }
+        return null
+      })(),
       // a graph tap: "x,y" a place on the grid, "line:seg" the middle of a section, else an area's middle
       graph: (() => {
         const G = S.graph
@@ -233,6 +257,12 @@ async function playNumber(slug, name, special = {}) {
     if (L.curve) { const p = await api("curveAt", L.curve); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.seq) { const p = await api("seqAt", L.seq); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.graph) { const p = await api("graphAt", L.graph[0], L.graph[1]); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
+    if (L.gdrag) {
+      const pts = []
+      for (const q of L.gdrag) { const p = await api("graphAt", q[0], q[1]); if (p) pts.push(p) }
+      if (pts.length < 2) return false
+      await path(pts); await sleep(900); return true
+    }
     if (L.iline) { const p = await api("ilineAt", L.iline); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.fm) { const p = await api("fmAt", L.fm); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     return false

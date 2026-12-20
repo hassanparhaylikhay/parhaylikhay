@@ -22,6 +22,8 @@
 import { type Vec, type Rect, clamp } from "../geometry"
 import { type Scene, type Spring, type Lab, type Layout, spring, isCompact, drawnBox, DIM, QUIET } from "./scene"
 
+const CHALKISH = "#e8e6e0", GREENISH = "#0fee89"
+
 export interface GTick { v: number; tex: string }
 export interface GLine {
   id: string; pts: Vec[]; col: string; t0: number
@@ -33,7 +35,13 @@ export interface GLine {
   /** its name, written past its last point */
   name?: string
 }
-export interface GPt { id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean }
+export interface GPt { id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean; /** it flies down from this column of the table */ from?: number }
+/** A table of values over the graph, as the paper prints it: x along the top row, y under it. */
+export interface GTable { xs: string[]; ys: (string | null)[]; /** cells (by column) waiting for a value: they breathe */ lit?: number[]; /** cells that match: they glow green */ ok?: number[]; t0: number }
+/** A ruler the student turns about a point on a curve until it just touches (the tangent). */
+export interface GRuler { at: Vec; m: number; want: number; /** half its length along x */ len: number; f: (x: number) => number; turn: boolean; t0: number }
+/** A point dragged up and down at a fixed x (the lesson redraws the curve from it). */
+export interface GHandle { x: number; y: number; lo: number; hi: number; snap: number; col: string }
 export interface GRead {
   id: string; x: number; y: number; col: string; t0: number
   /** "x": up from the x axis to the point, then across to the y axis; "y": the other way */
@@ -55,9 +63,20 @@ export interface Graph {
   /** the axes' names (phrases) */
   xName: string; yName: string
   sketch: boolean
+  /** when it turned from graph paper into a sketch (its grid fades out) */
+  skT0: number
   clock: boolean
   lines: GLine[]; pts: GPt[]; reads: GRead[]; tris: GTri[]; areas: GArea[]; spans: GSpan[]
   road: GRoad | null
+  /** the axes go through the origin with their numbers beside them, x and y at the arrows' ends */
+  mid: boolean
+  /** what is written at the origin ("0" on graph paper, "O" on a sketch) */
+  origin: string
+  table: GTable | null
+  /** the student draws this line by dragging along it: how far along x it has got (0 to 1) */
+  trace: { line: string; u: number } | null
+  ruler: GRuler | null
+  handle: GHandle | null
   tap: "grid" | "line" | "area" | null
   snap: Vec
   /** what a test should tap (world points, "line:seg", area ids) */
@@ -76,6 +95,12 @@ export interface GraphSpec {
   lines?: (Omit<Timed<GLine>, "dur"> & { dur?: number })[]
   pts?: Timed<GPt>[]; reads?: Timed<GRead>[]; tris?: Timed<GTri>[]; areas?: Timed<GArea>[]; spans?: Timed<GSpan>[]
   road?: GRoad
+  mid?: boolean
+  origin?: string
+  table?: Omit<GTable, "t0"> & { at?: number }
+  trace?: string
+  ruler?: Omit<GRuler, "t0" | "turn"> & { turn?: boolean; at0?: number }
+  handle?: Omit<GHandle, "col"> & { col?: string }
   tap?: "grid" | "line" | "area"
   snap?: Vec
   want?: string[]
@@ -88,7 +113,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
   const t = (at?: number) => S.time + (at ?? 0.3)
   const G: Graph = {
     x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, xs: o.xs, ys: o.ys, xm: o.xm ?? 0, ym: o.ym ?? 0,
-    xTicks: o.xTicks ?? null, yTicks: o.yTicks ?? null, xName: o.xName, yName: o.yName, sketch: !!o.sketch, clock: !!o.clock,
+    xTicks: o.xTicks ?? null, yTicks: o.yTicks ?? null, xName: o.xName, yName: o.yName, sketch: !!o.sketch, skT0: o.sketch && old && !old.sketch ? S.time : old?.skT0 ?? -99, clock: !!o.clock,
     lines: (o.lines ?? []).map(l => ({ ...l, dur: l.dur ?? 1.6, t0: old?.lines.find(x => x.id === l.id && sameVecs(x.pts, l.pts))?.t0 ?? t(l.at) })),
     pts: (o.pts ?? []).map(p => ({ ...p, t0: old?.pts.find(x => x.id === p.id && x.x === p.x && x.y === p.y)?.t0 ?? t(p.at) })),
     reads: (o.reads ?? []).map(r => ({ ...r, t0: old?.reads.find(x => x.id === r.id && x.x === r.x && x.y === r.y && x.from === r.from)?.t0 ?? t(r.at) })),
@@ -96,6 +121,12 @@ export function graph(S: Scene, o: GraphSpec): Graph {
     areas: (o.areas ?? []).map(r => ({ ...r, t0: old?.areas.find(x => x.id === r.id && sameVecs(x.pts, r.pts))?.t0 ?? t(r.at) })),
     spans: (o.spans ?? []).map(r => ({ ...r, t0: old?.spans.find(x => x.id === r.id && x.x0 === r.x0 && x.x1 === r.x1)?.t0 ?? t(r.at) })),
     road: o.road ?? null,
+    mid: !!o.mid, origin: o.origin ?? (o.mid ? (o.sketch ? "O" : "0") : ""),
+    table: o.table ? { ...o.table, t0: old?.table && old.table.xs.join("|") === o.table.xs.join("|") ? old.table.t0 : t(o.table.at) } : null,
+    // a trace keeps how far it got while the same line is up
+    trace: o.trace ? { line: o.trace, u: old?.trace?.line === o.trace ? old.trace.u : 0 } : null,
+    ruler: o.ruler ? { ...o.ruler, turn: o.ruler.turn ?? true, m: old?.ruler?.turn && old.ruler.at[0] === o.ruler.at[0] && old.ruler.at[1] === o.ruler.at[1] && o.ruler.turn !== false ? old.ruler.m : o.ruler.m, t0: old?.ruler && old.ruler.at[0] === o.ruler.at[0] ? old.ruler.t0 : t(o.ruler.at0) } : null,
+    handle: o.handle ? { ...o.handle, col: o.handle.col ?? "#fff067" } : null,
     tap: o.tap ?? null, snap: o.snap ?? [o.xm || o.xs, o.ym || o.ys], want: o.want,
     vis: old ? old.vis : spring(),
   }
@@ -116,7 +147,7 @@ export function graphTicks(G: Graph): { x: GTick[]; y: GTick[] } {
   }
 }
 
-/** Where everything is: the plot's corners, a scale for each axis, and the road. */
+/** Where everything is: the plot's corners, a scale for each axis, the road and the table. */
 export function graphGeom(S: Scene, G: Graph, box: Rect) {
   const compact = isCompact(S)
   const sz = compact ? 12.5 : 15
@@ -126,10 +157,17 @@ export function graphGeom(S: Scene, G: Graph, box: Rect) {
   // with no room even then, the graph is not drawn at all (never over the card or the working)
   const tight = box.y1 - box.y0 < sz * 15
   const roadH = G.road && !tight ? sz * 3.6 : 0
-  const padL = sz * (0.62 * yLab + 1.1), padR = sz * (G.clock ? 2.2 : 1.6), padT = (tight ? sz * 0.9 : sz * 2.2) + roadH, padB = tight ? sz * 1.7 : sz * 3.4
+  // the table of values over the plot: two rows as on the paper
+  const rowH = tight ? sz * 1.75 : compact ? sz * 2.15 : sz * 2.5
+  const tableH = G.table ? rowH * 2 + (tight ? sz * 0.6 : sz * 1.1) : 0
+  // axes through the middle: their numbers sit beside them, so the margins only hold the x and y at the arrows
+  const yInside = G.mid && G.x0 < 0, xInside = G.mid && G.y0 < 0
+  const padL = yInside ? sz * 1.3 : sz * (0.62 * yLab + 1.1)
+  const padR = G.mid ? sz * 2.1 : sz * (G.clock ? 2.2 : 1.6)
+  const padT = (tight ? sz * 0.9 : sz * 2.2) + roadH + tableH + (G.mid ? sz * 0.5 + (tight ? sz * 1.2 + 6 : 0) : 0)
+  const padB = G.mid ? (xInside ? sz * 1.0 : sz * 2.0) : tight ? sz * 1.7 : sz * 3.4
   let W = box.x1 - box.x0 - padL - padR, H = box.y1 - box.y0 - padT - padB
   const none = H < sz * 3.2
-  // never too wide or too tall for a graph
   // not too wide for its height, unless it is squeezed short (then it keeps the width, so its numbers have room)
   W = Math.max(40, tight ? W : Math.min(W, H * 2.1)); H = Math.max(1, Math.min(H, W * 1.25))
   const X0 = box.x0 + padL + (box.x1 - box.x0 - padL - padR - W) / 2
@@ -138,7 +176,19 @@ export function graphGeom(S: Scene, G: Graph, box: Rect) {
   const P = (x: number, y: number): Vec => [X0 + (x - G.x0) * ux, Y0 + H - (y - G.y0) * uy]
   const at = (px: number, py: number): Vec => [G.x0 + (px - X0) / ux, G.y0 + (Y0 + H - py) / uy]
   const road = G.road && !tight ? { y: Y0 - padT + sz * 1.9, x0: X0 + sz * 0.6, x1: X0 + W - sz * 0.6 } : null
-  return { sz, X0, X1: X0 + W, Y0, Y1: Y0 + H, W, H, ux, uy, P, at, road, ticks: tk, tight, none }
+  // the table: a name column, then a column per x, as wide as the plot allows
+  let table: { x0: number; labW: number; colW: number; y0: number; rowH: number; cx: (i: number) => number; cy: (r: number) => number } | null = null
+  if (G.table) {
+    const n = G.table.xs.length
+    const widest = Math.max(1, ...G.table.xs.map(v => v.replace(/\\[a-z]+|[{}]/g, "").length), ...G.table.ys.map(v => (v ?? "").replace(/\\[a-z]+|[{}]/g, "").length))
+    const labW = sz * 2.2
+    const colW = Math.min(Math.max(compact ? sz * 2.4 : sz * 3.3, widest * sz * 0.7 + sz * 1.3), (Math.max(W, box.x1 - box.x0 - sz * 2) - labW) / n)
+    const tw = labW + colW * n
+    const x0 = (X0 + X0 + W) / 2 - tw / 2
+    const y0 = Y0 - padT + (tight ? sz * 0.3 : sz * 0.6) + roadH
+    table = { x0, labW, colW, y0, rowH, cx: i => x0 + labW + colW * (i + 0.5), cy: r => y0 + rowH * (r + 0.5) }
+  }
+  return { sz, X0, X1: X0 + W, Y0, Y1: Y0 + H, W, H, ux, uy, P, at, road, ticks: tk, tight, none, table }
 }
 export type GGeom = ReturnType<typeof graphGeom>
 
@@ -195,19 +245,51 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
   const yEvery = G.yTicks ? 1 : Math.max(1, Math.ceil((sz * 1.2) / (G.ys * g.uy)))
   // the paper's own values: a 0 that would touch a value next to it gives way (the 1 of a line that starts at 1 matters more)
   const crowded = (t: GTick, ts: GTick[], px: (v: number) => number, room: number) => t.v === 0 && ts.some(u => u !== t && Math.abs(px(u.v) - px(t.v)) < room)
+  // where the axes are: through the origin when it is on the graph, else along the edges
+  const yAxV = G.y0 <= 0 && G.y1 >= 0 ? 0 : G.y0, xAxV = G.x0 <= 0 && G.x1 >= 0 ? 0 : G.x0
+  const ay = g.P(0, yAxV)[1], ax = g.P(xAxV, 0)[0]
+  // axes through the origin write one 0 (or O) there, not one on each axis
+  const both = G.mid && G.x0 <= 0 && G.x1 >= 0 && G.y0 <= 0 && G.y1 >= 0
+  const xNumY = G.mid ? ay + sz * 1.0 : g.Y1 + sz * 1.0
+  // a sketch's few values are what it is for: written clearly
+  const tickCol = G.sketch ? CHALKISH : DIM, tickSz = G.sketch ? sz * 1.2 : sz
+  const yNumX = (w: number) => (G.mid ? ax : g.X0) - sz * (0.45 + 0.31 * w)
   g.ticks.x.forEach((t, i) => {
     if (t.v < G.x0 - 1e-9 || t.v > G.x1 + 1e-9 || i % xEvery) return
+    if (both && Math.abs(t.v) < 1e-9) return
     if (G.xTicks && crowded(t, g.ticks.x, v => g.P(v, G.y0)[0], plainW(t.tex)))  return
-    out.push({ key: `gx-${t.v}`, tex: t.tex, col: DIM, at: [g.P(t.v, G.y0)[0], g.Y1 + sz * 1.0], size: sz, op: op * 0.95, exact: true, fade: 0.4 })
+    out.push({ key: `gx-${t.v}`, tex: t.tex, col: tickCol, at: [g.P(t.v, G.y0)[0] + (G.mid && Math.abs(t.v - xAxV) < 1e-9 ? sz * 0.5 : 0), xNumY + (G.sketch ? sz * 0.25 : 0)], size: tickSz, op: op * 0.95, exact: true, fade: 0.4 })
   })
   g.ticks.y.forEach((t, i) => {
     if (t.v < G.y0 - 1e-9 || t.v > G.y1 + 1e-9 || i % yEvery) return
+    if (both && Math.abs(t.v) < 1e-9) return
     if (G.yTicks && crowded(t, g.ticks.y, v => g.P(G.x0, v)[1], sz * 1.15)) return
+    // with axes through the middle, a number just under the x-axis would sit on its numbers: it gives way (not on a sketch, whose few values matter)
+    if (G.mid && !G.sketch && G.y0 < 0 && t.v < 0 && Math.abs(g.P(G.x0, t.v)[1] - ay) < sz * 1.6) return
     const w = t.tex.replace(/\\[a-z]+|[{}]/g, "").length
-    out.push({ key: `gy-${t.v}`, tex: t.tex, col: DIM, at: [g.X0 - sz * (0.45 + 0.31 * w), g.P(G.x0, t.v)[1]], size: sz, op: op * 0.95, exact: true, fade: 0.4 })
+    out.push({ key: `gy-${t.v}`, tex: t.tex, col: tickCol, at: [yNumX(w) - (G.sketch ? sz * 0.35 : 0), g.P(G.x0, t.v)[1]], size: tickSz, op: op * 0.95, exact: true, fade: 0.4 })
   })
-  if (!g.tight) out.push({ key: "g-xn", tex: G.xName, col: QUIET, at: [(g.X0 + g.X1) / 2, g.Y1 + sz * 2.4], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
-  if (!g.tight) out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [g.X0 + Math.min(sz * 0.4 * G.yName.length, (g.X1 - g.X0) / 2), g.Y0 - sz * 1.15], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
+  const oAt: Vec = [ax - sz * 0.7, ay + sz * 0.95]
+  const nearO = out.some(l => (l.key.startsWith("gy-") || l.key.startsWith("gx-")) && Math.abs(l.at[0] - oAt[0]) < sz * 1.5 && Math.abs(l.at[1] - oAt[1]) < sz * 1.15)
+  if (G.origin && both && !nearO) out.push({ key: "g-o", tex: G.origin, col: DIM, at: oAt, size: sz * (G.origin === "O" ? 1.1 : 1), op: op * 0.95, exact: true, fade: 0.4 })
+  if (G.mid) {
+    // x and y at the arrows' ends, as the paper writes them
+    out.push({ key: "g-xn", tex: G.xName, col: QUIET, at: [g.X1 + 12 + sz * 0.95, ay], size: sz * 1.15, op, exact: true, fade: 0.4 })
+    out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [ax, g.Y0 - 12 - sz * 0.9], size: sz * 1.15, op, exact: true, fade: 0.4 })
+  } else {
+    if (!g.tight) out.push({ key: "g-xn", tex: G.xName, col: QUIET, at: [(g.X0 + g.X1) / 2, g.Y1 + sz * 2.4], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
+    if (!g.tight) out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [g.X0 + Math.min(sz * 0.4 * G.yName.length, (g.X1 - g.X0) / 2), g.Y0 - sz * 1.15], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
+  }
+  // the table: names in the first column, the values in theirs
+  if (G.table && g.table) {
+    const T = G.table, tg = g.table
+    const e = fadeIn(T.t0, 0.5)
+    const tsz = sz * (isCompact(S) ? 1.08 : 1.25)
+    out.push({ key: "gtb-x", tex: "x", col: QUIET, at: [tg.x0 + tg.labW / 2, tg.cy(0)], size: tsz, op: op * e, exact: true })
+    out.push({ key: "gtb-y", tex: "y", col: QUIET, at: [tg.x0 + tg.labW / 2, tg.cy(1)], size: tsz, op: op * e, exact: true })
+    T.xs.forEach((v, i) => out.push({ key: `gtx-${i}`, tex: v, col: CHALKISH, at: [tg.cx(i), tg.cy(0)], size: tsz, op: op * e, exact: true }))
+    T.ys.forEach((v, i) => { if (v !== null) out.push({ key: `gty-${i}-${v}`, tex: v, col: T.ok?.includes(i) ? GREENISH : CHALKISH, at: [tg.cx(i), tg.cy(1)], size: tsz, op: op * e, exact: true, fade: 0.5 }) })
+  }
   for (const p of G.pts) {
     if (!p.tex) continue
     const [px, py] = g.P(p.x, p.y)
@@ -221,8 +303,8 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     const e = clamp((S.time - r.t0) / 1.6, 0, 1)
     const [px, py] = g.P(r.x, r.y)
     const xDone = r.from === "x" ? 0.05 : 1, yDone = r.from === "x" ? 1 : 0.05
-    if (r.xTex) out.push({ key: `gr-x${r.id}`, tex: r.xTex, col: r.col, at: [px, g.Y1 + sz * 1.0], size: sz * 1.12, op: op * clamp((e - xDone + 0.05) / 0.1, 0, 1), exact: true })
-    if (r.yTex) out.push({ key: `gr-y${r.id}`, tex: r.yTex, col: r.col, at: [g.X0 - sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length), py], size: sz * 1.12, op: op * clamp((e - yDone + 0.05) / 0.1, 0, 1), exact: true })
+    if (r.xTex) out.push({ key: `gr-x${r.id}`, tex: r.xTex, col: r.col, at: [px, (G.mid ? ay + (r.y < yAxV ? -sz * 1.0 : sz * 1.0) : g.Y1 + sz * 1.0)], size: sz * 1.12, op: op * clamp((e - xDone + 0.05) / 0.1, 0, 1), exact: true })
+    if (r.yTex) out.push({ key: `gr-y${r.id}`, tex: r.yTex, col: r.col, at: [(G.mid ? ax + (r.x < xAxV ? sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length) : -sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length)) : g.X0 - sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length)), py], size: sz * 1.12, op: op * clamp((e - yDone + 0.05) / 0.1, 0, 1), exact: true })
   }
   for (const r of G.tris) {
     const [ax, ay] = g.P(r.a[0], r.a[1]), [bx, by] = g.P(r.b[0], r.b[1])
@@ -231,8 +313,10 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     const under = by < ay && r.a[1] > G.y0 + 1e-9
     if (r.runTex) out.push({ key: `gt-r${r.id}`, tex: r.runTex, col: r.runCol, at: [(ax + bx) / 2, ay + (under ? sz * 1.2 : -sz * 1.2)], size: sz * 1.15, op: op * clamp((e - 0.4) / 0.15, 0, 1), exact: true })
     // the rise's size outside the triangle: right of a rise on the right, left of a rise on the left
-    const side = bx >= ax ? 1 : -1
-    if (r.riseTex) out.push({ key: `gt-u${r.id}`, tex: r.riseTex, col: r.riseCol, at: [bx + side * sz * (0.7 + 0.3 * r.riseTex.replace(/\\[a-z]+|[{}]/g, "").length), (ay + by) / 2], size: sz * 1.15, op: op * clamp((e - 0.9) / 0.1, 0, 1), exact: true })
+    let side = bx >= ax ? 1 : -1
+    const rw = sz * (0.7 + 0.3 * (r.riseTex ?? "").replace(/\\[a-z]+|[{}]/g, "").length)
+    if (bx + side * rw * 1.6 > S.w - 6 || bx + side * rw * 1.6 < 6) side = -side
+    if (r.riseTex) out.push({ key: `gt-u${r.id}`, tex: r.riseTex, col: r.riseCol, at: [bx + side * rw, (ay + by) / 2], size: sz * 1.15, op: op * clamp((e - 0.9) / 0.1, 0, 1), exact: true })
   }
   for (const a of G.areas) {
     if (!a.tex) continue
@@ -303,4 +387,165 @@ function inPoly(p: Vec, ps: Vec[]) {
 export function graphPoint(S: Scene, L: Layout, x: number, y: number): Vec | null {
   if (!S.graph) return null
   return graphGeom(S, S.graph, drawnBox(S, L, "graph")).P(x, y)
+}
+
+// ── curves, and the three drags ──────────────────────────────────────────
+
+/**
+ * A curve y = f(x) as pen lines: sampled finely, cut where it leaves the
+ * graph by more than a little (or jumps, at an asymptote), so each piece is
+ * its own line drawn in turn. Durations share `dur` by length.
+ */
+export function curveLines(id: string, f: (x: number) => number, o: { x0: number; x1: number; y0: number; y1: number; col: string; at?: number; dur?: number; n?: number; lit?: number[]; dash?: boolean }): (Omit<GLine, "t0" | "dur"> & { at: number; dur: number })[] {
+  const n = o.n ?? 240
+  // pieces run just past the edge (the plot clips them), no further, so the picture keeps to its room
+  const span = o.y1 - o.y0, lo = o.y0 - span * 0.02, hi = o.y1 + span * 0.02
+  const runs: Vec[][] = []
+  let cur: Vec[] = []
+  let prev: number | null = null
+  for (let i = 0; i <= n; i++) {
+    const x = o.x0 + ((o.x1 - o.x0) * i) / n
+    const y = f(x)
+    const okY = Number.isFinite(y) && y >= lo && y <= hi
+    const jump = prev !== null && Number.isFinite(y) && Math.abs(y - prev) > span * 0.6
+    if (!okY || jump) {
+      if (okY && jump) { if (cur.length > 1) runs.push(cur); cur = [[x, y]] }
+      else {
+        // run the piece to the edge it left by, so it does not stop short
+        if (cur.length && Number.isFinite(y)) cur.push([x, clamp(y, lo, hi)])
+        if (cur.length > 1) runs.push(cur)
+        cur = []
+      }
+    } else {
+      if (!cur.length && prev !== null && Number.isFinite(prev) && i > 0) cur.push([o.x0 + ((o.x1 - o.x0) * (i - 1)) / n, clamp(prev, lo, hi)])
+      cur.push([x, y])
+    }
+    prev = Number.isFinite(y) ? y : null
+  }
+  if (cur.length > 1) runs.push(cur)
+  const lens = runs.map(r => r.length)
+  const tot = lens.reduce((a, b) => a + b, 0) || 1
+  const dur = o.dur ?? 2.2
+  let at = o.at ?? 0.3
+  return runs.map((pts, k) => {
+    const d = (dur * lens[k]) / tot
+    const l = { id: runs.length > 1 ? `${id}${k}` : id, pts, col: o.col, at, dur: Math.max(0.01, d), lit: o.lit, dash: o.dash }
+    at += d
+    return l
+  })
+}
+
+/** The part of a line drawn so far by a trace: everything left of x. */
+export function cutX(pts: Vec[], x: number): Vec[] {
+  const out: Vec[] = []
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i][0] <= x) { out.push(pts[i]); continue }
+    if (i > 0) { const [xa, ya] = pts[i - 1], [xb, yb] = pts[i]; out.push([x, ya + ((yb - ya) * (x - xa)) / (xb - xa || 1)]) }
+    break
+  }
+  return out
+}
+
+/** Where a ruler is drawn: through its point, along its gradient, its two ends (world). */
+export function rulerEnds(R: GRuler): [Vec, Vec] {
+  const [a, b] = R.at
+  return [[a - R.len, b - R.m * R.len], [a + R.len, b + R.m * R.len]]
+}
+/** Where a ruler cuts its curve, away from the point it turns about (none when it is the tangent). */
+export function rulerCuts(R: GRuler, G: Graph): number[] {
+  const out: number[] = []
+  const gap = (G.x1 - G.x0) * 0.04
+  const d = (x: number) => R.f(x) - (R.at[1] + R.m * (x - R.at[0]))
+  const n = 400
+  let px = G.x0, pd = d(px)
+  for (let i = 1; i <= n; i++) {
+    const x = G.x0 + ((G.x1 - G.x0) * i) / n
+    const v = d(x)
+    if (Number.isFinite(v) && Number.isFinite(pd) && Math.sign(v) !== Math.sign(pd) && Math.abs(v - pd) < (G.y1 - G.y0)) {
+      // bisect it
+      let a = px, b = x
+      for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (Math.sign(d(m)) === Math.sign(d(a))) a = m; else b = m }
+      const r = (a + b) / 2
+      const y = R.f(r)
+      // only where the ruler itself reaches
+      if (Math.abs(r - R.at[0]) > gap && Math.abs(r - R.at[0]) <= R.len && y >= G.y0 && y <= G.y1) out.push(r)
+    }
+    px = x; pd = v
+  }
+  return out
+}
+/** A ruler touches when its gradient is the tangent's (it clicks on within a few degrees on the screen). */
+export const rulerTouches = (R: GRuler) => Math.abs(R.m - R.want) < 1e-9
+
+export type GDrag = "trace" | "ruler" | "handle"
+/** A finger down on something of the graph that can be dragged. */
+export function graphDown(S: Scene, p: Vec, L: Layout, touch: boolean): GDrag | null {
+  const G = S.graph
+  if (!G || G.vis.t < 0.5) return null
+  const g = graphGeom(S, G, drawnBox(S, L, "graph"))
+  if (g.none) return null
+  const tol = touch ? 34 : 24
+  if (G.handle) {
+    const h = g.P(G.handle.x, G.handle.y)
+    if (Math.hypot(p[0] - h[0], p[1] - h[1]) < tol + 10 || (Math.abs(p[0] - h[0]) < tol && p[1] > g.Y0 - 10 && p[1] < g.Y1 + 10)) { handleTo(S, G, g, p); return "handle" }
+  }
+  if (G.ruler?.turn) {
+    const [e0, e1] = rulerEnds(G.ruler).map(q => g.P(q[0], q[1]))
+    const near = (q: Vec) => Math.hypot(p[0] - q[0], p[1] - q[1]) < tol + 16
+    // either end, or anywhere along it away from its middle
+    const c = g.P(G.ruler.at[0], G.ruler.at[1])
+    if (near(e0) || near(e1) || (segDist(p, e0, e1) < tol && Math.hypot(p[0] - c[0], p[1] - c[1]) > 30)) { rulerTo(S, G, g, p); return "ruler" }
+  }
+  if (G.trace) {
+    if (p[0] > g.X0 - 30 && p[0] < g.X1 + 30 && p[1] > g.Y0 - 40 && p[1] < g.Y1 + 40) { traceTo(S, G, g, p); return "trace" }
+  }
+  return null
+}
+export function graphMove(S: Scene, p: Vec, L: Layout, what: GDrag) {
+  const G = S.graph
+  if (!G) return
+  const g = graphGeom(S, G, drawnBox(S, L, "graph"))
+  if (what === "handle") handleTo(S, G, g, p)
+  else if (what === "ruler") rulerTo(S, G, g, p)
+  else traceTo(S, G, g, p)
+}
+export function graphUp(S: Scene, what: GDrag) {
+  const G = S.graph
+  if (!G) return
+  if (what === "handle" && G.handle) S.onGraphDrag?.(S, "handle", G.handle.y, true)
+  if (what === "ruler" && G.ruler) S.onGraphDrag?.(S, "ruler", G.ruler.m, true)
+  if (what === "trace" && G.trace) S.onGraphDrag?.(S, "trace", G.trace.u, true)
+}
+function handleTo(S: Scene, G: Graph, g: GGeom, p: Vec) {
+  const H = G.handle!
+  const v = clamp(Number((Math.round(g.at(p[0], p[1])[1] / H.snap) * H.snap).toFixed(6)), H.lo, H.hi)
+  if (v !== H.y) { H.y = v; S.onGraphDrag?.(S, "handle", v, false) }
+}
+function rulerTo(S: Scene, G: Graph, g: GGeom, p: Vec) {
+  const R = G.ruler!
+  const c = g.P(R.at[0], R.at[1])
+  const dx = p[0] - c[0], dy = p[1] - c[1]
+  if (Math.hypot(dx, dy) < 12) return
+  // the finger's direction on the screen, as a gradient on the graph; a nearly upright ruler is held back
+  let ang = Math.atan2(-dy, dx)
+  if (ang > Math.PI / 2) ang -= Math.PI
+  if (ang < -Math.PI / 2) ang += Math.PI
+  ang = clamp(ang, -1.45, 1.45)
+  const want = Math.atan(R.want * g.uy / g.ux)
+  const m = Math.abs(ang - want) < (4 * Math.PI) / 180 ? R.want : (Math.tan(ang) * g.ux) / g.uy
+  if (m !== R.m) { R.m = m; S.onGraphDrag?.(S, "ruler", m, false) }
+}
+function traceTo(S: Scene, G: Graph, g: GGeom, p: Vec) {
+  const T = G.trace!
+  const l = G.lines.find(x => x.id === T.line)
+  if (!l || l.pts.length < 2) return
+  const xa = l.pts[0][0], xb = l.pts[l.pts.length - 1][0]
+  const wx = g.at(p[0], p[1])[0]
+  const u = clamp((wx - xa) / (xb - xa), 0, 1)
+  // the pen follows the finger forwards only, a little at a time (a jump across the graph does not draw it)
+  const step = 0.09
+  if (u > T.u && u - T.u < step + 0.04) {
+    T.u = u > 0.985 ? 1 : u
+    S.onGraphDrag?.(S, "trace", T.u, false)
+  } else if (u > T.u) { T.u = Math.min(1, T.u + step * 0.5); S.onGraphDrag?.(S, "trace", T.u, false) }
 }

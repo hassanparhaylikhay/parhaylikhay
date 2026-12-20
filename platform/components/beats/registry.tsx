@@ -78,6 +78,9 @@ import SeqLesson from "./number/SeqLesson"
 import PropLesson from "./number/PropLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
+import GraphsLesson from "./number/GraphsLesson"
+import FunctionsLesson from "./number/FunctionsLesson"
+import SketchLesson from "./number/SketchLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -457,6 +460,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "What a speed-time graph shows, acceleration and deceleration from its gradient, distance as the area under it, finding an unknown speed or time, and drawing one, with past paper questions.",
     topicHref: "/dashboard/maths/02/09",
     Lesson: SpeedLesson,
+  },
+  "graphs-of-functions": {
+    title: "Graphs of functions",
+    description: "Work out a table of values, plot the points and join them with one smooth curve, then use the graph: a minimum point, solving equations where the curve meets a line, and the gradient from a tangent, with past paper questions.",
+    topicHref: "/dashboard/maths/02/10",
+    Lesson: GraphsLesson,
+  },
+  "sketching-curves": {
+    title: "Sketching curves",
+    description: "The shape of a graph from its equation, where it crosses the axes, the turning point from the completed square, asymptotes, and finding an equation from a sketch, with past paper questions.",
+    topicHref: "/dashboard/maths/02/11",
+    Lesson: SketchLesson,
+  },
+  functions: {
+    title: "Functions",
+    description: "A function as a machine: f(x) notation, working backwards, the inverse function the machine way and the mark scheme's way, composite functions, domain and range, and equations with functions, with past paper questions.",
+    topicHref: "/dashboard/maths/02/12",
+    Lesson: FunctionsLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

@@ -22,7 +22,7 @@
 
 import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSet, eqStep, eqHit, extent, row, measure, type EqBoard, type ENode } from "../equation"
-import { type Graph, type GHit, graphLabels, graphTap } from "./graph"
+import { type Graph, type GHit, type GDrag, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 
 export const CHALK = "#e8e6e0"
 export const BLUE = "#00abfa"
@@ -689,6 +689,7 @@ export type Drag =
   | { kind: "probe"; line: string; moved: number }
   | { kind: "sets"; id: string; p: Vec; moved: number }
   | { kind: "scale"; moved: number }
+  | { kind: "graph"; what: GDrag; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; /** words with $maths$ in them */ phrase?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
@@ -734,6 +735,8 @@ export interface Scene {
   /** a graph drawn as on the exam paper (graph.ts) */
   graph: Graph | null
   onGraph: ((S: Scene, hit: GHit) => void) | null
+  /** a graph's handle, ruler or trace moved (done: let go) */
+  onGraphDrag: ((S: Scene, what: GDrag, v: number, done: boolean) => void) | null
   seq: Seq | null
   onSeqTap: ((S: Scene, row: string, i: number) => void) | null
   onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
@@ -845,7 +848,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, onGraphDrag: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -2248,10 +2251,13 @@ export function fmachGeom(S: Scene, F: FMach, box: Rect) {
   const colW = Math.min(compact ? 92 : 150, W / n)
   const x = (i: number) => (box.x0 + box.x1) / 2 + (i - (n - 1) / 2) * colW
   const two = F.bot.some(b => b)
-  const gap = Math.min(compact ? 86 : 116, H * 0.5)
+  // a short room (a small phone under working) draws the machine smaller rather than over the working
+  const need = (two ? (compact ? 86 : 116) : 0) + (compact ? 36 : 48) + 8
+  const k = clamp(H / need, 0.6, 1)
+  const gap = Math.min(compact ? 86 : 116, H * 0.5) * (two ? Math.min(1, k + 0.15) : 1)
   const yTop = two ? (box.y0 + box.y1) / 2 - gap / 2 : (box.y0 + box.y1) / 2
-  const sz = compact ? 18 : 24
-  const opW = Math.min(colW * 0.62, compact ? 56 : 86), opH = compact ? 36 : 48, valR = compact ? 19 : 27
+  const sz = (compact ? 18 : 24) * k
+  const opW = Math.min(colW * 0.62, compact ? 56 : 86) * k, opH = (compact ? 36 : 48) * k, valR = (compact ? 19 : 27) * k
   return { x, yTop, yBot: yTop + gap, sz, opW, opH, valR, colW }
 }
 
@@ -3472,6 +3478,7 @@ export function resetBeat(S: Scene) {
   S.onFmTap = null
   S.onCurveTap = null
   S.onGraph = null
+  S.onGraphDrag = null
   S.onSeqTap = null
   S.onProbe = null
   S.cut = null
@@ -3590,6 +3597,10 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     }
     if (best && bd < g.size * 1.2 + tol(S)) { S.drag = { kind: "nest", id: best, p, moved: 0 }; return true }
   }
+  {
+    const what = graphDown(S, p, L, touch)
+    if (what) { S.drag = { kind: "graph", what, moved: 0 }; return true }
+  }
   tapAt(S, p, L)
   S.drag = { kind: "none", moved: 0 }
   return false
@@ -3613,6 +3624,7 @@ export function pointerMove(S: Scene, p: Vec) {
     if (l?.probe) { d.moved += 1; probeTo(S, l, hopsGeom(S, S.hops, drawnBox(S, layout(S), "hops")), p[0]) }
     return
   }
+  if (d.kind === "graph") { d.moved += 1; graphMove(S, p, layout(S), d.what); return }
   if (d.kind === "atom") { d.moved = Math.max(d.moved, dist(p, d.start)); d.p = p }
 }
 
@@ -3620,6 +3632,7 @@ export function pointerUp(S: Scene) {
   const d = S.drag
   S.drag = null
   if (!d) return
+  if (d.kind === "graph") { graphUp(S, d.what); return }
   if (d.kind === "tiles" && S.tiles) { S.onTiles?.(S, S.tiles.rows, true); return }
   if (d.kind === "scale" && S.scale && S.scale.level !== null) { S.onScaleLevel?.(S, S.scale.level, true); return }
   if (d.kind === "venn" && S.venn) {
