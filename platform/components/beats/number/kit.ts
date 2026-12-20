@@ -30,6 +30,8 @@ export const watch = (id: string, say0: string, enter: (S: Scene) => void, after
 export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? "" } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
 export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number, side?: boolean) => { S.room = { keys, eq, ...(keyRows ? { keyRows } : {}), ...(side ? { side } : {}) } }
+/** The keypad's room kept on the right, with the working in that column over it (a wide screen); the picture takes the left at full height. */
+export const roomCol = (S: Scene, keyRows = 3) => { S.room = { keys: true, eq: 2.4, keyRows, side: true, col: true } }
 
 /** A fraction in the working: ids `${id}t` (top) and `${id}b` (bottom). */
 export const fr = (id: string, t: string | number, b: string | number, o: { col?: string; tcol?: string; bcol?: string; pulse?: boolean; tpulse?: boolean; bpulse?: boolean } = {}): ENode =>
@@ -1313,6 +1315,61 @@ export function dragGraph(id: string, text: string, board0: (S: Scene) => void, 
           if (hint) hint.show?.(S2)
           say(S2, hint ? hint.say : r, hint ? "calm" : "wrong", hint ? 600 : 4.2)
         }
+      }
+      look(S, S.eqFn ? ["eq"] : [])
+    },
+    done: S => (o.free ? S.got.has("played") : S.got.has("dragged")),
+    ...(o.free ? { free: true, minPlay: o.minPlay ?? 5, cta: "" } : { advanceAfter: o.wait ?? 2600 }),
+  }
+}
+
+/**
+ * The student drags a point of the graph (or one of several). `live` runs as
+ * it moves (redraw what hangs on it); `check` says, once it is let go (or as
+ * it moves, `eager`), done (true), a note, or nothing (null). A `free` beat is
+ * play: its arrow comes once the point has been moved about for a while.
+ */
+export function dragPt(id: string, text: string, board0: (S: Scene) => void, o: {
+  live?: (S: Scene, pt: string, x: number, y: number) => void
+  check?: (S: Scene, x: number, y: number, done: boolean, pt: string) => true | string | null
+  then?: (S: Scene) => void
+  /** done as soon as it is in the right place, still held */
+  eager?: boolean
+  walk?: Walk
+  wait?: number
+  free?: boolean
+  minPlay?: number
+}): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      board0(S)
+      let tries = 0, moves = 0
+      const seen = new Set<string>()
+      S.onPtDrag = (S2, pt, x, y, done) => {
+        if (S2.got.has("dragged")) return
+        o.live?.(S2, pt, x, y)
+        moves++
+        seen.add(`${x},${y}`)
+        if (moves > 6 || seen.size >= 4) S2.got.add("played")
+        if (!o.check) return
+        const r = o.check(S2, x, y, done, pt)
+        if (r === true && (done || o.eager)) {
+          S2.got.add("dragged")
+          S2.note = null
+          S2.flashGood = 1
+          S2.touched = "graph"
+          // the points stay where they are, and can no longer be moved
+          if (S2.graph) for (const q of S2.graph.pts) delete q.drag
+          o.then?.(S2)
+          return
+        }
+        if (done && typeof r === "string") {
+          tries++
+          const hint = tries >= 3 && o.walk?.length ? o.walk[Math.min(tries - 3, o.walk.length - 1)] : null
+          if (hint) hint.show?.(S2)
+          say(S2, hint ? hint.say : r, hint ? "calm" : "wrong", hint ? 600 : 4.2)
+        } else if (done && r === null) S2.note = null
       }
       look(S, S.eqFn ? ["eq"] : [])
     },

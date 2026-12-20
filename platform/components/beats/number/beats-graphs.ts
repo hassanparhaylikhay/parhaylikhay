@@ -20,7 +20,7 @@
  *
  * Colours: x blue, y pink, the curve blue, crosses chalk (the one asked
  * yellow), lines y = k pink, crossings yellow, the tangent's triangle blue
- * along and pink up, results green.
+ * run and pink rise, results green.
  */
 
 import { applyParts } from "../chapter"
@@ -418,14 +418,14 @@ const GRAD: Beat[] = [
     check: (S, _v, done) => (S.graph?.ruler && S.graph.ruler.m === S.graph.ruler.want ? (done ? true : null) : done ? "It still cuts through the curve. Turn it until it only touches at the point." : null),
     walk: [{ say: "Turn it so it runs along the curve at the point." }, { say: "Make it steeper, until the pink ring goes." }],
   }),
-  watch("g-tri", "A big triangle under the tangent goes along $2$ and up $8$.", S => {
+  watch("g-tri", "A big triangle under the tangent has a run of $2$ and a rise of $8$.", S => {
     keys(S); sqBoard({ ruler: { at: [2, 4], m: 4, want: 4, len: 1.1, f: sqF, turn: false }, tris: [{ id: "t", a: [1, 0], b: [3, 8], runCol: BLUE, riseCol: PINK, runTex: X(2), riseTex: Y(8) }] })(S)
   }, 5.4),
-  ask("g-grad", "The gradient is up $\\div$ along. What is it?", S => { keys(S); sqBoard({ ruler: { at: [2, 4], m: 4, want: 4, len: 1.1, f: sqF, turn: false }, tris: [{ id: "t", a: [1, 0], b: [3, 8], runCol: BLUE, riseCol: PINK, runTex: X(2), riseTex: Y(8), at: 0 }] })(S) }, {
+  ask("g-grad", "The gradient is the rise $\\div$ the run. What is it?", S => { keys(S); sqBoard({ ruler: { at: [2, 4], m: 4, want: 4, len: 1.1, f: sqF, turn: false }, tris: [{ id: "t", a: [1, 0], b: [3, 8], runCol: BLUE, riseCol: PINK, runTex: X(2), riseTex: Y(8), at: 0 }] })(S) }, {
     answer: 4, calc: true, dec: true,
     form: (_S, box) => row([atom("ql", words("gradient")), op("qe", "="), box]),
-    slips: [{ v: "0.25", say: "Up $\\div$ along, so $8 \\div 2$, not $2 \\div 8$." }, { v: "16", say: "Up $\\div$ along. Divide, do not multiply." }],
-    walk: [{ say: "It goes up $8$.", show: lit("ql") }, { say: "It goes along $2$. Divide the up by the along." }],
+    slips: [{ v: "0.25", say: "Rise $\\div$ run, so $8 \\div 2$, not $2 \\div 8$." }, { v: "16", say: "Rise $\\div$ run. Divide, do not multiply." }],
+    walk: [{ say: "The rise is $8$.", show: lit("ql") }, { say: "The run is $2$. Divide the rise by the run." }],
   }),
   // w23_22 Q6(a)
   ...inQuestion("6 (a)(i) Complete the table for $y = \\dfrac{4^x}{10}$.", [
@@ -468,11 +468,11 @@ const GRAD: Beat[] = [
     watch("x5-tri", "A big triangle under it, from $x = 1.5$ to $x = 3$, goes up from about $0.5$ to about $3.8$.", S => {
       keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false }, tris: [eTri] })(S)
     }, 6.4),
-    ask("x5-grad", "So it goes up $3.3$ and along $1.5$. What is the gradient?", S => { keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false }, tris: [{ ...eTri, at: 0 }] })(S) }, {
+    ask("x5-grad", "So the rise is $3.3$ and the run is $1.5$. What is the gradient?", S => { keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false }, tris: [{ ...eTri, at: 0 }] })(S) }, {
       answer: 2.2, calc: true, dec: true, accept: v => v >= 1.7 && v <= 2.5,
       form: (_S, box) => row([atom("ql", words("gradient")), op("qe", "="), box]),
-      slips: [{ v: "0.45454545454545453", say: "Up $\\div$ along, so $3.3 \\div 1.5$." }, { v: "4.95", say: "Up $\\div$ along. Divide, do not multiply." }],
-      walk: [{ say: "It goes up $3.3$.", show: lit("ql") }, { say: "It goes along $1.5$. Divide the up by the along." }],
+      slips: [{ v: "0.45454545454545453", say: "Rise $\\div$ run, so $3.3 \\div 1.5$." }, { v: "4.95", say: "Rise $\\div$ run. Divide, do not multiply." }],
+      walk: [{ say: "The rise is $3.3$.", show: lit("ql") }, { say: "The run is $1.5$. Divide the rise by the run." }],
     }),
     watch("x5-mark", "A tangent drawn at $(2, 1.6)$ earns one mark. A gradient from $1.7$ to $2.5$ earns the other.", S => { keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false } })(S) }, 6),
   ]),
@@ -493,7 +493,7 @@ const END: Beat[] = [
           "Work out each $y$ from the rule, with negatives in brackets.",
           "Plot each point as a cross, and join them with one smooth curve.",
           "To solve with the graph, find where the curve meets a line. For $= 0$ it is the $x$-axis, and for $= k$ it is the line $y = k$.",
-          "The gradient at a point is the gradient of the tangent there, up $\\div$ along.",
+          "The gradient at a point is the gradient of the tangent there, rise $\\div$ run.",
         ],
       }
       look(S)

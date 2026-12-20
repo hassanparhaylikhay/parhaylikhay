@@ -73,7 +73,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
       <OverWorking S={S} />
       <EquationView B={S.eq} time={S.time} opacity={S.vis.eq.v} />
       <Carried S={S} />
-      {S.walkTex ? <div key={S.walkTex} className={`${styles.line} ${styles.walkLine}`} style={{ top: L.lineY - L.lineSize * 0.85, height: L.lineSize * 1.7, ["--line-size" as string]: `${L.lineSize}px` }}><Tex tex={S.walkTex} /></div> : null}
+      {S.walkTex ? <div key={S.walkTex} className={`${styles.line} ${styles.walkLine}`} style={{ top: L.lineY - L.lineSize * 0.85, height: L.lineSize * 1.7, ["--line-size" as string]: `${L.lineSize}px`, ...(L.col ? { left: L.col[0], right: "auto", width: L.col[1] - L.col[0] } : {}) }}><Tex tex={S.walkTex} /></div> : null}
     </>
   )
 }

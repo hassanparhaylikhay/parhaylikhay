@@ -737,6 +737,8 @@ export interface Scene {
   onGraph: ((S: Scene, hit: GHit) => void) | null
   /** a graph's handle, ruler or trace moved (done: let go) */
   onGraphDrag: ((S: Scene, what: GDrag, v: number, done: boolean) => void) | null
+  /** a point of the graph was dragged to (x, y) (done: let go) */
+  onPtDrag: ((S: Scene, id: string, x: number, y: number, done: boolean) => void) | null
   seq: Seq | null
   onSeqTap: ((S: Scene, row: string, i: number) => void) | null
   onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
@@ -769,7 +771,7 @@ export interface Scene {
   /** two pictures side by side on a wide screen (else one over the other) */
   beside: boolean
   /** room kept for the keypad and the working, so the picture never moves when they come; `side` puts the keypad beside the working on a wide screen */
-  room: { keys: boolean; eq: number; keyRows?: number; side?: boolean }
+  room: { keys: boolean; eq: number; keyRows?: number; side?: boolean; /** with side: the working goes in the keypad's column, over it */ col?: boolean }
   tags: Tag[]
   links: Link[]
   /** a card of numbered steps (or rules), in the middle of the board; `lit` lights one line */
@@ -848,7 +850,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, onGraphDrag: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, onGraphDrag: null, onPtDrag: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -1416,6 +1418,8 @@ export interface Layout {
   boxes: Partial<Record<PieceKey, Rect>>
   /** the question card, when a question is on the board */
   question: (Rect & { size: number }) | null
+  /** the working's own column on the right (a wide screen, room.col): its left and right */
+  col?: [number, number]
   /** the keypad's middle when it sits beside the working (a wide screen) */
   keypadCx?: number
   /** where the question card's top is going (it glides there: down under a note, back up when the note goes) */
@@ -1496,13 +1500,20 @@ export function layout(S: Scene): Layout {
   let keypadCx: number | undefined
   if (sidePad) { const rows = keyRowsOf(S); keypadTop = y - (rows * 46 + (rows - 1) * 8) - 4; keypadCx = padX0 + (7 * 46 + 6 * 8) / 2 }
   else if (S.room.keys || on(S, "keypad")) { y -= keyRowsOf(S) * 46 + 8 + 14; keypadTop = y }
+  // the working in a column of its own on the right, over the keypad; the picture keeps the whole height on the left
+  const colMode = sidePad && !!S.room.col && !alone
+  let colBottom = keypadTop - 18
   let lineY = y
-  if (S.walkTex) { lineY = y - lineSize * 0.9; y -= lineSize * 2.2 }
+  if (S.walkTex && !colMode) { lineY = y - lineSize * 0.9; y -= lineSize * 2.2 }
+  if (S.walkTex && colMode) { lineY = colBottom - lineSize * 0.9; colBottom -= lineSize * 2.2 }
   let chipsY = y
   // word chips sit in the room kept for the keypad when it is not up, so the picture does not move
-  if (on(S, "chips")) { if (S.room.keys && !on(S, "keypad") && !sidePad) chipsY = keypadTop + 40; else { chipsY = y - 26; y -= 62 } }
+  if (on(S, "chips")) {
+    if (colMode) { if (on(S, "keypad")) { chipsY = colBottom - 26; colBottom -= 62 } else chipsY = keypadTop + 40 }
+    else if (S.room.keys && !on(S, "keypad") && !sidePad) chipsY = keypadTop + 40; else { chipsY = y - 26; y -= 62 }
+  }
   let eqY = y
-  const eqBottom = y
+  let eqBottom = y
   let eqTop = 0
   let aloneBottom = 0
   // a question card across the top of the board; the pictures (and working on its own) go under it
@@ -1537,6 +1548,10 @@ export function layout(S: Scene): Layout {
       aloneBottom = y - 8
     } else eqY = (top + y) / 2 + eqSize * 0.4
     y -= eqSize * 2.4
+  } else if (colMode) {
+    // the column: from under the phrase (or the question card) down to the keypad
+    const top = qCard ? qCard.top + qCard.hq + (compact ? 10 : 16) : phraseBottom + 10
+    eqTop = top; eqBottom = Math.max(top + eqSize * 2, colBottom); eqY = (eqTop + eqBottom) / 2
   } else if (on(S, "eq") || S.room.eq) {
     // the working's height for each unit of its size (from the last frame), so its band can be worked out at any size
     const per = S.eq.size > 0 ? S.eqRoom.v / S.eq.size : 0
@@ -1549,7 +1564,9 @@ export function layout(S: Scene): Layout {
     const band = bandAt(eqSize)
     eqY = y - band / 2; y -= band; eqTop = y
   }
-  const board: Rect = { x0: side, x1: sidePad ? padX0 - 36 : w - side, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
+  // a column with nothing in it yet gives its room to the picture (it glides aside when working comes)
+  const colEmpty = colMode && !on(S, "eq") && !on(S, "keypad") && !on(S, "chips") && !S.walkTex
+  const board: Rect = { x0: side, x1: sidePad && !colEmpty ? padX0 - 36 : w - side, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
   let question: Layout["question"] = null
   if (qCard) {
     const { W, hq, size, top } = qCard
@@ -1579,7 +1596,7 @@ export function layout(S: Scene): Layout {
   }
   // a picture that is going keeps its room, so it fades where it was
   for (const k of PIECES) if (!boxes[k] && pieceOf(S, k)) boxes[k] = dlBox(S, k) ?? board
-  return { compact, phraseBottom, board, eqY, eqTop, eqBottom: alone ? (aloneBottom || eqY + eqSize * 3) : eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 18 : 22, midX: sidePad ? (side + padX0 - 36) / 2 : w / 2, boxes, question, keypadCx, qTarget }
+  return { compact, phraseBottom, board, eqY, eqTop, eqBottom: alone ? (aloneBottom || eqY + eqSize * 3) : eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 18 : 22, midX: colMode && keypadCx !== undefined ? keypadCx : sidePad ? (side + padX0 - 36) / 2 : w / 2, boxes, question, keypadCx, qTarget, col: colMode ? [padX0 - 20, w - side + 8] as [number, number] : undefined }
 }
 
 const dlBox = (S: Scene, k: string): Rect | null => (S.dl[`${k}x0`] === undefined ? null : { x0: S.dl[`${k}x0`], y0: S.dl[`${k}y0`], x1: S.dl[`${k}x1`], y1: S.dl[`${k}y1`] })
@@ -2695,6 +2712,18 @@ export function step(S: Scene, dt: number) {
   S.fmach = fade(S.fmach)
   S.curve = fade(S.curve)
   S.graph = fade(S.graph)
+  // points that glide, or are dragged, ease into each place (a snap glides, never jumps)
+  if (S.graph) {
+    const held = S.drag?.kind === "graph" ? S.drag.what : ""
+    const live = new Set<string>()
+    for (const q of S.graph.pts) {
+      if (!(q.glide || q.drag)) continue
+      live.add(q.id)
+      const f = held === `pt:${q.id}` ? 0.36 : 0.16
+      ez(`gpx:${q.id}`, q.x, f); ez(`gpy:${q.id}`, q.y, f)
+    }
+    for (const key of Object.keys(S.dl)) if ((key.startsWith("gpx:") || key.startsWith("gpy:")) && !live.has(key.slice(4))) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("gpx:") || key.startsWith("gpy:")) delete S.dl[key]
   S.seq = fade(S.seq)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
@@ -2741,7 +2770,7 @@ export function step(S: Scene, dt: number) {
   // what can be carried glows yellow until it is let go
   if (node && S.dragAtoms.length) grabPieces(node, new Set(S.dragAtoms))
   let size = L.eqSize
-  const roomW = L.keypadCx !== undefined ? (L.board.x1 - L.board.x0) : S.w - 40
+  const roomW = L.col ? L.col[1] - L.col[0] - 12 : L.keypadCx !== undefined ? (L.board.x1 - L.board.x0) : S.w - 40
   const fits = (n: ENode, sz: number) => extent(n, sz).w <= roomW
   if (node) while (size > 14 && !fits(node, size)) size -= 1
   if (node && !fits(node, size)) node = row([node])
@@ -3479,6 +3508,7 @@ export function resetBeat(S: Scene) {
   S.onCurveTap = null
   S.onGraph = null
   S.onGraphDrag = null
+  S.onPtDrag = null
   S.onSeqTap = null
   S.onProbe = null
   S.cut = null
@@ -3962,7 +3992,7 @@ export function calcValue(v: string): number | null {
   return Number.isFinite(out) ? Number(out.toFixed(9)) : null
 }
 /** The value of a typed number (worked out when it holds × or ÷). */
-export const numValue = (inp: NumInput) => (inp.calc && /[×÷+−^∛(]|\d-/.test(inp.value) ? calcValue(inp.value) ?? NaN : Number(inp.value))
+export const numValue = (inp: NumInput) => (inp.calc && /[×÷+−^∛√(]|\d-/.test(inp.value) ? calcValue(inp.value) ?? NaN : Number(inp.value))
 /** How a typed calculation reads: 40 ÷ 8, and once it is right, 40 ÷ 8 = 5. */
 export const calcTex = (v: string) => v.replace(/∛([\d.]*)/g, (_, x: string) => `\\sqrt[3]{${x || "\\square"}}`).replace(/√([\d.]*)/g, (_, x: string) => `\\sqrt{${x || "\\square"}}`).replace(/\^(\d*)/g, (_, e: string) => `^{${e || "\\square"}}`).replace(/×/g, " \\times ").replace(/÷/g, " \\div ").replace(/−/g, " - ").replace(/\+/g, " + ").replace(/=/g, " = ")
 

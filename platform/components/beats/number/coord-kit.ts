@@ -1,0 +1,175 @@
+/**
+ * Shared pieces for the coordinate geometry lessons (Unit 3) on the number
+ * board's coordinate plane: the plane itself, points (fixed, gliding, or
+ * dragged by the student), lines through points, steps (the run across in
+ * blue, the rise up or down in pink), and typed coordinates and gradients.
+ *
+ * Colours: x values and runs blue, y values and rises pink, points to drag
+ * yellow, lines chalk, results white, green only when an answer is right.
+ */
+
+import { atom, row, op, type ENode } from "../equation"
+import { clamp, type Vec } from "../geometry"
+import { graph, type GraphSpec, type GLine, type GPt, type GTri, type GArea } from "./graph"
+import { type Scene, type Verdict, BLUE, PINK, CHALK, resetBeat, c, show as showVis } from "./scene"
+import { type Beat, type Walk, look, room, roomCol, ask, askBoxes, multiBox, fr } from "./kit"
+
+// ── numbers and coordinates ──────────────────────────────────────────────
+
+export const X = (t: string | number) => c(BLUE, String(t))
+export const Y = (t: string | number) => c(PINK, String(t))
+export const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : String(Number(v.toFixed(2))))
+/** A number as KaTeX, a minus written as a minus sign. */
+export const nm = (v: number) => (v < 0 ? `-${fmt(-v)}` : fmt(v))
+/** A number in brackets when it is negative (inside a calculation). */
+export const br = (v: number) => (v < 0 ? `(${nm(v)})` : nm(v))
+/** (3, 2) with the x blue and the y pink. */
+export const coord = (x: number, y: number) => `(${X(nm(x))}, ${Y(nm(y))})`
+/** A(3, 2). */
+export const named = (n: string, x: number, y: number) => `${n}\\,${coord(x, y)}`
+/** What a test types for a number (a minus as "-"). */
+export const typedNum = (v: number) => (v < 0 ? `-${fmt(-v)}` : fmt(v))
+
+// ── the plane ────────────────────────────────────────────────────────────
+
+export type Pt = Omit<GPt, "t0"> & { at?: number }
+export type Line = Omit<GLine, "t0" | "dur"> & { at?: number; dur?: number }
+export type Tri = Omit<GTri, "t0"> & { at?: number }
+export type Area = Omit<GArea, "t0"> & { at?: number }
+export interface PlaneX {
+  pts?: Pt[]; lines?: Line[]; tris?: Tri[]; areas?: Area[]
+  tap?: GraphSpec["tap"]; want?: string[]; dragWant?: Record<string, string>
+  /** what the axes are called (x and y) */
+  xName?: string; yName?: string
+}
+/** A coordinate plane over these ranges (whole numbers), with what is on it. */
+export const plane = (x0: number, x1: number, y0: number, y1: number, step = 1) => (x: PlaneX = {}) => (S: Scene) => {
+  graph(S, {
+    x0, x1, y0, y1, xs: step, ys: step, xName: x.xName ?? "x", yName: x.yName ?? "y", mid: true, square: true, snap: [step, step],
+    pts: x.pts, lines: x.lines, tris: x.tris, areas: x.areas, tap: x.tap, want: x.want, dragWant: x.dragWant,
+  })
+}
+
+/** Typing: the plane on the left, the working over the keypad on the right (stacked on a phone). */
+export const keys = (S: Scene) => { resetBeat(S); roomCol(S, 3) }
+/** Looking and dragging: the plane on its own in the middle. */
+export const open = (S: Scene) => { resetBeat(S); room(S, false, 0) }
+/** Working shown in its column (no keypad up). */
+export const work = (f: (S: Scene) => ENode) => (S: Scene) => { S.eqFn = f; look(S, ["eq"]) }
+/** Light pieces of the working. */
+export const glowEq = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
+/** Bring the working back up (after a board helper hid it). */
+export const eqOn = (S: Scene) => { if (S.eqFn) showVis(S, ["eq"]) }
+
+// ── points, lines, steps ─────────────────────────────────────────────────
+
+/** A point: a chalk dot that glides when it moves. */
+export const dot = (id: string, x: number, y: number, o: { tex?: string; side?: Pt["side"]; col?: string; at?: number; ring?: string; pulse?: boolean; cross?: boolean; phrase?: boolean } = {}): Pt =>
+  ({ id, x, y, col: o.col ?? CHALK, at: o.at ?? 0, tex: o.tex, side: o.side, ring: o.ring, pulse: o.pulse, cross: o.cross, glide: true, phrase: o.phrase })
+/** A point the student drags; `snap` says where it may go. */
+export const grab = (id: string, x: number, y: number, snap: (x: number, y: number) => Vec | null, o: Parameters<typeof dot>[3] = {}): Pt => ({ ...dot(id, x, y, o), drag: { snap } })
+
+/** Whole-number points inside a box (and never on top of the points in `not`). */
+export const lattice = (x0: number, x1: number, y0: number, y1: number, not: Vec[] = []) => (x: number, y: number): Vec | null => {
+  const p: Vec = [clamp(Math.round(x), x0, x1), clamp(Math.round(y), y0, y1)]
+  return not.some(q => q[0] === p[0] && q[1] === p[1]) ? null : p
+}
+/** Points p0 + k·d for whole k from k0 to k1: a point that slides along a line, clicking from one grid corner on it to the next. */
+export const along = (p0: Vec, d: Vec, k0: number, k1: number) => (x: number, y: number): Vec => {
+  const t = ((x - p0[0]) * d[0] + (y - p0[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)
+  const k = clamp(Math.round(t), k0, k1)
+  return [p0[0] + k * d[0], p0[1] + k * d[1]]
+}
+/** A point that only moves up and down this upright line. */
+export const upDown = (x0: number, lo: number, hi: number) => (_x: number, y: number): Vec => [x0, clamp(Math.round(y), lo, hi)]
+
+/** A straight line through two points of the plane (by id), carried on across the whole plane. */
+export const thru = (id: string, a: string, b: string, o: { col?: string; at?: number; dur?: number; glow?: boolean; name?: string; dash?: boolean; w?: number; ext?: boolean } = {}): Line =>
+  ({ id, pts: [], thru: [a, b], ext: o.ext ?? true, col: o.col ?? CHALK, at: o.at ?? 0.2, dur: o.dur ?? 1.2, glow: o.glow, name: o.name, dash: o.dash, w: o.w })
+/** A straight line through two places, carried on across the plane. */
+export const lineAB = (id: string, a: Vec, b: Vec, o: { col?: string; at?: number; dur?: number; glow?: boolean; name?: string; dash?: boolean; w?: number } = {}): Line =>
+  ({ id, pts: [a, b], ext: true, col: o.col ?? CHALK, at: o.at ?? 0.2, dur: o.dur ?? 1.2, glow: o.glow, name: o.name, dash: o.dash, w: o.w })
+/** The line y = mx + c across the plane. */
+export const lineMC = (id: string, m: number, c0: number, o: Parameters<typeof lineAB>[3] = {}): Line => lineAB(id, [0, c0], [1, c0 + m], o)
+/** An upright line x = k across the plane. */
+export const lineX = (id: string, k: number, o: Parameters<typeof lineAB>[3] = {}): Line => lineAB(id, [k, 0], [k, 1], o)
+/** A piece of line from a to b only. */
+export const seg = (id: string, a: Vec, b: Vec, o: { col?: string; at?: number; dur?: number; glow?: boolean; name?: string; dash?: boolean; w?: number } = {}): Line =>
+  ({ id, pts: [a, b], col: o.col ?? CHALK, at: o.at ?? 0.2, dur: o.dur ?? 1, glow: o.glow, name: o.name, dash: o.dash, w: o.w })
+
+/** The step from one point of the plane to another (by id): the run across, then the rise. It follows them when they move. */
+export const stepPts = (id: string, from: string, to: string, o: Partial<Tri> = {}): Tri =>
+  ({ id, a: [0, 0], b: [0, 0], from, to, runCol: BLUE, riseCol: PINK, arrows: true, at: 0.3, ...o })
+/** The step from a to b (places). */
+export const stepAB = (id: string, a: Vec, b: Vec, o: Partial<Tri> = {}): Tri => ({ id, a, b, runCol: BLUE, riseCol: PINK, arrows: true, at: 0.3, ...o })
+
+// ── typing coordinates and gradients ─────────────────────────────────────
+
+/** ( [ ] , [ ] ) with a name before it: "A = (", or a lead of its own. */
+export const coordForm = (S: Scene, lead?: string): ENode =>
+  row([...(lead ? [atom("cl", lead), op("ce", "=")] : []), atom("cb0", "("), multiBox(S, 0), atom("cc", ",\\,"), multiBox(S, 1), atom("cb1", ")")], 0.06)
+
+/**
+ * Coordinates typed in two boxes. A swapped pair and a sign left off get
+ * their own notes; `slip` may name another mistake (by the two numbers).
+ */
+export function askCoord(id: string, text: string, board0: (S: Scene) => void, o: {
+  x: number; y: number
+  lead?: string
+  walk: Walk
+  slip?: (x: number, y: number) => string | undefined
+  then?: (S: Scene) => void
+  above?: (S: Scene) => ENode
+  dec?: boolean
+  wait?: number
+}): Beat {
+  return askBoxes(id, text, board0, {
+    n: 2, shape: "split", typed: `${typedNum(o.x)}\n${typedNum(o.y)}`, answer: o.x,
+    boxNeg: [true, true], boxDec: o.dec ? [true, true] : undefined,
+    check: (_S, [a, b]): Verdict => {
+      const eq = (u: number, v: number) => Math.abs(u - v) < 1e-9
+      if (eq(a, o.x) && eq(b, o.y)) return { v: "right" }
+      const own = o.slip?.(a, b)
+      if (own) return { v: "wrong", say: own }
+      if (eq(a, o.y) && eq(b, o.x)) return { v: "wrong", say: `That is the wrong way round. The $${X("x")}$ value comes first.` }
+      if (eq(Math.abs(a), Math.abs(o.x)) && eq(Math.abs(b), Math.abs(o.y))) return { v: "wrong", say: "Check the signs. Left of the $y$-axis $x$ is negative, and below the $x$-axis $y$ is negative." }
+      if (eq(a, o.x)) return { v: "wrong", say: `The $${X("x")}$ value is right. Check the $${Y("y")}$ value.` }
+      if (eq(b, o.y)) return { v: "wrong", say: `The $${Y("y")}$ value is right. Check the $${X("x")}$ value.` }
+      return { v: "wrong" }
+    },
+    form: S => coordForm(S, o.lead),
+    above: o.above, walk: o.walk, then: o.then ? S => o.then!(S) : undefined, wait: o.wait,
+  })
+}
+
+/** gradient = rise / run, the rise pink over the run blue. */
+export const gradRule = (id = "gr"): ENode => row([atom(`${id}l`, "\\text{gradient}"), op(`${id}e`, "="), fr(`${id}f`, "\\text{rise}", "\\text{run}", { tcol: PINK, bcol: BLUE })])
+
+/**
+ * A gradient, typed as the division that makes it or as its value (a
+ * fraction, a decimal to 2 places or better). The run over the rise and a
+ * lost minus get their own notes.
+ */
+export function askGrad(id: string, text: string, board0: (S: Scene) => void, o: {
+  rise: number; run: number
+  lead?: string
+  form?: (S: Scene, box: ENode) => ENode
+  above?: (S: Scene) => ENode
+  slips?: { v: string; say: string }[]
+  walk: Walk
+  then?: (S: Scene) => void
+  wait?: number
+}): Beat {
+  const m = o.rise / o.run
+  const auto: { v: string; say: string }[] = []
+  if (o.rise !== 0 && Math.abs(o.run / o.rise - m) > 1e-9) auto.push({ v: fmtSlip(o.run / o.rise), say: "That is the run over the rise. The rise goes on top." })
+  if (m !== 0) auto.push({ v: fmtSlip(-m), say: m < 0 ? "Check the sign. This line goes down, so its gradient is negative." : "Check the sign. This line goes up, so its gradient is positive." })
+  return ask(id, text, board0, {
+    answer: m, calc: true, dec: true, neg: true, typed: `${typedNum(o.rise)}÷${typedNum(o.run)}`,
+    accept: v => Math.abs(v - m) < 0.0051,
+    slips: [...(o.slips ?? []), ...auto],
+    form: o.form ?? ((_S, box) => row([atom("gq", o.lead ?? "\\text{gradient}"), op("gqe", "="), box])),
+    above: o.above, walk: o.walk, then: o.then, wait: o.wait,
+  })
+}
+const fmtSlip = (v: number) => (v < 0 ? `−${fmt(-v)}` : fmt(v))

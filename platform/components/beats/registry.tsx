@@ -80,6 +80,9 @@ import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
 import FunctionsLesson from "./number/FunctionsLesson"
+import GradientLesson from "./number/GradientLesson"
+import LengthLesson from "./number/LengthLesson"
+import LineEqLesson from "./number/LineEqLesson"
 import SketchLesson from "./number/SketchLesson"
 
 /**
@@ -478,6 +481,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "A function as a machine: f(x) notation, working backwards, the inverse function the machine way and the mark scheme's way, composite functions, domain and range, and equations with functions, with past paper questions.",
     topicHref: "/dashboard/maths/02/12",
     Lesson: FunctionsLesson,
+  },
+  "coordinates-and-gradient": {
+    title: "Coordinates and gradient",
+    description: "Plot and read points on a grid, step from one point to another with the run and the rise, work out a gradient as rise over run, and find a missing coordinate from a gradient, with past paper questions.",
+    topicHref: "/dashboard/maths/03/01",
+    Lesson: GradientLesson,
+  },
+  "length-and-midpoint": {
+    title: "Length and midpoint",
+    description: "Find the length of a line from its run and rise with Pythagoras, square negative steps safely, find the midpoint as half the step, and work back to the other end, with past paper questions.",
+    topicHref: "/dashboard/maths/03/04",
+    Lesson: LengthLesson,
+  },
+  "equation-of-a-line": {
+    title: "Equation of a line",
+    description: "See that a line's points fit one rule, read the gradient and y-intercept from y = mx + c, draw a line from its equation, rearrange equations, and find the equation of a line, with past paper questions.",
+    topicHref: "/dashboard/maths/03/05",
+    Lesson: LineEqLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

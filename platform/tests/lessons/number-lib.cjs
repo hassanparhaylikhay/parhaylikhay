@@ -141,7 +141,7 @@ async function playNumber(slug, name, special = {}) {
   const look = () => page.evaluate(() => {
     const S = window.__beatScene
     return {
-      inp: S.input && S.input.state !== "right" ? { kind: S.input.kind, typed: S.input.typed } : null,
+      inp: S.input && S.input.state !== "right" && S.input.state !== "guessed" ? { kind: S.input.kind, typed: S.input.typed } : null,
       ch: S.choice && S.choice.state !== "right" && S.choice.state !== "guessed" ? S.choice.answer : null,
       tree: S.trees && S.trees.tap && !S.input ? Object.values(S.trees.nodes).filter(n => !n.kids && n.ring === undefined).map(n => ({ id: n.id, v: n.v })) : null,
       venn: S.venn && S.venn.drag ? S.venn.items.filter(i => i.gone === undefined).map(i => ({ id: i.id, tex: i.tex, at: i.at })) : null,
@@ -191,6 +191,27 @@ async function playNumber(slug, name, special = {}) {
           return out
         }
         return null
+      })(),
+      // a point to drag (Unit 3): to where dragWant says, or (a beat to play with) about a little
+      pdrag: (() => {
+        const G = S.graph
+        if (!G || !S.onPtDrag || S.got.has("dragged")) return null
+        const drags = G.pts.filter(p => p.drag)
+        if (!drags.length) return null
+        const line = (p, x, y, n = 14) => { const out = []; for (let i = 0; i <= n; i++) out.push([p.x + ((x - p.x) * i) / n, p.y + ((y - p.y) * i) / n]); return out }
+        if (G.dragWant) {
+          for (const [id, w] of Object.entries(G.dragWant)) {
+            const p = drags.find(q => q.id === id)
+            if (!p) continue
+            const [x, y] = w.split(",").map(Number)
+            if (Math.abs(p.x - x) < 1e-9 && Math.abs(p.y - y) < 1e-9) continue
+            return line(p, x, y)
+          }
+          return null
+        }
+        if (S.got.has("played")) return null
+        const p = drags[0]
+        return [[p.x, p.y], [p.x + 0.5, p.y + 1], [p.x + 1, p.y + 2], [p.x + 0.5, p.y + 1], [p.x, p.y - 1], [p.x, p.y]]
       })(),
       // a graph tap: "x,y" a place on the grid, "line:seg" the middle of a section, else an area's middle
       graph: (() => {
@@ -257,6 +278,12 @@ async function playNumber(slug, name, special = {}) {
     if (L.curve) { const p = await api("curveAt", L.curve); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.seq) { const p = await api("seqAt", L.seq); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     if (L.graph) { const p = await api("graphAt", L.graph[0], L.graph[1]); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
+    if (L.pdrag) {
+      const pts = []
+      for (const q of L.pdrag) { const p = await api("graphAt", q[0], q[1]); if (p) pts.push(p) }
+      if (pts.length < 2) return false
+      await path(pts); await sleep(1100); return true
+    }
     if (L.gdrag) {
       const pts = []
       for (const q of L.gdrag) { const p = await api("graphAt", q[0], q[1]); if (p) pts.push(p) }

@@ -175,8 +175,10 @@ export function Stepper({ top, n, onStep }: { top: number; n: number; onStep: (d
 }
 
 /** A few words to pick from, for questions whose answer is a name. */
-export function Choices({ top, options, picked, state, wrongAt, onPick, answer }: {
+export function Choices({ top, options, picked, state, wrongAt, onPick, answer, span }: {
   top: number
+  /** a column to sit in (its left and right), else the whole width */
+  span?: [number, number]
   options: string[]
   picked: number | null
   /** "guessed": a guess that was not right. It is never marked wrong, and never green: the right one lights up instead. */
@@ -187,7 +189,7 @@ export function Choices({ top, options, picked, state, wrongAt, onPick, answer }
   answer?: number
 }) {
   return (
-    <div className={styles.choices} style={{ top }}>
+    <div className={styles.choices} style={span ? { top, left: span[0], right: "auto", width: span[1] - span[0], flexWrap: "wrap" } : { top }}>
       {options.map((o, k) => {
         const mark = picked === k
           ? (state === "right" ? styles.choiceRight : state === "wrong" ? styles.choiceWrong : state === "guessed" ? styles.choiceGuess : "")
