@@ -83,6 +83,8 @@ import FunctionsLesson from "./number/FunctionsLesson"
 import GradientLesson from "./number/GradientLesson"
 import LengthLesson from "./number/LengthLesson"
 import LineEqLesson from "./number/LineEqLesson"
+import PerpLesson from "./number/PerpLesson"
+import RegionsLesson from "./number/RegionsLesson"
 import SketchLesson from "./number/SketchLesson"
 
 /**
@@ -499,6 +501,18 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "See that a line's points fit one rule, read the gradient and y-intercept from y = mx + c, draw a line from its equation, rearrange equations, and find the equation of a line, with past paper questions.",
     topicHref: "/dashboard/maths/03/05",
     Lesson: LineEqLesson,
+  },
+  "parallel-and-perpendicular": {
+    title: "Parallel and perpendicular lines",
+    description: "Parallel lines take the same step, perpendicular lines take it turned a quarter turn: same gradients, perpendicular gradients, finding their equations, and the perpendicular bisector, with past paper questions.",
+    topicHref: "/dashboard/maths/03/06",
+    Lesson: PerpLesson,
+  },
+  "regions-and-inequalities": {
+    title: "Regions and inequalities",
+    description: "An inequality is one side of a line: solid and broken lines, testing a point, shading the side not wanted, and writing down the inequalities that define a region, with past paper questions.",
+    topicHref: "/dashboard/maths/02/06",
+    Lesson: RegionsLesson,
   },
   "adding-fractions": {
     title: "Adding and subtracting fractions",

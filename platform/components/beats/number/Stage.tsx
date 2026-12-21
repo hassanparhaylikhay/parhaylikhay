@@ -1345,15 +1345,21 @@ function YearsView({ S, L }: { S: Scene; L: Layout }) {
   return <g opacity={Y.vis.v}>{out}</g>
 }
 
+/** When each scene's card last changed what it shows (its text fades in again). */
+const cardText = new WeakMap<Scene, { text: string; t: number }>()
 function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   const Q = S.question, b = L.question
   if (!Q || !b) return null
   const e = clamp((S.time - Q.born) / 0.9, 0, 1)
   const ee = 1 - (1 - e) * (1 - e)
+  const was = cardText.get(S)
+  if (!was || was.text !== b.text) cardText.set(S, { text: b.text, t: was && Q.born < S.time - 0.05 ? S.time : -99 })
+  const tf = clamp((S.time - (cardText.get(S)?.t ?? -99)) / 0.35, 0, 1)
+  const hgt = S.dl.qh ?? b.y1 - b.y0
   return (
-    <div data-qcard="" style={{ position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, minHeight: b.y1 - b.y0, boxSizing: "border-box", padding: L.compact ? "9px 14px 11px" : "12px 20px 14px", borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", background: "rgba(232,230,224,0.035)", color: CHALK, fontSize: b.size, lineHeight: 1.5, opacity: ee * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)`, pointerEvents: "none" }}>
+    <div data-qcard="" style={{ position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, height: hgt, overflow: "hidden", boxSizing: "border-box", padding: L.compact ? "9px 14px 11px" : "12px 20px 14px", borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", background: "rgba(232,230,224,0.035)", color: CHALK, fontSize: b.size, lineHeight: 1.5, opacity: ee * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)`, pointerEvents: "none" }}>
       <div style={{ fontSize: L.compact ? 11 : 12, color: QUIET, marginBottom: L.compact ? 3 : 5, fontWeight: 500 }}>Past paper question</div>
-      {Q.text.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)}
+      <div style={{ opacity: tf }}>{b.text.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)}</div>
     </div>
   )
 }

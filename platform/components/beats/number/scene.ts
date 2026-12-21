@@ -22,7 +22,7 @@
 
 import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSet, eqStep, eqHit, extent, row, measure, type EqBoard, type ENode } from "../equation"
-import { type Graph, type GHit, type GDrag, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
+import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 
 export const CHALK = "#e8e6e0"
 export const BLUE = "#00abfa"
@@ -692,7 +692,13 @@ export type Drag =
   | { kind: "graph"; what: GDrag; moved: number }
   | { kind: "none"; moved: number }
 
-export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; /** words with $maths$ in them */ phrase?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
+export interface Lab {
+  key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; /** words with $maths$ in them */ phrase?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean
+  /** what it sits beside: it follows that exactly, and glides round it when it moves to another side (never hops) */
+  rel?: Vec
+  /** when it goes it fades out where it was (never gone in one frame) */
+  ghost?: boolean
+}
 
 export interface Scene {
   w: number
@@ -781,7 +787,7 @@ export interface Scene {
   /** the beat's phrase, when the lesson tells the board (a long one pushes the board down so nothing sits under it) */
   sayNow?: string
   /** an exam question, as on the paper, kept on the board while it is worked */
-  question: { text: string; born: number; say?: string | string[] } | null
+  question: { text: string; born: number; say?: string | string[]; short?: string } | null
   /** the last question shown (so the same question does not slide in again between its steps) */
   qLast: { text: string; born: number; say?: string | string[] } | null
   /** boxes round pieces of the working: a pair, a three; a dashed one still waits for a partner */
@@ -832,6 +838,10 @@ export interface Scene {
   labs: Lab[]
   labD: Record<string, Vec>
   labBorn: Record<string, number>
+  /** a label's offset from what it sits beside, eased (see Lab.rel) */
+  labO: Record<string, Vec>
+  /** labels that went, fading out where they were: the label as last drawn, and when it went */
+  labGone: Record<string, { lab: Lab; t: number }>
   walkTex: string | null
   drag: Drag | null
   touch: boolean
@@ -855,7 +865,7 @@ export function createScene(): Scene {
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null, onStripTap: null, onNestDrop: null,
-    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, walkTex: null,
+    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, labO: {}, labGone: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null,
   }
 }
@@ -1416,8 +1426,8 @@ export interface Layout {
   midX: number
   /** each picture's room */
   boxes: Partial<Record<PieceKey, Rect>>
-  /** the question card, when a question is on the board */
-  question: (Rect & { size: number }) | null
+  /** the question card, when a question is on the board (`text`: what it shows, its last part alone on a small screen with no room) */
+  question: (Rect & { size: number; text: string }) | null
   /** the working's own column on the right (a wide screen, room.col): its left and right */
   col?: [number, number]
   /** the keypad's middle when it sits beside the working (a wide screen) */
@@ -1517,23 +1527,39 @@ export function layout(S: Scene): Layout {
   let eqTop = 0
   let aloneBottom = 0
   // a question card across the top of the board; the pictures (and working on its own) go under it
-  let qCard: { W: number; hq: number; size: number; top: number } | null = null
+  let qCard: { W: number; hq: number; size: number; top: number; text: string } | null = null
   let qTarget: number | undefined
   if (S.question) {
     // a short screen gets the card a step smaller
     const size = compact ? (h < 700 ? 13 : 15) : h < 700 ? 15 : 18
     const W = Math.min(w - 2 * side, compact ? 9999 : 820)
-    const plain = S.question.text.replace(/\\[a-zA-Z]+/g, "x").replace(/[{}$^_]/g, "")
     const perLine = Math.max(18, (W - (compact ? 28 : 40)) / (size * 0.5))
     // a card can keep the paper's own line breaks ("\n")
-    const lines = plain.split("\n").reduce((a, ln) => a + Math.max(1, Math.ceil(ln.length / perLine)), 0) + (/\\d?frac/.test(S.question.text) ? 0.7 : 0)
+    const linesOf = (t: string) => t.replace(/\\[a-zA-Z]+/g, "x").replace(/[{}$^_]/g, "").split("\n").reduce((a, ln) => a + Math.max(1, Math.ceil(ln.length / perLine)), 0) + (/\\d?frac/.test(t) ? 0.7 : 0)
+    let text = S.question.text
+    let lines = linesOf(text)
+    // a phone with a picture up and too little room left for it under the whole card: the card keeps its parts (from its
+    // first "(a)" or "(i)"), or the shorter form the question gives; the student read it all on its first frame, and what
+    // the lines before give is on the picture
+    const parts = text.split("\n")
+    const first = parts.findIndex(ln => /^\((?:[a-h]|i{1,3}|iv|v|vi)\)/.test(ln.trim()))
+    const short = S.question.short ?? (first > 0 ? parts.slice(first).join("\n") : null)
+    // (a coordinate plane: its points carry their coordinates; other pictures keep the whole card)
+    if (compact && showingAny && !!S.graph?.square && S.graph.vis.t > 0.5 && short && short !== text) {
+      const band = on(S, "eq") || S.room.eq ? Math.max(S.room.eq * eqSize, eqSize * 2.4) : 0
+      const top0 = Math.max(S.dl.qtop ?? 0, phraseEnd(w, S.question.say ?? "") + 12)
+      const room = y - 8 - band - (top0 + lines * size * 1.5 + 34 + 10)
+      // (only when that leaves the picture room to be drawn; else the card keeps it all, as the picture cannot)
+      const ls = linesOf(short)
+      if (room < 190 && (room + (lines - ls) * size * 1.5 >= 120 || room < 0)) { text = short; lines = ls }
+    }
     // under the longest phrase of the question's steps, so the card keeps one place through them all;
     // a note under the phrase (a mistake named, the next line asked for) moves it down, so both stay readable
     const home = phraseEnd(w, S.question.say ?? "") + 12
     const noteLines = S.note ? Math.max(1, Math.ceil((plainOf(S.note.text).length * 8.4) / (Math.min(0.92 * w, 760) - 64))) : 0
     qTarget = S.note && S.sayNow ? Math.max(home, phraseEnd(w, S.sayNow) + 10 + noteLines * 21.6 + 18) : home
     const top = S.dl.qtop ?? qTarget
-    qCard = { W, hq: lines * size * 1.5 + (compact ? 20 : 28) + (compact ? 16 : 18), size, top }
+    qCard = { W, hq: lines * size * 1.5 + (compact ? 20 : 28) + (compact ? 16 : 18), size, top, text }
   }
   if (alone) {
     // working on its own sits between the question card (or the phrase) and the keypad, smaller if it would not fit
@@ -1569,8 +1595,8 @@ export function layout(S: Scene): Layout {
   const board: Rect = { x0: side, x1: sidePad && !colEmpty ? padX0 - 36 : w - side, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
   let question: Layout["question"] = null
   if (qCard) {
-    const { W, hq, size, top } = qCard
-    question = { x0: w / 2 - W / 2, x1: w / 2 + W / 2, y0: top, y1: top + hq, size }
+    const { W, hq, size, top, text } = qCard
+    question = { x0: w / 2 - W / 2, x1: w / 2 + W / 2, y0: top, y1: top + hq, size, text }
     board.y0 = top + hq + (compact ? 10 : 16)
     board.y1 = Math.max(board.y0 + (compact ? (h < 700 ? 44 : 90) : 110), board.y1)
   }
@@ -2556,9 +2582,26 @@ export function step(S: Scene, dt: number) {
   const L = layout(S)
   // every picture's room eases to its place
   const ez = (key: string, v: number, f = 0.06) => { const d = S.dl[key]; S.dl[key] = d === undefined ? v : d + (v - d) * k(f) }
-  for (const [kk, b] of Object.entries(L.boxes)) { ez(`${kk}x0`, b.x0); ez(`${kk}x1`, b.x1); ez(`${kk}y0`, b.y0); ez(`${kk}y1`, b.y1) }
+  // (a picture being dragged on holds still: nothing moves under a finger; it glides on once it is let go)
+  const holding = S.drag?.kind === "graph"
+  for (const [kk, b] of Object.entries(L.boxes)) { if (holding && kk === "graph" && S.dl.graphx0 !== undefined) continue; ez(`${kk}x0`, b.x0); ez(`${kk}x1`, b.x1); ez(`${kk}y0`, b.y0); ez(`${kk}y1`, b.y1) }
+  // a coordinate plane glides to where it fits its room, and lands exactly on whole pixels (crisp) when it gets there
+  // and to a new range, like a camera moving (its grid lines and numbers fade in and out at its edges)
+  if (S.graph?.square && S.graph.vis.v > 0.01 && holding && S.dl["pl:u"] !== undefined) { /* held still while dragged */ }
+  else if (S.graph?.square && S.graph.vis.v > 0.01) {
+    const G = S.graph, to = graphGeom(S, G, L.boxes.graph ?? L.board, true)
+    let moving = 0
+    const land = (key: string, v: number, near: number) => { ez(key, v); if (Math.abs(S.dl[key] - v) < near) S.dl[key] = v; else moving = 1 }
+    land("pl:u", to.ux, 0.003); land("pl:Ox", to.Ox, 0.04); land("pl:Oy", to.Oy, 0.04)
+    land("pl:vx0", G.x0, 0.003); land("pl:vx1", G.x1, 0.003); land("pl:vy0", G.y0, 0.003); land("pl:vy1", G.y1, 0.003)
+    // (names on the plane keep their places while it glides, and choose again once it has landed)
+    S.dl["pl:moving"] = moving
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("pl:")) delete S.dl[key]
   if (L.qTarget !== undefined) ez("qtop", L.qTarget, 0.14)
   else delete S.dl.qtop
+  // the card's height eases too (a card that keeps only its last part on a phone shrinks smoothly)
+  if (L.question) ez("qh", L.question.y1 - L.question.y0, 0.14)
+  else delete S.dl.qh
 
   const fade = <T extends { vis: Spring }>(p: T | null, f = 0.12): T | null => { if (!p) return null; sp(p.vis, f); return p.vis.t === 0 && p.vis.v < 0.01 ? null : p }
   S.tiles = fade(S.tiles)
@@ -2723,7 +2766,11 @@ export function step(S: Scene, dt: number) {
       ez(`gpx:${q.id}`, q.x, f); ez(`gpy:${q.id}`, q.y, f)
     }
     for (const key of Object.keys(S.dl)) if ((key.startsWith("gpx:") || key.startsWith("gpy:")) && !live.has(key.slice(4))) delete S.dl[key]
-  } else for (const key of Object.keys(S.dl)) if (key.startsWith("gpx:") || key.startsWith("gpy:")) delete S.dl[key]
+    // an area's shading eases to a new strength (a side lit or dimmed fades, never switches)
+    const areas = new Set<string>()
+    for (const a of S.graph.areas) { areas.add(`ga:${a.id}`); ez(`ga:${a.id}`, a.op ?? (a.lit ? 0.3 : 0.15), 0.14) }
+    for (const key of Object.keys(S.dl)) if (key.startsWith("ga:") && !areas.has(key)) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("gpx:") || key.startsWith("gpy:") || key.startsWith("ga:")) delete S.dl[key]
   S.seq = fade(S.seq)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
@@ -2785,6 +2832,7 @@ export function step(S: Scene, dt: number) {
   eqSet(S.eq, node, S.eq.goneTo)
   eqStep(S.eq, dt)
 
+  const before = S.labs, lastAt = { ...S.labD }, lastBorn = { ...S.labBorn }
   S.labs = computeLabels(S, L)
   const flBase = S.drag && S.drag.kind !== "none" ? 0.3 : 0.1
   const keep = new Set<string>()
@@ -2793,9 +2841,33 @@ export function step(S: Scene, dt: number) {
     const dd = S.labD[l.key]
     const fl = k(l.ease ?? flBase)
     if (S.labBorn[l.key] === undefined) S.labBorn[l.key] = S.time
+    if (l.rel) {
+      // beside something: on it exactly, the side it sits on easing (a label that changes side glides round)
+      const off: Vec = [l.at[0] - l.rel[0], l.at[1] - l.rel[1]], o0 = S.labO[l.key]
+      const o: Vec = o0 ? [o0[0] + (off[0] - o0[0]) * k(0.22), o0[1] + (off[1] - o0[1]) * k(0.22)] : off
+      S.labO[l.key] = o
+      S.labD[l.key] = [l.rel[0] + o[0], l.rel[1] + o[1]]
+      continue
+    }
     S.labD[l.key] = l.exact ? [l.at[0], l.at[1]] : dd ? [dd[0] + (l.at[0] - dd[0]) * fl, dd[1] + (l.at[1] - dd[1]) * fl] : [l.at[0] + (l.enter?.[0] ?? 0), l.at[1] + (l.enter?.[1] ?? 0)]
   }
-  for (const key of Object.keys(S.labD)) if (!keep.has(key)) { delete S.labD[key]; delete S.labBorn[key] }
+  // a label that goes (or drops out in one frame) fades out where it was drawn
+  const shownOp = (l: Lab, born: number | undefined) => l.op * (l.fade ? clamp((S.time - (born ?? S.time)) / l.fade, 0, 1) : 1)
+  const now = new Map(S.labs.map(l => [l.key, l]))
+  for (const l of before) {
+    if (!l.ghost || S.labGone[l.key] || !lastAt[l.key]) continue
+    const was = shownOp(l, lastBorn[l.key])
+    const n = now.get(l.key)
+    if (was > 0.3 && (!n || shownOp(n, S.labBorn[l.key]) < 0.05)) S.labGone[l.key] = { lab: { ...l, at: lastAt[l.key], op: was, exact: true, rel: undefined, fade: undefined, pulse: false }, t: S.time }
+  }
+  for (const [key, gl] of Object.entries(S.labGone)) {
+    const e = (S.time - gl.t) / 0.35
+    if (e >= 1) { delete S.labGone[key]; continue }
+    const gk = `${key}~`
+    S.labs.push({ ...gl.lab, key: gk, op: gl.lab.op * (1 - e * e * (3 - 2 * e)), ghost: false })
+    keep.add(gk); S.labD[gk] = gl.lab.at; if (S.labBorn[gk] === undefined) S.labBorn[gk] = gl.t
+  }
+  for (const key of Object.keys(S.labD)) if (!keep.has(key)) { delete S.labD[key]; delete S.labBorn[key]; delete S.labO[key] }
 
   if (S.timers.length) {
     const due = S.timers.filter(t => S.time >= t.at)
@@ -3257,7 +3329,10 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       else out.push({ key: `cv-p${q.id}`, tex: q.tex, col: q.col, at: [px, py - g.sz * 1.6], size: g.sz * 1.2, op: op * u, exact: true })
     }
   }
+  // the graph's labels fade out when they go
+  const g0 = out.length
   graphLabels(S, L, out)
+  for (let i = g0; i < out.length; i++) out[i].ghost = true
   if (S.seq && S.seq.vis.v > 0.01) {
     const Q = S.seq
     const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)

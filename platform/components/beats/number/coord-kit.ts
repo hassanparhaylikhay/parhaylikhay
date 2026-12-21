@@ -52,6 +52,8 @@ export const plane = (x0: number, x1: number, y0: number, y1: number, step = 1) 
 
 /** Typing: the plane on the left, the working over the keypad on the right (stacked on a phone). */
 export const keys = (S: Scene) => { resetBeat(S); roomCol(S, 3) }
+/** Picking from word chips: on a wide screen as when typing (the working in its column); on a phone no keypad room is kept, so the plane is bigger. */
+export const pickRoom = (S: Scene) => { resetBeat(S); if (S.w < 760) room(S, false, 2.4); else roomCol(S, 3) }
 /** Looking and dragging: the plane on its own in the middle. */
 export const open = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 /** Working shown in its column (no keypad up). */
@@ -96,6 +98,16 @@ export const lineX = (id: string, k: number, o: Parameters<typeof lineAB>[3] = {
 /** A piece of line from a to b only. */
 export const seg = (id: string, a: Vec, b: Vec, o: { col?: string; at?: number; dur?: number; glow?: boolean; name?: string; dash?: boolean; w?: number } = {}): Line =>
   ({ id, pts: [a, b], col: o.col ?? CHALK, at: o.at ?? 0.2, dur: o.dur ?? 1, glow: o.glow, name: o.name, dash: o.dash, w: o.w })
+
+/** The right-angle mark where two lines meet at `at`: a small square along directions u and v. */
+export const rightMark = (id: string, at: Vec, u: Vec, v: Vec, o: { col?: string; at?: number; lit?: boolean; s?: number } = {}): Area => {
+  const n = (d: Vec): Vec => { const l = Math.hypot(d[0], d[1]) || 1; return [d[0] / l, d[1] / l] }
+  const a = n(u), b = n(v), k = o.s ?? 0.42
+  return { id, pts: [at, [at[0] + a[0] * k, at[1] + a[1] * k], [at[0] + (a[0] + b[0]) * k, at[1] + (a[1] + b[1]) * k], [at[0] + b[0] * k, at[1] + b[1] * k]], col: o.col ?? CHALK, at: o.at ?? 0.3, op: 0.06, lit: o.lit }
+}
+/** A region of the plane: where a·x + b·y + c ≥ 0 for every [a, b, c]. Grey shading by default (the side not wanted), no outline. */
+export const region = (id: string, cut: [number, number, number][], o: { col?: string; op?: number; at?: number; lit?: boolean; tex?: string; labAt?: Vec } = {}): Area =>
+  ({ id, pts: [], cut, col: o.col ?? "#888780", op: o.op ?? 0.24, edge: false, at: o.at ?? 0.2, lit: o.lit, tex: o.tex, labAt: o.labAt })
 
 /** The step from one point of the plane to another (by id): the run across, then the rise. It follows them when they move. */
 export const stepPts = (id: string, from: string, to: string, o: Partial<Tri> = {}): Tri =>

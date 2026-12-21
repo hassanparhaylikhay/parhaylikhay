@@ -91,7 +91,8 @@ const POINTS: Beat[] = [
     S.eqFn = S2 => {
       const p = S2.graph?.pts.find(q => q.id === "P")
       const top = yEq(2, 1)
-      if (!p || S2.drag) return top
+      // while P moves the check line keeps its place, empty (the picture never resizes under a finger)
+      if (!p || S2.drag) return stack("dk", top, row([atom("dy", Y("y")), op("de", "="), atom("dm", `2 \\times ${X("x")} + 1`)]))
       return stack("dk", top, row([atom("dy", Y(nm(p.y))), op("de", "="), atom("dm", `2 \\times ${X(p.x < 0 ? `(${nm(p.x)})` : nm(p.x))} + 1`), atom("dc", `\\;{\\color{${GREEN}}\\checkmark}`)]))
     }
     look(S, ["eq"])

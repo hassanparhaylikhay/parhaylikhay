@@ -72,6 +72,8 @@ const PICKS = {
   "coordinates-and-gradient": "g-each",
   "length-and-midpoint": "m-half",
   "equation-of-a-line": "k-built",
+  "parallel-and-perpendicular": "pe-dragok",
+  "regions-and-inequalities": "h-R",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",

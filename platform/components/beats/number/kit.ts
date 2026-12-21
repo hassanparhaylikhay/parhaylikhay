@@ -101,16 +101,19 @@ export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S,
 // ── exam questions ───────────────────────────────────────────────────────
 
 /** Put an exam question on the board, as on the paper. The same question stays put from step to step; a new one slides in. */
-export function setQuestion(S: Scene, text: string, say?: string | string[]) {
-  S.question = { text, born: S.qLast?.text === text ? S.qLast.born : S.time, say }
+export function setQuestion(S: Scene, text: string, say?: string | string[], short?: string) {
+  S.question = { text, born: S.qLast?.text === text ? S.qLast.born : S.time, say, short }
   S.qLast = S.question
 }
-/** The steps of one exam question: its card stays on the board through every one of them. */
-export function inQuestion(text: string, beats: Beat[]): Beat[] {
+/**
+ * The steps of one exam question: its card stays on the board through every one of them. `short`: what the card keeps
+ * on a phone with no room for the picture under it all (else it keeps everything from its first part, "(a)" or "(i)").
+ */
+export function inQuestion(text: string, beats: Beat[], o: { short?: string } = {}): Beat[] {
   // the longest phrases of its steps (in letters, and once its maths is drawn), so the card can sit under them at every step
   const says = beats.map(b => b.say ?? "")
   const say = [says.reduce((a, c) => (c.length > a.length ? c : a), ""), says.reduce((a, c) => (plainLen(c) > plainLen(a) ? c : a), "")]
-  return beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say) } }))
+  return beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say, o.short) } }))
 }
 /** The question's first frame: it says it is a question, and the card slides in for the student to read. */
 export function qIntro(id: string, board0: (S: Scene) => void, o: { after?: number; say?: string } = {}): Beat {

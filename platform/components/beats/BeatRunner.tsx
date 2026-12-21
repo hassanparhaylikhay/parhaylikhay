@@ -136,7 +136,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("debug")) {
       (window as unknown as { __beatScene?: S }).__beatScene = S;
       // what the test scripts need of each beat: an arrow beat (`cta`, no `done`) must show something (cold.cjs)
-      (window as unknown as { __beatApi?: unknown }).__beatApi = { ...engine.debug, beats: beats.map(b => ({ id: b.id, say: b.say, walk: b.walk?.length ?? 0, steps: (b.walk ?? []).map(w => ({ say: w.say, tex: w.tex ?? null, show: !!w.show })), cta: b.cta, done: !!b.done })) }
+      (window as unknown as { __beatApi?: unknown }).__beatApi = { ...engine.debug, go: (n: number) => go(n), beats: beats.map(b => ({ id: b.id, say: b.say, walk: b.walk?.length ?? 0, steps: (b.walk ?? []).map(w => ({ say: w.say, tex: w.tex ?? null, show: !!w.show })), cta: b.cta, done: !!b.done })) }
     }
     let raf = 0
     let last = performance.now()

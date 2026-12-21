@@ -2,7 +2,7 @@
 
 import type { Vec } from "../geometry"
 import { type Scene, type Layout, GRID, YELLOW, PINK, GREEN, clamp, smooth, drawnBox } from "./scene"
-import { graphGeom, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount } from "./graph"
+import { type Graph, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaPts, GONE } from "./graph"
 
 const AXIS = "#888780"
 const MAJOR = "#3b4247"
@@ -23,9 +23,11 @@ const lenOf = (ps: Vec[]) => ps.slice(1).reduce((s, p, i) => s + Math.hypot(p[0]
 
 /** The graph: graph paper (or a sketch), the axes, areas, lines drawn like a pen, triangles, readings, points and the road. */
 export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
-  const G = S.graph
-  if (!G || G.vis.v < 0.01) return null
-  const g = graphGeom(S, G, drawnBox(S, L, "graph"))
+  const G0 = S.graph
+  if (!G0 || G0.vis.v < 0.01) return null
+  // a plane gliding to a new range is drawn over the range in view now
+  const G = viewOf(S, G0)
+  const g = graphGeom(S, G0, drawnBox(S, L, "graph"))
   if (g.none) return null
   const out: React.ReactNode[] = []
   const P = g.P
@@ -54,11 +56,14 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     const grow = smooth(clamp((S.time - G.born) / 1.1, 0, 1))
     const [ox, oy] = P(clamp(0, G.x0, G.x1), clamp(0, G.y0, G.y1))
     const gl: React.ReactNode[] = []
-    for (let v = Math.ceil(G.x0 / G.xs - 1e-9) * G.xs; v <= G.x1 + 1e-9; v += G.xs) {
+    // every line in view, and those in the fading half step past each edge (at rest there are none there; while the plane
+    // glides to a new range, a line comes in through the fade, never pops in)
+    const from = (a: number, s0: number) => Math.ceil((a - s0 * 0.5) / s0 + 1e-6) * s0, to = (b: number, s0: number) => b + s0 * 0.5 - 1e-6
+    for (let v = from(G.x0, G.xs); v < to(G.x1, G.xs); v += G.xs) {
       const x = P(v, 0)[0]
       gl.push(<line key={`px${v}`} x1={x} y1={oy + (ey0 - oy) * grow} x2={x} y2={oy + (ey1 - oy) * grow} stroke={GRID} strokeWidth={1} />)
     }
-    for (let v = Math.ceil(G.y0 / G.ys - 1e-9) * G.ys; v <= G.y1 + 1e-9; v += G.ys) {
+    for (let v = from(G.y0, G.ys); v < to(G.y1, G.ys); v += G.ys) {
       const y = P(0, v)[1]
       gl.push(<line key={`py${v}`} x1={ox + (ex0 - ox) * grow} y1={y} x2={ox + (ex1 - ox) * grow} y2={y} stroke={GRID} strokeWidth={1} />)
     }
@@ -81,52 +86,168 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
   if (G.square) {
     // the plane's axes: 2 px on whole pixels (crisp), out to where the grid fades, arrows at the far ends; they grow out from the origin
     const grow = smooth(clamp((S.time - G.born) / 0.9, 0, 1))
-    const X = Math.round(ax), Y = Math.round(ay)
+    // grid lines sit on half pixels at rest, so the axes go half a pixel on (whole pixels); while gliding they move smoothly with the grid
+    const X = ax + 0.5, Y = ay + 0.5
     const xa = X + (ex0 + fm * 0.4 - X) * grow, xb = X + (ex1 + 8 - X) * grow, ya = Y + (ey1 - fm * 0.4 - Y) * grow, yb = Y + (ey0 - 8 - Y) * grow
-    out.push(<path key="axx" d={`M ${xa} ${Y} L ${xb} ${Y}${grow > 0.98 ? ` M ${xb} ${Y} l -9 -5 M ${xb} ${Y} l -9 5` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" />)
-    out.push(<path key="axy" d={`M ${X} ${ya} L ${X} ${yb}${grow > 0.98 ? ` M ${X} ${yb} l -5 9 M ${X} ${yb} l 5 9` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" />)
+    const hd = smooth(clamp((grow - 0.7) / 0.3, 0, 1))
+    out.push(<path key="axx" d={`M ${xa} ${Y} L ${xb} ${Y}${hd > 0.02 ? ` M ${xb} ${Y} l ${-9 * hd} ${-5 * hd} M ${xb} ${Y} l ${-9 * hd} ${5 * hd}` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" />)
+    out.push(<path key="axy" d={`M ${X} ${ya} L ${X} ${yb}${hd > 0.02 ? ` M ${X} ${yb} l ${-5 * hd} ${9 * hd} M ${X} ${yb} l ${5 * hd} ${9 * hd}` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" />)
   } else {
     out.push(<path key="axx" d={`M ${g.X0} ${ay} L ${g.X1 + 12} ${ay} M ${g.X1 + 12} ${ay} l -8 -4.5 M ${g.X1 + 12} ${ay} l -8 4.5`} stroke={AXIS} strokeWidth={1.8} fill="none" strokeLinecap="round" />)
     out.push(<path key="axy" d={`M ${ax} ${g.Y1} L ${ax} ${g.Y0 - 12} M ${ax} ${g.Y0 - 12} l -4.5 8 M ${ax} ${g.Y0 - 12} l 4.5 8`} stroke={AXIS} strokeWidth={1.8} fill="none" strokeLinecap="round" />)
     for (const t of g.ticks.x) { const x = P(t.v, 0)[0]; out.push(<line key={`tx${t.v}`} x1={x} y1={ay} x2={x} y2={ay + 5} stroke={AXIS} strokeWidth={1.4} />) }
     for (const t of g.ticks.y) { const y = P(0, t.v)[1]; out.push(<line key={`ty${t.v}`} x1={ax - 5} y1={y} x2={ax} y2={y} stroke={AXIS} strokeWidth={1.4} />) }
   }
-  // areas under the line, faint, each edged in its colour
-  for (const a of G.areas) {
-    const e = clamp((S.time - a.t0) / 0.6, 0, 1)
-    if (e <= 0) continue
-    const ps = a.pts.map(q => P(q[0], q[1]))
-    out.push(<path key={`ar${a.id}`} d={`${pathOf(ps)} Z`} fill={a.col} fillOpacity={(a.lit ? 0.3 : 0.15) * e} stroke={a.col} strokeWidth={a.lit ? 2.6 : 1.6} strokeOpacity={e} strokeLinejoin="round">{a.lit ? breathe(0.6, 1, "1.8s") : null}</path>)
-  }
-  // lines, drawn like a pen moving along them; a lit section glows yellow
-  const lineOut: React.ReactNode[] = [], ringOut: React.ReactNode[] = []
-  for (const l of G.lines) {
-    const ps = linePts(S, G, l).map(q => P(q[0], q[1]))
-    if (ps.length < 2) continue
-    // a line to look at glows under itself (yellow)
-    if (l.glow) lineOut.push(<path key={`lg${l.id}`} d={pathOf(ps)} stroke={YELLOW} strokeWidth={11} strokeOpacity={0.22} strokeLinecap="round" fill="none">{breathe(0.35, 1, "1.6s")}</path>)
-    // a line the student traces is drawn as far as their finger has taken it
-    const traced = G.trace?.line === l.id ? G.trace : null
-    const pen = traced ? { e: traced.u } : penOf(S, l, g)
-    if (traced) {
-      // the way to go, faint, and a ring where to start
-      lineOut.push(<path key={`tg${l.id}`} d={pathOf(ps)} stroke="#7a7875" strokeOpacity={0.55} strokeWidth={2} fill="none" strokeDasharray="3 7" strokeLinecap="round" />)
-      if (traced.u <= 0) { const s0 = ps[0]; ringOut.push(<circle key={`ts${l.id}`} cx={s0[0]} cy={s0[1]} r={12} fill="none" stroke={YELLOW} strokeWidth={2.4}>{breathe(0.3, 1, "1.4s")}</circle>); continue }
+  /** Areas and lines (under the rest). */
+  const under = (G: Graph, out: React.ReactNode[]) => {
+    // areas under the line, faint, each edged in its colour
+    // (on a plane they fade at its edge with the grid)
+    const areaOut: React.ReactNode[] = []
+    for (const a of G.areas) {
+      const e = clamp((S.time - a.t0) / 0.6, 0, 1)
+      if (e <= 0) continue
+      const ps = areaPts(G, a).map(q => P(q[0], q[1]))
+      if (ps.length < 3) continue
+      const edge = a.edge !== false
+      const fo = G === G0 || G.areas === G0.areas ? S.dl[`ga:${a.id}`] ?? a.op ?? (a.lit ? 0.3 : 0.15) : a.op ?? (a.lit ? 0.3 : 0.15)
+      areaOut.push(<path key={`ar${a.id}`} d={`${pathOf(ps)} Z`} fill={a.col} fillOpacity={fo * e} stroke={edge ? a.col : "none"} strokeWidth={a.lit ? 2.6 : 1.6} strokeOpacity={e} strokeLinejoin="round">{a.lit ? breathe(0.6, 1, "1.8s") : null}</path>)
     }
-    if (pen.e <= 0) continue
-    const part = traced ? cutX(l.pts, l.pts[0][0] + (l.pts[l.pts.length - 1][0] - l.pts[0][0]) * traced.u).map(q => P(q[0], q[1])) : cut(ps, pen.e * lenOf(ps))
-    if (part.length < 2) continue
-    for (const i of l.lit ?? []) if (ps[i + 1]) lineOut.push(<path key={`ll${l.id}-${i}`} d={pathOf([ps[i], ps[i + 1]])} stroke={YELLOW} strokeWidth={8} strokeOpacity={0.35} strokeLinecap="round" fill="none">{breathe(0.4, 1, "1.6s")}</path>)
-    lineOut.push(<path key={`ln${l.id}`} d={pathOf(part)} stroke={l.col} strokeWidth={l.w ?? 3} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={l.dash ? "7 6" : undefined} />)
-    if (pen.e < 1) { const tip = part[part.length - 1]; lineOut.push(<circle key={`lp${l.id}`} cx={tip[0]} cy={tip[1]} r={traced ? 7 : 4.5} fill={traced ? YELLOW : l.col}>{traced ? breathe(0.5, 1, "1.2s") : null}</circle>) }
+    if (G.square) out.push(<g key="gareas" mask="url(#pl-pmh)"><g mask="url(#pl-pmv)">{areaOut}</g></g>)
+    else out.push(...areaOut)
+    // lines, drawn like a pen moving along them; a lit section glows yellow
+    const lineOut: React.ReactNode[] = [], ringOut: React.ReactNode[] = []
+    for (const l of G.lines) {
+      const ps = linePts(S, G, l).map(q => P(q[0], q[1]))
+      if (ps.length < 2) continue
+      // a line to look at glows under itself (yellow)
+      if (l.glow) lineOut.push(<path key={`lg${l.id}`} d={pathOf(ps)} stroke={YELLOW} strokeWidth={11} strokeOpacity={0.22} strokeLinecap="round" fill="none">{breathe(0.35, 1, "1.6s")}</path>)
+      // a line the student traces is drawn as far as their finger has taken it
+      const traced = G.trace?.line === l.id ? G.trace : null
+      const pen = traced ? { e: traced.u } : penOf(S, l, g)
+      if (traced) {
+        // the way to go, faint, and a ring where to start
+        lineOut.push(<path key={`tg${l.id}`} d={pathOf(ps)} stroke="#7a7875" strokeOpacity={0.55} strokeWidth={2} fill="none" strokeDasharray="3 7" strokeLinecap="round" />)
+        if (traced.u <= 0) { const s0 = ps[0]; ringOut.push(<circle key={`ts${l.id}`} cx={s0[0]} cy={s0[1]} r={12} fill="none" stroke={YELLOW} strokeWidth={2.4}>{breathe(0.3, 1, "1.4s")}</circle>); continue }
+      }
+      if (pen.e <= 0) continue
+      const part = traced ? cutX(l.pts, l.pts[0][0] + (l.pts[l.pts.length - 1][0] - l.pts[0][0]) * traced.u).map(q => P(q[0], q[1])) : cut(ps, pen.e * lenOf(ps))
+      if (part.length < 2) continue
+      for (const i of l.lit ?? []) if (ps[i + 1]) lineOut.push(<path key={`ll${l.id}-${i}`} d={pathOf([ps[i], ps[i + 1]])} stroke={YELLOW} strokeWidth={8} strokeOpacity={0.35} strokeLinecap="round" fill="none">{breathe(0.4, 1, "1.6s")}</path>)
+      lineOut.push(<path key={`ln${l.id}`} d={pathOf(part)} stroke={l.col} strokeWidth={l.w ?? 3} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={l.dash ? "7 6" : undefined} />)
+      if (pen.e < 1) { const tip = part[part.length - 1]; lineOut.push(<circle key={`lp${l.id}`} cx={tip[0]} cy={tip[1]} r={traced ? 7 : 4.5} fill={traced ? YELLOW : l.col}>{traced ? breathe(0.5, 1, "1.2s") : null}</circle>) }
+    }
+    // lines stay inside the graph (a curve that runs off the top stops at its edge); on a plane they run on and fade with the grid
+    if (G.square) out.push(<g key="glines" mask="url(#pl-pmh)"><g mask="url(#pl-pmv)">{lineOut}</g></g>)
+    else {
+      out.push(<g key="glines" clipPath="url(#pl-gclip)">{lineOut}</g>)
+    }
+    out.push(...ringOut)
   }
-  // lines stay inside the graph (a curve that runs off the top stops at its edge); on a plane they run on and fade with the grid
-  if (G.square) out.push(<g key="glines" mask="url(#pl-pmh)"><g mask="url(#pl-pmv)">{lineOut}</g></g>)
-  else {
-    out.push(<clipPath key="gclipdef" id="pl-gclip"><rect x={g.X0 - 3} y={g.Y0 - 3} width={g.W + 6} height={g.H + 6} /></clipPath>)
-    out.push(<g key="glines" clipPath="url(#pl-gclip)">{lineOut}</g>)
+  /** Steps, readings, brackets and points (over the rest). */
+  const over = (G: Graph, out: React.ReactNode[]) => {
+    // gradient triangles: the run along, then the rise up (or down)
+    for (const r of G.tris) {
+      const e = smooth(clamp((S.time - r.t0) / 1.6, 0, 1))
+      if (e <= 0) continue
+      const ends = triEnds(S, G, r)
+      const a = P(ends.a[0], ends.a[1]), c = P(ends.b[0], ends.a[1]), b = P(ends.b[0], ends.b[1])
+      const n0 = out.length
+      // counted out a unit at a time: each part grows as it is counted
+      const kc = r.count ? triCount(S, G, r) : null
+      const u1 = kc ? (kc.runN ? kc.run / kc.runN : 1) : clamp(e / 0.5, 0, 1), u2 = kc ? (kc.riseN ? kc.rise / kc.riseN : kc.run >= kc.runN ? 1 : 0) : clamp((e - 0.5) / 0.5, 0, 1)
+      const runTo = 1, riseTo = 1
+      // a rise that ends on a point stops just short of it, so its arrowhead is not under the dot
+      const onPt = G.pts.some(q => { const at = ptAt(S, q); return Math.abs(at[0] - ends.b[0]) < 1e-6 && Math.abs(at[1] - ends.b[1]) < 1e-6 })
+      const riseLen = Math.abs(b[1] - c[1]), short = r.arrows && onPt && riseLen > 20 ? 8 / riseLen : 0
+      const re: Vec = [a[0] + (c[0] - a[0]) * u1 * runTo, c[1]], ue: Vec = [c[0], c[1] + (b[1] - c[1]) * u2 * riseTo * (1 - short)]
+      // the fill and the right angle fade in once the step is drawn (never pop in)
+      const done = clamp((S.time - r.t0 - 1.6) / 0.4, 0, 1)
+      if (r.fill && done > 0) out.push(<path key={`tf${r.id}`} d={`M ${a[0]} ${a[1]} L ${c[0]} ${c[1]} L ${b[0]} ${b[1]} Z`} fill="#e8e6e0" fillOpacity={0.05 * done} stroke="none" />)
+      const glowRun = r.lit === "run" || r.lit === "both", glowRise = r.lit === "rise" || r.lit === "both"
+      if (glowRun) out.push(<line key={`trg${r.id}`} x1={a[0]} y1={a[1]} x2={re[0]} y2={re[1]} stroke={r.runCol} strokeWidth={10} strokeOpacity={0.22} strokeLinecap="round">{breathe(0.35, 1, "1.5s")}</line>)
+      if (glowRise && u2 > 0) out.push(<line key={`tug${r.id}`} x1={c[0]} y1={c[1]} x2={ue[0]} y2={ue[1]} stroke={r.riseCol} strokeWidth={10} strokeOpacity={0.22} strokeLinecap="round">{breathe(0.35, 1, "1.5s")}</line>)
+      out.push(<line key={`tr${r.id}`} x1={a[0]} y1={a[1]} x2={re[0]} y2={re[1]} stroke={r.runCol} strokeWidth={2.8} strokeLinecap="round" />)
+      if (u2 > 0) out.push(<line key={`tu${r.id}`} x1={c[0]} y1={c[1]} x2={ue[0]} y2={ue[1]} stroke={r.riseCol} strokeWidth={2.8} strokeLinecap="round" />)
+      // the right angle where the run meets the rise: a small square inside the step
+      if (r.square && done > 0 && Math.abs(c[0] - a[0]) > 20 && Math.abs(b[1] - c[1]) > 20) {
+        const sx = Math.sign(a[0] - c[0]), sy = Math.sign(b[1] - c[1]), q = 13
+        out.push(<g key={`tq${r.id}`} opacity={done}><path d={`M ${c[0] + sx * q} ${c[1]} L ${c[0] + sx * q} ${c[1] + sy * q} L ${c[0]} ${c[1] + sy * q}`} stroke="#e8e6e0" strokeWidth={1.8} fill="none">{breathe(0.45, 1, "1.6s")}</path></g>)
+      }
+      // arrowheads: which way the run goes (right or left) and the rise (up or down)
+      if (r.arrows) {
+        const head = (k: string, tip: Vec, dx: number, dy: number, col: string) => {
+          const L = Math.hypot(dx, dy)
+          if (L < 1) return
+          const ux = dx / L, uy = dy / L
+          out.push(<path key={k} d={`M ${tip[0] - ux * 9 - uy * 5} ${tip[1] - uy * 9 + ux * 5} L ${tip[0]} ${tip[1]} L ${tip[0] - ux * 9 + uy * 5} ${tip[1] - uy * 9 - ux * 5}`} stroke={col} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />)
+        }
+        if (u1 * runTo > 0.2 && Math.abs(c[0] - a[0]) > 14) head(`tra${r.id}`, re, c[0] - a[0], 0, r.runCol)
+        if (u2 * riseTo > 0.2 && Math.abs(b[1] - c[1]) > 14) head(`tua${r.id}`, ue, 0, b[1] - c[1], r.riseCol)
+      }
+      // counting: a small tick at every unit counted so far
+      if (kc) {
+        const sx = Math.sign(ends.b[0] - ends.a[0]) || 1, sy = Math.sign(ends.b[1] - ends.a[1]) || 1
+        for (let i = 1; i <= Math.floor(kc.run + 1e-9); i++) { const q = P(ends.a[0] + sx * i, ends.a[1]); out.push(<line key={`tc${r.id}r${i}`} x1={q[0]} y1={q[1] - 5} x2={q[0]} y2={q[1] + 5} stroke={r.runCol} strokeWidth={2.2} strokeLinecap="round" />) }
+        for (let i = 1; i <= Math.floor(kc.rise + 1e-9); i++) { const q = P(ends.b[0], ends.a[1] + sy * i); out.push(<line key={`tc${r.id}u${i}`} x1={q[0] - 5} y1={q[1]} x2={q[0] + 5} y2={q[1]} stroke={r.riseCol} strokeWidth={2.2} strokeLinecap="round" />) }
+      }
+      // a step that turns: all of it turns smoothly about its start
+      if (r.turn) {
+        const deg = r.turn.deg * smooth(clamp((S.time - r.turn.t0) / r.turn.dur, 0, 1))
+        const parts = out.splice(n0)
+        out.push(<g key={`tt${r.id}`} transform={`rotate(${deg.toFixed(2)} ${a[0].toFixed(1)} ${a[1].toFixed(1)})`}>{parts}</g>)
+      }
+    }
+    // readings: dashed, up from one axis to the line, then across to the other
+    for (const r of G.reads) {
+      const e = smooth(clamp((S.time - r.t0) / 1.6, 0, 1))
+      if (e <= 0) continue
+      const pt = P(r.x, r.y)
+      const ps: Vec[] = r.from === "x" ? [P(r.x, yAx), pt, P(xAx, r.y)] : [P(xAx, r.y), pt, P(r.x, yAx)]
+      const part = cut(ps, e * lenOf(ps))
+      out.push(<path key={`rd${r.id}`} d={pathOf(part)} stroke={r.col} strokeWidth={2} strokeDasharray="6 5" fill="none" strokeLinecap="round" />)
+      if (e >= 0.5) out.push(<circle key={`rdp${r.id}`} cx={pt[0]} cy={pt[1]} r={5} fill={r.col} />)
+    }
+    // spans: a bracket over a stretch of time
+    for (const s of G.spans) {
+      const e = smooth(clamp((S.time - s.t0) / 0.6, 0, 1))
+      if (e <= 0) continue
+      const [xa, y] = P(s.x0, s.y), [xb] = P(s.x1, s.y)
+      const below = spanBelow(G, s)
+      const d = below ? g.sz * 1.1 : -g.sz * 1.1, h = below ? -6 : 6
+      const xm = (xa + xb) / 2, w = ((xb - xa) / 2) * e
+      out.push(<path key={`sp${s.id}`} d={`M ${xm - w} ${y + d + h} L ${xm - w} ${y + d} L ${xm + w} ${y + d} L ${xm + w} ${y + d + h}`} stroke={s.col} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />)
+    }
+    // points: dots, or crosses as the papers mark them
+    for (const q of G.pts) {
+      const fly = q.from !== undefined && g.table ? smooth(clamp((S.time - q.t0) / 0.9, 0, 1)) : 1
+      const u = q.from !== undefined && g.table ? (S.time >= q.t0 ? 1 : 0) : clamp((S.time - q.t0) / 0.4, 0, 1)
+      if (u <= 0) continue
+      const at = ptAt(S, q)
+      const [qx, qy] = P(at[0], at[1])
+      const src = q.from !== undefined && g.table ? [g.table.cx(q.from), g.table.cy(1)] : [qx, qy]
+      const px = src[0] + (qx - src[0]) * fly, py = src[1] + (qy - src[1]) * fly
+      const k = 1 + 0.4 * Math.sin(Math.PI * u)
+      if (q.ring) out.push(<circle key={`pr${q.id}`} cx={px} cy={py} r={15} fill="none" stroke={q.ring} strokeWidth={2.4} opacity={u}>{breathe(0.35, 1, "1.4s")}</circle>)
+      if (q.drag) {
+        // a point to drag: yellow, with a breathing halo (bigger while held)
+        const held = S.drag?.kind === "graph" && S.drag.what === `pt:${q.id}`
+        out.push(<circle key={`ph${q.id}`} cx={px} cy={py} r={held ? 22 : 17} fill={YELLOW} fillOpacity={held ? 0.2 : 0.14} opacity={u}>{held ? null : breathe(0.45, 1, "1.6s")}</circle>)
+        out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={8 * k} fill={YELLOW} opacity={u} />)
+      } else if (q.cross) out.push(<path key={`pt${q.id}`} d={`M ${px - 6 * k} ${py - 6 * k} L ${px + 6 * k} ${py + 6 * k} M ${px - 6 * k} ${py + 6 * k} L ${px + 6 * k} ${py - 6 * k}`} stroke={q.col} strokeWidth={2.6} strokeLinecap="round" opacity={u} />)
+      else out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={(G.square ? 6 : 5.5) * k} fill={q.col} opacity={u}>{q.pulse ? breathe(0.5, 1, "1.4s") : null}</circle>)
+    }
   }
-  out.push(...ringOut)
+  if (!G0.square) out.push(<clipPath key="gclipdef" id="pl-gclip"><rect x={g.X0 - 3} y={g.Y0 - 3} width={g.W + 6} height={g.H + 6} /></clipPath>)
+  // what a beat took off fades out where it was (under what is up now)
+  G0.going.forEach((b, i) => {
+    const f = 1 - smooth(clamp((S.time - b.t) / GONE, 0, 1))
+    if (f <= 0.01) return
+    const F: Graph = { ...G, pts: b.pts, lines: b.lines, tris: b.tris, areas: b.areas, reads: b.reads, spans: b.spans, trace: null, ghostPts: [...G.pts, ...G0.going.flatMap(x => x.pts)] }
+    const gone: React.ReactNode[] = []
+    under(F, gone); over(F, gone)
+    out.push(<g key={`going${b.t}-${i}`} opacity={f}>{gone}</g>)
+  })
+  under(G, out)
   // the ruler: turned about its point; pink rings where it still cuts the curve, yellow once it just touches
   if (G.ruler) {
     const R = G.ruler
@@ -165,88 +286,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     for (const i of T.lit ?? []) out.push(<rect key={`tbl${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={PINK} fillOpacity={0.1} stroke={PINK} strokeWidth={1.8}>{breathe(0.35, 1, "1.5s")}</rect>)
     for (const i of T.ok ?? []) out.push(<rect key={`tbk${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={GREEN} fillOpacity={0.1} stroke={GREEN} strokeWidth={1.6} />)
   }
-  // gradient triangles: the run along, then the rise up (or down)
-  for (const r of G.tris) {
-    const e = smooth(clamp((S.time - r.t0) / 1.6, 0, 1))
-    if (e <= 0) continue
-    const ends = triEnds(S, G, r)
-    const a = P(ends.a[0], ends.a[1]), c = P(ends.b[0], ends.a[1]), b = P(ends.b[0], ends.b[1])
-    // counted out a unit at a time: each part grows as it is counted
-    const kc = r.count ? triCount(S, G, r) : null
-    const u1 = kc ? (kc.runN ? kc.run / kc.runN : 1) : clamp(e / 0.5, 0, 1), u2 = kc ? (kc.riseN ? kc.rise / kc.riseN : kc.run >= kc.runN ? 1 : 0) : clamp((e - 0.5) / 0.5, 0, 1)
-    const runTo = 1, riseTo = 1
-    // a rise that ends on a point stops just short of it, so its arrowhead is not under the dot
-    const onPt = G.pts.some(q => { const at = ptAt(S, q); return Math.abs(at[0] - ends.b[0]) < 1e-6 && Math.abs(at[1] - ends.b[1]) < 1e-6 })
-    const riseLen = Math.abs(b[1] - c[1]), short = r.arrows && onPt && riseLen > 20 ? 8 / riseLen : 0
-    const re: Vec = [a[0] + (c[0] - a[0]) * u1 * runTo, c[1]], ue: Vec = [c[0], c[1] + (b[1] - c[1]) * u2 * riseTo * (1 - short)]
-    if (r.fill && e >= 1) out.push(<path key={`tf${r.id}`} d={`M ${a[0]} ${a[1]} L ${c[0]} ${c[1]} L ${b[0]} ${b[1]} Z`} fill="#e8e6e0" fillOpacity={0.05} stroke="none" />)
-    const glowRun = r.lit === "run" || r.lit === "both", glowRise = r.lit === "rise" || r.lit === "both"
-    if (glowRun) out.push(<line key={`trg${r.id}`} x1={a[0]} y1={a[1]} x2={re[0]} y2={re[1]} stroke={r.runCol} strokeWidth={10} strokeOpacity={0.22} strokeLinecap="round">{breathe(0.35, 1, "1.5s")}</line>)
-    if (glowRise && u2 > 0) out.push(<line key={`tug${r.id}`} x1={c[0]} y1={c[1]} x2={ue[0]} y2={ue[1]} stroke={r.riseCol} strokeWidth={10} strokeOpacity={0.22} strokeLinecap="round">{breathe(0.35, 1, "1.5s")}</line>)
-    out.push(<line key={`tr${r.id}`} x1={a[0]} y1={a[1]} x2={re[0]} y2={re[1]} stroke={r.runCol} strokeWidth={2.8} strokeLinecap="round" />)
-    if (u2 > 0) out.push(<line key={`tu${r.id}`} x1={c[0]} y1={c[1]} x2={ue[0]} y2={ue[1]} stroke={r.riseCol} strokeWidth={2.8} strokeLinecap="round" />)
-    // the right angle where the run meets the rise: a small square inside the step
-    if (r.square && e >= 1 && Math.abs(c[0] - a[0]) > 20 && Math.abs(b[1] - c[1]) > 20) {
-      const sx = Math.sign(a[0] - c[0]), sy = Math.sign(b[1] - c[1]), q = 13
-      out.push(<path key={`tq${r.id}`} d={`M ${c[0] + sx * q} ${c[1]} L ${c[0] + sx * q} ${c[1] + sy * q} L ${c[0]} ${c[1] + sy * q}`} stroke="#e8e6e0" strokeWidth={1.8} fill="none">{breathe(0.45, 1, "1.6s")}</path>)
-    }
-    // arrowheads: which way the run goes (right or left) and the rise (up or down)
-    if (r.arrows) {
-      const head = (k: string, tip: Vec, dx: number, dy: number, col: string) => {
-        const L = Math.hypot(dx, dy)
-        if (L < 1) return
-        const ux = dx / L, uy = dy / L
-        out.push(<path key={k} d={`M ${tip[0] - ux * 9 - uy * 5} ${tip[1] - uy * 9 + ux * 5} L ${tip[0]} ${tip[1]} L ${tip[0] - ux * 9 + uy * 5} ${tip[1] - uy * 9 - ux * 5}`} stroke={col} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />)
-      }
-      if (u1 * runTo > 0.2 && Math.abs(c[0] - a[0]) > 14) head(`tra${r.id}`, re, c[0] - a[0], 0, r.runCol)
-      if (u2 * riseTo > 0.2 && Math.abs(b[1] - c[1]) > 14) head(`tua${r.id}`, ue, 0, b[1] - c[1], r.riseCol)
-    }
-    // counting: a small tick at every unit counted so far
-    if (kc) {
-      const sx = Math.sign(ends.b[0] - ends.a[0]) || 1, sy = Math.sign(ends.b[1] - ends.a[1]) || 1
-      for (let i = 1; i <= Math.floor(kc.run + 1e-9); i++) { const q = P(ends.a[0] + sx * i, ends.a[1]); out.push(<line key={`tc${r.id}r${i}`} x1={q[0]} y1={q[1] - 5} x2={q[0]} y2={q[1] + 5} stroke={r.runCol} strokeWidth={2.2} strokeLinecap="round" />) }
-      for (let i = 1; i <= Math.floor(kc.rise + 1e-9); i++) { const q = P(ends.b[0], ends.a[1] + sy * i); out.push(<line key={`tc${r.id}u${i}`} x1={q[0] - 5} y1={q[1]} x2={q[0] + 5} y2={q[1]} stroke={r.riseCol} strokeWidth={2.2} strokeLinecap="round" />) }
-    }
-  }
-  // readings: dashed, up from one axis to the line, then across to the other
-  for (const r of G.reads) {
-    const e = smooth(clamp((S.time - r.t0) / 1.6, 0, 1))
-    if (e <= 0) continue
-    const pt = P(r.x, r.y)
-    const ps: Vec[] = r.from === "x" ? [P(r.x, yAx), pt, P(xAx, r.y)] : [P(xAx, r.y), pt, P(r.x, yAx)]
-    const part = cut(ps, e * lenOf(ps))
-    out.push(<path key={`rd${r.id}`} d={pathOf(part)} stroke={r.col} strokeWidth={2} strokeDasharray="6 5" fill="none" strokeLinecap="round" />)
-    if (e >= 0.5) out.push(<circle key={`rdp${r.id}`} cx={pt[0]} cy={pt[1]} r={5} fill={r.col} />)
-  }
-  // spans: a bracket over a stretch of time
-  for (const s of G.spans) {
-    const e = smooth(clamp((S.time - s.t0) / 0.6, 0, 1))
-    if (e <= 0) continue
-    const [xa, y] = P(s.x0, s.y), [xb] = P(s.x1, s.y)
-    const below = spanBelow(G, s)
-    const d = below ? g.sz * 1.1 : -g.sz * 1.1, h = below ? -6 : 6
-    const xm = (xa + xb) / 2, w = ((xb - xa) / 2) * e
-    out.push(<path key={`sp${s.id}`} d={`M ${xm - w} ${y + d + h} L ${xm - w} ${y + d} L ${xm + w} ${y + d} L ${xm + w} ${y + d + h}`} stroke={s.col} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />)
-  }
-  // points: dots, or crosses as the papers mark them
-  for (const q of G.pts) {
-    const fly = q.from !== undefined && g.table ? smooth(clamp((S.time - q.t0) / 0.9, 0, 1)) : 1
-    const u = q.from !== undefined && g.table ? (S.time >= q.t0 ? 1 : 0) : clamp((S.time - q.t0) / 0.4, 0, 1)
-    if (u <= 0) continue
-    const at = ptAt(S, q)
-    const [qx, qy] = P(at[0], at[1])
-    const src = q.from !== undefined && g.table ? [g.table.cx(q.from), g.table.cy(1)] : [qx, qy]
-    const px = src[0] + (qx - src[0]) * fly, py = src[1] + (qy - src[1]) * fly
-    const k = 1 + 0.4 * Math.sin(Math.PI * u)
-    if (q.ring) out.push(<circle key={`pr${q.id}`} cx={px} cy={py} r={15} fill="none" stroke={q.ring} strokeWidth={2.4} opacity={u}>{breathe(0.35, 1, "1.4s")}</circle>)
-    if (q.drag) {
-      // a point to drag: yellow, with a breathing halo (bigger while held)
-      const held = S.drag?.kind === "graph" && S.drag.what === `pt:${q.id}`
-      out.push(<circle key={`ph${q.id}`} cx={px} cy={py} r={held ? 22 : 17} fill={YELLOW} fillOpacity={held ? 0.2 : 0.14} opacity={u}>{held ? null : breathe(0.45, 1, "1.6s")}</circle>)
-      out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={8 * k} fill={YELLOW} opacity={u} />)
-    } else if (q.cross) out.push(<path key={`pt${q.id}`} d={`M ${px - 6 * k} ${py - 6 * k} L ${px + 6 * k} ${py + 6 * k} M ${px - 6 * k} ${py + 6 * k} L ${px + 6 * k} ${py - 6 * k}`} stroke={q.col} strokeWidth={2.6} strokeLinecap="round" opacity={u} />)
-    else out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={(G.square ? 6 : 5.5) * k} fill={q.col} opacity={u}>{q.pulse ? breathe(0.5, 1, "1.4s") : null}</circle>)
-  }
+  over(G, out)
   // the road: a walker on it moves as the line is drawn, and a faint line on the graph shows the time
   if (G.road && g.road) {
     const R = g.road
