@@ -41,7 +41,8 @@ function units(): Group[] {
     order.set(slug, topicSlug)
     out.get(unitSlug)!.lessons.push({
       slug,
-      code: topic?.code ?? "",
+      // every sub-topic it teaches (a lesson can cover two)
+      code: entry.covers?.join(" · ") ?? topic?.code ?? "",
       title: entry.title,
       cover: fs.existsSync(path.join(process.cwd(), "public", "learn", `${slug}.webp`)),
     })

@@ -96,6 +96,8 @@ type BeatLesson = {
   description: string
   /** Where the X goes for a logged-in student. */
   topicHref: string
+  /** Every syllabus sub-topic it teaches, when that is more than its topic's own ("3.1", "3.3"): shown on its card */
+  covers?: string[]
   Lesson: ComponentType<{ closeHref: string }>
 }
 
@@ -488,6 +490,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     title: "Coordinates and gradient",
     description: "Plot and read points on a grid, step from one point to another with the run and the rise, work out a gradient as rise over run, and find a missing coordinate from a gradient, with past paper questions.",
     topicHref: "/dashboard/maths/03/01",
+    covers: ["3.1", "3.3"],
     Lesson: GradientLesson,
   },
   "length-and-midpoint": {
@@ -500,12 +503,14 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     title: "Equation of a line",
     description: "See that a line's points fit one rule, read the gradient and y-intercept from y = mx + c, draw a line from its equation, rearrange equations, and find the equation of a line, with past paper questions.",
     topicHref: "/dashboard/maths/03/05",
+    covers: ["3.2", "3.5"],
     Lesson: LineEqLesson,
   },
   "parallel-and-perpendicular": {
     title: "Parallel and perpendicular lines",
     description: "Parallel lines take the same step, perpendicular lines take it turned a quarter turn: same gradients, perpendicular gradients, finding their equations, and the perpendicular bisector, with past paper questions.",
     topicHref: "/dashboard/maths/03/06",
+    covers: ["3.6", "3.7"],
     Lesson: PerpLesson,
   },
   "regions-and-inequalities": {
