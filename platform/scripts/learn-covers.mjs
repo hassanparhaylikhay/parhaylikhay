@@ -5,6 +5,7 @@
  *
  *   node scripts/learn-covers.mjs              every lesson in PICKS
  *   node scripts/learn-covers.mjs sine-rule    one lesson
+ *   node scripts/learn-covers.mjs sine-rule=x  one lesson, from another beat (to try one out; OUT=dir saves elsewhere)
  *
  * Needs the site running (npm run build, then npm start on port 3124; HOST
  * picks another server). For a new lesson, add its slug and the id of a beat
@@ -21,7 +22,7 @@ const sharp = require("sharp")
 const { CHROME } = require("../tests/lessons/lib.cjs")
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const OUT = path.join(ROOT, "public", "learn")
+const OUT = process.env.OUT || path.join(ROOT, "public", "learn")
 const HOST = (process.env.HOST || "http://localhost:3124").replace(/\/$/, "")
 
 /** Lesson slug → the beat whose figure is its picture. */
@@ -55,7 +56,7 @@ const PICKS = {
   "expanding-and-factorising": "tb-p4",
   "solving-equations": "bl-share",
   "changing-the-subject": "fm-read",
-  "simultaneous-equations": "tb-take",
+  "simultaneous-equations": "sp-line",
   "inequalities": "ng-flip",
   "factorising-further": "fq-see",
   "quadratic-equations": "pz-two",
@@ -64,15 +65,15 @@ const PICKS = {
   "equations-with-fractions": "tf-cancel",
   "sequences": "nt-rule",
   "proportion": "ip-table",
-  "travel-graphs": "jg-down",
+  "travel-graphs": "cv-across",
   "speed-time-graphs": "ar-total",
   "graphs-of-functions": "x3-cmark",
   "sketching-curves": "x4-mark",
   functions: "i-alg",
-  "coordinates-and-gradient": "g-each",
-  "length-and-midpoint": "m-half",
-  "equation-of-a-line": "k-built",
-  "parallel-and-perpendicular": "pe-dragok",
+  "coordinates-and-gradient": "s-step",
+  "length-and-midpoint": "m-rule",
+  "equation-of-a-line": "e-pts",
+  "parallel-and-perpendicular": "pe-meet",
   "regions-and-inequalities": "h-R",
   fractions: "same-size",
   "adding-fractions": "lcm6",
@@ -115,6 +116,17 @@ const PICKS = {
   "compound-solids": "s25-out",
 }
 
+/** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
+const BARE = new Set([
+  "solving-equations", "travel-graphs", "speed-time-graphs",
+  "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
+])
+/** Minimal graphs: no axis numbers or names, no point letters (the shape says it). */
+const NO_AXES = new Set([
+  "travel-graphs", "speed-time-graphs",
+  "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
+])
+
 /** Figures whose lines run to the board's edges are cropped by hand (1280 × 800 page coordinates). */
 const BY_HAND = {
   angles: [290, 215, 990, 653],
@@ -125,6 +137,11 @@ const BY_HAND = {
   "surface-area": [200, 175, 1080, 725],
   "dividing-decimals": [400, 240, 920, 720],
   "recurring-decimals": [190, 200, 1090, 700],
+  // close in on the one shape, so the grid stays quiet behind it
+  "coordinates-and-gradient": [180, 371, 580, 621],
+  "length-and-midpoint": [197, 308, 633, 580],
+  "parallel-and-perpendicular": [408, 368, 744, 578],
+  "equation-of-a-line": [228, 128, 1012, 618],
 }
 
 /** Beats that play out slowly get longer before the picture is taken (ms; 3200 otherwise). */
@@ -191,7 +208,9 @@ function cover([x0, y0, x1, y1]) {
 }
 
 const only = process.argv.slice(2)
-const slugs = only.length ? only : Object.keys(PICKS)
+// "slug=beat" tries another beat for a lesson
+for (const a of only) if (a.includes("=")) { const [sl, b] = a.split("="); PICKS[sl] = b }
+const slugs = only.length ? only.map(a => a.split("=")[0]) : Object.keys(PICKS)
 fs.mkdirSync(OUT, { recursive: true })
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
 const page = await browser.newPage()
@@ -210,6 +229,11 @@ for (const slug of slugs) {
   await page.evaluate(() => document.querySelectorAll("button").forEach(b => { b.style.visibility = "hidden" }))
   // no words in a picture either: the phrase, its note, a question card and the way out are hidden too
   await page.evaluate(() => document.querySelectorAll("[class*=phraseWrap], [data-qcard], [class*=close], [class*=progress]").forEach(e => { e.style.visibility = "hidden" }))
+  // a bare picture has no working either
+  // working in a picture has no dark halo round its terms (it shows as boxes when the picture is close)
+  await page.evaluate(() => document.querySelectorAll(".pl-eq-atom").forEach(e => { e.style.textShadow = "none" }))
+  if (BARE.has(slug)) await page.evaluate(() => document.querySelectorAll("[data-working]").forEach(e => { e.style.visibility = "hidden" }))
+  if (NO_AXES.has(slug)) await page.evaluate(() => document.querySelectorAll('[data-k^="gx-"], [data-k^="gy-"], [data-k="g-o"], [data-k="g-xn"], [data-k="g-yn"], [data-k^="gp-"], [data-k^="g-r"]').forEach(e => { e.style.visibility = "hidden" }))
   const png = await page.screenshot()
   const box = BY_HAND[slug] ? BY_HAND[slug].map(v => v * SCALE) : await figureBox(png)
   const file = path.join(OUT, `${slug}.webp`)

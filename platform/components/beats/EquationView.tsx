@@ -47,7 +47,7 @@ export default function EquationView({ B, time, opacity = 1 }: { B: EqBoard; tim
     )
   }
   return (
-    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity, transformOrigin: `${pivot.toFixed(1)}px ${B.cy.toFixed(1)}px`, transform: `rotate(${B.tilt.v.toFixed(2)}deg)` }}>
+    <div data-working="" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity, transformOrigin: `${pivot.toFixed(1)}px ${B.cy.toFixed(1)}px`, transform: `rotate(${B.tilt.v.toFixed(2)}deg)` }}>
       {out}
     </div>
   )
