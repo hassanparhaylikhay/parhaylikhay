@@ -157,17 +157,19 @@ export const hasPm = (n: N): boolean => (n.k === "sum" ? n.ts.some(t => t.sg ===
 
 /** Numbers for the letters: ordinary ones, all different, and (for roots and powers) all positive. */
 export const ENVS: Env[] = [0, 1, 2, 3, 4].map(k => Object.fromEntries([..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((ch, i) => [ch, Number((1.317 + k * 0.713 + ((i * 7) % 26) * 0.187).toFixed(4))])))
+/** Bigger ones, for a root that has no value at those: the root of P − 4. */
+const BIG: Env[] = ENVS.map(e => Object.fromEntries(Object.entries(e).map(([l, v]) => [l, Number((v * 5).toFixed(4))])))
 export const near = (a: number, b: number, tol = 1e-7) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b))
-/** The same at every number (where both have a value): the same thing, however it is written. */
+/** The same at every number (where both have a value): the same thing, however it is written. The square of the root of P − 4 is P − 4. */
 export function same(a: N, b: N, envs: Env[] = ENVS): boolean {
   let seen = 0
   for (const e of envs) {
     const x = value(a, e), y = value(b, e)
-    if (!Number.isFinite(x) && !Number.isFinite(y)) continue
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !near(x, y)) return false
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+    if (!near(x, y)) return false
     seen++
   }
-  return seen > 1
+  return seen > 1 || (envs === ENVS && same(a, b, BIG))
 }
 
 // ── pieces ───────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import styles from "./beats.module.css"
-import { phraseHtml } from "./Tex"
+import { phraseHtml, sentencesOf } from "./Tex"
 
 /**
  * How big a piece of lesson text really draws (a phrase, a question card, a
@@ -54,6 +54,15 @@ const block = (cls: string, css: string, html: string) => {
 /** The height of a phrase wrapped to `width` (the room for its words, without the side padding). */
 export const phraseHeight = (text: string, width: number): number | null =>
   sizeOf(`p|${Math.round(width)}|${typeof window === "undefined" ? 0 : window.innerWidth}|${text}`, () => block(styles.phrase, `width:${width}px;max-width:none;padding:0`, phraseHtml(text)))?.h ?? null
+
+/** Can a phrase on this screen end its lines between its sentences without taking one line more? */
+export function endsApart(text: string): boolean {
+  // (not while the fonts are still coming: what is measured then is not what is drawn)
+  if (typeof window === "undefined" || document.fonts?.status === "loading" || sentencesOf(text).length < 2) return false
+  const width = Math.min(0.92 * window.innerWidth, 760) - 40, plain = phraseHeight(text, width)
+  const apart = sizeOf(`a|${Math.round(width)}|${window.innerWidth}|${text}`, () => block(styles.phrase, `width:${width}px;max-width:none;padding:0`, phraseHtml(text, true)))?.h
+  return plain !== null && apart !== undefined && apart <= plain + 1
+}
 
 /** The height of a note under a phrase, its words wrapped to `width`. */
 export const noteHeight = (text: string, width: number): number | null =>

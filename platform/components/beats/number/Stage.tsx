@@ -11,7 +11,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY, seqGeom, type IRay,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay,
 } from "./scene"
 import { piecesBox } from "./openboard"
 
@@ -1245,17 +1245,17 @@ function FMachView({ S, L }: { S: Scene; L: Layout }) {
   if (!F || F.vis.v < 0.01) return null
   const g = fmachGeom(S, F, drawnBox(S, L, "fmach"))
   const out: React.ReactNode[] = []
+  // (the ring belongs to the place: it stays, and changes colour and width smoothly, while the value in it changes)
+  const calm = { transition: "stroke .4s, fill .4s" }
   const shape = (b: FBox, i: number, y: number, k: string) => {
-    const e = clamp((S.time - b.t0) / 0.5, 0, 1)
+    const e = clamp((S.time - (b.p0 ?? b.t0)) / 0.5, 0, 1)
     const x = g.x(i)
-    if (b.kind === "op") out.push(<rect key={k} x={x - g.opW / 2} y={y - g.opH / 2} width={g.opW} height={g.opH} rx={10} fill={b.col} fillOpacity={0.1} stroke={b.col} strokeWidth={2} opacity={e} />)
-    else if (half(b) > g.valR + 0.5) out.push(<rect key={k} x={x - half(b)} y={y - g.valR} width={half(b) * 2} height={g.valR * 2} rx={g.valR} fill={b.col} fillOpacity={0.08} stroke={b.col} strokeOpacity={0.8} strokeWidth={1.8} opacity={e} />)
-    else out.push(<circle key={k} cx={x} cy={y} r={g.valR} fill={b.col} fillOpacity={0.08} stroke={b.col} strokeOpacity={0.8} strokeWidth={1.8} opacity={e} />)
+    if (b.kind === "op") out.push(<rect key={k} x={x - g.opW / 2} y={y - g.opH / 2} width={g.opW} height={g.opH} rx={10} fill={b.col} fillOpacity={0.1} stroke={b.col} strokeWidth={2} opacity={e} style={calm} />)
+    else out.push(<rect key={k} x={x - half(b)} y={y - g.valR} width={half(b) * 2} height={g.valR * 2} rx={g.valR} fill={b.col} fillOpacity={0.08} stroke={b.col} strokeOpacity={0.8} strokeWidth={1.8} opacity={e} style={calm} />)
     if (b.lit) out.push(<rect key={`${k}l`} x={x - half(b) - 5} y={y - (b.kind === "op" ? g.opH / 2 : g.valR) - 5} width={half(b) * 2 + 10} height={(b.kind === "op" ? g.opH : g.valR * 2) + 10} rx={13} fill="none" stroke={b.col} strokeWidth={2}>{breathe(0.2, 0.9, "1.5s")}</rect>)
     if (F.tap && b.kind === "op" && y === g.yTop) out.push(<rect key={`${k}t`} x={x - g.opW / 2 - 6} y={y - g.opH / 2 - 6} width={g.opW + 12} height={g.opH + 12} rx={14} fill="none" stroke={YELLOW} strokeWidth={1.4}>{breathe(0.1, 0.55, "2.2s")}</rect>)
   }
-  // a value too wide for its circle sits in a pill as wide as it
-  const half = (b: FBox) => (b.kind === "op" ? g.opW / 2 : Math.max(g.valR, measure(b.tex, g.sz).w / 2 + 10))
+  const half = (b: FBox) => S.dl[`fmw:${F.bot.includes(b) || F.gone?.bot.includes(b) ? "b" : "t"}${fmPlace(b.id)}`] ?? fmHalf(b, g)
   const arrow = (k: string, xa: number, xb: number, y: number, e: number) => {
     if (e <= 0) return
     const s = Math.sign(xb - xa), xe = xa + (xb - xa) * e
@@ -1263,19 +1263,28 @@ function FMachView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<path key={`${k}h`} d={`M ${xe} ${y} L ${xe - s * 8} ${y - 5} L ${xe - s * 8} ${y + 5} Z`} fill={CHALK} fillOpacity={0.6 * e} />)
   }
   F.top.forEach((b, i) => {
-    shape(b, i, g.yTop, `ft${b.id}`)
+    shape(b, i, g.yTop, `ft${fmPlace(b.id)}`)
     const n = F.top[i + 1]
-    if (n) arrow(`fa${i}`, g.x(i) + half(b) + 4, g.x(i + 1) - half(n) - 4, g.yTop, clamp((S.time - n.t0 + 0.2) / 0.5, 0, 1))
+    if (n) arrow(`fa${i}`, g.x(i) + half(b) + 4, g.x(i + 1) - half(n) - 4, g.yTop, clamp((S.time - (n.p0 ?? n.t0) + 0.2) / 0.5, 0, 1))
   })
-  F.bot.forEach((b, i) => {
+  const under = (row: (FBox | null)[]) => row.forEach((b, i) => {
     if (!b) return
-    shape(b, i, g.yBot, `fb${b.id}`)
-    const n = F.bot[i + 1]
-    if (n) arrow(`fr${i}`, g.x(i + 1) - half(n) - 4, g.x(i) + half(b) + 4, g.yBot, clamp((S.time - b.t0 + 0.2) / 0.5, 0, 1))
+    shape(b, i, g.yBot, `fb${fmPlace(b.id)}`)
+    const n = row[i + 1], e = S.time - (b.p0 ?? b.t0)
+    if (n) arrow(`fr${i}`, g.x(i + 1) - half(n) - 4, g.x(i) + half(b) + 4, g.yBot, clamp((e + 0.2) / 0.5, 0, 1))
     // an undo joined to the step it undoes
     const t = F.top[i]
-    if (b.kind === "op" && t) out.push(<line key={`fj${i}`} x1={g.x(i)} y1={g.yTop + g.opH / 2 + 5} x2={g.x(i)} y2={g.yBot - g.opH / 2 - 5} stroke={b.col} strokeOpacity={0.55 * clamp((S.time - b.t0) / 0.5, 0, 1)} strokeWidth={1.6} strokeDasharray="4 5" />)
+    if (b.kind === "op" && t) out.push(<line key={`fj${i}`} x1={g.x(i)} y1={g.yTop + g.opH / 2 + 5} x2={g.x(i)} y2={g.yBot - g.opH / 2 - 5} stroke={b.col} strokeOpacity={0.55 * clamp(e / 0.5, 0, 1)} strokeWidth={1.6} strokeDasharray="4 5" />)
   })
+  under(F.bot)
+  // an undo row that is no longer there fades
+  const left = F.gone ? 1 - smooth(clamp((S.time - F.gone.t0) / 0.35, 0, 1)) : 0
+  if (F.gone && left > 0) {
+    const from = out.length
+    under(F.gone.bot)
+    const old = out.splice(from)
+    out.push(<g key="fgone" opacity={left}>{old}</g>)
+  }
   return <g opacity={F.vis.v}>{out}</g>
 }
 

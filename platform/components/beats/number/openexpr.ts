@@ -421,7 +421,7 @@ export function hintFor(P: N, form: Form, slip?: Slip | null, at?: Env): Hint | 
       const [A, B] = sums.map(s => itemsOf(s)), n = A.length * B.length
       const arrows = A.flatMap(a => B.map(b => ({ from: spanOf(a) as Span, to: spanOf(b) as Span })))
       if (sums.length > 2) return { k: "pick", say: "Three brackets. What do you do first?", right: "Multiply two of them", wrong: [{ t: "Multiply all three at once", say: "That's too many products to keep track of. Take two first." }], yes: "Yes, two first. The third one waits.", end: "Keep the third bracket in your line." }
-      return { k: "pick", say: "How many products do these brackets make?", ring: [spanOf(t)], right: $(`${n}`), wrong: [{ t: `$${Math.max(A.length, B.length)}$`, say: "Each term in the first multiplies every term in the second." }], yes: `Yes, ${n === 4 ? "four" : $(`${n}`)} of them.`, end: "Write them all, with their signs.", arrows }
+      return { k: "pick", say: "How many products do these brackets make?", ring: [spanOf(t)], right: $(`${n}`), wrong: [{ t: `$${Math.max(A.length, B.length)}$`, say: "Each term multiplies every term in the other bracket." }], yes: `Yes, ${n === 4 ? "four" : $(`${n}`)} of them.`, end: "Write them all, with their signs.", arrows }
     }
     if (sums.length === 1 && k) {
       const ins = itemsOf(sums[0]).map(x => ({ x, n: itemN(x) })), ks = monoTex(k)

@@ -570,8 +570,17 @@ export interface ILine {
   vis: Spring
 }
 /** A function machine: the subject through its steps (top, left to right), and the undo row under it (built right to left). */
-export interface FBox { id: string; tex: string; kind: "val" | "op"; col: string; lit?: boolean; t0: number }
-export interface FMach { top: FBox[]; bot: (FBox | null)[]; tap: boolean; want?: string[]; vis: Spring }
+/** (`p0`: when its place first came up; the ring stays while the value in it changes) */
+export interface FBox { id: string; tex: string; kind: "val" | "op"; col: string; lit?: boolean; t0: number; p0?: number }
+export interface FMach {
+  top: FBox[]; bot: (FBox | null)[]; tap: boolean; want?: string[]; vis: Spring
+  /** an undo row that has gone, fading out */
+  gone?: { bot: (FBox | null)[]; t0: number }
+}
+/** The place a box is in: "in" for "in:17" (the value after the colon changes, the place stays). */
+export const fmPlace = (id: string) => id.split(":")[0]
+/** Half of a box's width: a value too wide for its circle sits in a pill as wide as it. */
+export const fmHalf = (b: FBox, g: { opW: number; valR: number; sz: number }) => (b.kind === "op" ? g.opW / 2 : Math.max(g.valR, measure(b.tex, g.sz).w / 2 + 10))
 /**
  * A graph of y = ax² + bx + c on square units: a faint grid, the axes, the
  * curve drawn left to right. Points are marked on it; the x-axis can glow
@@ -729,7 +738,7 @@ export interface NumInput {
 /** A wrong answer the question expects, and what to say; `tol`: how near a typed decimal has to be to count as it; `div`: only when it was typed as a division. */
 export interface Slip { v: string; say: string; tol?: number; div?: boolean }
 /** right; wrong (with an optional note); or "not yet": the right size but not finished (a calm note, never wrong) */
-export type Verdict = { v: "right" } | { v: "wrong"; say?: string; /** boxes that are right (the cursor goes to the first that is not) */ ok?: number[] } | { v: "notyet"; say: string; hold?: boolean }
+export type Verdict = { v: "right" } | { v: "wrong"; say?: string; /** boxes that are right (the cursor goes to the first that is not) */ ok?: number[] } | { v: "notyet"; /** left out when the teacher says it in the phrase */ say?: string; hold?: boolean }
 
 export interface Act { dur: number; begin?: (S: Scene) => void; run?: (S: Scene, e: number, t: number) => void; end?: (S: Scene) => void }
 
@@ -1241,8 +1250,12 @@ export function curve(S: Scene, o: { a: number; b: number; c: number; x0: number
 export function fmach(S: Scene, top: Omit<FBox, "t0">[], bot: (Omit<FBox, "t0"> | null)[] = [], o: { at?: number; step?: number } = {}): FMach {
   const old = S.fmach && S.fmach.vis.v > 0.01 ? S.fmach : null
   const born = (b: Omit<FBox, "t0">, i: number) => old?.top.find(x => x?.id === b.id)?.t0 ?? old?.bot.find(x => x?.id === b.id)?.t0 ?? S.time + (o.at ?? 0.3) + i * (o.step ?? 0)
-  const F: FMach = { top: top.map((b, i) => ({ ...b, t0: born(b, i) })), bot: bot.map((b, i) => (b ? { ...b, t0: born(b, i) } : null)), tap: false, vis: old ? old.vis : spring() }
+  const seen = (b: Omit<FBox, "t0">, row: (FBox | null)[] = []) => { const o1 = row.find(x => x && fmPlace(x.id) === fmPlace(b.id)); return o1 ? o1.p0 ?? o1.t0 : undefined }
+  const F: FMach = { top: top.map((b, i) => ({ ...b, t0: born(b, i), p0: seen(b, old?.top) })), bot: bot.map((b, i) => (b ? { ...b, t0: born(b, i), p0: seen(b, old?.bot) } : null)), tap: false, vis: old ? old.vis : spring() }
   F.vis.t = 1
+  // an undo row there was, and is no more, fades
+  if (old?.bot.some(b => b) && !F.bot.some(b => b)) F.gone = { bot: old.bot, t0: S.time }
+  else if (old?.gone && !F.bot.some(b => b)) F.gone = old.gone
   S.fmach = F
   return F
 }
@@ -2529,12 +2542,13 @@ export function fmachGeom(S: Scene, F: FMach, box: Rect) {
   const W = box.x1 - box.x0, H = box.y1 - box.y0
   const colW = Math.min(compact ? 92 : 150, W / n)
   const x = (i: number) => (box.x0 + box.x1) / 2 + (i - (n - 1) / 2) * colW
-  const two = F.bot.some(b => b)
+  // how far the undo row has made its room: the top row moves up for it smoothly
+  const two = S.dl.fmTwo ?? (F.bot.some(b => b) ? 1 : 0)
   // a short room (a small phone under working) draws the machine smaller rather than over the working
-  const need = (two ? (compact ? 86 : 116) : 0) + (compact ? 36 : 48) + 8
+  const need = two * (compact ? 86 : 116) + (compact ? 36 : 48) + 8
   const k = clamp(H / need, 0.6, 1)
-  const gap = Math.min(compact ? 86 : 116, H * 0.5) * (two ? Math.min(1, k + 0.15) : 1)
-  const yTop = two ? (box.y0 + box.y1) / 2 - gap / 2 : (box.y0 + box.y1) / 2
+  const gap = Math.min(compact ? 86 : 116, H * 0.5) * (1 + (Math.min(1, k + 0.15) - 1) * two)
+  const yTop = (box.y0 + box.y1) / 2 - (gap / 2) * two
   const sz = (compact ? 18 : 24) * k
   const opW = Math.min(colW * 0.62, compact ? 56 : 86) * k, opH = (compact ? 36 : 48) * k, valR = (compact ? 19 : 27) * k
   return { x, yTop, yBot: yTop + gap, sz, opW, opH, valR, colW }
@@ -3011,6 +3025,12 @@ export function step(S: Scene, dt: number) {
   // a circle that is dragged glides from number to number (one that has just come up starts where it is)
   if (S.iline) S.iline.ends.forEach((e, i) => { if (S.time < e.t0 + 0.05) S.dl[`ie:${i}`] = e.v; else ez(`ie:${i}`, e.v, 0.24) })
   S.fmach = fade(S.fmach)
+  if (S.fmach) {
+    ez("fmTwo", S.fmach.bot.some(b => b) ? 1 : 0)
+    // a ring grows or shrinks to the value that comes into it
+    const g = fmachGeom(S, S.fmach, drawnBox(S, L, "fmach"))
+    for (const [r, row] of [["t", S.fmach.top], ["b", S.fmach.bot]] as const) for (const b of row) if (b) ez(`fmw:${r}${fmPlace(b.id)}`, fmHalf(b, g), 0.12)
+  } else for (const key of Object.keys(S.dl)) if (key === "fmTwo" || key.startsWith("fmw:")) delete S.dl[key]
   S.curve = fade(S.curve)
   S.graph = fade(S.graph)
   // points that glide, or are dragged, ease into each place (a snap glides, never jumps)
@@ -3576,7 +3596,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
   if (S.fmach && S.fmach.vis.v > 0.01) {
     const F = S.fmach
     const g = fmachGeom(S, F, drawnBox(S, L, "fmach"))
-    const put = (b: FBox, i: number, y: number) => out.push({ key: `fm-${b.id}`, tex: b.tex, col: b.col, at: [g.x(i), y], size: g.sz, op: F.vis.v * clamp((S.time - b.t0) / 0.5, 0, 1), exact: true })
+    const put = (b: FBox, i: number, y: number) => out.push({ key: `fm-${b.id}`, tex: b.tex, col: b.col, at: [g.x(i), y], size: g.sz, op: F.vis.v * clamp((S.time - b.t0) / 0.5, 0, 1), exact: true, ghost: true })
     F.top.forEach((b, i) => put(b, i, g.yTop))
     F.bot.forEach((b, i) => { if (b) put(b, i, g.yBot) })
   }
@@ -4871,7 +4891,7 @@ function check(S: Scene, inp: NumInput) {
     if (inp.check) {
       const vd = inp.check(S, inp)
       if (vd.v === "right") { shown(); right(S, inp); return }
-      if (vd.v === "notyet") { inp.fresh = true; inp.keep = mends(inp); inp.tries++; say(S, vd.say, "calm", 5); return }
+      if (vd.v === "notyet") { inp.fresh = true; inp.keep = mends(inp); inp.tries++; if (vd.say) say(S, vd.say, "calm", 5); return }
       wrong(S, inp, expr ? String(v) : inp.value, vd.say ?? flip ?? makes)
       return
     }
@@ -4891,7 +4911,7 @@ function check(S: Scene, inp: NumInput) {
     inp.keep = mends(inp)
     if (inp.kind === "multi") { inp.stale = inp.boxes.map(() => true); inp.focus = 0 }
     inp.tries++
-    say(S, verdict.say, "calm", verdict.hold ? 600 : 5)
+    if (verdict.say) say(S, verdict.say, "calm", verdict.hold ? 600 : 5)
     return
   }
   wrong(S, inp, inp.kind === "multi" ? inp.boxes.join("/") : inp.value, verdict.say, verdict.ok)

@@ -26,8 +26,6 @@ export interface Solve extends Omit<Ask, "next"> {
   cols?: Record<string, string>
   /** no check at the end */
   noProof?: boolean
-  /** what the question says the other letters are: they go into the formula first */
-  given?: Record<string, number>
 }
 
 export function solveKind(E: Solve): Kind {
@@ -35,7 +33,7 @@ export function solveKind(E: Solve): Kind {
   const lettersOf = (v: string) => [...v].filter(c => /[a-zA-Z]/.test(c) && c !== u)
   const vars = E.vars ?? [...new Set([u, ...letters(Q.l), ...letters(Q.r)])].sort((a, b) => Number(b === u) - Number(a === u) || a.localeCompare(b))
   const ops = [...new Set(["÷", ...(E.ops ?? [])])]
-  const plain = (v: string) => v.replace(/=\+/g, "=").replace(/^\+/, "")
+  const plain = (v: string) => v.replace(/=\+/g, "=").replace(/^\+/, "").replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³")
   /** The place of the last line in the model (−1: the question itself; null: the student has a way of their own). */
   const placeOf = (lines: string[]) => { if (lines.length === 1) return -1; const v = plain(lines[lines.length - 1]), i = model.findIndex(m => plain(m.full) === v || swapped(m.full) === v); return i < 0 ? null : i }
   const rest = (lines: string[]): Line[] => model.slice((placeOf(lines) ?? -1) + 1).map(m => readLine(m.full) as Line)
@@ -97,7 +95,14 @@ const simple = (v: string, u: string) => { const q = v.includes("∨") ? null : 
 
 /** The next line, started: the model's own next one, or a simple line of the student's with their part left out. */
 function beginOf(lines: string[], chose: string | null, model: { full: string; begun: Begun }[], at: number | null, u: string): Begun | null {
-  const last = lines[lines.length - 1]
-  if (at !== null && !chose) { const m = model[at + 1]; if (m?.begun.v) return m.begun }
-  return simple(last, u) ? linearBegin(last, chose, u) : null
+  const last = lines[lines.length - 1], m = at !== null && !chose ? model[at + 1] : undefined
+  if (m?.begun.v) return m.begun
+  return simple(last, u) ? linearBegin(last, chose, u) : m ? startOf(m.full, u) : null
+}
+/** A line with its last part left for the student: what is right of the =, the second bracket, the second answer; or what is left of "= 0". */
+function startOf(v: string, u: string): Begun {
+  const or = v.indexOf("∨"), mid = v.indexOf(")(")
+  if (or >= 0) return { v: `${v.slice(0, or)}∨${u}=` }
+  if (mid > 0 && v.endsWith(")=0")) return { v: `${v.slice(0, mid + 1)}()=0`, at: mid + 2 }
+  return v.endsWith("=0") ? { v: "=0", at: 0 } : { v: v.slice(0, v.indexOf("=") + 1) }
 }

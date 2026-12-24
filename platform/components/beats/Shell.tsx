@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ChevronLeft, ChevronRight, Delete, Minus, Plus, X } from "lucide-react"
 import styles from "./beats.module.css"
 import { Phrase, Tex } from "./Tex"
+import { endsApart } from "./textsize"
 
 /**
  * Everything around the board: a hairline for progress, a quiet way out,
@@ -105,11 +106,11 @@ export default function Shell({
 
 /** The outgoing phrase lifts away while the next one settles in. */
 function PhraseLine({ text, k, note }: { text: string; k: string; note: React.ReactNode }) {
-  const [cur, setCur] = useState({ k, text })
-  const [old, setOld] = useState<{ k: string; text: string } | null>(null)
+  const [cur, setCur] = useState({ k, text, apart: false })
+  const [old, setOld] = useState<typeof cur | null>(null)
   if (cur.k !== k) {
     setOld(cur)
-    setCur({ k, text })
+    setCur({ k, text, apart: endsApart(text) })
   }
   useEffect(() => {
     if (!old) return
@@ -120,11 +121,11 @@ function PhraseLine({ text, k, note }: { text: string; k: string; note: React.Re
     <div className={styles.phraseWrap}>
       {old && (
         <div key={`o-${old.k}`} className={`${styles.phrase} ${styles.phraseOut}`}>
-          <Phrase text={old.text} />
+          <Phrase text={old.text} apart={old.apart} />
         </div>
       )}
       <div key={`n-${cur.k}`} className={styles.phrase} style={{ animationDelay: old ? "200ms" : "0ms" }}>
-        <Phrase text={cur.text} />
+        <Phrase text={cur.text} apart={cur.apart} />
         {note}
       </div>
     </div>

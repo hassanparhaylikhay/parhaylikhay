@@ -265,6 +265,9 @@ export function idsAt(S: Scene, k: number, at: Span, signOnly = false): string[]
 
 const tickAt = (k: number, t: number | null | undefined) => (t === null || t === undefined ? undefined : atom(`o${k}tick`, "\\phantom{0}", { tick: t }))
 
+/** The question's own fractions, as big as the paper prints them. */
+const printed = (n: ENode): ENode => (n.k === "a" ? { ...n, tex: n.tex.replace(/\\frac/g, "\\dfrac") } : n.k === "row" ? { ...n, items: n.items.map(printed) } : n)
+
 /** A line that is in: the question's own, or one of the student's with its tick. The answer is green. */
 function inLine(P: Page, k: number): ELine {
   const K = P.kind, answer = P.done && k === P.lines.length - 1, name = k < P.own ? K.names?.[k] : undefined
@@ -272,7 +275,7 @@ function inLine(P: Page, k: number): ELine {
   const tex = K.tex?.[k]
   const look: Look = id => ({ pulse: P.lit.includes(id), ...(answer ? { col: GREEN } : {}) })
   if (tex) return { l: K.left && k === 0 ? atom("o0Lf", K.left) : null, eq: K.left && k === 0 ? op("o0=", "=") : atom(`o${k}=`, "\\phantom{=}"), r: atom(`o${k}Rq`, tex, { pulse: P.lit.includes(`o${k}Rq`) }), tick }
-  const n = lineNode(K, P.lines[k], `o${k}`, plain, look, answer ? ch => ch : inkOf(K))
+  const m = lineNode(K, P.lines[k], `o${k}`, plain, look, answer ? ch => ch : inkOf(K)), n = k < P.own ? { l: m.l && printed(m.l), eq: m.eq, r: m.r && printed(m.r) } : m
   // (the question's own expression is what every line after it equals: no = in front of it)
   if (K.lead && k < P.own) return { ...n, ...(K.left && k === 0 ? { l: atom("o0Lf", K.left) } : { eq: atom(`o${k}=`, "\\phantom{=}") }), tick }
   return { ...n, tick }

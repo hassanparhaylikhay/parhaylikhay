@@ -1,260 +1,197 @@
 /**
  * Changing the subject (2.5), on the number board.
  *
- * The subject is the letter on its own. A function machine shows what was
- * done to the new subject (n → ×4 → −3 → m); the student taps the last step
- * and picks what undoes it, building the undo row under it (m → +3 → ÷4 →
- * n): undo in reverse order. On paper that is moving across the =, with
- * letters now: a number multiplying moves across as a divide, a number
- * dividing as a times, a square is undone by a square root. When the
- * subject is in two places: multiply out, get its terms on one side, take it
- * out as a common factor, divide.
+ * By hand first: a function machine for m = 4n − 3. A number goes in, then a
+ * number comes out and the student works back to what went in, then the same
+ * with letters, the last step undone first. The machine comes back for a
+ * square and for a square root. When the subject is in two places it starts
+ * from 7t − 2t = 5t, so that rt − 2t is t lots of (r − 2). After each of
+ * these, exam questions on the open board in the student's own lines: the
+ * first of a sort together, the rest alone, with one like it for a student who
+ * slipped. Last, five questions to check themselves.
  *
- * Exam questions (read from the printed papers): s22_22 Q2(e) a = 3b;
- * s20_21 Q3(a) m = 4n − 3; s24_12 Q12(b) c = 4d − 9; s25_12 Q17(a)
- * 5y + 3x = 10; s21_22 Q3(c) u = (t + 4)/3; s23_22 Q2(d) y = 3x²/5;
- * w21_22 Q5(c) r = 2t/(t − 5); w25_21 Q21 w = (2a + 5)/(3a − 1).
+ * Exam questions (read from the printed papers, answers from the mark
+ * schemes): s20_21 Q3(a) m = 4n − 3; s24_12 Q12(b) c = 4d − 9; s25_12 Q17(a)
+ * 5y + 3x = 10; s21_22 Q3(c) u = (t + 4)/3; s23_22 Q2(d) y = 3x²/5; s17_11
+ * (b) A = 2r² + 5; w23_12 Q16(b) T = √(P − 4); s23_11 Q18 y = √((x + 2)/3);
+ * w21_22 Q5(c) r = 2t/(t − 5); w25_21 Q21 w = (2a + 5)/(3a − 1); for one
+ * more like it, s22_11 Q23 y = (3x + 2)/(2x − 1). The check: w24_21 Q5(b)(ii)
+ * w = 5x − 6y; w19_22 Q6(a) v = 3/(p + 5); s19_11 Q16 c = (3b² − 2a)/5;
+ * s18_11 Q22(b) s = ∛(t + 4); s19_12 Q18(b) r = (4p + 2)/(3 − p); one more
+ * like that, s16_12 Q26(a) t = (p + 3)/(p − 4).
  *
- * Colours: the new subject blue, the steps yellow, their undos pink, green
- * only when right.
+ * Colours: the new subject blue, the machine's steps yellow, their undos pink,
+ * green only when right.
  */
 
 import { applyParts } from "../chapter"
-import { atom, row, op, frac, eqHop, type ENode } from "../equation"
-import { type Scene, type FBox, BLUE, PINK, YELLOW, CHALK, resetBeat, say, later, fmach } from "./scene"
-import { type Beat, look, watch, room, askAlg, stack, inQuestion, qIntro, withSay, pickBeat, tapAtoms, crossBeat } from "./kit"
-import { P, expandMistakes, factorMistakes } from "./poly"
+import { atom, row, op, type ENode } from "../equation"
+import { type Scene, BLUE, CHALK, GREEN, resetBeat } from "./scene"
+import { type Beat, look, room, ask, askAlg, withSay, tapAtoms, stack } from "./kit"
+import { type Machine, machineIn, machineOut, undoBeat } from "./machine"
+import { type Q, checkUp, lookBack, practise, solve } from "./open-kit"
+import { type Solve, solveKind } from "./opensolve"
+import { speak } from "./openboard"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
 const keys = (S: Scene, eq = 3) => { resetBeat(S); room(S, true, eq, 3, true) }
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
-const A = (id: string, tex: string, more: Parameters<typeof atom>[2] = {}) => atom(id, tex, more)
-/** The new subject, in blue (touching the number before it). */
-const sub = (id: string, tex: string, glue = false) => atom(id, tex, { col: BLUE, glue })
-const show = (f: () => ENode) => (S: Scene) => { S.eqFn = f; look(S, ["eq"]) }
-const at = (f: () => ENode) => (S: Scene) => { keys(S); show(f)(S) }
-/** Write the line the other way round (the subject first): the subject hops over. */
-const swap = (id: string, text: string, from: () => ENode, to: () => ENode, subj: string[], after = 5) => watch(id, text, S => {
-  keys(S); show(from)(S)
-  later(S, 0.9, S2 => { S2.eqFn = to; eqHop(S2.eq, subj, 1.6, 0.2) })
-}, after)
+const A = (id: string, tex: string, col?: string) => atom(id, tex, { col })
+/** A piece touching the one before it. */
+const G = (id: string, tex: string, col?: string) => atom(id, tex, { col, glue: true })
+const LIKE = "Here's one like it, with new numbers."
+const LINES = "Write each line, as you would on paper."
+/** A formula to rearrange, on the open board. */
+const make = (eq: string, u: string, model: string[], more: Partial<Solve> = {}) => solveKind({ eq, u, model, ...more })
+const SQ = ["x²", "sqrt"], CUBE = ["xⁿ", "cbrt"]
 
-/** The machine for m = 4n − 3: n, ×4, −3, m; and its undo row as far as built. */
-const VAL = (id: string, tex: string, col = CHALK): Omit<FBox, "t0"> => ({ id, tex, kind: "val", col })
-const OP = (id: string, tex: string, col = YELLOW, lit = false): Omit<FBox, "t0"> => ({ id, tex, kind: "op", col, lit })
-const mach = (k: number, o: { lit?: string; step?: number } = {}) => (S: Scene) => {
-  const top = [VAL("n", "n", BLUE), OP("t4", "\\times 4", YELLOW, o.lit === "t4"), OP("m3", "-3", YELLOW, o.lit === "m3"), VAL("m", "m")]
-  const bot = [k >= 2 ? VAL("bn", "n", BLUE) : null, k >= 2 ? OP("b4", "\\div 4", PINK) : null, k >= 1 ? OP("b3", "+3", PINK) : null, k >= 1 ? VAL("bm", "m") : null]
-  fmach(S, top, bot, { step: o.step })
-}
-/** Tap a step in the machine. A wrong one says why. */
-function tapStep(id: string, text: string, board0: (S: Scene) => void, o: { right: string; notes: Record<string, string>; then?: (S: Scene) => void; wait?: number }): Beat {
-  return {
-    id, say: text,
-    enter: S => {
-      board0(S)
-      const F = S.fmach!
-      F.tap = true; F.want = [o.right]
-      S.onFmTap = (S2, bid) => {
-        const F2 = S2.fmach
-        if (!F2?.tap) return
-        if (bid !== o.right) { say(S2, o.notes[bid] ?? "Not that one.", "wrong", 4); return }
-        F2.tap = false; F2.want = []
-        for (const b of F2.top) b.lit = b.id === bid
-        S2.got.add("tapped"); S2.flashGood = 0.6; S2.touched = "fmach"; S2.note = null
-        o.then?.(S2)
-      }
-      look(S, S.eqFn ? ["eq"] : [])
-    },
-    done: S => S.got.has("tapped"),
-    advanceAfter: o.wait ?? 2600,
-  }
-}
-const DIV = (k: string) => [`$\\div ${k}$`, `$-${k}$`, `$\\times ${k}$`]
-const MOVE = "Moving across does the opposite."
+// ── 1. Going back ────────────────────────────────────────────────────────
 
-// ── 1. The subject ───────────────────────────────────────────────────────
+/** m = 4n − 3: n goes in, × 4, − 3, and m comes out. */
+const M1: Machine = { inn: "n", out: "m", steps: [{ id: "t4", tex: "\\times 4", undo: "\\div 4", up: "4n", back: "\\tfrac{m + 3}{4}" }, { id: "m3", tex: "-3", undo: "+3", back: "m + 3" }] }
 
-const SUBJECT: Beat[] = [
-  watch("su-what", "In $v = u + at$, $v$ is on its own on one side. $v$ is the subject.", S => { alone(S); S.eqFn = () => row([sub("v", "v"), op("eq", "="), A("u", "u"), op("p", "+"), A("at", "at")]); look(S, ["eq"]) }, 5.4),
-  tapAtoms("su-tap", "Which letter is the subject of $A = lw$? Tap it.", S => { alone(S); S.eqFn = () => row([A("sa", "A"), op("eq", "="), A("sl", "l"), A("sw", "w", { glue: true })]) }, {
-    taps: ["sa", "sl", "sw"], right: ["sa"], wrong: "The subject is the letter on its own, on one side.",
+const BACK: Beat[] = [
+  tapAtoms("su-tap", "The subject of a formula is the letter on its own. Tap it in $A = lw$.", S => { alone(S); S.eqFn = S2 => row([A("sa", "A", S2.got.has("tapped") ? GREEN : CHALK), op("eq", "="), A("sl", "l"), G("sw", "w")]) }, {
+    taps: ["sa", "sl", "sw"], right: ["sa"], wrong: "The $l$ and the $w$ are together. The subject is on its own.",
+    then: S => speak(S, "Yes, $A$ is the subject of this formula."),
   }),
-  watch("su-make", "To make $n$ the subject of $m = 4n - 3$, get $n$ on its own.", S => { alone(S); S.eqFn = () => row([A("fm", "m"), op("eq", "="), A("f4", "4"), sub("fn", "n", true), op("fs", "-"), A("f3", "3")]); look(S, ["eq"]); S.eqLit = ["fn"] }, 5.4),
+  machineIn("fm-in", "This machine makes $m = 4n - 3$. Put $2$ in. What comes out?", M1, {
+    n: 2, mids: [8], out: 5, end: "$2$ went in, and $5$ came out.",
+    slips: [{ v: "8", say: "That's after $\\times 4$. There's one more step." }, { v: "−4", say: "The steps go from left to right, so $\\times 4$ comes first." }, { v: "11", say: "The last step is $-3$, so take $3$ away." }],
+    walk: [{ say: "The first step is $\\times 4$.", lit: "t4" }, { say: "Then take away $3$.", lit: "m3" }],
+  }),
+  machineOut("fm-out", "This time $17$ came out. What went in?", M1, {
+    out: 17, mids: [20], n: 5, end: "You undid the last step first, $+3$ and then $\\div 4$.",
+    part: [{ v: 20, say: "That's what it was before the $-3$. Now undo the $\\times 4$." }],
+    slips: [
+      { v: "65", say: "That's what comes out if $17$ goes in. Go back from $17$." },
+      { v: "14", say: "The machine took $3$ away, so put it back." },
+      { v: "3.5", say: "The machine took $3$ away, so put it back first." },
+      { v: "7.25", say: "The $-3$ was done last, so undo it first." },
+      { v: "1.25", say: "The $-3$ was done last, so undo it first." },
+      { v: "80", say: "The machine multiplied by $4$, so divide." },
+    ],
+    walk: [{ say: "The last step took $3$ away. Put it back.", lit: "m3" }, { say: "Before that it multiplied by $4$, so divide.", lit: "t4" }],
+  }),
+  undoBeat("fm-undo", "Now with letters. To get back to $n$, tap the step you undo first.", M1, {
+    lines: [["m", "4n - 3"], ["4n", "m + 3"], ["n", "\\dfrac{m + 3}{4}"]],
+    end: "Now $n$ is the subject.",
+  }),
 ]
 
-// ── 2. Undo it, in reverse order ─────────────────────────────────────────
+// ── 2. On paper ──────────────────────────────────────────────────────────
 
-const F2 = {
-  s0: () => row([A("fm", "m"), op("eq", "="), A("f4", "4"), sub("fn", "n", true), op("fs", "-"), A("f3", "3")]),
-  s1: () => row([A("fm", "m"), op("fs", "+"), A("f3", "3"), op("eq", "="), A("f4", "4"), sub("fn", "n", true)]),
-  s2: () => row([frac("ff", row([A("fm", "m"), op("fs", "+"), A("f3", "3")]), A("f4", "4")), op("eq", "="), sub("fn", "n")]),
-  s3: () => row([sub("fn", "n"), op("eq", "="), frac("ff", row([A("fm", "m"), op("fs", "+"), A("f3", "3")]), A("f4", "4"))]),
-}
-const UNDO: Beat[] = [
-  watch("fm-build", "Start with $n$. Multiply by $4$, then take away $3$. That makes $m$.", S => { alone(S); mach(0, { step: 0.7 })(S); show(F2.s0)(S) }, 6),
-  tapStep("fm-last", "To get back to $n$, undo the steps. Which step was done last? Tap it.", S => { alone(S); mach(0)(S); show(F2.s0)(S) }, {
-    right: "m3", notes: { t4: "$\\times 4$ was done first. Undo the last step first." },
-  }),
-  pickBeat("fm-undo1", "What undoes taking away $3$?", S => { alone(S); mach(0, { lit: "m3" })(S); show(F2.s0)(S) }, {
-    options: ["$+3$", "$-3$", "$\\times 3$"], answer: 0,
-    notes: { 1: "That takes away $3$ again. Undo it by doing the opposite.", 2: "The opposite of taking away is adding." },
-    then: S => mach(1, { lit: "m3" })(S),
-  }),
-  pickBeat("fm-undo2", "And what undoes $\\times 4$?", S => { alone(S); mach(1, { lit: "t4" })(S); show(F2.s0)(S) }, {
-    options: ["$\\div 4$", "$-4$", "$\\times 4$"], answer: 0,
-    notes: { 1: "Taking away undoes adding. Multiplying is undone by dividing.", 2: "That multiplies again." },
-    then: S => mach(2, { lit: "t4" })(S),
-  }),
-  watch("fm-read", "Undo in reverse order. Add $3$, then divide by $4$. So $n = \\frac{m + 3}{4}$.", S => { alone(S); mach(2)(S); show(F2.s3)(S) }, 6.4),
-]
-
-// ── 3. On paper ──────────────────────────────────────────────────────────
-
-const F1 = {
-  s0: () => row([A("fa", "a"), op("eq", "="), A("f3", "3"), sub("fb", "b", true)]),
-  s1: () => row([frac("ff", row([A("fa", "a")]), A("f3", "3")), op("eq", "="), sub("fb", "b")]),
-  s2: () => row([sub("fb", "b"), op("eq", "="), frac("ff", row([A("fa", "a")]), A("f3", "3"))]),
-}
-const F4 = {
-  s0: () => row([A("g5", "5"), sub("gy", "y", true), op("gs", "+"), A("g3", "3x"), op("eq", "="), A("g10", "10")]),
-  s1: () => row([A("g5", "5"), sub("gy", "y", true), op("eq", "="), A("g10", "10"), op("gs", "-"), A("g3", "3x")]),
-  s2: () => row([sub("gy", "y"), op("eq", "="), frac("gf", row([A("g10", "10"), op("gs", "-"), A("g3", "3x")]), A("g5", "5"))]),
-}
 const PAPER: Beat[] = [
-  watch("pp-same", "On paper, undoing is moving across the $=$, just like solving an equation.", S => { keys(S); show(F2.s0)(S) }, 5),
-  ...inQuestion("(a) Rearrange $m = 4n - 3$ to make $n$ the subject.", [
-    qIntro("x2-intro", at(F2.s0)),
-    crossBeat("x2-a", "The last step was $-3$. Drag it over the $=$.", at(F2.s0), { ids: ["f3", "fs"], label: "-3", options: ["$+3$", "$-3$", "$\\div 3$"], answer: 0, notes: { 1: MOVE, 2: "The $3$ is taken away, so it is added." }, then: S => { S.eqFn = F2.s1 } }),
-    crossBeat("x2-b", "Now the $4$ that multiplies $n$.", at(F2.s1), { ids: ["f4"], label: "4", options: DIV("4"), answer: 0, notes: { 1: "The $4$ multiplies $n$, so it divides.", 2: MOVE } , then: S => { S.eqFn = F2.s2 } }),
-    swap("x2-swap", "Write it with $n$ first. $n = \\frac{m + 3}{4}$.", F2.s2, F2.s3, ["fn"]),
-  ]),
-  ...inQuestion("(e) Rearrange $a = 3b$ to make $b$ the subject.", [
-    qIntro("x1-intro", at(F1.s0)),
-    crossBeat("x1-a", "The $3$ multiplies $b$. Move it across.", at(F1.s0), { ids: ["f3"], label: "3", options: DIV("3"), answer: 0, notes: { 1: "The $3$ multiplies $b$, so it divides.", 2: MOVE }, then: S => { S.eqFn = F1.s1 } }),
-    swap("x1-swap", "So $b = \\frac{a}{3}$.", F1.s1, F1.s2, ["fb"]),
-  ]),
-  ...inQuestion("(b) $c = 4d - 9$\nRearrange the formula to make $d$ the subject.", [
-    qIntro("x3-intro", S => { keys(S); show(() => row([A("q", "c = 4d - 9")]))(S) }),
-    askAlg("x3-ask", "Your turn. Make $d$ the subject. Type a fraction with brackets and $\\div$.", S => {
-      keys(S)
-      fmach(S, [VAL("d", "d", BLUE), OP("t4", "\\times 4"), OP("m9", "-9"), VAL("c", "c")])
-    }, {
-      target: "(c+9)÷4", vars: ["c"], form: "any", algOps: ["÷"],
-      form2: (_S, box) => stack("w", row([A("q", "c = 4d - 9")]), row([sub("fd", "d"), op("fe", "="), box])),
-      slips: [{ v: "c÷4+9", say: "Undo in reverse order. Add $9$ first, then divide." }, { v: "(c−9)÷4", say: "$-9$ is undone by adding $9$." }, { v: "c+9÷4", say: "Put $c + 9$ in brackets, so all of it is divided by $4$." }],
-      walk: [
-        { say: "Undo $-9$ first. That makes $c + 9$.", tex: "c + 9", show: S => { if (S.fmach) for (const b of S.fmach.top) b.lit = b.id === "m9" } },
-        { say: "Then undo $\\times 4$. Type it with brackets and $\\div$.", show: S => { if (S.fmach) for (const b of S.fmach.top) b.lit = b.id === "t4" } },
-      ],
-    }),
-  ]),
-  ...inQuestion("(a) Rearrange $5y + 3x = 10$ to make $y$ the subject.", [
-    qIntro("x4-intro", at(F4.s0)),
-    crossBeat("x4-a", "Move the $3x$ away from $5y$.", at(F4.s0), { ids: ["g3", "gs"], label: "+3x", options: ["$-3x$", "$+3x$", "$\\div 3x$"], answer: 0, notes: { 1: MOVE, 2: "The $3x$ is added, so it is taken away." }, then: S => { S.eqFn = F4.s1 } }),
-    crossBeat("x4-b", "Now the $5$ that multiplies $y$.", at(F4.s1), { ids: ["g5"], label: "5", options: DIV("5"), answer: 0, notes: { 1: "The $5$ multiplies $y$, so it divides.", 2: MOVE }, then: S => { S.eqFn = F4.s2 } }),
-    watch("x4-done", "So $y = \\frac{10 - 3x}{5}$. The whole of $10 - 3x$ is divided by $5$.", at(F4.s2), 5.4),
-  ]),
+  solve({ id: "x1", say: "On paper, each step you undo crosses the $=$.", guide: true, card: "(a) Rearrange $m = 4n - 3$ to make $n$ the subject.", kind: make("m=4n−3", "n", ["m+3=4n", "n=[(m+3)÷4]"]) }),
+  ...practise(
+    { id: "x2", say: "Now one on your own.", ask: LINES, card: "(b) $c = 4d - 9$\nRearrange the formula to make $d$ the subject.", kind: make("c=4d−9", "d", ["c+9=4d", "d=[(c+9)÷4]"]) },
+    { id: "x2-like", say: LIKE, card: "$k = 5h + 2$\nMake $h$ the subject.", kind: make("k=5h+2", "h", ["k−2=5h", "h=[(k−2)÷5]"]) },
+  ),
+  ...practise(
+    { id: "x3", say: "This one has another letter on the same side.", ask: LINES, card: "(a) Rearrange $5y + 3x = 10$ to make $y$ the subject.", kind: make("5y+3x=10", "y", ["5y=10−3x", "y=[(10−3x)÷5]"]) },
+    { id: "x3-like", say: LIKE, card: "$4y + 7x = 9$\nMake $y$ the subject.", kind: make("4y+7x=9", "y", ["4y=9−7x", "y=[(9−7x)÷4]"]) },
+  ),
 ]
 
-// ── 4. Fractions and roots ───────────────────────────────────────────────
+// ── 3. Fractions and squares ─────────────────────────────────────────────
 
-const F5 = {
-  s0: () => row([A("hu", "u"), op("eq", "="), frac("hf", row([sub("ht", "t"), op("hs", "+"), A("h4", "4")]), A("h3", "3"))]),
-  s1: () => row([A("h3", "3"), A("hu", "u", { glue: true }), op("eq", "="), sub("ht", "t"), op("hs", "+"), A("h4", "4")]),
-  s2: () => row([A("h3", "3"), A("hu", "u", { glue: true }), op("hs", "-"), A("h4", "4"), op("eq", "="), sub("ht", "t")]),
-  s3: () => row([sub("ht", "t"), op("eq", "="), A("h3", "3"), A("hu", "u", { glue: true }), op("hs", "-"), A("h4", "4")]),
+/** y = 3x² + 2 */
+const M2: Machine = {
+  inn: "x", out: "y",
+  steps: [
+    { id: "sq", tex: "\\square^2", undo: "\\sqrt{\\square}", up: "x^2", back: "\\sqrt{\\tfrac{y - 2}{3}}" },
+    { id: "t3", tex: "\\times 3", undo: "\\div 3", up: "3x^2", back: "\\tfrac{y - 2}{3}" },
+    { id: "p2", tex: "+2", undo: "-2", back: "y - 2" },
+  ],
 }
-const F6 = {
-  s0: () => row([A("iy", "y"), op("eq", "="), frac("if", row([A("i3", "3"), sub("ix", "x^2", true)]), A("i5", "5"))]),
-  s1: () => row([A("i5", "5"), A("iy", "y", { glue: true }), op("eq", "="), A("i3", "3"), sub("ix", "x^2", true)]),
-  s2: () => row([frac("ig", row([A("i5", "5"), A("iy", "y", { glue: true })]), A("i3", "3")), op("eq", "="), sub("ix", "x^2")]),
-  s3: () => row([A("ir", "\\sqrt{\\frac{5y}{3}}"), op("eq", "="), sub("ix", "x")]),
-  s4: () => row([sub("ix", "x"), op("eq", "="), A("ir", "\\sqrt{\\frac{5y}{3}}")]),
-}
+const SQUARES: Beat[] = [
+  solve({ id: "x4", say: "This one has a fraction. Let's do it together.", guide: true, card: "(c) Rearrange $u = \\dfrac{t + 4}{3}$ to make $t$ the subject.", kind: make("u=(t+4)÷3", "t", ["3u=t+4", "t=3u−4"]) }),
+  undoBeat("sq-undo", "In $y = 3x^2 + 2$, the $x$ is squared first. Tap the step you undo first.", M2, {
+    lines: [["y", "3x^2 + 2"], ["3x^2", "y - 2"], ["x^2", "\\dfrac{y - 2}{3}"], ["x", "\\sqrt{\\dfrac{y - 2}{3}}"]],
+    end: "A square root undoes the square. It covers the whole fraction.",
+  }),
+  ...practise(
+    { id: "x5", say: "Now one on your own.", ask: LINES, card: "(d) Rearrange the formula $y = \\dfrac{3x^2}{5}$ to make $x$ the subject.", kind: make("y=3x²÷5", "x", ["5y=3x²", "5y÷3=x²", "x=[√(5y÷3)]"], { ops: SQ }) },
+    { id: "x5-like", say: LIKE, card: "$w = \\dfrac{2h^2}{7}$\nMake $h$ the subject.", kind: make("w=2h²÷7", "h", ["7w=2h²", "7w÷2=h²", "h=[√(7w÷2)]"], { ops: SQ }) },
+  ),
+  ...practise(
+    { id: "x6", say: "This one has more to undo.", ask: LINES, card: "(b) $A = 2r^2 + 5$\nRearrange the formula to make $r$ the subject.", kind: make("A=2r²+5", "r", ["A−5=2r²", "(A−5)÷2=r²", "r=[√((A−5)÷2)]"], { ops: SQ }) },
+    { id: "x6-like", say: LIKE, card: "$k = 4n^2 - 1$\nMake $n$ the subject.", kind: make("k=4n²−1", "n", ["k+1=4n²", "(k+1)÷4=n²", "n=[√((k+1)÷4)]"], { ops: SQ }) },
+  ),
+]
+
+// ── 4. Square roots ──────────────────────────────────────────────────────
+
+/** y = √(x + 5) */
+const M3: Machine = { inn: "x", out: "y", steps: [{ id: "p5", tex: "+5", undo: "-5", up: "x + 5", back: "y^2 - 5" }, { id: "rt", tex: "\\sqrt{\\square}", undo: "\\square^2", back: "y^2" }] }
 const ROOTS: Beat[] = [
-  watch("fr-times", "A number that divides moves across as a times.", S => { keys(S); show(F5.s0)(S) }, 4.6),
-  ...inQuestion("(c) Rearrange $u = \\frac{t + 4}{3}$ to make $t$ the subject.", [
-    qIntro("x5-intro", at(F5.s0)),
-    crossBeat("x5-a", "The $3$ divides everything on top. Move it across.", at(F5.s0), { ids: ["h3"], label: "3", options: ["$\\times 3$", "$\\div 3$", "$-3$"], answer: 0, notes: { 1: "The $3$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = F5.s1 } }),
-    crossBeat("x5-b", "Now move the $+4$ away from $t$.", at(F5.s1), { ids: ["h4", "hs"], label: "+4", options: ["$-4$", "$+4$", "$\\div 4$"], answer: 0, notes: { 1: MOVE }, then: S => { S.eqFn = F5.s2 } }),
-    swap("x5-swap", "So $t = 3u - 4$.", F5.s2, F5.s3, ["ht"]),
-  ]),
-  watch("sq-undo", "A square is undone by a square root.", S => { keys(S); show(() => row([A("sq", "\\sqrt{x^2} = x")]))(S) }, 4.4),
-  ...inQuestion("(d) Rearrange the formula $y = \\frac{3x^2}{5}$ to make $x$ the subject.", [
-    qIntro("x6-intro", at(F6.s0)),
-    crossBeat("x6-a", "The $5$ divides. Move it across.", at(F6.s0), { ids: ["i5"], label: "5", options: ["$\\times 5$", "$\\div 5$", "$-5$"], answer: 0, notes: { 1: "The $5$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = F6.s1 } }),
-    crossBeat("x6-b", "The $3$ multiplies $x^2$. Move it across.", at(F6.s1), { ids: ["i3"], label: "3", options: DIV("3"), answer: 0, notes: { 1: "The $3$ multiplies, so it divides.", 2: MOVE }, then: S => { S.eqFn = F6.s2 } }),
-    pickBeat("x6-root", "Now $x$ is squared. How do you undo that?", at(F6.s2), {
-      options: ["Square root both sides", "Halve both sides", "Square both sides"], answer: 0,
-      notes: { 1: "Halving undoes doubling, not squaring.", 2: "That squares again." },
-      then: S => { S.eqFn = F6.s3 },
-    }),
-    swap("x6-swap", "So $x$ is the square root of $5y$ over $3$.", F6.s3, F6.s4, ["ix"]),
-  ]),
+  undoBeat("rt-undo", "In $y = \\sqrt{x + 5}$, the root is done last. Tap the step you undo first.", M3, {
+    lines: [["y", "\\sqrt{x + 5}"], ["x + 5", "y^2"], ["x", "y^2 - 5"]],
+    end: "Squaring undoes a square root.",
+  }),
+  solve({ id: "x7", say: "Now a past paper question. Let's do it together.", guide: true, card: "$T = \\sqrt{P - 4}$\n(b) Rearrange the formula to make $P$ the subject.", kind: make("T=√(P−4)", "P", ["T²=P−4", "P=T²+4"], { ops: SQ }) }),
+  ...practise(
+    { id: "x8", say: "Now one on your own.", ask: LINES, card: "$y = \\sqrt{\\dfrac{x + 2}{3}}$\nRearrange the formula to make $x$ the subject.", kind: make("y=√((x+2)÷3)", "x", ["y²=(x+2)÷3", "3y²=x+2", "x=3y²−2"], { ops: SQ }) },
+    { id: "x8-like", say: LIKE, card: "$h = \\sqrt{\\dfrac{k - 1}{4}}$\nMake $k$ the subject.", kind: make("h=√((k−1)÷4)", "k", ["h²=(k−1)÷4", "4h²=k−1", "k=4h²+1"], { ops: SQ }) },
+  ),
 ]
 
 // ── 5. The subject in two places ─────────────────────────────────────────
 
-const rt = "r{\\color{#00abfa}t}"
-const F7 = {
-  s0: () => row([A("jr", "r"), op("eq", "="), frac("jf", row([A("j2", "2"), sub("jt", "t", true)]), row([sub("jt2", "t"), op("js", "-"), A("j5", "5")]))]),
-  s1: () => row([A("jr", "r"), A("jl", "("), sub("jt2", "t"), op("js", "-"), A("j5", "5"), A("jp", ")"), op("eq", "="), A("j2", "2"), sub("jt", "t", true)]),
-  s2: () => row([A("ja", rt), op("jb", "-"), A("jc", "5r"), op("eq", "="), A("j2", "2"), sub("jt", "t", true)]),
-  s3: () => row([A("ja", rt), op("eq", "="), A("j2", "2"), sub("jt", "t", true), op("jb", "+"), A("jc", "5r")]),
-  s4: () => row([A("ja", rt), op("jm", "-"), A("j2", "2"), sub("jt", "t", true), op("eq", "="), A("jc", "5r")]),
-  s5: () => row([sub("jt3", "t"), A("kl", "("), A("kr", "r"), op("km", "-"), A("k2", "2"), A("kp", ")"), op("eq", "="), A("jc", "5r")]),
-  s6: () => row([sub("jt3", "t"), op("eq", "="), frac("kf", row([A("jc", "5r")]), row([A("kr", "r"), op("km", "-"), A("k2", "2")]))]),
-}
+const T = (id: string, glue = true) => atom(id, "t", { col: BLUE, glue })
+const seven = () => row([A("s7", "7"), T("st1"), op("sm", "-"), A("s2", "2"), T("st2")])
 const TWICE: Beat[] = [
-  watch("st-plan", "When the subject is in two places, get both on one side, then take it out as a common factor.", S => { keys(S); show(F7.s0)(S); S.eqLit = ["jt", "jt2"] }, 6),
-  ...inQuestion("(c) Rearrange the formula $r = \\frac{2t}{t - 5}$ to make $t$ the subject.", [
-    qIntro("x7-intro", at(F7.s0)),
-    crossBeat("x7-a", "First clear the fraction. Drag $t - 5$ over the $=$.", at(F7.s0), { ids: ["jt2", "js", "j5"], label: "t - 5", options: ["$\\times (t - 5)$", "$\\div (t - 5)$", "$-(t - 5)$"], answer: 0, notes: { 1: "$t - 5$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = F7.s1 } }),
-    askAlg("x7-exp", "Multiply out the bracket.", at(F7.s1), {
-      target: "rt−5r", vars: ["r", "t"], form: "expanded", mistakes: expandMistakes("r", ["t", "−5"]),
-      form2: (_S, box) => stack("w", F7.s1(), row([box, op("e2", "="), A("j2b", "2t")])),
-      slips: [{ v: "rt−5", say: "The $r$ multiplies the $5$ as well." }],
-      walk: [{ say: "$r \\times t$, then $r \\times (-5)$.", show: S => { S.eqLit = ["jr", "jt2", "j5"] } }, { say: "Type both terms.", show: S => { S.eqLit = ["e2"] } }],
-    }),
-    crossBeat("x7-b", "Get the $t$ terms on the left. First move the $-5r$ across.", at(F7.s2), { ids: ["jc", "jb"], label: "-5r", options: ["$+5r$", "$-5r$", "$\\div 5r$"], answer: 0, notes: { 1: MOVE }, then: S => { S.eqFn = F7.s3 } }),
-    crossBeat("x7-c", "Now bring the $2t$ over to the left.", at(F7.s3), { ids: ["j2", "jt"], label: "2t", options: ["$-2t$", "$+2t$", "$\\div 2t$"], answer: 0, notes: { 1: MOVE }, then: S => { S.eqFn = F7.s4 } }),
-    askAlg("x7-fac", "Both terms on the left have $t$. Take it out as a common factor.", at(F7.s4), {
-      target: "t(r−2)", vars: ["r", "t"], form: "factorised", mistakes: factorMistakes("t", ["r", "−2"]),
-      form2: (_S, box) => stack("w", F7.s4(), row([box, op("e2", "="), A("jc2", "5r")])),
-      walk: [{ say: "$rt$ is $t \\times r$, and $2t$ is $t \\times 2$.", show: S => { S.eqLit = ["ja", "jt"] } }, { say: "So $t$ times a bracket.", show: S => { S.eqLit = ["e2"] } }],
-    }),
-    crossBeat("x7-d", "Last, $(r - 2)$ multiplies $t$. Move it across.", at(F7.s5), { ids: ["kl", "kr", "km", "k2", "kp"], label: "(r - 2)", options: ["$\\div (r - 2)$", "$\\times (r - 2)$", "$-(r - 2)$"], answer: 0, notes: { 1: "It multiplies $t$, so it divides.", 2: MOVE }, then: S => { S.eqFn = F7.s6 } }),
-    watch("x7-done", "So $t = \\frac{5r}{r - 2}$.", at(F7.s6), 4.6),
-  ]),
-  ...inQuestion("Rearrange the formula to make $a$ the subject.\n$w = \\frac{2a + 5}{3a - 1}$", [
-    qIntro("x8-intro", S => { keys(S); show(() => row([A("q", "w = \\dfrac{2a + 5}{3a - 1}")]))(S) }),
-    askAlg("x8-mul", "Times both sides by $3a - 1$, and multiply out the left side.", S => { keys(S) }, {
-      target: "3aw−w", vars: ["a", "w"], form: "expanded", mistakes: expandMistakes("w", ["3a", "−1"]),
-      form2: (_S, box) => stack("w", row([A("q", "w = \\dfrac{2a + 5}{3a - 1}")]), row([box, op("e2", "="), A("r", "2a + 5")])),
-      slips: [{ v: "3aw−1", say: "The $w$ multiplies the $-1$ as well." }],
-      walk: [{ say: "It is $w(3a - 1)$.", tex: "w(3a - 1)", show: S => { S.eqLit = ["q"] } }, { say: "Multiply $w$ by each term.", show: S => { S.eqLit = ["e2"] } }],
-    }),
-    askAlg("x8-col", "Get the $a$ terms on the left and the rest on the right. What is the left side now?", S => { keys(S) }, {
-      target: "3aw−2a", vars: ["a", "w"], form: "simplified", mistakes: [{ p: P("3aw+2a"), say: "$2a$ moves across to the left, so it becomes $-2a$." }, { p: P("3aw−w"), say: "Bring the $2a$ over to the left, with the $3aw$." }],
-      form2: (_S, box) => stack("w", row([A("q", "3aw - w = 2a + 5")]), row([box, op("e2", "="), A("r", "w + 5")])),
-      slips: [{ v: "3aw+2a", say: "$2a$ moves across, so it becomes $-2a$." }],
-      walk: [{ say: "The $a$ terms are $3aw$ and $2a$.", show: S => { S.eqLit = ["q"] } }, { say: "Move $2a$ across, and $-w$ the other way.", show: S => { S.eqLit = ["r"] } }],
-    }),
-    askAlg("x8-fac", "Take out $a$ as a common factor.", S => { keys(S) }, {
-      target: "a(3w−2)", vars: ["a", "w"], form: "factorised", mistakes: factorMistakes("a", ["3w", "−2"]),
-      form2: (_S, box) => stack("w", row([A("q", "3aw - 2a = w + 5")]), row([box, op("e2", "="), A("r", "w + 5")])),
-      walk: [{ say: "Both terms have $a$.", show: S => { S.eqLit = ["q"] } }, { say: "So $a$ times a bracket.", show: S => { S.eqLit = ["e2"] } }],
-    }),
-    askAlg("x8-ans", "So what is $a$? Use $\\div$ and brackets.", S => { keys(S) }, {
-      target: "(w+5)÷(3w−2)", vars: ["w"], form: "any", algOps: ["÷"],
-      form2: (_S, box) => stack("w", row([A("q", "a(3w - 2) = w + 5")]), row([sub("fa", "a"), op("e2", "="), box])),
-      slips: [{ v: "w+5÷(3w−2)", say: "Put $w + 5$ in brackets, so all of it is divided." }, { v: "(w+5)÷3w−2", say: "Put $3w - 2$ in brackets too." }],
-      walk: [{ say: "$(3w - 2)$ multiplies $a$, so it divides.", show: S => { S.eqLit = ["q"] } }, { say: "Type the top in brackets, $\\div$, then the bottom in brackets.", show: S => { S.eqLit = ["fa"] } }],
-    }),
-  ]),
+  ask("tw-num", "$7$ lots of $t$, take away $2$ lots of $t$. How many are left?", S => { keys(S) }, {
+    answer: 5, wait: 3200,
+    form: (_S, box) => row([...(seven() as { items: ENode[] }).items, op("se", "="), box, T("st3")]),
+    slips: [{ v: "9", say: "That's $7 + 2$. Here $2$ of them are taken away." }],
+    walk: [{ say: "There are $7$ of them.", show: S => { S.eqLit = ["s7", "st1"] } }, { say: "Take $2$ of them away.", show: S => { S.eqLit = ["s2", "st2"] } }],
+  }),
+  askAlg("tw-let", "Now $r$ lots of $t$, take away $2$ lots. How many lots of $t$ are left?", S => { keys(S) }, {
+    target: "r−2", vars: ["r"], form: "any", wait: 5600,
+    slips: [{ v: "2−r", say: "Start with $r$ lots, then take $2$ away." }, { v: "−2r", say: "That multiplies them. Take $2$ away from $r$." }, { v: "2r", say: "That's $2$ times $r$. Take $2$ away from $r$." }, { v: "r", say: "$2$ of them were taken away." }, { v: "r+2", say: "$2$ of them are taken away." }],
+    form2: (_S, box) => stack("w", row([...(seven() as { items: ENode[] }).items, op("se", "="), A("s5", "5"), T("st3")]), row([A("tr", "r"), T("tt1"), op("tm", "-"), A("t2", "2"), T("tt2"), op("te", "="), A("to", "("), box, G("tc", ")"), T("tt3")])),
+    walk: [{ say: "There are $r$ of them.", show: S => { S.eqLit = ["tr", "tt1"] } }, { say: "Take $2$ of them away.", show: S => { S.eqLit = ["t2", "tt2"] } }],
+    then: S => { S.eqLit = ["tt3"]; speak(S, "Now $t$ is written once, so you can get it on its own.") },
+  }),
+  solve({ id: "x9", say: "In this one, $t$ is in two places. Let's do it together.", guide: true, card: "(c) Rearrange the formula $r = \\dfrac{2t}{t - 5}$ to make $t$ the subject.", kind: make("r=2t÷(t−5)", "t", ["r(t−5)=2t", "rt−5r=2t", "rt−2t=5r", "t(r−2)=5r", "t=[5r÷(r−2)]"]) }),
+  ...practise(
+    { id: "x10", say: "Now one on your own.", ask: LINES, card: "Rearrange the formula to make $a$ the subject.\n$w = \\dfrac{2a + 5}{3a - 1}$", kind: make("w=(2a+5)÷(3a−1)", "a", ["w(3a−1)=2a+5", "3aw−w=2a+5", "3aw−2a=5+w", "a(3w−2)=5+w", "a=[(5+w)÷(3w−2)]"]) },
+    { id: "x10-like", say: "Here's another past paper question like it.", card: "$y = \\dfrac{3x + 2}{2x - 1}$\nRearrange the formula to make $x$ the subject.", kind: make("y=(3x+2)÷(2x−1)", "x", ["y(2x−1)=3x+2", "2xy−y=3x+2", "2xy−3x=2+y", "x(2y−3)=2+y", "x=[(2+y)÷(2y−3)]"]) },
+  ),
 ]
+
+// ── the check ────────────────────────────────────────────────────────────
+
+const like = (id: string, say: string, card: string, kind: Q["kind"]): Q => ({ id, say, card, kind })
+const CHECK: Beat[] = checkUp("c", [
+  {
+    id: "c1", what: "Two letters on one side", say: "", card: "(b) $w = 5x - 6y$\n(ii) Rearrange the formula to make $x$ the subject.",
+    kind: make("w=5x−6y", "x", ["w+6y=5x", "x=[(w+6y)÷5]"]),
+    like: like("c1-like", "One more with two letters on one side.", "$p = 3q + 2r$\nMake $q$ the subject.", make("p=3q+2r", "q", ["p−2r=3q", "q=[(p−2r)÷3]"])),
+  },
+  {
+    id: "c2", what: "The letter on the bottom", say: "", card: "(a) Rearrange the formula $v = \\dfrac{3}{p + 5}$ to make $p$ the subject.",
+    kind: make("v=3÷(p+5)", "p", ["v(p+5)=3", "p+5=3÷v", "p=3÷v−5"]),
+    like: like("c2-like", "One more with the letter on the bottom.", "$y = \\dfrac{4}{x - 2}$\nMake $x$ the subject.", make("y=4÷(x−2)", "x", ["y(x−2)=4", "x−2=4÷y", "x=4÷y+2"])),
+  },
+  {
+    id: "c3", what: "A letter that is squared", say: "", card: "$c = \\dfrac{3b^2 - 2a}{5}$\nRearrange the formula to make $b$ the subject.",
+    kind: make("c=(3b²−2a)÷5", "b", ["5c=3b²−2a", "5c+2a=3b²", "(5c+2a)÷3=b²", "b=[√((5c+2a)÷3)]"], { ops: SQ }),
+    like: like("c3-like", "One more with a square.", "$h = \\dfrac{2k^2 + g}{3}$\nMake $k$ the subject.", make("h=(2k²+g)÷3", "k", ["3h=2k²+g", "3h−g=2k²", "(3h−g)÷2=k²", "k=[√((3h−g)÷2)]"], { ops: SQ })),
+  },
+  {
+    id: "c4", what: "A letter under a cube root", say: "", card: "$s = \\sqrt[3]{t + 4}$\n(b) Rearrange the formula to make $t$ the subject.",
+    kind: make("s=∛(t+4)", "t", ["s³=t+4", "t=s³−4"], { ops: CUBE }),
+    like: like("c4-like", "One more with a cube root.", "$y = \\sqrt[3]{x - 7}$\nMake $x$ the subject.", make("y=∛(x−7)", "x", ["y³=x−7", "x=y³+7"], { ops: CUBE })),
+  },
+  {
+    id: "c5", what: "The letter in two places", say: "", card: "$r = \\dfrac{4p + 2}{3 - p}$\n(b) Rearrange the formula to make $p$ the subject.",
+    kind: make("r=(4p+2)÷(3−p)", "p", ["r(3−p)=4p+2", "3r−pr=4p+2", "3r−2=4p+pr", "3r−2=p(4+r)", "p=[(3r−2)÷(4+r)]"]),
+    like: like("c5-like", "One more past paper question with the letter in two places.", "(a) Make $p$ the subject of the formula $t = \\dfrac{p + 3}{p - 4}$.", make("t=(p+3)÷(p−4)", "p", ["t(p−4)=p+3", "pt−4t=p+3", "pt−p=3+4t", "p(t−1)=3+4t", "p=[(3+4t)÷(t−1)]"])),
+  },
+])
 
 // ── the end ──────────────────────────────────────────────────────────────
 
@@ -268,10 +205,11 @@ const END: Beat[] = [
         numbered: true, lit: null,
         lines: [
           "The subject is the letter on its own.",
-          "Undo what was done to it, in reverse order, moving terms across.",
-          "A number that divides moves across as a times. A square is undone by a square root.",
-          "With the subject in two places, multiply out, get its terms together, factorise, then divide.",
+          "The last thing done to it is undone first, and each step does the opposite as it crosses the $=$.",
+          "A square is undone by a square root, and a square root by squaring.",
+          "With the letter in two places, its terms go on one side and it comes out as a factor.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -279,14 +217,15 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...SUBJECT, ...UNDO, ...PAPER, ...ROOTS, ...TWICE, ...END]
+const BEATS_LIST: Beat[] = [...BACK, ...PAPER, ...SQUARES, ...ROOTS, ...TWICE, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
-  ["su-what", "The subject"],
-  ["fm-build", "Undo it"],
-  ["pp-same", "On paper"],
-  ["fr-times", "Fractions and roots"],
-  ["st-plan", "The subject twice"],
+  ["su-tap", "Going back"],
+  ["x1", "On paper"],
+  ["x4", "Fractions and squares"],
+  ["rt-undo", "Square roots"],
+  ["tw-num", "The letter in two places"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

@@ -54,6 +54,18 @@ const tick = (S, secs) => {
     for (const d of due) d.fn(S)
   }
 }
+/** The ids of everything drawn on the page now. */
+const drawn = S => {
+  const ids = new Set(), walk = n => { if (!n || typeof n !== "object") return; if (Array.isArray(n)) return n.forEach(walk); if (typeof n.id === "string") ids.add(n.id); Object.values(n).forEach(walk) }
+  walk(S.eqFn?.(S))
+  return ids
+}
+/** What a hint outlines, or asks to be tapped, has to be there (a list can name a sign that a first term doesn't have). */
+const pointed = (S, where, what) => {
+  const on = drawn(S)
+  for (const b of S.boxes ?? []) { checks++; if (!b.ids.some(i => on.has(i))) note(where, `"${what}" points at something that isn't drawn (${b.ids.join() || "nothing"})`) }
+  for (const t of S.page?.taps ?? []) { checks++; if (!t.ids.some(i => on.has(i))) note(where, `"${what}" asks for a tap on something that isn't drawn (${t.ids.join() || "nothing"})`) }
+}
 const until = (S, ok, secs = 12) => { for (let t = 0; t < secs && !ok(); t += 0.1) tick(S, 0.1); return ok() }
 const said = S => S.voice?.text ?? null
 
@@ -114,7 +126,7 @@ for (const name of files) {
     const pad = new Set(K.keys.flat())
     for (const k of new Set([".", ...model.flatMap(keysOf)])) { checks++; if (!pad.has(k)) note(where, `its pad has no ${k} key`) }
     // (beside a picture the pad has a column of its own: no row can be longer than eight keys, and the arrow is as wide as two)
-    for (const r of K.keys) { checks++; if (r.length + (r.includes("go") ? 1 : 0) > 8) note(where, `a row of its pad is too long: ${r.join(" ")}`) }
+    if (b.open.scene) for (const r of K.keys) { checks++; if (r.length + (r.includes("go") ? 1 : 0) > 8) note(where, `a row of its pad is too long: ${r.join(" ")}`) }
 
     // ── right
     {
@@ -154,6 +166,7 @@ for (const name of files) {
       while (S.page.hinting && turns++ < 14) {
         const h = said(S)
         words(where, h)
+        pointed(S, where, h)
         if (S.choice && S.choice.state === "idle") {
           const c = S.choice, wrongs = c.options.map((_, k) => k).filter(k => k !== c.answer), notes = []
           c.options.forEach(o => words(where, o))
@@ -200,14 +213,17 @@ for (const name of files) {
     }
 
     // ── wrong
-    const got = new Map()
-    for (let i = 0; i < model.length; i++) for (const w of changed(model[i])) {
+    const got = new Map(), aside = []
+    for (let i = 0; i < model.length; i++) for (const [w, at] of changed(model[i])) {
       const S = open(b), before = model.slice(0, i)
       const J = K.judge(w, [...K.first, ...before])
       checks++
       const s = J.k === "wrong" ? J.slip.say : J.say
       words(where, s)
       got.set(`${before.at(-1) ?? K.first.at(-1) ?? ""}  >  ${w}`, `${J.k}: ${s}`)
+      // the place it names is the place that was changed
+      const far = J.k === "wrong" ? misses(J.slip, at) : null
+      if (far) { const was = `${before.at(-1) ?? K.first.at(-1) ?? ""}  >  ${w}`; if (SHOW > 1) console.log(`     elsewhere: ${was}   ${s}   (${far})`); aside.push(was); if (/^(The line above has|Work out)|check its sign|crossed over, so it/.test(s)) note(where, `${was}: "${s}" ${far}`) }
       if (J.k === "wrong") {
         // what is shown for it has to come to an end with its words
         play(S, before[0] ?? "")
@@ -216,18 +232,26 @@ for (const name of files) {
     if (SHOW > 1) for (const [k, v] of got) console.log(`     ${k}   ${v}`)
     const vague = [...got.values()].filter(v => /^wrong: (That doesn't follow|Write the line before)/.test(v)).length
     print(`   wrong lines: ${got.size}, without a named slip: ${vague}`)
+    if (SHOW > 1 && aside.length) print(`   pointing somewhere else: ${aside.length}`)
   }
 }
 
-/** A line with one thing changed: a sign, a number, a term left out. */
+/** Does a slip point somewhere else in the line than at `at`? (null: no, or it points at nothing) */
+function misses(slip, at) {
+  const spans = [...(slip.links ?? []).map(l => l.to), Array.isArray(slip.fresh) ? slip.fresh : null].filter(Boolean), c = slip.caret
+  if (!spans.length && c === undefined) return null
+  if (spans.some(([a, b]) => at >= a - 1 && at <= b) || (c !== undefined && Math.abs(c - at) <= 1)) return null
+  return `changed at ${at}, points at ${spans.map(x => x.join("-")).join(" ") || c}`
+}
+/** A line with one thing changed (a sign, a number), and where. */
 function changed(v) {
-  const out = new Set()
+  const out = new Map()
   for (let i = 0; i < v.length; i++) {
-    if (v[i] === "+") out.add(v.slice(0, i) + "−" + v.slice(i + 1))
-    if (v[i] === "−") out.add((i === 0 || /[=(÷×{∨<>≤≥]/.test(v[i - 1]) ? v.slice(0, i) : v.slice(0, i) + "+") + v.slice(i + 1))
-    if (/\d/.test(v[i]) && !/\d/.test(v[i + 1] ?? "")) out.add(v.slice(0, i) + String((Number(v[i]) + 1) % 10) + v.slice(i + 1))
+    if (v[i] === "+") out.set(v.slice(0, i) + "−" + v.slice(i + 1), i)
+    if (v[i] === "−") out.set((i === 0 || /[=(÷×{∨<>≤≥]/.test(v[i - 1]) ? v.slice(0, i) : v.slice(0, i) + "+") + v.slice(i + 1), i)
+    if (/\d/.test(v[i]) && !/\d/.test(v[i + 1] ?? "")) out.set(v.slice(0, i) + String((Number(v[i]) + 1) % 10) + v.slice(i + 1), i)
   }
-  return [...out].filter(w => w !== v)
+  return [...out].filter(([w]) => w !== v)
 }
 
 if (process.env.PHRASES) writeFileSync(process.env.PHRASES, JSON.stringify([...said1].map(([text, where]) => ({ where, text }))))

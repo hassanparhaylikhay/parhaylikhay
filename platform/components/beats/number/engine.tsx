@@ -28,6 +28,8 @@ const lineKeyOf = (key: string, i: NonNullable<Scene["input"]>): string | null =
   if (key === "*") return "×"
   if (key === "^") return ops.includes("xⁿ") ? "xⁿ" : "x²"
   if (low === "o" && ops.includes("∨")) return "∨"
+  // (typed out as "or", its r is not a root)
+  if (low === "r" && i.value.endsWith("∨")) return null
   if (low === "r" && ops.includes("sqrt")) return "sqrt"
   return /^[a-z]$/i.test(key) ? null : numKeyOf(key)
 }

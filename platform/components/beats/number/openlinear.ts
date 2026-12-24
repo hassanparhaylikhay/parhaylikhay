@@ -12,7 +12,7 @@ import {
 } from "./openline"
 import { P as poly, polyTex, scale } from "./poly"
 import { askPick, askTap, idsAt, inPhrase, putBack, putIn, after, ring, speak, untap, wrongNow } from "./openboard"
-import { relabel } from "./openeq"
+import { oneSlip, relabel } from "./openeq"
 import type { Scene } from "./scene"
 
 const spanOf = (t: Term): Span => [t.sign ?? t.from, t.to]
@@ -73,6 +73,9 @@ export function linearKind(eq: string, model: string[], u = "x"): Kind {
         links: slip.links?.map(l => ({ from: { at: spanOf(l.from) }, to: l.to && [shift(spanOf(l.to)[0]), shift(spanOf(l.to)[1])], sign: sign && l.to ? l.to.sign !== null : false })),
         tex: slip.links?.[0]?.from ? inTex(W, termTex(slip.links[0].from.p)) : "",
       }
+      // (which number it is, if that can be told)
+      const o = slip.general ? oneSlip(lines[lines.length - 1], typed) : null
+      if (o) return { k: "wrong", slip: { ...o, what: W(WHAT[slip.kind]), caret: o.caret === undefined ? undefined : shift(o.caret), links: o.links?.map(l => ({ ...l, to: l.to && [shift(l.to[0]), shift(l.to[1])] })) } }
       // a wrong answer by a slip in the last division is said straight away; any other wrong one goes back into the question
       if (J.put === undefined || slip.kind === "divide") return { k: "wrong", slip: out }
       return { k: "wrong", slip: out, show: showWrong(eq, u, typed, sidesAt(Q, J.put)) }

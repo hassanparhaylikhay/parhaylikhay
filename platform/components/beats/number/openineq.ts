@@ -18,7 +18,7 @@ import { type Hint, type Judged, type Kind, type Slip, type Span, modelLine } fr
 import { type Line, isX, judge, lineOf, numTex, readLine, termTex, terms } from "./openline"
 import { linearBegin, linearHint, turnAsk } from "./openlinear"
 import { after, inPhrase, idsAt, putIn, speak, wrongNow } from "./openboard"
-import { relabel } from "./openeq"
+import { oneSlip, relabel } from "./openeq"
 import type { Scene } from "./scene"
 
 type Rel = "<" | ">" | "≤" | "≥"
@@ -106,6 +106,9 @@ export function ineqKind(E: Ineq): Kind {
       const ax = terms(a).find(isX), b = terms(a).find(t => !isX(t)), n = b?.p[""] ?? 0, c = ax?.p.x ?? 1
       const say = s.kind === "divide" && /changes the sign|positive is negative/.test(s.say) ? `$${numTex(n)} \\div ${c < 0 ? `(${numTex(c)})` : numTex(c)}$ is ${n / c < 0 ? "negative" : "positive"}.`
         : /Check its sign/.test(s.say) ? `The number is right. Should it be ${J.put !== undefined && J.put < 0 ? "negative" : "positive"}?` : sign(s.say)
+      // (which number it is, if that can be told)
+      const o = s.general ? oneSlip(prev.eq, h.eq) : null, by = ([a, b]: Span, d: number): Span => [a + d, b + d]
+      if (o) return { k: "wrong", alone: false, slip: { ...o, what: W(WHAT[s.kind] ?? "one of the lines"), caret: o.caret === undefined ? undefined : o.caret + h.from, links: o.links?.map(l => ({ ...l, from: l.from && { k: prev.k, at: by(l.from.at, prev.from) }, to: l.to && by(l.to, h.from) })) } }
       return {
         k: "wrong", alone: J.put !== undefined && s.kind !== "divide",
         slip: {

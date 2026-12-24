@@ -115,6 +115,14 @@ function skips(frames) {
         for (const s of skips(fr2)) bad.push(`${i + 1} ${beats[i]} (dragging ${want.id}): ${s}`)
       }
     }
+    // a machine to undo: tap the step it wants and watch
+    for (let j = 0; j < 5; j++) {
+      const box = await page.evaluate(() => { const S = window.__beatScene, F = S.fmach, id = F && F.tap && F.want && F.want[0]; return id ? { id, at: window.__beatApi.fmAt(S, id) } : null })
+      if (!box || !box.at) break
+      const rec3 = page.evaluate(record, 2600)
+      await page.mouse.click(box.at[0], box.at[1])
+      for (const s of skips(await rec3)) bad.push(`${i + 1} ${beats[i]} (undoing ${box.id}): ${s}`)
+    }
   }
   console.log(`${n} steps between beats, ${bad.length} problems`)
   for (const b of bad.slice(0, 80)) console.log("  " + b)

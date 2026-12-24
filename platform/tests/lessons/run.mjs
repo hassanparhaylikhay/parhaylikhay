@@ -120,7 +120,7 @@ const LESSONS = [
 ]
 
 /** The lessons whose exam questions are worked on the open board. */
-const OPEN = ["equations", "ineq"]
+const OPEN = ["equations", "ineq", "fraceq", "subject"]
 
 const noPageErrors = out => !/PAGEERROR/.test(out)
 const PASS = {
@@ -151,8 +151,8 @@ for (const [short, slug] of LESSONS) {
   if (fuzz.script === "fuzz-number.cjs") JOBS.push({ name: `fits:${short}`, script: "fits.cjs", env: { LESSON: slug }, pass: out => /\d+ frames, .* 0 problems/.test(out) && /errors: none/.test(out) })
   // a fraction in the working moves in one piece
   JOBS.push({ name: `fractions:${short}`, script: "fractions.cjs", env: { LESSON: slug }, pass: out => /looks at a fraction, 0 problems/.test(out) && /errors: none/.test(out) })
-  // the coordinate plane lessons: nothing skips between beats or while a point is dragged
-  if (["gradient", "length", "lineeq", "perp", "regions"].includes(short)) JOBS.push({ name: `motion:${short}`, script: "motion.cjs", env: { LESSON: slug }, pass: out => /steps between beats, 0 problems/.test(out) })
+  // the coordinate plane lessons and the open board's: nothing skips between beats, or while a point is dragged
+  if (["gradient", "length", "lineeq", "perp", "regions", ...OPEN].includes(short)) JOBS.push({ name: `motion:${short}`, script: "motion.cjs", env: { LESSON: slug }, pass: out => /steps between beats, 0 problems/.test(out) })
 }
 JOBS.push({ name: "cards", script: "cards.cjs", env: {}, pass: out => /all good/.test(out) })
 JOBS.push({ name: "note", script: "note.cjs", env: {}, pass: out => (out.match(/ OK$/gm) || []).length >= 3 && !/OVERLAP/.test(out) })

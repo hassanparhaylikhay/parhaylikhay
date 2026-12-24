@@ -79,11 +79,25 @@ export function phrasePieces(text: string): Bit[][] {
   return out
 }
 
+/** A phrase cut into its sentences (a formula is never cut). */
+export function sentencesOf(text: string): string[] {
+  const out = [""]
+  for (const p of text.split(/(\$[^$]+\$)/g)) {
+    if (p.length > 1 && p.startsWith("$") && p.endsWith("$")) { out[out.length - 1] += p; continue }
+    let at = 0
+    for (const m of p.matchAll(/[.?!][”’)]?\s+/g)) { out[out.length - 1] += p.slice(at, m.index + m[0].length); out.push(""); at = m.index + m[0].length }
+    out[out.length - 1] += p.slice(at)
+  }
+  return out.map(s => s.trim()).filter(Boolean)
+}
+
 /**
  * A phrase of plain words with $...$ maths inside it. A word the student
- * should learn is written *like this*: it shows in yellow.
+ * should learn is written *like this*: it shows in yellow. With `apart`, a
+ * line ends between two sentences rather than inside one.
  */
-export function Phrase({ text }: { text: string }) {
+export function Phrase({ text, apart = false }: { text: string; apart?: boolean }) {
+  if (apart) return <>{sentencesOf(text).map((s, i) => <span key={i}>{i ? " " : ""}<span className={styles.sentence}><Phrase text={s} /></span></span>)}</>
   const bit = (b: Bit, i: number) => ("tex" in b ? <Tex key={i} tex={b.tex} /> : <Words key={i} text={b.words} />)
   return (
     <>
@@ -106,7 +120,8 @@ function Words({ text }: { text: string }) {
 }
 
 /** The same phrase as HTML, for measuring how it will draw (textsize.ts). */
-export function phraseHtml(text: string): string {
+export function phraseHtml(text: string, apart = false): string {
+  if (apart) return sentencesOf(text).map(s => `<span class="${styles.sentence}">${phraseHtml(s)}</span>`).join(" ")
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   const words = (t: string) => t.split(/(\*[^*]+\*)/g).filter(Boolean).map(b => (b.length > 2 && b.startsWith("*") && b.endsWith("*") ? `<span class="${styles.keyword}">${esc(b.slice(1, -1))}</span>` : `<span>${esc(b)}</span>`)).join("")
   const bit = (b: Bit) => ("tex" in b ? `<span>${texHtml(b.tex)}</span>` : words(b.words))

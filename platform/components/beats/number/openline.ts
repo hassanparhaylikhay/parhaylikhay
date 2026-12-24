@@ -177,7 +177,7 @@ export function didWhat(prev: Line, cur: Line): string {
     return terms(prev).filter(t => !crossed.includes(t)).every(t => has(at(t.side), t.p)) ? crossed : []
   }
   const crossed = [over(false), over(true)].find(c => c.length > 0 && c.every(t => !t.bracket)) ?? []
-  if (crossed.length === 1) return `Yes. The $${termTex(crossed[0].p)}$ became $${crossedTex(crossed[0].p)}$.`
+  if (crossed.length === 1) return `Yes. The $${crossed[0].sign !== null && !termTex(crossed[0].p).startsWith("-") ? "+" : ""}${termTex(crossed[0].p)}$ became $${crossedTex(crossed[0].p)}$.`
   if (crossed.length === 2) return "Yes. Both of them changed sign when they crossed."
   if (crossed.length > 2) return "Yes. All of them changed sign when they crossed."
   const st = stageOf(cur)
@@ -207,6 +207,8 @@ export interface Slip {
   fresh?: "line" | "value"
   /** pieces to light: a term of the line above, and the same term in the typed line */
   links?: { from: Term; to?: Term }[]
+  /** said without naming the place: openone.ts may be able to say which number it is */
+  general?: boolean
 }
 export type Judged =
   /** cannot be read yet, or nothing new: a calm word */
@@ -235,7 +237,10 @@ function divideSlip(ax: Term, b: number, v: number, u: string): Slip {
   if (near(v, -b / a)) return slip(a < 0 ? "Dividing by a negative number changes the sign." : b < 0 ? "A negative divided by a positive is negative." : "The number is right. Check its sign.", { fresh: undefined })
   if (b !== 0 && near(v, a / b)) return slip(`It's $${B} \\div ${par(A)}$, not $${A} \\div ${par(B)}$.`)
   if (near(v, b)) return slip(`The $${A}$ still multiplies $x$. Divide by it.`)
-  if ([b * a, b - a, b + a, b - Math.abs(a), a - b].some(n => near(v, n))) return slip(`The $${A}$ multiplies $x$, so divide by it.`)
+  if (!near(Math.abs(a), 1) && [b * a, b - a, b + a, b - Math.abs(a), a - b].some(n => near(v, n))) return slip(`The $${A}$ multiplies $x$, so divide by it.`)
+  const f = /^(−?\d+(?:\.\d+)?)÷\(?(−?\d+(?:\.\d+)?)\)?$/.exec(u)?.slice(1).map(s => Math.abs(Number(s.replace("−", "-"))))
+  if (f && near(f[0], Math.abs(b)) && !near(f[1], Math.abs(a))) return slip(`The $${A}$ multiplies $x$, so divide by $${A}$.`)
+  if (f && near(f[1], Math.abs(a)) && !near(f[0], Math.abs(b))) return slip(`The line above has $${B}$. Check that number.`)
   // a wrong number: what the left of 7x = 21 comes to with it
   return /^−?\d+(\.\d+)?$/.test(u) || /^−?\d+÷\d+$/.test(u) ? slip(`$${A} \\times ${par(numTex(v))}$ is $${numTex(a * v)}$, not $${B}$.`) : slip(`Work out $${B} \\div ${par(A)}$ again.`)
 }
@@ -258,13 +263,19 @@ export function findSlip(prev: Line, cur: Line): Slip | null {
   const mend = (t: Term | undefined) => (t ? (t.sign !== null ? t.sign + 1 : t.from) : undefined)
   const ts = opened(prev)
   const holds = (side: SideId, x: boolean) => cur[side].some(x ? isX : isSome)
+  /** Can this x term (or number) be in the line? It has to be seen there, unless some like terms have been put together. */
+  const shows = (side: SideId, c: number, x: boolean, of = ts) => {
+    const p: Poly = x ? { x: c } : { "": c }, kind = x ? isX : isSome
+    return Math.abs(c) < 1e-9 || terms(cur).filter(kind).length < of.filter(kind).length || !!inCur(side, p) || !!inCur(other(side), scale(p, -1))
+  }
   /** The term's kind has left its side, and is all on the other side now. */
   const gathered = (t: Term) => holds(other(t.side), isX(t)) && !holds(t.side, isX(t))
 
   // terms that crossed the = and kept their sign, or changed sign without crossing (one, or two or three at once)
   let best: { s: Term[]; score: number; stayed: boolean } | null = null
+  const still = (t: Term) => !lone && terms(cur).length <= ts.length && !!inCur(t.side, t.p) && ts.filter(o => o.side === t.side && same(o.p, t.p)).length === 1
   for (const s of picks(ts, 3)) {
-    if (!hit(s.reduce((m, t) => add(m, scale(t.p, t.side === "L" ? -2 : 2)), D))) continue
+    if (s.some(still) || !hit(s.reduce((m, t) => add(m, scale(t.p, t.side === "L" ? -2 : 2)), D))) continue
     const seen = s.every(t => inCur(other(t.side), t.p))
     const stayed = !seen && s.every(t => pt.includes(t) && inCur(t.side, scale(t.p, -1)) && !inCur(t.side, t.p))
     const score = (seen ? 10 : stayed ? 8 : 0) + (s.every(gathered) ? 5 : 0) - s.length
@@ -317,7 +328,7 @@ export function findSlip(prev: Line, cur: Line): Slip | null {
     }
     const turned = products.findIndex(p => hit(put(sub(b.p, scale(p, 2)))))
     for (const m of expandMistakes(out, inside)) {
-      if (polyEq(m.p, b.p) || !hit(put(m.p))) continue
+      if (polyEq(m.p, b.p) || !hit(put(m.p)) || !shows(b.side, xs(m.p), true) || !shows(b.side, num(m.p), false)) continue
       const to = turned >= 0 ? inCur(b.side, scale(products[turned], -1)) ?? inCur(other(b.side), products[turned]) : inside.slice(1).map(s => inCur(b.side, P(s))).find(Boolean)
       return { kind: "bracket", say: words(m), links: [{ from: b, to }], caret: to ? (turned >= 0 ? mend(to) : to.to) : undefined }
     }
@@ -335,7 +346,8 @@ export function findSlip(prev: Line, cur: Line): Slip | null {
     const extra = add(D, scale(t.p, t.side === "L" ? 1 : -1)), gone = add(D, scale(t.p, t.side === "L" ? -1 : 1))
     const stays = inCur(t.side, t.p), came = inCur(other(t.side), scale(t.p, -1))
     if (hit(extra) && stays && came) return { kind: "twice", say: `The $${termTex(t.p)}$ has crossed over, so take it off the ${t.side === "L" ? "left" : "right"} side.`, links: [{ from: t, to: stays }], caret: stays.to }
-    if (hit(gone) && !stays) return { kind: "lost", say: `The $${termTex(t.p)}$ is missing from your line.`, links: [{ from: t }] }
+    const rest = ts.filter(o => o !== t && isX(o) === isX(t))
+    if (hit(gone) && !stays && (rest.length !== 1 || shows(rest[0].side, isX(t) ? xs(rest[0].p) : num(rest[0].p), isX(t), rest))) return { kind: "lost", say: `The $${termTex(t.p)}$ is missing from your line.`, links: [{ from: t }] }
   }
 
   // every term is there, but one number was copied wrongly
@@ -345,7 +357,11 @@ export function findSlip(prev: Line, cur: Line): Slip | null {
       const at = left.findIndex(c => (c.side === t.side && same(c.p, t.p)) || (c.side !== t.side && same(c.p, scale(t.p, -1))))
       if (at >= 0) left.splice(at, 1); else lost.push(t)
     }
-    if (lost.length === 1 && left.length === 1 && isX(lost[0]) === isX(left[0])) return { kind: "copy", say: `The line above has $${termTex(lost[0].p)}$. Check that number.`, links: [{ from: lost[0], to: left[0] }], caret: isX(left[0]) ? left[0].to - 1 : left[0].to }
+    if (lost.length === 1 && left.length === 1 && isX(lost[0]) === isX(left[0])) {
+      // (two terms the same, 3x + 3x for 2x + 3x: the one that stands where the lost one did)
+      const to = terms(cur).find(c => c.side === left[0].side && same(c.p, left[0].p) && c.side === lost[0].side && c.i === lost[0].i) ?? left[0]
+      return { kind: "copy", say: `The line above has $${termTex(lost[0].p)}$. Check that number.`, links: [{ from: lost[0], to }], caret: isX(to) ? to.to - 1 : to.to }
+    }
   }
 
   // unlike terms put together: 9 − 5x as 4x (or 4)
@@ -369,12 +385,12 @@ export function findSlip(prev: Line, cur: Line): Slip | null {
   // one kind of term is right and the other is worked out wrongly
   const nums = pt.filter(isSome), exes = pt.filter(isX)
   const okX = near(Math.abs(xs(N)), Math.abs(xs(D))), okN = near(Math.abs(num(N)), Math.abs(num(D)))
-  if (okX && okN) return { kind: "sign", say: "The numbers are right, but a sign is wrong." }
+  if (okX && okN) return { kind: "sign", say: "The numbers are right, but a sign is wrong.", general: true }
   const together = (l: Term[]) => l.length > 1 && l.every(t => t.side === l[0].side)
   const only = (l: Term[]) => (l.length === 1 ? l[0] : undefined)
   const light = (l: Term[], to: Term | undefined) => (l.length > 1 ? l.map(from => ({ from, to })) : undefined)
-  if (okX && num(N) !== 0) { const to = only(terms(cur).filter(isSome)); return { kind: "number", say: together(nums) ? `Work out $${sumTex(nums)}$ again.` : "The $x$ terms are right. Work out the numbers again.", links: light(nums, to), caret: to?.to } }
-  if (okN && xs(N) !== 0) { const to = only(terms(cur).filter(isX)); return { kind: "xterms", say: together(exes) ? `Work out $${sumTex(exes)}$ again.` : "The numbers are right. Work out the $x$ terms again.", links: light(exes, to), caret: to ? to.to - 1 : undefined } }
+  if (okX && num(N) !== 0) { const to = only(terms(cur).filter(isSome)); return { kind: "number", say: together(nums) ? `Work out $${sumTex(nums)}$ again.` : "The $x$ terms are right. Work out the numbers again.", links: light(nums, to), caret: to?.to, general: !together(nums) } }
+  if (okN && xs(N) !== 0) { const to = only(terms(cur).filter(isX)); return { kind: "xterms", say: together(exes) ? `Work out $${sumTex(exes)}$ again.` : "The numbers are right. Work out the $x$ terms again.", links: light(exes, to), caret: to ? to.to - 1 : undefined, general: !together(exes) } }
   return best && best.s.length === 1 ? kept(best.s, false) : null
 }
 
@@ -410,7 +426,7 @@ export function judge(typed: string, lines: Line[]): Judged {
     return { k: "wrong", line: cur, slip: wrong(slip, { kind: "lost", say: "The $x$ has gone from that line. Keep the $x$ terms in it." }) }
   }
   if (near(-num(N) / xs(N), sol)) return { k: "right", line: cur, say: didWhat(prev, cur), done: false }
-  return { k: "wrong", line: cur, slip: wrong(findSlip(prev, cur), { kind: "other", say: "That doesn't match. Try one step at a time." }) }
+  return { k: "wrong", line: cur, slip: wrong(findSlip(prev, cur), { kind: "other", say: "That doesn't match. Try one step at a time.", general: true }) }
 }
 
 /** Both sides of the question with a number put in for x. */

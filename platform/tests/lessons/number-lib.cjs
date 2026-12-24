@@ -47,9 +47,26 @@ async function playNumber(slug, name, special = {}) {
   // a power typed as ^{...}: ^ opens it, } closes it (the same key again), { is not a key
   const KEY = { "^": "xⁿ", "}": "xⁿ", "*": "×", "/": "÷", "²": "x²", "-": "−", "\n": "Check" }
   const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "}": "^", "\n": "Enter" }
+  /** A press in the middle of a key (or a choice) lands on it, and not on something sticking out of the one beside it. Each pad is looked at once. */
+  const padsSeen = new Set()
+  const ownPress = async () => {
+    const { pad, off } = await page.evaluate(() => {
+      const bs = [...document.querySelectorAll("[class*=keyRow] button, [class*=choices] button")], name = b => b.getAttribute("aria-label") || b.textContent.slice(0, 14)
+      const off = bs.flatMap(b => {
+        const r = b.getBoundingClientRect(), at = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([x, y]) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y))
+        const e = r.width ? at.find(e => e && e.closest("button") && !b.contains(e)) : null
+        return e ? [`${name(b)} has ${name(e.closest("button"))} over it`] : []
+      })
+      return { pad: bs.map(name).join(" "), off }
+    })
+    if (!pad || padsSeen.has(pad)) return
+    padsSeen.add(pad)
+    await expect(!off.length, `a press lands on the wrong key: ${off.join(", ")}`)
+  }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
     await startOver(page)
+    await ownPress()
     if (TOUCH) {
       for (const ch of str) {
         if (ch === "{") continue
@@ -99,6 +116,7 @@ async function playNumber(slug, name, special = {}) {
     while (now() - t0 < 5000 && (await page.$$("[class*=choices] button")).length <= k) await sleep(100)
     const bs = await page.$$("[class*=choices] button")
     if (!bs[k]) return fail("no choice " + k)
+    await ownPress()
     const r = await bs[k].boundingBox()
     await tap(r.x + r.width / 2, r.y + r.height / 2)
     await sleep(600)
@@ -303,7 +321,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
   // ── the open board ──
-  const ON = { "²": "x²", "^": "xⁿ", "}": "xⁿ", "√": "sqrt", "∛": "cbrt", "∨": "or", "\n": "Check" }, REAL = { "−": "-", "÷": "/", "×": "*", "\n": "Enter" }
+  const ON = { "²": "x²", "^": "xⁿ", "}": "xⁿ", "√": "sqrt", "∛": "cbrt", "∨": "or", "±": "±", "\n": "Check" }, REAL = { "−": "-", "÷": "/", "×": "*", "\n": "Enter" }
   /** Writes a line in the empty outline and sends it: real keys, and the keypad on a phone (and for what a keyboard has no key for). */
   const writeLine = async v => {
     const ks = []
@@ -358,6 +376,7 @@ async function playNumber(slug, name, special = {}) {
         continue
       }
       if (!s.ready) { opened = 0; await sleep(120); continue }
+      await ownPress()
       // done together: the board asks about each line first
       if (s.guide && !s.asked && !s.typed) { opened ||= now(); if (now() - opened < 5000) { await sleep(150); continue } }
       if (s.mark && s.n >= s.model.length) { await tapSel('[class*=ctaWrap] button[aria-label="Mark my working"]'); await sleep(600); continue }

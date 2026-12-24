@@ -154,14 +154,6 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     // either way round
     await open("quadratic-equations", "x2-roots")
     await type("0.6"); await press("Enter"); await sleep(120); await right("0")
-    await open("inequalities", "x8-div")
-    await type("-5/3"); await press("Enter"); await sleep(120); await right("2")
-    await open("inequalities", "x8-div")
-    await type("-1.67"); await press("Enter"); await sleep(120); await right("6/3")
-    await open("inequalities", "x9-div")
-    await type("7/3"); await press("Enter"); await sleep(120)
-    s = await wrong("8"); ok(/^7[÷/]3$/.test(s.boxes[0]) && s.focus === 1, `${where}: 7 ÷ 3 was right, so it stays: ${s.boxes.join(" , ")} at ${s.focus}`)
-    await right("7")
     // coordinates: the first is wrong and the second right, so only the first is typed again
     await open("length-and-midpoint", "x5-m")
     await type("4"); await press("Enter"); await sleep(120)

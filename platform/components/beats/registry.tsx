@@ -413,7 +413,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "changing-the-subject": {
     title: "Changing the subject",
-    description: "A function machine undone in reverse order, then moving terms across a formula: fractions, square roots, and the subject in two places, with past paper questions.",
+    description: "Run a function machine backwards, then make a letter the subject: with fractions, squares and roots, and when it is in two places. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: SubjectLesson,
   },
@@ -443,7 +443,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "equations-with-fractions": {
     title: "Equations with fractions",
-    description: "Clear the fractions first: a number on the bottom moves across as a times, multiply every term by a common bottom, x on the bottom in brackets, and the quadratics that come out, with past paper questions.",
+    description: "Try a number on every term until the fractions are gone, drag a bottom across the equals sign, and tap the brackets that cancel. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: FracEqLesson,
   },

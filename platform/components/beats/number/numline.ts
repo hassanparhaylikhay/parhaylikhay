@@ -20,7 +20,7 @@ export const intsIn = (R: Stretch, a: number, b: number) => Array.from({ length:
 export const num = (v: number) => (v < 0 ? `-${-v}` : String(v))
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 /** An inequality with its letter blue, as it is everywhere on the board. */
-export const tint = (tex: string, u = "x") => tex.replace(new RegExp(`(?<![a-zA-Z\\\\])${u}(?![a-zA-Z])`, "g"), `\\textcolor{${BLUE}}{${u}}`)
+export const tint = (tex: string, u = "x") => tex.replace(new RegExp(`(^|[^a-zA-Z\\\\])${u}(?![a-zA-Z])`, "g"), `$1\\textcolor{${BLUE}}{${u}}`)
 const written = (S: Scene, tex: string, u?: string) => { S.eqFn = () => row([atom("l0", tint(tex, u))]) }
 /** A stretch as a line on the number line (`ends: false`: its ends not circled yet). */
 export const rayOf = (R: Stretch, o: { ends?: boolean; id?: string; col?: string } = {}): Omit<IRay, "t0"> => ({ id: o.id ?? "r", lo: R.lo, hi: R.hi, loIn: o.ends === false ? null : !!R.loIn, hiIn: o.ends === false ? null : !!R.hiIn, col: o.col ?? BLUE })
