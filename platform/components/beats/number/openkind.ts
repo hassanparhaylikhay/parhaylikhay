@@ -9,6 +9,10 @@
  *
  *   openlinear.ts   equations with one x
  *   openexpr.ts     every line equals the question (expand, factorise, simplify, fractions, indices)
+ *   opensolve.ts    any other equation, and formulas (fractions, quadratics, powers)
+ *   openpair.ts     two equations with two letters
+ *   openineq.ts     inequalities
+ *   openwords.ts    a question in words: the equation first
  */
 
 import type { Scene } from "./scene"
@@ -60,9 +64,16 @@ export interface Begun { v: string; at?: number }
 export interface Kind {
   /** the question's own lines, as they would be typed */
   first: string[]
-  /** how they are drawn, where that is not as typed; and a small name after them, (1) and (2) */
+  /** how they are drawn, where that is not as typed */
   tex?: (string | undefined)[]
-  names?: string[]
+  /** a small name after a line: (1), (2) and (3), for equations that are put together */
+  nameOf?: (lines: string[], k: number) => string | null
+  /** this many lines at the top always stay in view (left out: the question's own, unless its card says them too) */
+  hold?: number
+  /** the lines the next step is made from: these stay in view instead, wherever they are (left out: the first `hold`) */
+  uses?: (lines: string[], chose: string | null) => number[]
+  /** which lines are the answer, once it is done (left out: the last one) */
+  answers?: (lines: string[]) => number[]
   /** every line goes on from the one above: its = is there already, and the student writes what comes after it */
   lead?: boolean
   /** what stands left of the first = then: r, in r = 4p − 3t */
@@ -90,6 +101,8 @@ export interface Kind {
   hint?: (S: Scene) => boolean
   /** the next line, started (null: nothing can be started) */
   begin: (lines: string[], chose: string | null) => Begun | null
+  /** are the student's lines only the answer, with no working? (left out: when there is only one of them) */
+  noWork?: (mine: string[]) => boolean
   /** once the answer is right: how to check it (then `end`) */
   prove?: (S: Scene, end: (S: Scene) => void) => void
   /** one good way to do it, line by line (the tests play these) */

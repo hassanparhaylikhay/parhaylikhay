@@ -278,13 +278,20 @@ export function findSlip(prev: Line, cur: Line): Slip | null {
     if (s.some(still) || !hit(s.reduce((m, t) => add(m, scale(t.p, t.side === "L" ? -2 : 2)), D))) continue
     const seen = s.every(t => inCur(other(t.side), t.p))
     const stayed = !seen && s.every(t => pt.includes(t) && inCur(t.side, scale(t.p, -1)) && !inCur(t.side, t.p))
-    const score = (seen ? 10 : stayed ? 8 : 0) + (s.every(gathered) ? 5 : 0) - s.length
+    // (x on its own shows no other term, so the fewest signs is the likeliest)
+    const score = lone ? -s.length : (seen ? 10 : stayed ? 8 : 0) + (s.every(gathered) ? 5 : 0) - s.length
     if (!best || score > best.score) best = { s, score, stayed }
   }
   const kept = (s: Term[], stayed: boolean): Slip => {
     const [t] = s
     if (lone) {
-      const say = s.length === 1 ? `Did the $${termTex(t.p)}$ change its sign when it crossed?` : "Check the signs of the terms that crossed over."
+      const sumX = (of: Term[]) => of.reduce((n, o) => n + xs(o.p), 0)
+      // the side the x terms end up on: a number on that side crosses, and one on the other stays (null: it could be either,
+      // as in 9 − 5x = 2x − 12, where some gather on the left with the bigger number and some on the right with the plus)
+      const [l, r] = (["L", "R"] as const).map(side => pt.filter(o => isX(o) && o.side === side)), a = sumX(l), b = sumX(r), home = !r.length ? "L" : !l.length ? "R" : a > b && a >= -b ? "L" : b > a && b >= -a ? "R" : null
+      const say = s.length > 1 ? "Check the signs of the terms that crossed over."
+        : isX(t) || t.side === home ? `Did the $${termTex(t.p)}$ change its sign when it crossed?`
+          : home ? `The $${termTex(t.p)}$ hasn't crossed over, so it keeps its sign.` : `Check the sign of the $${termTex(t.p)}$.`
       return { kind: "sign", say, links: s.map(from => ({ from })), fresh: "line" }
     }
     const links = s.map(from => ({ from, to: stayed ? inCur(from.side, scale(from.p, -1)) : inCur(other(from.side), from.p) }))

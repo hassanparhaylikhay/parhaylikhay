@@ -123,10 +123,11 @@ function crossed(q: Line, slip: Slip, line: Line): Term | null {
 /**
  * A smaller question about the last line, which has one letter and no fraction with it. An inequality asks the same
  * ones: `read` puts = for its sign, `sign` is how it is written, and dividing by a negative asks what happens to it.
+ * `at`: which lines of the page are about this letter (the last of them is asked about), when others are there too.
  */
-export function linearHint(S: Scene, u: string, o: { read?: (v: string) => string; sign?: string; turn?: boolean } = {}): boolean {
+export function linearHint(S: Scene, u: string, o: { read?: (v: string) => string; sign?: string; turn?: boolean; at?: number[] } = {}): boolean {
   const name = relabel(u), W = (t: string) => name(o.sign ? t.replace(/\$=\$/g, `$${o.sign}$`) : t), read = (v: string) => asX(o.read ? o.read(v) : v, u)
-  const P = S.page!, k = P.lines.length - 1, q = lineOf(read(P.lines[k])), st = stageOf(q)
+  const P = S.page!, on = o.at ?? P.lines.map((_, i) => i), k = on[on.length - 1], q = lineOf(read(P.lines[k])), st = stageOf(q)
   const at = (S2: Scene, t: Term) => idsAt(S2, k, spanOf(t))
   const pick = (S2: Scene, text: string, right: string, wrong: { t: string; say: string }[], yes: string, end: string, then?: (S: Scene) => void, next?: (S: Scene) => void) => askPick(S2, W(text), W(right), wrong.map(w => ({ t: W(w.t), say: W(w.say) })), W(yes), W(end), then, next)
   const say = (S2: Scene, t: string) => speak(S2, W(t))
@@ -148,7 +149,7 @@ export function linearHint(S: Scene, u: string, o: { read?: (v: string) => strin
   // (a wrong line that a simple equation gave: the term it happened to is asked about)
   let was: Extract<ReturnType<typeof judge>, { k: "wrong" }> | null = null
   try {
-    const w = wrongNow(S), J = w ? judge(read(w.v), P.lines.map(l => lineOf(read(l)))) : null
+    const w = wrongNow(S), J = w ? judge(read(w.v), on.map(i => lineOf(read(P.lines[i])))) : null
     if (J?.k === "wrong") was = J
   } catch { /* a line above, or the wrong one, has something openline.ts does not read */ }
   const t0 = was && crossed(q, was.slip, was.line)

@@ -120,7 +120,7 @@ const LESSONS = [
 ]
 
 /** The lessons whose exam questions are worked on the open board. */
-const OPEN = ["equations", "ineq", "fraceq", "subject"]
+const OPEN = ["equations", "ineq", "fraceq", "subject", "simul"]
 
 const noPageErrors = out => !/PAGEERROR/.test(out)
 const PASS = {
@@ -165,6 +165,8 @@ JOBS.push({ name: "right-mark", script: "right-mark.cjs", env: {}, pass: out => 
 JOBS.push({ name: "open-line", script: "open-line.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
 // every open question of every lesson, by a student without a browser, and all it says measured on a phone
 JOBS.push({ name: "open-sim", script: "open-sim.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
+// two equations: random lines for a random pair, judged against the pair itself
+JOBS.push({ name: "open-pair", script: "open-pair.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
 JOBS.push({ name: "phrases", script: "phrases.cjs", env: {}, pass: out => /\d+ phrases, 0 too long/.test(out) })
 // a lesson left halfway is carried on with
 for (const phone of [false, true]) JOBS.push({ name: phone ? "place-phone" : "place", script: "place.cjs", env: phone ? { TOUCH: "1" } : {}, pass: PASS.fuzz })
@@ -176,7 +178,7 @@ for (const part of ["numbers", "lines", "boxes", "steps"]) for (const phone of [
 JOBS.push({ name: "flash", script: "flash.cjs", env: {}, pass: out => /\d+ checks, 0 wrong/.test(out) })
 
 const SUITES = {
-  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps"].includes(j.name)),
+  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps"].includes(j.name)),
   full: JOBS,
 }
 

@@ -349,7 +349,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const walking = !!steps && w >= 0
   // the box's cursor blinks only while something can be typed: the keypad is up and not held still by a Show me how step
   const typing = !!S && !!S.input && S.vis.keypad.t > 0.5 && !(walking && w < (steps?.length ?? 0))
-  const phrase = !S || waiting ? "" : walking && w < steps.length ? steps[w].say : walking ? TYPE_IT_IN : S.voice?.text ?? beat.say
+  const phrase = !S || waiting ? "" : walking && w < steps.length ? steps[w].say : S.voice?.text ?? (walking ? TYPE_IT_IN : beat.say)
   const { Stage } = engine
   const idx = view?.idx ?? 0
   const midWalk = walking && w < (steps?.length ?? 0)
@@ -360,7 +360,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     <Shell
       progress={(view?.idx ?? 0) / (beats.length - 1)}
       phrase={phrase}
-      phraseKey={!S ? "-" : waiting ? `card-${view?.card?.key}` : `${beat.id}${walking ? `~${w}` : S.voice ? `~${S.voice.key}` : ""}`}
+      phraseKey={!S ? "-" : waiting ? `card-${view?.card?.key}` : `${beat.id}${walking && (w < steps.length || !S.voice) ? `~${w}` : S.voice ? `~${S.voice.key}` : ""}`}
       note={waiting ? null : S?.note?.text ?? null}
       noteKey={String(S?.note?.until ?? 0)}
       noteTone={S?.note?.tone ?? "wrong"}

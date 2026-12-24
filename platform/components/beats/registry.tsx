@@ -407,7 +407,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "simultaneous-equations": {
     title: "Simultaneous equations",
-    description: "Two equations at once: a balance, then lining them up and adding or taking away to get rid of a letter, making them match first, with past paper questions.",
+    description: "Find the pair of numbers that fits two equations, then add the lines or take one away to get rid of a letter. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: SimultaneousLesson,
   },

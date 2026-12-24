@@ -3,9 +3,9 @@
  * What is said follows what they do; the way there is theirs.
  */
 
-import { atom, eqSlow, op, row } from "../equation"
-import { type ATile, type Scene, YELLOW, atiles, later, resetBeat } from "./scene"
-import { type Beat, look, room } from "./kit"
+import { type ENode, atom, eqSlow, op, row } from "../equation"
+import { type ATile, type Scene, PINK, YELLOW, atiles, later, resetBeat } from "./scene"
+import { type Beat, look, room, stack } from "./kit"
 import { speak } from "./openboard"
 
 const X = "\\textcolor{#00abfa}{x}"
@@ -25,20 +25,22 @@ export function balanceBeat(id: string, text: string, o: {
   end: string
   /** once only x bars are left on the left pan, and there is more than one */
   bars?: string
+  /** a y bar on the left pan as well: what it is worth, and another equation that is known, shown under the balance's own */
+  y?: { val: number; known: () => ENode; hint: string }
 }): Beat {
-  type Kind = "x" | "l" | "r"
-  const run = (k: Kind, n: number) => Array.from({ length: n }, (_, i): Omit<ATile, "t0"> => ({ id: `${k}${i}`, k: k === "x" ? "x" : "1", side: k === "r" ? "R" : "L" }))
-  const all = [...run("x", o.x), ...run("l", o.l), ...run("r", o.r)]
-  // the room each pan needs at the start: a bar is 3.6 units long, a block 1, with 0.32 between them
-  const fit = { L: o.x * 3.92 + o.l * 1.32 - 0.32, R: o.r * 1.32 - 0.32 }
+  type Kind = "x" | "y" | "l" | "r"
+  const run = (k: Kind, n: number) => Array.from({ length: n }, (_, i): Omit<ATile, "t0"> => ({ id: `${k}${i}`, k: k === "x" || k === "y" ? k : "1", side: k === "r" ? "R" : "L" }))
+  const all = [...run("x", o.x), ...run("y", o.y ? 1 : 0), ...run("l", o.l), ...run("r", o.r)]
+  // the room each pan needs at the start: an x bar is 3.6 units long, a y bar 2.4 and a block 1, with 0.32 between them
+  const fit = { L: o.x * 3.92 + (o.y ? 2.72 : 0) + o.l * 1.32 - 0.32, R: o.r * 1.32 - 0.32 }
   let off = new Map<string, number>(), touched = 0, levelled = false
   const left = (k: Kind) => all.filter(t => t.id[0] === k && !off.has(t.id))
   /** how much heavier the right side is */
-  const heavier = () => left("r").length - left("x").length * o.val - left("l").length
+  const heavier = () => left("r").length - left("x").length * o.val - left("y").length * (o.y?.val ?? 0) - left("l").length
   /** what a good next tap is */
   const next = (): string[] => {
     const d = heavier(), last = (k: Kind) => left(k).slice(-1).map(t => t.id)
-    return d > 0 ? last("r") : d < 0 ? (left("l").length ? last("l") : last("x")) : left("l").length ? last("l") : last("x")
+    return d > 0 ? last("r") : left("l").length ? last("l") : left("y").length ? last("y") : last("x")
   }
   const draw = (S: Scene, lit: string[] = []) => {
     const d = heavier(), even = S.got.has("alone")
@@ -47,8 +49,8 @@ export function balanceBeat(id: string, text: string, o: {
     T.want = even ? [] : next()
   }
   const line = () => {
-    const x = left("x").length, l = left("l").length, even = heavier() === 0
-    return `${x === 1 ? "" : x}x${l ? ` + ${l}` : ""} ${even ? "=" : "\\ne"} ${left("r").length}`
+    const x = left("x").length, y = left("y").length, l = left("l").length, even = heavier() === 0
+    return `${x === 1 ? "" : x}x${y ? " + y" : ""}${l ? ` + ${l}` : ""} ${even ? "=" : "\\ne"} ${left("r").length}`
   }
 
   return {
@@ -61,13 +63,15 @@ export function balanceBeat(id: string, text: string, o: {
       levelled = false
       draw(S)
       S.eqFn = () => {
-        const x = left("x").length, l = left("l").length, even = heavier() === 0
-        return row([
+        const x = left("x").length, y = left("y").length, l = left("l").length, even = heavier() === 0
+        const line = row([
           atom("bx", x === 1 ? X : `${x}${X}`),
+          ...(y ? [op("bq", "+"), atom("by", "y", { col: PINK })] : []),
           ...(l ? [op("bp", "+"), atom("bl", String(l))] : []),
           op("eq", even ? "=" : "\\ne", even ? {} : { col: YELLOW }),
           atom("br", String(left("r").length)),
         ])
+        return o.y ? stack("bk", line, o.y.known()) : line
       }
       S.onTileTap = (S2, tid) => {
         if (S2.got.has("alone") || off.has(tid)) return
@@ -78,14 +82,17 @@ export function balanceBeat(id: string, text: string, o: {
         if (k === "r" && left("r").length - 1 < o.val) { speak(S2, "The other side has nothing left to match that one."); return }
         off.set(tid, S2.time)
         const d = heavier()
-        if (d === 0 && left("x").length === 1 && !left("l").length) {
+        if (d === 0 && left("x").length === 1 && !left("l").length && !left("y").length) {
           S2.got.add("alone")
           S2.flashGood = 1
           S2.touched = "atiles"
           speak(S2, o.end)
-        } else if (d === 0) { speak(S2, !left("l").length && o.bars ? o.bars : levelled ? `Level again. Now $${line()}$.` : `Level again, so the two sides are equal. $${line()}$.`); levelled = true }
+        } else if (d === 0) { speak(S2, !left("l").length && !left("y").length && o.bars ? o.bars : levelled ? `Level again. Now $${line()}$.` : `Level again, so the two sides are equal. $${line()}$.`); levelled = true }
         else if (was === 0) speak(S2, levelled ? "It tips. Make it level again." : "It tips. How can you make it level again?")
-        else if (Math.abs(d) > Math.abs(was)) speak(S2, "Now it tips even more.")
+        else {
+          const now = Math.abs(d) > Math.abs(was) ? "Now it tips even more." : "That's closer. Keep going until it's level."
+          if (S2.voice?.text !== now) speak(S2, now)
+        }
         draw(S2)
         eqSlow(S2.eq, 0.5, 0.05, true)
         // the block has gone by now: the others close up
@@ -101,7 +108,7 @@ export function balanceBeat(id: string, text: string, o: {
       act: S => {
         const d = heavier()
         touched = S.time
-        speak(S, d ? `The ${d > 0 ? "right" : "left"} side is heavier. Take one off there.` : left("l").length ? "Take one block off each side." : "Take one $x$ off. Then make it level again.")
+        speak(S, d ? `The ${d > 0 ? "right" : "left"} side is heavier. Take one off there.` : left("l").length ? "Take one block off each side." : o.y && left("y").length ? o.y.hint : "Take one $x$ off. Then make it level again.")
         draw(S, d || !left("l").length ? next() : [...next(), ...left("r").slice(-1).map(t => t.id)])
       },
     },

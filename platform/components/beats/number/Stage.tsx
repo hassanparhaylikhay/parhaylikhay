@@ -1033,6 +1033,8 @@ function ATilesView({ S, L }: { S: Scene; L: Layout }) {
     if (e <= 0.01) continue
     const col = t.k === "y" ? PINK : t.k === "1" ? YELLOW : BLUE
     const fo = t.neg ? 0.04 : t.k === "1" ? 0.5 : t.k === "x2" ? 0.14 : 0.24
+    // (on a balance the beam goes behind them)
+    if (T.balance) out.push(<rect key={`tb${t.id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, g.u * 0.18)} fill={BG} opacity={e} />)
     out.push(<rect key={`tl${t.id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, g.u * 0.18)} fill={col} fillOpacity={fo} stroke={col} strokeWidth={t.neg ? 1.8 : 2} strokeDasharray={t.neg ? "5 4" : undefined} opacity={e} />)
     if (t.fill !== undefined && t.k !== "1") for (let i = 1; i < Math.round(l); i++) {
       out.push(<line key={`tc${t.id}${i}`} x1={x + i * g.u} y1={y + 3} x2={x + i * g.u} y2={y + hh - 3} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)

@@ -116,7 +116,7 @@ want(Q, "x = 5", "wrong", "Write the line before it", { kind: "other", put: 5, f
 want(Q, "x = 1", "wrong", "Check the signs of the terms that crossed over.", { kind: "sign", put: 1 })
 want(Q, "x = -7", "wrong", "Did the $-5x$ change its sign when it crossed?", { kind: "sign", put: -7 })
 want(Q, "x = 7", "wrong", "Did the $2x$ change its sign when it crossed?", { kind: "sign", put: 7 })
-want(Q, "x = -3/7", "wrong", "Did the $-12$ change its sign when it crossed?", { kind: "sign", put: -3 / 7 })
+want(Q, "x = -3/7", "wrong", "Check the sign of the $-12$.", { kind: "sign", put: -3 / 7 })
 want(Q, "x = -3", "wrong", "The number is right. Check its sign.", { put: -3, at: "x = -|3" })
 want(Q, "x = 3.01", "wrong", undefined, { put: 3.01 })
 // not a line yet, or nothing new: calm, never a mistake

@@ -287,7 +287,8 @@ function layLines(n: ELines, size: number): Laid {
   const out: Laid = { w: 0, asc: 0, desc: 0, atoms: [], bars: [], parens: [] }
   const none: Laid = { w: 0, asc: 0.9 * size, desc: 0.25 * size, atoms: [], bars: [], parens: [] }
   const ls = n.rows.map(q => ({ q, l: q.l ? lay(q.l, size) : none, e: lay(q.eq, size), r: q.r ? lay(q.r, size) : none, t: q.tick ? lay(q.tick, size) : null }))
-  const eqW = Math.max(...ls.map(x => x.e.w)), gap = 0.3 * size, pad = 0.5 * size, tickW = 0.95 * size
+  // (a line's name stands after its tick)
+  const eqW = Math.max(...ls.map(x => x.e.w)), gap = 0.3 * size, pad = 0.5 * size, tickW = Math.max(0.95 * size, ...ls.map(x => (x.t ? x.t.w + 0.18 * size : 0)))
   // (with nothing on the left, the room is all on the right: both halves of it)
   const least = n.half * size * (n.lead ? 2 : 1)
   const lw = Math.max(n.lead ? 0 : least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))

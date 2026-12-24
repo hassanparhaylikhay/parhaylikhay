@@ -40,6 +40,8 @@ export interface WalkScene {
   keyHint?: string[]
   /** when the student last pressed a key (set by the runner): the wait for Show me how counts from here */
   typedAt?: number
+  /** what the teacher is saying in place of the beat's own phrase */
+  voice?: { text: string; key: string } | null
 }
 
 /**
@@ -65,6 +67,8 @@ export function offerShowMe(S: WalkScene, steps: unknown[] | undefined, at: numb
 /** Put one step on the board: its picture, its line of working; keypad away. */
 export function applyStep<S extends WalkScene>(S: S, step: WalkStep<S>) {
   S.note = null
+  // (what was said before the walkthrough is over; what is said after it takes the place of "Now you type it in.")
+  S.voice = null
   step.show?.(S)
   // a step with no working of its own keeps the line before it; the
   // student's wrong answer never shows during the walkthrough

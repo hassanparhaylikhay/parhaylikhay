@@ -86,6 +86,9 @@ export interface Page {
   onTap: (S: Scene, p: Vec) => boolean
   /** what the layout gives the lines: their height, and the size they are written in */
   space: { h: number; size: number; w: number }
+  /** the height, in ems, of the fewest lines there have to be: the ones that always stay (`held` of them), the last one and the one being written */
+  least: number
+  held: number
   /** beside a picture on a phone: how many lines have room under it */
   rows: number
   /** as tall as anything the teacher says here: the board keeps room for these, and so stays still */
@@ -270,8 +273,9 @@ const printed = (n: ENode): ENode => (n.k === "a" ? { ...n, tex: n.tex.replace(/
 
 /** A line that is in: the question's own, or one of the student's with its tick. The answer is green. */
 function inLine(P: Page, k: number): ELine {
-  const K = P.kind, answer = P.done && k === P.lines.length - 1, name = k < P.own ? K.names?.[k] : undefined
-  const tick = name ? atom(`o${k}name`, `\\text{${name}}`, { col: "#888780", scale: 0.72 }) : tickAt(k, P.ticks[k])
+  const K = P.kind, answer = P.done && (K.answers?.(P.lines) ?? [P.lines.length - 1]).includes(k), name = K.nameOf?.(P.lines, k)
+  // (names stand in a column of their own, after the ticks)
+  const tick = name ? row([tickAt(k, P.ticks[k]) ?? atom(`o${k}tk`, "\\phantom{0}"), atom(`o${k}name`, `\\text{${name}}`, { col: "#888780", scale: 0.72 })], 0.45) : tickAt(k, P.ticks[k])
   const tex = K.tex?.[k]
   const look: Look = id => ({ pulse: P.lit.includes(id), ...(answer ? { col: GREEN } : {}) })
   if (tex) return { l: K.left && k === 0 ? atom("o0Lf", K.left) : null, eq: K.left && k === 0 ? op("o0=", "=") : atom(`o${k}=`, "\\phantom{=}"), r: atom(`o${k}Rq`, tex, { pulse: P.lit.includes(`o${k}Rq`) }), tick }
@@ -347,14 +351,18 @@ export function pageNode(S: Scene): ENode | null {
   const puts = P.check ? putRows(S, P.check) : []
   rows.push(...puts)
   const [phone, wide] = P.kind.half ?? [3.3, 4]
-  const make = () => block(rows, isCompact(S) ? phone : wide, P.space.w, P.kind.lead)
-  const tall = () => { const e = extent(make(), P.space.size); return e.up + e.down + P.space.size * 0.1 > P.space.h }
-  // no room for all of them: the oldest line goes (the question's own stay, unless its card says them too)
-  const first = S.question ? 0 : P.own, least = first + 1 + (P.open ? 1 : 0) + puts.length
-  while (rows.length > least && tall()) rows.splice(first, 1)
+  const make = (ks: number[]) => block(ks.map(k => rows[k]), isCompact(S) ? phone : wide, P.space.w, P.kind.lead)
+  const tall = () => { const e = extent(make(shown), P.space.size); return e.up + e.down + P.space.size * 0.1 > P.space.h }
+  // no room for all of them: the oldest line goes, but not one the next step uses (or one of the question's own, unless its card says them too)
+  const shown = rows.map((_, k) => k), first = P.kind.hold ?? (S.question ? 0 : P.own), last = Math.max(0, P.lines.length - 1)
+  const stay = P.kind.uses?.(P.lines, P.chose) ?? shown.slice(0, first), must = (k: number) => k >= last || stay.includes(k)
+  const need = extent(make(shown.filter(must)), P.space.size)
+  P.least = (need.up + need.down) / P.space.size
+  P.held = first
+  while (shown.some(k => !must(k)) && tall()) shown.splice(shown.findIndex(k => !must(k)), 1)
   // (on the smallest screen a wrong x is put back with only the line it is on above it)
-  if (P.open && puts.length && rows.length === least && tall()) rows.splice(first, 1)
-  return make()
+  if (P.open && puts.length && shown.every(must) && !stay.includes(last) && tall()) shown.splice(shown.indexOf(last), 1)
+  return make(shown)
 }
 
 /** The pieces with these ids (or whose ids start this way), and the room they take on the screen (`base`: the line they are written on). */
@@ -527,7 +535,7 @@ function finish(S: Scene) {
   eqSlow(S.eq, 0.8, 0.2, true)
   const end = (S2: Scene) => { P.finished = true; P.quiet = S2.time }
   // the answer alone gets the same tick, and a word about the exam
-  const working = (S2: Scene) => { if (R.lines.length > 1 || P.kind.model.length < 2) { end(S2); return } after(S2, 2.6, S3 => { speak(S3, "In the exam, write your working too."); after(S3, 1.4, end) }) }
+  const working = (S2: Scene) => { if (P.kind.noWork ? !P.kind.noWork(R.lines) : R.lines.length > 1 || P.kind.model.length < 2) { end(S2); return } after(S2, 2.6, S3 => { speak(S3, "In the exam, write your working too."); after(S3, 1.4, end) }) }
   if (P.kind.prove && !P.mark) P.kind.prove(S, working)
   else after(S, 1.2, working)
 }
@@ -555,8 +563,9 @@ export function askTap(S: Scene, text: string, taps: Page["taps"], got: Page["go
 }
 /** No more tapping: what is said next is about something else. */
 export const untap = (S: Scene) => { S.page!.taps = []; S.page!.got = null }
-/** The part a hint's question is about, outlined. */
-export const ring = (S: Scene, ids: string[]) => { S.boxes = ids.length ? [{ ids, col: YELLOW, pad: 0.12, t0: S.time }] : [] }
+/** The part a hint's question is about, outlined; or a few parts, each on its own. */
+export const ring = (S: Scene, ids: string[]) => rings(S, [ids])
+export const rings = (S: Scene, parts: string[][]) => { S.boxes = parts.filter(ids => ids.length).map((ids, i) => ({ ids, col: YELLOW, pad: 0.12, t0: S.time + i * 0.25 })) }
 
 /** The hint is over: the line is the student's again. What it drew stays while they write. */
 export function handBack(S: Scene, end: string) {
@@ -626,15 +635,15 @@ function together(S: Scene) {
   P.asked = 1
   askAbout(S)
 }
-/** Asks a hint that is written down as data (openkind.ts): its places are in the last line. */
-function runHint(S: Scene, h: Hint) {
-  const P = S.page!, k = P.lines.length - 1, at = (s: Span) => idsAt(S, k, s), end = h.end ?? "Now write your line."
+/** Asks a hint that is written down as data (openkind.ts): its places are in line k, the last one if it is left out. */
+export function runHint(S: Scene, h: Hint, k = S.page!.lines.length - 1) {
+  const P = S.page!, at = (s: Span) => idsAt(S, k, s), end = h.end ?? "Now write your line."
   const draw = (S2: Scene) => { if (h.arrows) P.arrows = h.arrows.map((a, i) => ({ from: at(a.from), to: at(a.to), t0: S2.time + 0.2 + i * 0.5, under: true })) }
-  const more = h.k !== "tell" && h.next ? (S2: Scene) => { S2.choice = null; S2.boxes = []; P.arrows = []; runHint(S2, h.next!) } : undefined
+  const more = h.k !== "tell" && h.next ? (S2: Scene) => { S2.choice = null; S2.boxes = []; P.arrows = []; runHint(S2, h.next!, k) } : undefined
   if (h.k === "tell") { if (h.ring) ring(S, h.ring.flatMap(at)); draw(S); tell(S, h.say, end); return }
   if (h.k === "pick") { if (h.ring) ring(S, h.ring.flatMap(at)); askPick(S, h.say, h.right, h.wrong, h.yes, end, draw, more); return }
   askTap(S, h.say, h.taps.map((t, i) => ({ key: String(i), ids: at(t.at) })), (S2, key) => {
-    const t = h.taps[Number(key)], on = t.next ? (S3: Scene) => { S3.choice = null; S3.boxes = []; P.arrows = []; runHint(S3, t.next!) } : more
+    const t = h.taps[Number(key)], on = t.next ? (S3: Scene) => { S3.choice = null; S3.boxes = []; P.arrows = []; runHint(S3, t.next!, k) } : more
     if (t.say !== null) { speak(S2, t.say); return }
     untap(S2)
     ring(S2, at(t.at))
@@ -757,7 +766,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   const from = S.time + (mine ? 0.3 : o.card ? 1.5 : 1)
   const P: Page = {
     key: o.key, kind: K, lines: [...K.first, ...R.lines], own: K.first.length, ticks: [...K.first.map(() => null), ...R.lines.map(() => (marked ? null : -9))], from, open: false, opened: 0, settle: null, slip: null, check: null, lit: [], arrows: [],
-    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, longest: K.longest, rows: K.rows ?? 3,
+    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, least: 0, held: 0, longest: K.longest, rows: K.rows ?? 3,
     turn: 0, sent: null, misses: 0, asked: 0, hinting: false, chose: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false, guide: !!o.guide, mark: !!marked, marking: false,
   }
   S.page = P

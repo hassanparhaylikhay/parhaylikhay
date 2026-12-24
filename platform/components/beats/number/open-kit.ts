@@ -115,7 +115,7 @@ export function checkUp(id: string, qs: (CheckQ | CheckPic)[]): Beat[] {
       if (q.card) setQuestion(S, q.card, undefined, undefined, true)
       openPage(S, { key: q.id, kind: q.kind, card: !!q.card, mark: true })
     },
-    say: count(i, i === 0 ? "Write your working, then I'll mark it." : ""),
+    say: count(i, i === 0 ? "Write your working, then I'll mark it." : q.say),
     help: {
       label: S => (markReady(S) ? "Mark my working" : "Give me a hint"),
       when: S => markReady(S) || hintReady(S),

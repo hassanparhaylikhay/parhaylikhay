@@ -1631,7 +1631,7 @@ const FOLD_AFTER = 0.2
 export function layout(S: Scene): Layout {
   const Q = S.question
   const from = Q?.form ?? 0
-  if (S.page && isCompact(S)) return pageLayout(S, from)
+  if (S.page && (isCompact(S) || pictureNeed(S) === 0)) return pageLayout(S, from)
   const L = layoutAs(S, from, 0)
   // the height to read the picture, and (a graph the student taps or drags on) to hit its squares with a finger
   const read = L.compact ? pictureNeed(S) : 0
@@ -1657,10 +1657,11 @@ export function layout(S: Scene): Layout {
   return best
 }
 /**
- * The open board on a phone. The words of a question stay up while the student
- * makes their first line from them. Once there is no room for all the lines
- * they have written, the card gives way (a tap opens it again), and their own
- * lines stay.
+ * The open board. The words of a question stay up while the student makes
+ * their first line from them. On a phone, once there is no room for all the
+ * lines they have written, the card gives way (a tap opens it again), and their
+ * own lines stay. A wide screen lets the older lines go instead: there the card
+ * only gives way on a short one, for the lines that have to be seen.
  */
 function pageLayout(S: Scene, from: number): Layout {
   const P = S.page!, whole = layoutAs(S, from, 0), read = pictureNeed(S)
@@ -1671,7 +1672,7 @@ function pageLayout(S: Scene, from: number): Layout {
     return best
   }
   if (S.time - S.beatStart < FOLD_AFTER || (!P.own && !P.lines.length)) return whole
-  const need = (P.lines.length + (P.open ? 1 : 0) + (P.check ? 1.7 : 0)) * whole.eqSize * 1.56
+  const need = Math.max(isCompact(S) ? (P.lines.length + (P.open ? 1 : 0) + (P.check ? 1.7 : 0)) * whole.eqSize * 1.56 : 0, P.least * whole.eqSize + 6)
   for (let form = from + 1; form <= 2 && best.eqBottom - best.eqTop < need; form++) best = layoutAs(S, form, 0)
   return best
 }
@@ -1793,6 +1794,9 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   } else if (page) {
     // the student's lines hang from the top of the page, under the question, as on paper: a new line never moves the ones over it
     eqTop = eqY = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 8 : 14) : phraseBottom + 6
+    // a short screen: the lines that have to be seen are written smaller, and never touch the keypad (on a phone the card folds first)
+    const em = S.dl.pgem ?? 0, room = y - 14 - eqTop
+    if ((!compact || !qCard || form === 2) && em * eqSize > room) eqSize = Math.max(eqSize * 0.74, room / em)
     aloneBottom = y - 6
     y -= eqSize * 2.4
   } else if (alone) {
@@ -3092,7 +3096,11 @@ export function step(S: Scene, dt: number) {
   if (S.nest) for (const r of ["N", "Z", "Q", "I"] as NRegion[]) { const key = `nest:${r}`; const t = S.nest.show.includes(r) ? 1 : 0; S.dl[key] = (S.dl[key] ?? 0) + (t - (S.dl[key] ?? 0)) * k(0.05) }
 
   // the working
-  if (S.page) S.page.space = { h: L.eqBottom - L.eqTop, size: L.eqSize, w: L.col ? L.col[1] - L.col[0] - 12 : S.w - 40 }
+  if (S.page) {
+    S.page.space = { h: L.eqBottom - L.eqTop, size: L.eqSize, w: L.col ? L.col[1] - L.col[0] - 12 : S.w - 40 }
+    // (from the start the size leaves room for the student's first line, so it stays the same as they write)
+    ez("pgem", Math.max(S.page.least, S.page.held ? (S.page.held + 1) * 1.8 + 1.8 : 0), 0.08)
+  } else delete S.dl.pgem
   let node = S.eqFn ? S.eqFn(S) : null
   if (node && S.eqLit.length) litPieces(node, new Set(S.eqLit))
   // what can be carried glows yellow until it is let go
@@ -3115,8 +3123,9 @@ export function step(S: Scene, dt: number) {
     S.eq.size = size
     S.eq.cx = L.midX
     // centred in its band, but never over the top of it: working with lines over the asked one stays clear of the picture
+    // (lines of working hang from the top of their band; on a board of their own they stand in its middle)
     const up = e?.up ?? 0, down = e?.down ?? size * 0.5
-    S.eq.cy = node?.k === "lines" ? L.eqTop + up + size * 0.1 : Math.min(L.eqBottom - down - size * 0.45, Math.max(L.eqY, L.eqTop + up + size * 0.3))
+    S.eq.cy = node?.k === "lines" && L.eqTop > 0 ? L.eqTop + up + size * 0.1 : Math.min(L.eqBottom - down - size * 0.45, Math.max(L.eqY, L.eqTop + up + size * 0.3))
     eqSet(S.eq, node, S.eq.goneTo)
   }
   eqStep(S.eq, dt, shown)

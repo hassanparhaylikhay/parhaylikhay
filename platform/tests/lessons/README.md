@@ -26,6 +26,7 @@ board. CI (`.github/workflows/lessons.yml`) runs the quick suite on every push.
 | `edit:<part>`, `edit-phone:<part>` | A wrong answer put right with real keys and taps: a line of algebra stays with its cursor, boxes that were right stay, every number pad is the full one, Back then Forward, a folded card opened, a held delete key |
 | `fractions:<lesson>` | A fraction moves in one piece: its top and bottom never drift off their bar or run into it between frames |
 | `open-line`, `open:<part>`, `open-phone:<part>` | The open board (`/learn/open-board`): its judge on its own, then the board played by students who get it right, slip, ask for hints, or press keys at random |
+| `open-sim`, `open-pair` | No browser: every open question of every lesson worked by its model lines, with its hints and its usual wrong lines; and random lines for random pairs of equations, checked against the pair itself |
 | `cards` | Part titles: show on open and when moving forward, never with `?beat=N` or going back; a tap skips |
 | `note` | A note always sits under the phrase's last line |
 | `overshoot` | A finger that runs on past a target (a fast flick past the diameter) still clicks the point in, and the beat moves on |
