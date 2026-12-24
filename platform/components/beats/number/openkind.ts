@@ -1,0 +1,123 @@
+/**
+ * What the open board (openboard.ts) needs to know about a kind of question.
+ *
+ * The board draws lines, takes keys, ticks, points and marks; it knows no
+ * maths. A kind reads the student's lines: which are right, which slip made a
+ * wrong one, what to ask a student who is stuck, and how the answer is
+ * checked. A kind is made for one question, so it can hold that question's
+ * own hints and usual mistakes.
+ *
+ *   openlinear.ts   equations with one x
+ *   openexpr.ts     every line equals the question (expand, factorise, simplify, fractions, indices)
+ */
+
+import type { Scene } from "./scene"
+
+/** A part of a line: from this character up to (not with) that one. */
+export type Span = [number, number]
+export interface Link {
+  /** a part of a line above (`k`: which line, the last one if left out) */
+  from?: { k?: number; at: Span }
+  /** the part of the student's line it turned into */
+  to?: Span
+  /** only its sign is wrong: the arrow points at the sign */
+  sign?: boolean
+}
+export interface Slip {
+  /** what kind of slip it was, for the line about this student at the end */
+  kind: string
+  say: string
+  /** where the cursor goes, so one or two keys mend it */
+  caret?: number
+  /** the next key starts again: the whole line, or this part of it */
+  fresh?: "line" | Span
+  links?: Link[]
+  /** the term it happened to, as KaTeX */
+  tex?: string
+  /** what to check next time, for a line at the end: "a sign when a term crossed" */
+  what?: string
+}
+export type Judged =
+  /** cannot be read yet, or nothing new: a calm word */
+  | { k: "calm"; say: string }
+  /** follows; `v` is the line as it is kept, `done`: nothing is left to do */
+  | { k: "right"; v: string; say: string; done: boolean }
+  /** `show`: something to see before the slip is said (a wrong x put back into the question) */
+  | { k: "wrong"; slip: Slip; show?: (S: Scene, then: (S: Scene) => void) => void }
+
+/**
+ * A smaller question for a student who is stuck, about the last line on the page. Its places are in that line.
+ * `pick`: choose one of a few; `tap`: touch a part of the line; `tell`: something to look at, when there is nothing to ask.
+ */
+export type Hint =
+  | { k: "pick"; say: string; ring?: Span[]; right: string; wrong: { t: string; say: string }[]; yes: string; /** what to do with it */ end?: string; /** drawn under the line once it is answered */ arrows?: { from: Span; to: Span }[]; next?: Hint }
+  | { k: "tap"; say: string; taps: { at: Span; /** what a tap here gets: words (try again), or null for the right one */ say: string | null; /** asked about this part next */ next?: Hint }[]; yes: string; end?: string; arrows?: { from: Span; to: Span }[]; next?: Hint }
+  | { k: "tell"; say: string; ring?: Span[]; end?: string; arrows?: { from: Span; to: Span }[] }
+
+/** A line started for the student: its text, and where their part goes (left out: the end). */
+export interface Begun { v: string; at?: number }
+
+export interface Kind {
+  /** the question's own lines, as they would be typed */
+  first: string[]
+  /** how they are drawn, where that is not as typed; and a small name after them, (1) and (2) */
+  tex?: (string | undefined)[]
+  names?: string[]
+  /** every line goes on from the one above: its = is there already, and the student writes what comes after it */
+  lead?: boolean
+  /** what stands left of the first = then: r, in r = 4p − 3t */
+  left?: string
+  /** the signs that may join a line's two sides (default "=") */
+  rels?: string
+  /** a line may have two of them: −3 ≤ 3x − 2 < 7 */
+  two?: boolean
+  vars: string[]
+  /** what else may be typed: "x²", "xⁿ", "sqrt", "×", "±", "∨" (or) */
+  ops?: string[]
+  keys: string[][]
+  /** each letter's colour (x is blue) */
+  cols?: Record<string, string>
+  /** the least room either side of the =, in em (on a phone, and on a wide screen) */
+  half?: [number, number]
+  /** as tall as anything said here: the board keeps room for these, and so stays still */
+  longest: string[]
+  judge: (typed: string, lines: string[]) => Judged
+  /** the first hint on a line: a smaller question about it (`was`: the wrong line that is waiting to be mended) */
+  hintOf?: (lines: string[], was: string | null) => Hint | null
+  /** the same for a kind that asks on the board itself (false: nothing to ask, so `hintOf` does) */
+  hint?: (S: Scene) => boolean
+  /** the next line, started (null: nothing can be started) */
+  begin: (lines: string[], chose: string | null) => Begun | null
+  /** once the answer is right: how to check it (then `end`) */
+  prove?: (S: Scene, end: (S: Scene) => void) => void
+  /** one good way to do it, line by line (the tests play these) */
+  model: string[]
+}
+
+/** Where a line differs from the one it should have been: the cursor goes there, and a short wrong part is typed over. */
+export function mendAt(v: string, right: string | undefined): Pick<Slip, "caret" | "fresh"> {
+  if (!right) return {}
+  let a = 0, b = 0
+  while (a < v.length && a < right.length && v[a] === right[a]) a++
+  while (b < v.length - a && b < right.length - a && v[v.length - 1 - b] === right[right.length - 1 - b]) b++
+  const end = v.length - b
+  return (!a && !b) || end - a > 3 ? {} : end > a ? { caret: end, fresh: [a, end] } : { caret: a }
+}
+
+/** The rows of a pad with these letters and extra keys (always every digit and a point). No row is wider than nine keys, and none is wider than seven where that can be helped. */
+export function padFor(vars: string[], ops: string[] = [], rels = "", lead = false): string[][] {
+  const r1 = ["7", "8", "9"], r2 = ["4", "5", "6", "+", "−"], r3 = ["1", "2", "3", "0", "."], extra = [...ops, ...rels]
+  r1.push(...vars.slice(0, 2), "(", ")")
+  // (a pad whose = is there already has no key for it)
+  for (const k of [...vars.slice(2), ...extra, ...(lead || rels ? [] : ["="])]) (r1.length < 7 ? r1 : r2.length < 7 ? r2 : r2.length < 8 ? r2 : r1.length < 8 ? r1 : r3).push(k)
+  if (r1.length < 7) { r1.push("back"); return [r1, r2, [...r3, "go"]] }
+  return [r1, r2, [...r3, "back", "go"]]
+}
+
+/** A model line with the part the student is left to write in [ ]: 6x−9[+5x+10]. As it is typed in full, and as it is started for them. */
+export function modelLine(m: string): { full: string; begun: Begun } {
+  const a = m.indexOf("["), b = m.indexOf("]")
+  if (a < 0) return { full: m, begun: { v: "" } }
+  const head = m.slice(0, a), tail = m.slice(b + 1)
+  return { full: head + m.slice(a + 1, b) + tail, begun: { v: head + tail, at: tail ? a : undefined } }
+}

@@ -94,8 +94,8 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     await wrong("2", /rise|run|divide/i)
     await right("0.5")
     // a division that goes on for ever, typed as the division or as a decimal
-    await open("solving-equations", "x5-3"); await wrong("3/14"); await right("14/3")
-    await open("solving-equations", "x5-3"); await right("4.67")
+    await open("speed-time-graphs", "x3-acc"); await wrong("120/20", /20/); await right("20/120")
+    await open("speed-time-graphs", "x3-acc"); await wrong("0.17", /0\.167/); await right("0.167")
     await open("functions", "x5-x"); await wrong("16/6"); await right("-16/6")
     await open("functions", "x5-x"); await right("16/-6")
     // the keys this answer needs are on the pad

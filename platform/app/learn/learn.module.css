@@ -70,8 +70,14 @@
   pointer-events: none;
 }
 
-.start {
+.start,
+.carry {
   color: var(--accent);
+}
+/* how the check at the end of a lesson went */
+.score {
+  flex: none;
+  color: #c8c6be;
 }
 @media (max-width: 639px) {
   .cover::after { display: none; }

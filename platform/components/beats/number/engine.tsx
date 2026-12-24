@@ -4,11 +4,12 @@ import type { BeatEngine } from "../BeatRunner"
 import { graphPoint } from "./graph"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
+import { phraseHeight } from "../textsize"
 import Stage from "./Stage"
-import { piecesBox } from "./openboard"
+import { piecesBox, rewrite, written } from "./openboard"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  powOpen, keyRowsOf, FULL_KEYS, LINE_KEYS, DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, ilineGeom, fmachGeom, curveGeom, seqGeom,
+  powOpen, keyRowsOf, FULL_KEYS, DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, ilineGeom, fmachGeom, curveGeom, seqGeom,
 } from "./scene"
 
 /** Is there something typed that the cursor can move in? */
@@ -18,15 +19,29 @@ const canMove = (S: Scene) => {
   return i.kind === "multi" ? i.boxes.some(Boolean) : (i.kind === "num" || i.kind === "alg") && !!i.value
 }
 
+/** The keypad key a keyboard key stands for while a line is written on the open board: its letters are themselves, and * is ×. */
+const lineKeyOf = (key: string, i: NonNullable<Scene["input"]>): string | null => {
+  const vars = i.vars ?? ["x"], ops = i.algOps ?? [], low = key.toLowerCase()
+  if (key.length === 1 && vars.includes(key)) return key
+  if (low.length === 1 && vars.includes(low)) return low
+  if (/^[=<>]$/.test(key)) return key
+  if (key === "*") return "×"
+  if (key === "^") return ops.includes("xⁿ") ? "xⁿ" : "x²"
+  if (low === "o" && ops.includes("∨")) return "∨"
+  if (low === "r" && ops.includes("sqrt")) return "sqrt"
+  return /^[a-z]$/i.test(key) ? null : numKeyOf(key)
+}
+
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
   cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) || S.page?.taps.length ? "pointer" : "default"),
-  keypadKeys: S => (S.input?.line ? LINE_KEYS : S.input?.full && !(S.input.sq || S.input.br || S.input.root || S.input.pow) ? (keyRowsOf(S) >= 3 ? CALC_DEC_KEYS : FULL_KEYS) : S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.sq ? CALC_SQ_KEYS : S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
+  keypadKeys: S => (S.input?.line && S.page ? S.page.kind.keys : S.input?.full && !(S.input.sq || S.input.br || S.input.root || S.input.pow) ? (keyRowsOf(S) >= 3 ? CALC_DEC_KEYS : FULL_KEYS) : S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.sq ? CALC_SQ_KEYS : S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => [...(S.keyHint ?? []), ...(S.input?.kind === "alg" && powOpen(S.input.value) ? ["xⁿ"] : [])],
-  keypadArrow: S => S.input?.kind === "multi",
+  // (on the open board the green key sends the line: it is never a calculator's =)
+  keypadArrow: S => S.input?.kind === "multi" || !!S.input?.line,
   // the arrow keys move the cursor in what is typed (or between boxes); with nothing typed they step through the lesson
-  keyOf: (key, S) => (key === "ArrowLeft" || key === "ArrowRight" ? (canMove(S) ? (key === "ArrowLeft" ? "left" : "right") : null) : key === "=" ? (S.input?.line ? "=" : null) : numKeyOf(key)),
+  keyOf: (key, S) => (key === "ArrowLeft" || key === "ArrowRight" ? (canMove(S) ? (key === "ArrowLeft" ? "left" : "right") : null) : S.input?.line ? lineKeyOf(key, S.input) : key === "=" ? null : numKeyOf(key)),
   debug: {
     layout,
     atomAt: (S: Scene, id: string) => eqCentre(S.eq, id),
@@ -43,6 +58,8 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     },
     /** a number square's cell */
     cellAt: (S: Scene, v: number) => (S.grid ? gridGeom(S, S.grid, drawnBox(S, layout(S), "grid")).at(v) : null),
+    /** how tall a phrase is on this screen */
+    phraseH: (S: Scene, text: string) => phraseHeight(text, Math.min(0.92 * S.w, 760) - 40),
     /** a tree's number */
     nodeAt: (S: Scene, id: string) => (S.trees ? S.labD[`n-${id}`] ?? treesGeom(S, S.trees, drawnBox(S, layout(S), "trees")).pos[id] ?? null : null),
     /** the leaf nodes of the trees, with their values */
@@ -239,7 +256,12 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
 }
 
 /** The same board for the algebra and graph lessons: every number pad is the full one (digits, a point, + − × ÷), so a pad never says what the answer is made of. */
-export const algebraEngine: typeof numberEngine = { ...numberEngine, createScene: () => { const S = createScene(); S.fullPad = true; return S } }
+export const algebraEngine: typeof numberEngine = {
+  ...numberEngine,
+  createScene: () => { const S = createScene(); S.fullPad = true; return S },
+  // a lesson left halfway: the student's own lines on the open board come back with them
+  place: { keep: written, restore: rewrite },
+}
 
 /** The open board, where the student writes lines of their own: there is always a hint for a stuck student, so the arrow never comes up just because time has passed. */
 export const openEngine: typeof numberEngine = { ...algebraEngine, freeFallback: null }

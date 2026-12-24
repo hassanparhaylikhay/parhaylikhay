@@ -3,20 +3,25 @@
  * paper.
  *
  * Nothing here is a slide. The student writes whichever line they would write
- * next, one step or four at once, and the board reads it (openline.ts):
+ * next, one step or four at once, and the board reads it (openkind.ts):
  *
  * - a line that follows gets a tick and stays, and the next one opens under it;
  * - a line that does not follow stays too. An arrow joins the term that went
  *   wrong to where it came from, the teacher says what happened to it, and the
  *   cursor waits at the place to mend;
- * - a wrong x is put back into the question, so the student sees that its two
- *   sides differ;
+ * - a wrong answer is tried in the question, so the student sees that it does
+ *   not fit;
  * - a student with nothing to write gets a smaller question about the line they
  *   are on, never the answer;
- * - the right x is checked in the question, as a student can do in the exam.
+ * - the right answer is checked, as a student can do in the exam.
+ *
+ * In a check at the end of a lesson (`mark`) nothing is said while the student
+ * writes. They hand it in, and their lines are marked one by one; the first
+ * wrong line is then put right with all the help above.
  *
  * What happened (slips, hints) is kept for each question, so the next one can
- * be picked to suit the student (beats-open.ts).
+ * be picked to suit the student (open-kit.ts). The board knows no maths: that
+ * is in the question's kind.
  */
 
 import type { Rect, Vec } from "../geometry"
@@ -25,29 +30,36 @@ import {
   type Cursor, type NumInput, type Scene, type TypedMark, GREEN, YELLOW,
   algTex, choose, cursorIn, isCompact, later, markWith, show, startInput, typeKey,
 } from "./scene"
-import {
-  type Judged, type Line, type SideId, type Slip, type SlipKind, type Term,
-  crossedTex, isNum, isX, judge, lineOf, numTex, other, sidesAt, solutionOf, split, stageOf, sumTex, termTex, terms,
-} from "./openline"
-import { P as poly, polyTex, scale } from "./poly"
+import type { Begun, Hint, Judged, Kind, Link, Slip, Span } from "./openkind"
+import { numTex } from "./openmath"
 
 /** What a question showed about the student. */
 export interface Rec {
   /** the student's own lines, every one of them right */
   lines: string[]
   /** each wrong line: what kind of slip it was, and the term it happened to */
-  slips: { kind: SlipKind; tex: string }[]
+  slips: { kind: string; tex: string; what?: string }[]
   hints: number
   done: boolean
+  /** a question of the check: was the working handed in all right? (undefined until it is marked) */
+  first?: boolean
 }
 
-/** An arrow from a term to what it became on the next line; `under`: under one line, from a piece of it to another. */
-export interface PageArrow { from: string; to: string; t0: number; under?: boolean; /** when it started to fade */ out?: number }
+/** An arrow from pieces of a line (their ids) to what they became on the next; `under`: under one line, from a piece of it to another; `sign`: it points at a sign, which is low. */
+export interface PageArrow { from: string[]; to: string[]; t0: number; under?: boolean; sign?: boolean; /** when it started to fade */ out?: number }
+
+/** A letter's value going into a line for a check: as it is written, and the ids of the pieces it comes from. */
+export interface PutIn { tex: string; src: string[] }
+/** What a line comes to with the numbers in: either side of its sign, and (−3 ≤ 3x − 2 < 7) what is after a second one. `signs`: an inequality's, and whether each holds. */
+export interface Sides { l: number; r: number; signs?: { rel: string; ok: boolean }[]; end?: number }
 
 export interface Page {
   key: string
-  /** the question's own line, then every line of the student's that was right */
-  lines: Line[]
+  kind: Kind
+  /** the question's own lines, then every line of the student's that was right */
+  lines: string[]
+  /** how many of them are the question's */
+  own: number
   /** when each line was ticked (the question's own never is) */
   ticks: (number | null)[]
   /** when the question's line is written */
@@ -57,37 +69,36 @@ export interface Page {
   /** when it opened: its outline comes down first, then its cursor shows */
   opened: number
   /** a right line, ticked, about to make way for the next one */
-  settle: { line: Line; done: boolean } | null
-  /** a wrong x is being put back into the question: this is said after it */
+  settle: { v: string; done: boolean } | null
+  /** a wrong answer is being tried in the question: this is said after it */
   slip: Slip | null
   /**
-   * A number put into the question for x: as it is written, where that is (the start of its ids), and what the two
-   * sides make. The question is written again from `t0`, the number goes in `put` seconds later, and `sums` is when
-   * the two sides were worked out.
+   * Numbers put into one of the question's lines for its letters, and what the two sides make. The line is written
+   * again from `t0`, the numbers go in `put` seconds later, and `sums` is when the two sides were worked out.
    */
-  check: { tex: string; src: string; l: number; r: number; ok: boolean; t0: number; put: number; sums: number | null } | null
-  /** pieces that breathe (the start of their ids) */
+  check: (Sides & { line: string; vals: Record<string, PutIn>; ok: boolean; t0: number; put: number; sums: number | null }) | null
+  /** pieces that breathe (their ids) */
   lit: string[]
   arrows: PageArrow[]
   /** parts of the last line to tap, while a hint asks for one */
-  taps: { key: string; pre: string }[]
+  taps: { key: string; ids: string[] }[]
   got: ((S: Scene, key: string) => void) | null
   onTap: (S: Scene, p: Vec) => boolean
   /** what the layout gives the lines: their height, and the size they are written in */
-  space: { h: number; size: number }
-  /** as tall as anything the teacher says here, on a phone and on a laptop: the board keeps room for these, and so stays still */
+  space: { h: number; size: number; w: number }
+  /** as tall as anything the teacher says here: the board keeps room for these, and so stays still */
   longest: string[]
   /** goes up when what is being shown is stopped: anything still waiting to happen then does not */
   turn: number
   /** the last line sent back, and its slip: sent again unchanged (a double tap), it is not a new mistake */
-  sent: { v: string; line: Line; slip: Slip } | null
+  sent: { v: string; slip: Slip } | null
   /** wrong lines since the last right one */
   misses: number
   /** hints on this line, and whether one is on now */
   asked: number
   hinting: boolean
-  /** the side the student chose for the x terms */
-  side: SideId | null
+  /** what the student chose in a hint (the side for the x terms) */
+  chose: string | null
   /** Enter on an empty line: there is nothing to write yet */
   stuck: boolean
   /** a line the last hint started for the student */
@@ -96,6 +107,11 @@ export interface Page {
   quiet: number
   done: boolean
   finished: boolean
+  /** done together: the board asks about each line as it opens (its hint, which is not counted as one) */
+  guide: boolean
+  /** a question of the check: nothing is said until it is handed in; `marking` while the lines are marked one by one */
+  mark: boolean
+  marking: boolean
 }
 
 // ── what is kept ─────────────────────────────────────────────────────────
@@ -105,7 +121,14 @@ export const recOf = (S: Scene, key: string) => S.saved[SAVED + key] as Rec | un
 /** Did this question go wrong anywhere, or need a hint? */
 export const needsMore = (R: Rec | undefined) => !!R && (R.slips.length > 0 || R.hints > 0)
 export const recs = (S: Scene): Rec[] => Object.entries(S.saved).filter(([k]) => k.startsWith(SAVED)).map(([, r]) => r as Rec)
-export const forget = (S: Scene) => { for (const k of Object.keys(S.saved)) if (k.startsWith(SAVED)) delete S.saved[k] }
+/** Every question's lines, as they are kept on the student's device between visits, and put back. */
+export const written = (S: Scene): Record<string, Rec> => Object.fromEntries(Object.entries(S.saved).filter(([k]) => k.startsWith(SAVED)).map(([k, r]) => [k.slice(SAVED.length), r as Rec]))
+export function rewrite(S: Scene, kept: unknown) {
+  if (!kept || typeof kept !== "object") return
+  for (const [k, r] of Object.entries(kept as Record<string, Rec>)) if (Array.isArray(r?.lines) && Array.isArray(r?.slips)) S.saved[SAVED + k] = r
+}
+/** Forget the lines written on these questions (all of them, if none are named). */
+export const forget = (S: Scene, keys?: string[]) => { for (const k of Object.keys(S.saved)) if (k.startsWith(SAVED) && (!keys || keys.includes(k.slice(SAVED.length)))) delete S.saved[k] }
 
 // ── what the teacher says ────────────────────────────────────────────────
 
@@ -114,12 +137,12 @@ let said = 0
 export function speak(S: Scene, text: string) { S.voice = { text, key: String(++said) }; S.sayNow = text }
 
 /** Something to happen in a while, unless what is being shown has been stopped by then. */
-function after(S: Scene, seconds: number, fn: (S: Scene) => void) {
+export function after(S: Scene, seconds: number, fn: (S: Scene) => void) {
   const P = S.page!, turn = P.turn
   later(S, seconds, S2 => { if (S2.page === P && P.turn === turn) fn(S2) })
 }
 /** Stop whatever is being shown: a number put back, arrows, a hint. */
-function hush(S: Scene) {
+export function hush(S: Scene) {
   const P = S.page!
   P.turn++
   P.slip = null
@@ -131,7 +154,7 @@ function hush(S: Scene) {
   P.hinting = false
   S.boxes = []
   S.choice = null
-  if (P.open) show(S, ["board", "eq", "keypad"])
+  if (P.open) show(S, ["board", "eq", "keypad", ...S.keepUp ?? []])
 }
 
 // ── drawing a line ───────────────────────────────────────────────────────
@@ -140,112 +163,171 @@ function hush(S: Scene) {
 // typed line has the ids it will have once it is right, so nothing is swapped
 // when it settles.
 
-const pre = (k: number, t: Term) => `o${k}${t.side}${t.i}.`
-const bare: TypedMark = (_i, tex) => tex
+const plain: TypedMark = (_i, tex) => tex
 type Look = (id: string, from: number, to: number) => Partial<EAtom>
-/** How x is drawn, by whether a number is written before it, and whether it starts its side. */
-type XTex = (after: boolean, first: boolean) => string
-const blueX: XTex = () => "\\textcolor{#00abfa}{x}"
-/** x as a piece of its own, so that a number can take its place. */
-type XPiece = (id: string, after: boolean, first: boolean) => EAtom
+/** How a letter is drawn, by whether a number is written before it, and whether it starts its side. */
+type LetterTex = (ch: string, after: boolean, first: boolean) => string
+const BLUE = "#00abfa"
+const inkOf = (K: Kind): LetterTex => ch => { const c = K.cols?.[ch] ?? (ch === "x" ? BLUE : null); return c ? `\\textcolor{${c}}{${ch}}` : ch }
+/** A letter as a piece of its own, so that a number can take its place. */
+type LetterPiece = (ch: string, id: string, after: boolean, first: boolean) => EAtom
 
-function sideNode(text: string, id: string, at0: number, tag: TypedMark, look: Look, x: XTex, own?: XPiece): ENode | null {
+const REL = /[=<>≤≥]/
+const NOT: Record<string, string> = { "=": "\\ne", "<": "\\nless", ">": "\\ngtr", "≤": "\\nleq", "≥": "\\ngeq" }
+const relTex = (c: string) => (c === "≤" ? "\\le" : c === "≥" ? "\\ge" : c === "∨" ? "\\text{or}" : c)
+
+/** A line's text cut where its terms begin: at each + − ± outside brackets and powers, and at each = < > or "or". */
+export function pieces(u: string): string[] {
+  const out: string[] = []
+  let depth = 0, cur = ""
+  for (const ch of u) {
+    if (REL.test(ch) || ch === "∨") { if (cur) out.push(cur); out.push(ch); cur = ""; depth = 0; continue }
+    if (ch === "(" || ch === "{") depth++
+    if (ch === ")" || ch === "}") depth--
+    if (/[+−±]/.test(ch) && depth === 0 && /[^+−±÷×]$/.test(cur)) { out.push(cur); cur = ch; continue }
+    cur += ch
+  }
+  if (cur) out.push(cur)
+  return out
+}
+
+/** Letters and digits, or anything that has to be drawn as a formula (a fraction, a root, a power). */
+const SIMPLE = /^[\d.a-zA-Z²³]*$/
+function sideNode(text: string, id: string, at0: number, tag: TypedMark, look: Look, ink: LetterTex, own?: LetterPiece, swapped = false): ENode | null {
   if (!text) return null
   const out: ENode[] = []
   const put = (pid: string, tex: string, from: number, to: number, more: Partial<EAtom>) => { out.push(atom(pid, tex, { ...more, ...look(pid, from, to) })) }
-  const chars = (t: string, from: number, first: boolean) => [...t].map((ch, i) => tag(from + i, ch === "x" ? x(i > 0, first && i === 0) : ch)).join("")
-  // a number, x, or a number of x; anything else (a division, brackets in brackets) is drawn as it is written
-  const body = (t: string, from: number, first: boolean) => (/^[\d.x]*$/.test(t) ? chars(t, from, first)
-    : algTex(t, (i, tex, whole) => tag(from + i, tex === "x" ? x(/[\d)]/.test(t[i - 1] ?? ""), false) : tex, whole)))
-  const run = (u: string, name: (i: number) => string, from0: number, hug: boolean) => {
-    let at = from0
-    split(u).forEach((t, i) => {
-      const n = name(i), sign = /^[+−]/.test(t) ? t[0] : "", b = t.slice(sign.length), b0 = at + sign.length, lead = i === 0
+  const isLetter = (t: string) => /^[a-zA-Z]$/.test(t)
+  const chars = (t: string, from: number, first: boolean) => [...t].map((ch, i) => (ch === "²" || ch === "³" ? `^{${tag(from + i, ch === "²" ? "2" : "3")}}` : tag(from + i, isLetter(ch) ? ink(ch, i > 0, first && i === 0) : ch))).join("")
+  const body = (t: string, from: number, first: boolean) => (SIMPLE.test(t) ? chars(t, from, first)
+    : algTex(t, (i, tex, whole) => tag(from + i, isLetter(tex) ? ink(tex, /[\d)]/.test(t[i - 1] ?? ""), false) : tex, whole)))
+  const run = (ps: string[], name: (i: number) => string, from0: number, hug: boolean) => {
+    let at = from0, n = 0, lead = true
+    for (const t of ps) {
+      if (REL.test(t) || t === "∨") {
+        put(`${name(n)}r`, tag(at, relTex(t)), at, at + 1, { op: true })
+        at += 1; lead = true
+        continue
+      }
+      const pid = name(n++), sign = /^[+−±]/.test(t) ? t[0] : "", b = t.slice(sign.length), b0 = at + sign.length
       // a minus in front touches its term; a sign between two terms has room either side
-      if (sign) put(`${n}s`, tag(at, sign === "−" ? "-" : "+"), at, at + 1, lead ? { glue: hug } : { op: true })
-      const tight = lead && (hug || !!sign)
-      const br = /^([\d.]*)\(([^()÷]*)(\)?)$/.exec(b)
-      if (br) {
-        const o = b0 + br[1].length, c = o + 1 + br[2].length
-        if (br[1]) put(`${n}t`, chars(br[1], b0, false), b0, o, { glue: tight })
-        put(`${n}o`, tag(o, "("), o, o + 1, { glue: tight || !!br[1] })
-        if (br[2]) run(br[2], j => `${n}i${j}`, o + 1, true)
-        if (br[3]) put(`${n}c`, tag(c, ")"), c, c + 1, { glue: true })
-      } else if (own && /^[\d.]*x$/.test(b)) {
+      if (sign) put(`${pid}s`, tag(at, sign === "−" ? "-" : sign === "±" ? "\\pm" : "+"), at, at + 1, lead && sign !== "±" ? { glue: hug } : { op: true })
+      const tight = lead && (hug || (!!sign && sign !== "±"))
+      const br = /^([\d.a-zA-Z²³]*)((?:\([^()÷√^×]*\)[²³]?)*)(\([^()÷√^×]*)?$/.exec(b)
+      if (br && (br[2] || br[3])) {
+        // a term with brackets: its number, then each bracket and what is in it
+        if (br[1]) put(`${pid}t`, chars(br[1], b0, false), b0, b0 + br[1].length, { glue: tight })
+        let g = 0, p = b0 + br[1].length
+        for (const m of `${br[2]}${br[3] ?? ""}`.matchAll(/\(([^()]*)(\)?)([²³]?)/g)) {
+          const k = g ? String(g + 1) : "", o = p, c = o + 1 + m[1].length
+          put(`${pid}o${k}`, tag(o, "("), o, o + 1, { glue: tight || !!br[1] || g > 0 })
+          if (m[1]) run(pieces(m[1]), j => `${pid}i${k ? `${k}-` : ""}${j}`, o + 1, true)
+          if (m[2]) put(`${pid}c${k}`, tag(c, ")") + (m[3] ? `^{${tag(c + 1, m[3] === "²" ? "2" : "3")}}` : ""), c, c + 1 + m[3].length, { glue: true })
+          p += m[0].length
+          g++
+        }
+      } else if (own && /^[\d.]*[a-zA-Z]$/.test(b)) {
         const c = b0 + b.length - 1
-        if (c > b0) put(`${n}t`, chars(b.slice(0, -1), b0, false), b0, c, { glue: tight })
-        const X = own(n, c > b0, lead && !sign)
+        if (c > b0) put(`${pid}t`, chars(b.slice(0, -1), b0, false), b0, c, { glue: tight })
+        const X = own(b.slice(-1), pid, c > b0, lead && !sign)
         out.push({ ...X, glue: tight || c > b0, ...look(X.id, c, c + 1) })
-      } else if (b) put(`${n}t`, body(b, b0, lead && !sign), b0, b0 + b.length, { glue: tight })
+      } else if (b) put(`${pid}t${swapped && /[a-zA-Z]/.test(b) ? "n" : ""}`, body(b, b0, lead && !sign), b0, b0 + b.length, { glue: tight })
       at += t.length
-    })
+      lead = false
+    }
   }
-  run(text, i => `${id}${i}.`, at0, false)
+  run(pieces(text), i => `${id}${i}.`, at0, false)
   return row(out)
 }
-function lineNode(v: string, k: string, tag: TypedMark, look: Look, x: XTex, own?: XPiece): ELine {
-  const e = v.indexOf("=")
+/** Where a line's first = or < is (−1: it has none). */
+export const relAt = (v: string) => v.search(REL)
+function lineNode(K: Kind, v: string, k: string, tag: TypedMark, look: Look, ink: LetterTex, own?: LetterPiece, swapped = false): ELine {
+  if (K.lead) return { l: null, eq: op(`${k}=`, "="), r: sideNode(v, `${k}R`, 0, tag, look, ink, own, swapped) }
+  const e = relAt(v)
   return {
-    l: sideNode(e < 0 ? v : v.slice(0, e), `${k}L`, 0, tag, look, x, own),
-    eq: op(`${k}=`, tag(e, "="), look(`${k}=`, e, e + 1)),
-    r: e < 0 ? null : sideNode(v.slice(e + 1), `${k}R`, e + 1, tag, look, x, own),
+    l: sideNode(e < 0 ? v : v.slice(0, e), `${k}L`, 0, tag, look, ink, own, swapped),
+    eq: op(`${k}=`, tag(e, e < 0 ? "=" : relTex(v[e])), look(`${k}=`, e, e + 1)),
+    r: e < 0 ? null : sideNode(v.slice(e + 1), `${k}R`, e + 1, tag, look, ink, own, swapped),
   }
 }
 
-const breathes = (P: Page, id: string) => P.lit.some(p => id.startsWith(p))
+/** The ids of the pieces a part of line k is drawn with (the one it is inside, if it is smaller than a piece). */
+export function idsAt(S: Scene, k: number, at: Span, signOnly = false): string[] {
+  const P = S.page!, v = k < P.lines.length ? P.lines[k] : S.input?.value ?? "", all: { id: string; from: number; to: number }[] = []
+  lineNode(P.kind, v, `o${k}`, plain, (id, from, to) => { all.push({ id, from, to }); return {} }, inkOf(P.kind))
+  const inside = all.filter(p => p.from >= at[0] && p.to <= at[1])
+  if (signOnly) { const s = inside.find(p => /s$/.test(p.id) && p.from === at[0]); if (s) return [s.id] }
+  return (inside.length ? inside : all.filter(p => p.from < at[1] && p.to > at[0])).map(p => p.id)
+}
+
 const tickAt = (k: number, t: number | null | undefined) => (t === null || t === undefined ? undefined : atom(`o${k}tick`, "\\phantom{0}", { tick: t }))
 
 /** A line that is in: the question's own, or one of the student's with its tick. The answer is green. */
-function written(P: Page, k: number): ELine {
-  const answer = P.done && k === P.lines.length - 1
-  const n = lineNode(P.lines[k].v, `o${k}`, bare, id => ({ pulse: breathes(P, id), ...(answer ? { col: GREEN } : {}) }), answer ? () => "x" : blueX)
-  return { ...n, tick: tickAt(k, P.ticks[k]) }
+function inLine(P: Page, k: number): ELine {
+  const K = P.kind, answer = P.done && k === P.lines.length - 1, name = k < P.own ? K.names?.[k] : undefined
+  const tick = name ? atom(`o${k}name`, `\\text{${name}}`, { col: "#888780", scale: 0.72 }) : tickAt(k, P.ticks[k])
+  const tex = K.tex?.[k]
+  const look: Look = id => ({ pulse: P.lit.includes(id), ...(answer ? { col: GREEN } : {}) })
+  if (tex) return { l: K.left && k === 0 ? atom("o0Lf", K.left) : null, eq: K.left && k === 0 ? op("o0=", "=") : atom(`o${k}=`, "\\phantom{=}"), r: atom(`o${k}Rq`, tex, { pulse: P.lit.includes(`o${k}Rq`) }), tick }
+  const n = lineNode(K, P.lines[k], `o${k}`, plain, look, answer ? ch => ch : inkOf(K))
+  // (the question's own expression is what every line after it equals: no = in front of it)
+  if (K.lead && k < P.own) return { ...n, ...(K.left && k === 0 ? { l: atom("o0Lf", K.left) } : { eq: atom(`o${k}=`, "\\phantom{=}") }), tick }
+  return { ...n, tick }
 }
 
 /** The line being written, in its outline, with the cursor where the next key goes. */
 function writing(P: Page, inp: NumInput, now: number): ELine {
-  const k = P.lines.length, v = inp.value, e = v.indexOf("="), at = Math.min(inp.caret ?? v.length, v.length)
+  const K = P.kind, k = P.lines.length, v = inp.value, e = K.lead ? 0 : relAt(v), at = Math.min(inp.caret ?? v.length, v.length)
   const live = inp.state !== "right"
   const sway = inp.state === "wrong" ? inp.wrongAt : undefined
-  const look: Look = (id, from, to) => ({ live: true, sway, pulse: breathes(P, id), dim: inp.sel && from >= inp.sel[0] && to <= inp.sel[1] ? 0.42 : undefined })
-  const make = (t: TypedMark) => lineNode(v, `o${k}`, t, look, blueX)
-  let cur: Cursor | null = null, hole: SideId | null = null
+  const look: Look = (id, from, to) => ({ live: true, sway, pulse: P.lit.includes(id), dim: inp.sel && from >= inp.sel[0] && to <= inp.sel[1] ? 0.42 : undefined })
+  const make = (t: TypedMark) => lineNode(K, v, `o${k}`, t, look, inkOf(K))
+  let cur: Cursor | null = null, hole: "L" | "R" | null = null
   if (live) {
-    if (!v || (e === 0 && at === 0)) hole = "L"
-    else if (e >= 0 && at === e + 1) { if (at === v.length) hole = "R"; else cur = { i: at, cls: "pl-cl", whole: false } }
+    if (!v) hole = K.lead ? "R" : "L"
+    else if (!K.lead && e === 0 && at === 0) hole = "L"
+    else if (!K.lead && e >= 0 && at === e + 1) { if (at === v.length) hole = "R"; else cur = { i: at, cls: "pl-cl", whole: false } }
     else cur = cursorIn(v, at, make)
   }
-  const n = make(live ? markWith(cur) : bare)
+  const n = make(live ? markWith(cur) : plain)
   // a side with nothing in it yet has only the cursor (not while the outline is still on its way down, over the line above)
   const here = v ? 1 : Math.min(1, Math.max(0, (now - P.opened - 0.5) / 0.2))
   if (hole === "L") n.l = atom(`o${k}Lp`, "\\htmlClass{pl-cr}{\\phantom{0}}", { live: true, dim: here })
-  if (hole === "R") n.r = atom(`o${k}Rp`, "\\htmlClass{pl-cl}{\\phantom{0}}", { live: true })
-  // the = waits, faint, until it is typed
-  if (e < 0) n.eq = op(`o${k}=`, "=", { live: true, dim: 0.28 * here })
+  if (hole === "R") n.r = atom(`o${k}Rp`, "\\htmlClass{pl-cl}{\\phantom{0}}", { live: true, dim: K.lead ? here : undefined })
+  // the = waits, faint, until it is typed (an inequality's sign is the student's to choose, so its place is empty)
+  if (K.lead) n.eq = op(`o${k}=`, "=", { live: true, dim: here })
+  else if (e < 0) n.eq = op(`o${k}=`, K.rels && !K.rels.includes("=") ? "\\phantom{=}" : "=", { live: true, dim: 0.28 * here })
   return { ...n, frame: { k: "box", id: "box", tex: "", state: inp.state, wrongAt: inp.wrongAt, keep: true, frame: true }, tick: live ? undefined : tickAt(k, P.ticks[k]) }
 }
 
 /**
- * The question again, under the lines: written on from the left, then the
- * student's own number comes down from their line into every x, and then
- * what each side makes.
+ * One of the question's lines again, under the student's: written on from the
+ * left, then the numbers come down from where they were written into every
+ * letter, and then what each side makes.
  */
 function putRows(S: Scene, C: NonNullable<Page["check"]>): ELine[] {
-  const small = { scale: 0.86 }, since = S.time - C.t0
-  const src = piecesBox(S, C.src), from: Vec | undefined = src ? [(src.x0 + src.x1) / 2, (src.y0 + src.y1) / 2] : undefined
-  const own: XPiece = (id, after0, first) => {
-    if (since < C.put) return atom(`${id}v`, blueX(after0, first))
-    // in brackets after the number that multiplies it, and where a minus would touch a sign
-    const held = after0 || (!first && C.tex.startsWith("-"))
-    return atom(`${id}n`, `\\textcolor{#00abfa}{${!held ? C.tex : C.tex.includes("frac") ? `\\left(${C.tex}\\right)` : `(${C.tex})`}}`, { from, fly: 1.1, straight: true })
+  const P = S.page!, K: Kind = { ...P.kind, lead: false }, small = { scale: 0.86 }, since = S.time - C.t0, ink = inkOf(P.kind), isIn = since >= C.put
+  const from = (ids: string[]): Vec | undefined => { const b = piecesBox(S, ids); return b ? [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2] : undefined }
+  // in brackets after the number that multiplies it, and where a minus would touch a sign
+  const asPut: LetterTex = (ch, after0, first) => {
+    const V = C.vals[ch]
+    if (!V) return ink(ch, after0, first)
+    const h = after0 || (!first && V.tex.startsWith("-")), col = P.kind.cols?.[ch] ?? BLUE
+    return `\\textcolor{${col}}{${!h ? V.tex : V.tex.includes("frac") ? `\\left(${V.tex}\\right)` : `(${V.tex})`}}`
   }
-  const first = lineNode(S.page!.lines[0].v, "k1", bare, (_id, at) => ({ ...small, dim: Math.min(1, Math.max(0, (since - at * 0.07) / 0.3)) }), blueX, own)
+  const own: LetterPiece = (ch, id, after0, first) => (isIn && C.vals[ch] ? atom(`${id}n`, asPut(ch, after0, first), { from: from(C.vals[ch].src), fly: 1.1, straight: true }) : atom(`${id}v`, ink(ch, after0, first)))
+  // (a letter inside a power or a fraction: its number goes in with the whole term; a minus inside is held by brackets)
+  const inside: LetterTex = (ch, after0, first) => asPut(ch, after0 || !!C.vals[ch]?.tex.startsWith("-"), first)
+  const first = lineNode(K, C.line, "k1", plain, (_id, at) => ({ ...small, dim: Math.min(1, Math.max(0, (since - at * 0.07) / 0.3)) }), isIn ? inside : ink, own, isIn)
   if (C.sums === null) return [first]
-  const col = C.ok ? { col: GREEN } : {}
+  const col = C.ok ? { col: GREEN } : {}, [s1, s2] = C.signs ?? [{ rel: "=", ok: C.ok }]
+  // (a sign that does not hold is struck out)
+  const sign = (id: string, s: { rel: string; ok: boolean }) => op(id, s.ok ? relTex(s.rel) : NOT[s.rel], { ...small, ...(C.ok ? { col: GREEN } : s.ok ? {} : { col: YELLOW }) })
+  const r = atom("k2R", numTex(C.r), { ...small, ...col })
   return [first, {
     l: atom("k2L", numTex(C.l), { ...small, ...col }),
-    eq: op("k2=", C.ok ? "=" : "\\ne", { ...small, col: C.ok ? GREEN : YELLOW }),
-    r: atom("k2R", numTex(C.r), { ...small, ...col }),
+    eq: sign("k2=", s1),
+    r: s2 && C.end !== undefined ? row([r, sign("k2r", s2), atom("k2E", numTex(C.end), { ...small, ...col })]) : r,
     tick: C.ok ? atom("k2tick", "\\phantom{0}", { tick: C.sums + 0.35 }) : undefined,
   }]
 }
@@ -254,34 +336,37 @@ function putRows(S: Scene, C: NonNullable<Page["check"]>): ELine[] {
 export function pageNode(S: Scene): ENode | null {
   const P = S.page
   if (!P || S.time < P.from) return null
-  const rows = P.lines.map((_, k) => written(P, k))
+  const rows = P.lines.map((_, k) => inLine(P, k))
   if (P.open && S.input) rows.push(writing(P, S.input, S.time))
   const puts = P.check ? putRows(S, P.check) : []
   rows.push(...puts)
-  const make = () => block(rows, isCompact(S) ? 3.3 : 4, S.w - 40)
+  const [phone, wide] = P.kind.half ?? [3.3, 4]
+  const make = () => block(rows, isCompact(S) ? phone : wide, P.space.w, P.kind.lead)
   const tall = () => { const e = extent(make(), P.space.size); return e.up + e.down + P.space.size * 0.1 > P.space.h }
-  // no room for all of them: the oldest line goes (the question's own stays, unless its card says it too)
-  const first = S.question ? 0 : 1, least = first + 1 + (P.open ? 1 : 0) + puts.length
+  // no room for all of them: the oldest line goes (the question's own stay, unless its card says them too)
+  const first = S.question ? 0 : P.own, least = first + 1 + (P.open ? 1 : 0) + puts.length
   while (rows.length > least && tall()) rows.splice(first, 1)
   // (on the smallest screen a wrong x is put back with only the line it is on above it)
   if (P.open && puts.length && rows.length === least && tall()) rows.splice(first, 1)
   return make()
 }
 
-/** The pieces whose ids start this way, and the room they take on the screen (`base`: the line they are written on). */
-const piecesOf = (S: Scene, p: string) => Object.entries(S.eq.atoms).filter(([id, d]) => id.startsWith(p) && d.node.k === "a" && d.node.tick === undefined)
-export function piecesBox(S: Scene, p: string): (Rect & { base: number }) | null {
+/** The pieces with these ids (or whose ids start this way), and the room they take on the screen (`base`: the line they are written on). */
+const piecesOf = (S: Scene, p: string | string[]) => Object.entries(S.eq.atoms).filter(([id, d]) => (typeof p === "string" ? id.startsWith(p) : p.includes(id)) && d.node.k === "a" && d.node.tick === undefined)
+export function piecesBox(S: Scene, p: string | string[]): (Rect & { base: number }) | null {
   const ds = piecesOf(S, p).map(([, d]) => d)
   if (!ds.length) return null
   return { base: ds[0].y, x0: Math.min(...ds.map(d => d.x)), x1: Math.max(...ds.map(d => d.x + d.w)), y0: Math.min(...ds.map(d => d.y - d.base)), y1: Math.max(...ds.map(d => d.y - d.base + d.h)) }
 }
+/** The ids of the drawn pieces that start this way. */
+export const drawnIds = (S: Scene, p: string) => piecesOf(S, p).map(([id]) => id)
 
 // ── the student writes ───────────────────────────────────────────────────
 
 /** A key, before it is typed. True when it is dealt with here. */
 function keyed(S: Scene, key: string): boolean {
   const P = S.page!, inp = S.input!
-  if (P.done) return true
+  if (P.done || P.marking) return true
   if (P.settle) {
     // a right line waits a moment with its tick; the student who types on goes straight to the next one
     if (key === "go" || P.settle.done) return true
@@ -302,9 +387,9 @@ function keyed(S: Scene, key: string): boolean {
 
 /** Where a wrong line is mended: the cursor at the slip, or the part the next key takes the place of. */
 function mark(inp: NumInput, slip: Slip) {
-  const v = inp.value, e = v.indexOf("=")
+  const v = inp.value
   inp.caret = slip.caret === undefined || slip.caret >= v.length ? undefined : slip.caret
-  inp.sel = slip.fresh === "line" ? [0, v.length] : slip.fresh === "value" ? (v.startsWith("x") ? [e + 1, v.length] : [0, e]) : undefined
+  inp.sel = slip.fresh === "line" ? [0, v.length] : slip.fresh
 }
 
 /** Enter: the line is read. */
@@ -312,47 +397,60 @@ function send(S: Scene, inp: NumInput) {
   const P = S.page!
   P.quiet = S.time
   if (!inp.value) {
-    if (!P.hinting) { speak(S, "Write your next line first."); P.stuck = true }
+    if (!P.hinting) { speak(S, P.mark ? "Write your next line, or hand it in." : "Write your next line first."); P.stuck = true }
     return
   }
   hush(S)
   if (P.sent?.v === inp.value) { sendBack(S, inp); point(S, P.sent.slip); return }
-  const J = judge(inp.value, P.lines)
+  const J = P.kind.judge(inp.value, P.lines)
   if (J.k === "calm") speak(S, J.say)
+  // nothing is said about a line of the check until it is handed in
+  else if (P.mark) keep(S, inp, J.k === "right" ? J.v : inp.value)
   else if (J.k === "right") take(S, inp, J)
   else refuse(S, inp, J)
 }
 
 function take(S: Scene, inp: NumInput, J: Extract<Judged, { k: "right" }>) {
   const P = S.page!
-  inp.value = J.line.v
+  inp.value = J.v
   inp.caret = inp.sel = undefined
   inp.state = "right"
   P.ticks[P.lines.length] = S.time + 0.15
-  P.settle = { line: J.line, done: J.done }
-  if (J.done) {
-    const [a, b] = J.line.v.split("="), u = a === "x" ? b : a
-    const v = a === "x" ? J.line.r[""] ?? 0 : J.line.l[""] ?? 0, exact = Math.abs(v - solutionOf(P.lines[0])!) < 1e-9
-    speak(S, `Yes, $x = ${asWritten(u)}$${exact ? "" : " to $3$ figures"}.`)
-  } else speak(S, J.say)
+  P.settle = { v: J.v, done: J.done }
+  speak(S, J.say)
   after(S, J.done ? 1.6 : 0.9, settle)
 }
 
-/** The right line takes its place among the others, and the outline goes down to the next one. */
-function settle(S: Scene) {
-  const P = S.page!, inp = S.input!, { line, done } = P.settle!
-  P.settle = null
+/** The line being written takes its place among the others. */
+function push(S: Scene, v: string) {
+  const P = S.page!, inp = S.input!
   P.turn++
-  P.lines.push(line)
-  recOf(S, P.key)!.lines.push(line.v)
+  P.lines.push(v)
   Object.assign(inp, { value: "", caret: undefined, sel: undefined, state: "idle", keep: false, fresh: false })
   P.misses = P.asked = 0
-  P.side = P.sent = null
+  P.chose = P.sent = null
   P.stuck = false
   P.begun = ""
   P.quiet = P.opened = S.time
+}
+/** The right line takes its place among the others, and the outline goes down to the next one. */
+function settle(S: Scene) {
+  const P = S.page!, { v, done } = P.settle!
+  P.settle = null
+  push(S, v)
+  recOf(S, P.key)!.lines.push(v)
   if (done) finish(S)
-  else eqSlow(S.eq, 0.55, 0.1, true)
+  else { eqSlow(S.eq, 0.55, 0.1, true); if (P.guide) after(S, 1, together) }
+}
+/** A line of the check goes in as it is, with no word about it. */
+function keep(S: Scene, inp: NumInput, v: string) {
+  const P = S.page!
+  P.ticks[P.lines.length] = null
+  push(S, v)
+  recOf(S, P.key)!.lines.push(v)
+  if (S.voice) { S.voice = null; S.sayNow = "" }
+  eqSlow(S.eq, 0.55, 0.1, true)
+  inp.tries = 0
 }
 
 /** A line that is not right sways once and stays, to be mended. */
@@ -367,73 +465,64 @@ function refuse(S: Scene, inp: NumInput, J: Extract<Judged, { k: "wrong" }>) {
   sendBack(S, inp)
   inp.tries++
   P.misses++
-  P.sent = { v: inp.value, line: J.line, slip: J.slip }
-  const from = J.slip.links?.[0]?.from
-  recOf(S, P.key)!.slips.push({ kind: J.slip.kind, tex: from ? termTex(from.p) : "" })
-  // x wrong by a slip in the last division is said straight away; any other wrong x goes back into the question
-  if (J.put !== undefined && J.slip.kind !== "divide") putBack(S, J.put, J.slip)
+  P.sent = { v: inp.value, slip: J.slip }
+  recOf(S, P.key)!.slips.push(noted(J.slip))
+  if (J.show) { P.slip = J.slip; J.show(S, S2 => point(S2, J.slip)) }
   else point(S, J.slip)
 }
 
+const noted = (s: Slip): Rec["slips"][number] => ({ kind: s.kind, tex: s.tex ?? "", ...(s.what ? { what: s.what } : {}) })
+const linked = (S: Scene, l: Link) => {
+  const P = S.page!, n = P.lines.length
+  return { from: l.from ? idsAt(S, l.from.k ?? n - 1, l.from.at) : [], to: l.to ? idsAt(S, n, l.to) : [], tip: l.to ? idsAt(S, n, l.to, l.sign) : [] }
+}
 /** What went wrong: said, its terms breathing, an arrow from where each came from to what it became. */
-function point(S: Scene, slip: Slip) {
-  const P = S.page!, k = P.lines.length - 1, links = slip.links ?? []
+export function point(S: Scene, slip: Slip) {
+  const P = S.page!, links = (slip.links ?? []).map(l => ({ ...linked(S, l), l }))
   P.slip = null
   speak(S, slip.say)
   if (S.input?.state === "wrong") mark(S.input, slip)
-  P.lit = links.flatMap(l => [pre(k, l.from), ...(l.to ? [pre(k + 1, l.to)] : [])])
+  P.lit = links.flatMap(l => [...l.from, ...l.to])
   // (a wrong sign is pointed at itself, not the whole of its term)
-  const sign = slip.kind === "sign" || slip.kind === "stay"
-  P.arrows = links.flatMap((l, i) => (l.to ? [{ from: pre(k, l.from), to: `${pre(k + 1, l.to)}${sign && l.to.sign !== null ? "s" : ""}`, t0: S.time + 0.5 + i * 0.35 }] : []))
+  P.arrows = links.filter(l => l.from.length && l.tip.length).map((l, i) => ({ from: l.from, to: l.tip, t0: S.time + 0.5 + i * 0.35, sign: !!l.l.sign && l.tip.length === 1 && /s$/.test(l.tip[0]) }))
 }
 
 /** A number as the student's line draws it: a minus stays in front of its fraction, never on top of it. */
-const asWritten = (u: string) => { const t = u.replace(/^\+/, ""); return t.startsWith("−") ? `-${algTex(t.slice(1))}` : algTex(t) }
-/** The number in an "x = ..." line: where it is written (the start of its ids), and how. */
-function numberOf(k: number, v: string) {
-  const [a, b] = v.split("="), right = a === "x"
-  // (a fraction is written small, so it fits in a line of working and in a phrase)
-  return { src: `o${k}${right ? "R" : "L"}`, tex: asWritten(right ? b : a).replace(/\\d?frac/g, "\\tfrac") }
-}
-/** Put a number into the question for x: the question is written again under the lines, the number goes in, and `then` runs once both sides are worked out. */
-function putIn(S: Scene, x: number, from: { src: string; tex: string }, then: (S: Scene, C: NonNullable<Page["check"]>) => void) {
-  const P = S.page!, s = sidesAt(P.lines[0], x)
-  const C: NonNullable<Page["check"]> = { ...from, ...s, ok: Math.abs(s.l - s.r) < 1e-7, t0: S.time, put: 1.3, sums: null }
+export const asWritten = (u: string) => { const t = u.replace(/^\+/, ""); return t.startsWith("−") ? `-${algTex(t.slice(1))}` : algTex(t) }
+/** The same small, so it fits in a line of working and in a phrase. */
+export const inPhrase = (u: string) => asWritten(u).replace(/\\d?frac/g, "\\tfrac")
+
+/** Put numbers into a line of the question for its letters: it is written again under the lines, they go in, and `then` runs once both sides are worked out. */
+export function putIn(S: Scene, line: string, vals: Record<string, PutIn>, sides: Sides, then: (S: Scene, C: NonNullable<Page["check"]>) => void) {
+  const P = S.page!
+  const C: NonNullable<Page["check"]> = { line, vals, ...sides, ok: sides.signs ? sides.signs.every(s => s.ok) : Math.abs(sides.l - sides.r) < 1e-7, t0: S.time, put: 1.3, sums: null }
   P.check = C
   after(S, 3.2, S2 => { C.sums = S2.time; then(S2, C) })
 }
-
-/** A wrong x goes back into the question: its two sides come out different. Then what may have happened. */
-function putBack(S: Scene, v: number, slip: Slip) {
-  const P = S.page!, n = numberOf(P.lines.length, S.input!.value)
-  P.slip = slip
-  speak(S, `Let's put $${n.tex}$ back into the question.`)
-  after(S, 0.8, S2 => putIn(S2, v, n, (S3, C) => {
+/** A wrong answer goes back into the question: its two sides come out different. Then what may have happened. */
+export function putBack(S: Scene, line: string, vals: Record<string, PutIn>, sides: { l: number; r: number }, then: (S: Scene) => void, words?: string) {
+  const v = Object.values(vals).map(x => `$${x.tex}$`).join(" and ")
+  speak(S, words ?? `Let's put ${v} back into the question.`)
+  after(S, 0.8, S2 => putIn(S2, line, vals, sides, (S3, C) => {
     speak(S3, `The left is $${numTex(C.l)}$ but the right is $${numTex(C.r)}$.`)
-    after(S3, 3.6, S4 => point(S4, slip))
+    after(S3, 3.6, then)
   }))
 }
 
-/** x is found: it is checked in the question, as a student can do in the exam. */
+/** Nothing is left to do: the answer is green, and it is checked, as a student can do in the exam. */
 function finish(S: Scene) {
-  const P = S.page!, R = recOf(S, P.key)!, sol = solutionOf(P.lines[0])!, last = P.lines[P.lines.length - 1]
-  const x = Math.abs(last.r.x ?? 0) > 0 ? last.l[""] ?? 0 : last.r[""] ?? 0
+  const P = S.page!, R = recOf(S, P.key)!
   P.done = R.done = true
   P.open = false
   S.input = null
-  S.room = { keys: false, eq: 0 }
-  show(S, ["board", "eq"])
+  S.room = { ...S.room, keys: false, eq: S.room.col ? S.room.eq : 0 }
+  show(S, ["board", "eq", ...S.keepUp ?? []])
   eqSlow(S.eq, 0.8, 0.2, true)
   const end = (S2: Scene) => { P.finished = true; P.quiet = S2.time }
   // the answer alone gets the same tick, and a word about the exam
-  const working = (S2: Scene) => { if (R.lines.length > 1) { end(S2); return } after(S2, 2.6, S3 => { speak(S3, "In the exam, write your working too."); after(S3, 1.4, end) }) }
-  if (Math.abs(x - sol) > 1e-9) { after(S, 1.2, working); return }
-  const n = numberOf(P.lines.length - 1, last.v)
-  after(S, 0.3, S2 => speak(S2, `Check it by putting $${n.tex}$ back into the question.`))
-  after(S, 1.3, S2 => putIn(S2, x, n, (S3, C) => {
-    speak(S3, `Both sides are $${numTex(C.l)}$, so $x = ${n.tex}$ is right.`)
-    after(S3, 1.2, working)
-  }))
+  const working = (S2: Scene) => { if (R.lines.length > 1 || P.kind.model.length < 2) { end(S2); return } after(S2, 2.6, S3 => { speak(S3, "In the exam, write your working too."); after(S3, 1.4, end) }) }
+  if (P.kind.prove && !P.mark) P.kind.prove(S, working)
+  else after(S, 1.2, working)
 }
 
 // ── a hint ───────────────────────────────────────────────────────────────
@@ -441,79 +530,58 @@ function finish(S: Scene) {
 /** Is a hint worth offering now? Never in the middle of a line, and never over something being shown. */
 export function hintReady(S: Scene): boolean {
   const P = S.page, inp = S.input
-  if (!P || !inp || !P.open || P.done || P.settle || P.hinting || P.slip) return false
+  if (!P || !inp || !P.open || P.done || P.settle || P.hinting || P.slip || P.marking) return false
+  if (P.mark) return !inp.value && P.lines.length === P.own && S.time - Math.max(P.quiet, S.typedAt ?? -1) >= 45
   if (inp.value && inp.value !== P.begun && inp.state !== "wrong") return false
   if (P.stuck) return true
   if (P.misses >= 2 && S.time - inp.wrongAt > 2.6) return true
   return S.time - Math.max(P.quiet, S.typedAt ?? -1) >= 20
 }
 
-const ids = (S: Scene, p: string) => piecesOf(S, p).map(([id]) => id)
-
 /** Tap a part of the last line: each has a dashed outline. */
-function askTap(S: Scene, text: string, taps: Page["taps"], got: Page["got"]) {
+export function askTap(S: Scene, text: string, taps: Page["taps"], got: Page["got"]) {
   const P = S.page!
   speak(S, text)
   P.taps = taps
   P.got = got
-  S.boxes = taps.map((t, i) => ({ ids: ids(S, t.pre), col: YELLOW, dashed: true, pulse: true, pad: 0.12, t0: S.time + i * 0.12 }))
+  S.boxes = taps.map((t, i) => ({ ids: t.ids, col: YELLOW, dashed: true, pulse: true, pad: 0.12, t0: S.time + i * 0.12 }))
 }
+/** No more tapping: what is said next is about something else. */
+export const untap = (S: Scene) => { S.page!.taps = []; S.page!.got = null }
 /** The part a hint's question is about, outlined. */
-const ring = (S: Scene, ...pres: string[]) => { S.boxes = [{ ids: pres.flatMap(p => ids(S, p)), col: YELLOW, pad: 0.12, t0: S.time }] }
+export const ring = (S: Scene, ids: string[]) => { S.boxes = ids.length ? [{ ids, col: YELLOW, pad: 0.12, t0: S.time }] : [] }
 
+/** The hint is over: the line is the student's again. What it drew stays while they write. */
+export function handBack(S: Scene, end: string) {
+  const P = S.page!, arrows = P.arrows
+  hush(S)
+  for (const a of arrows) a.out = undefined
+  P.quiet = S.time
+  speak(S, S.input?.value ? "Now put your line right." : end)
+}
 /**
  * Pick one of a few. The right one's place among them changes, so it is never
  * simply the first. It is answered at once (`yes`, and what `then` draws),
- * and then `end` hands the line back to the student.
+ * and then `end` hands the line back to the student (or `next` goes on).
  */
-function askPick(S: Scene, text: string, right: string, wrong: { t: string; say: string }[], yes: string, end: string, then?: (S: Scene) => void) {
-  const P = S.page!, at = (P.lines.length + P.asked) % (wrong.length + 1)
+export function askPick(S: Scene, text: string, right: string, wrong: { t: string; say: string }[], yes: string, end: string, then?: (S: Scene) => void, next?: (S: Scene) => void) {
+  const P = S.page!, at = (P.lines.length - P.own + 1 + P.asked) % (wrong.length + 1)
   const all = wrong.map(w => w.t)
   all.splice(at, 0, right)
   speak(S, text)
-  show(S, ["board", "eq", "chips"])
+  show(S, ["board", "eq", "chips", ...S.keepUp ?? []])
   choose(S, all, at, (S2, i, ok) => {
     P.quiet = S2.time
     if (!ok) { speak(S2, wrong[i < at ? i : i - 1].say); return }
     speak(S2, yes)
     then?.(S2)
-    after(S2, 2, S3 => {
-      const arrows = P.arrows
-      hush(S3)
-      // (what the right pick drew stays while the line is written)
-      for (const a of arrows) a.out = undefined
-      P.quiet = S3.time
-      speak(S3, S3.input?.value ? "Now put your line right." : end)
-    })
+    after(S2, 2, S3 => (next ? next(S3) : handBack(S3, end)))
   })
 }
-
-/** What a term becomes on the other side. Once it is picked, an arrow takes the term over the =. */
-function askCross(S: Scene, t: Term) {
-  const P = S.page!, k = P.lines.length - 1, tex = termTex(t.p)
-  P.taps = []
-  P.got = null
-  ring(S, pre(k, t))
-  askPick(S, `What does $${tex}$ become when it crosses?`, `$${crossedTex(t.p)}$`, [
-    { t: `$${tex.startsWith("-") ? tex : `+${tex}`}$`, say: "It changes its sign when it crosses the $=$." },
-    { t: `$\\div ${tex.replace("-", "")}$`, say: "Only a number multiplying $x$ turns into a divide." },
-  ], `Yes, it becomes $${crossedTex(t.p)}$.`, "Now write your line.", S2 => {
-    const to = P.lines[k][other(t.side)]
-    P.arrows = [{ from: pre(k, t), to: pre(k, to[to.length - 1]), t0: S2.time + 0.2, under: true }]
-  })
-}
-
-/** The wrong line that is still on the page as it was sent, if there is one. */
-const wrongNow = (S: Scene) => { const P = S.page!; return P.sent && S.input?.value === P.sent.v ? P.sent : null }
-/** The term a wrong line should be asked about: the one that kept its sign, or (a sum that came out wrong in one go) the one that had to cross for it. */
-function crossed(q: Line, was: NonNullable<Page["sent"]>): Term | null {
-  const { slip, line } = was, links = slip.links ?? []
-  if (slip.kind === "sign") return ([...links].filter(l => l.to).sort((a, b) => a.to!.from - b.to!.from)[0] ?? links[0])?.from ?? null
-  if (slip.kind !== "number" && slip.kind !== "xterms") return null
-  // (the side the student has the x terms on)
-  const l = line.L.some(isX), r = line.R.some(isX), x = slip.kind === "xterms"
-  if (l === r) return null
-  return q[l === x ? "R" : "L"].find(t => (x ? isX(t) : isNum(t) && t.p[""])) ?? null
+/** The teacher says something about a part of the line, and hands it back. */
+export function tell(S: Scene, text: string, end = "Now write your line.", seconds = 4.2) {
+  speak(S, text)
+  after(S, seconds, S2 => handBack(S2, end))
 }
 
 /**
@@ -521,136 +589,123 @@ function crossed(q: Line, was: NonNullable<Page["sent"]>): Term | null {
  * right after it), else about the last line. A second one does a part of the line for the student.
  */
 export function hint(S: Scene) {
-  const P = S.page!, k = P.lines.length - 1, q = P.lines[k], st = stageOf(q), was = wrongNow(S)
+  const P = S.page!, inp = S.input!, was = P.sent && inp.value === P.sent.v ? P.sent : null, R = recOf(S, P.key)!
   hush(S)
-  recOf(S, P.key)!.hints++
+  // a question of the check that cannot be started: from here on it is done together
+  if (P.mark) { P.mark = false; R.first = false }
+  R.hints++
   P.asked++
   P.misses = 0
   P.stuck = false
   P.quiet = S.time
-  if (P.asked > 1) { if (!was || !rubOut(S, was)) begin(S, q); return }
+  if (P.asked > 1 && ((was && rubOut(S, was)) || begin(S))) return
+  // nothing smaller to ask: the line is started for them, or they are told to take it in smaller steps
+  if (!askAbout(S) && !begin(S)) tell(S, "Do one small thing to the last line.", "Now write your line.", 2.6)
+}
+/** A smaller question about the last line, if there is one. */
+function askAbout(S: Scene): boolean {
+  const P = S.page!
   P.hinting = true
-  const t0 = was && crossed(q, was)
-  if (t0) { askCross(S, t0); return }
-  const all = terms(q), xAt = (q.L.some(isX) ? "L" : "R") as SideId
-  if (st === "both") {
-    askTap(S, "Which side do you want the $x$ terms on?", [{ key: "L", pre: `o${k}L` }, { key: "R", pre: `o${k}R` }], (S2, side) => {
-      P.side = side as SideId
-      askTap(S2, "Good. Which $x$ term has to cross over?", all.map(t => ({ key: `${t.side}${t.i}`, pre: pre(k, t) })), (S3, key) => {
-        const t = all.find(u => `${u.side}${u.i}` === key)!
-        if (!isX(t)) speak(S3, "That's a number. Look for an $x$ term.")
-        else if (t.side === side) speak(S3, `The $${termTex(t.p)}$ is already on that side.`)
-        else askCross(S3, t)
-      })
-    })
-  } else if (st === "apart") {
-    const ax = q[xAt].find(isX)!
-    askTap(S, `What has to cross over to leave $${termTex(ax.p)}$ alone?`, all.map(t => ({ key: `${t.side}${t.i}`, pre: pre(k, t) })), (S2, key) => {
-      const t = all.find(u => `${u.side}${u.i}` === key)!
-      if (isX(t)) speak(S2, `The $${termTex(t.p)}$ can stay. Look at what is with it.`)
-      else if (t.side !== xAt) speak(S2, `The $${termTex(t.p)}$ is on the other side already.`)
-      else askCross(S2, t)
-    })
-  } else if (st === "collect") {
-    // the x terms first, if there are two of them on a side (or the numbers, if those are what came out wrong)
-    const xl = [q.L.filter(isX), q.R.filter(isX)], nl = [q.L.filter(isNum), q.R.filter(isNum)]
-    const list = (was?.slip.kind === "number" ? [...nl, ...xl] : [...xl, ...nl]).find(l => l.length > 1)!
-    const [a, b] = list.map(t => (isX(t) ? t.p.x : t.p[""]) ?? 0), sum = list.reduce((n, t) => n + ((isX(t) ? t.p.x : t.p[""]) ?? 0), 0)
-    const tex = (n: number) => `$${isX(list[0]) ? polyTex({ x: n }) : numTex(n)}$`
-    ring(S, ...list.map(t => pre(k, t)))
-    const again = `Work out $${sumTex(list)}$ again.`
-    askPick(S, `What is $${sumTex(list)}$?`, tex(sum), [...new Set([a - b, -sum, a * b].filter(n => Math.abs(n - sum) > 1e-9 && n !== 0))].slice(0, 2).map(n => ({ t: tex(n), say: again })), `Yes, it's ${tex(sum)}.`, "Now write the whole line.")
-  } else if (st === "divide" && workOut(q)) {
-    const { n, d, v, tex: sumOf } = workOut(q)!
-    ring(S, `o${k}${other(xAt)}`)
-    const again = `How many times does $${numTex(Math.abs(d))}$ go into $${numTex(Math.abs(n))}$?`
-    askPick(S, `What is $${sumOf}$?`, `$${numTex(v)}$`, [...new Set([v < 0 ? -v : v + 1, n - d].filter(w => w !== v))].map(w => ({ t: `$${numTex(w)}$`, say: again })), `Yes, it's $${numTex(v)}$.`, "Now write your line.")
-  } else if (st === "divide") {
-    const ax = q[xAt].find(isX)!, c = ax.p.x, A = numTex(c), p = c < 0 ? `(${A})` : A
-    ring(S, pre(k, ax))
-    askPick(S, `The $${A}$ multiplies $x$. What does it do when it crosses?`, `$\\div ${p}$`, [
-      { t: `$${c < 0 ? "+" : "-"}${numTex(Math.abs(c))}$`, say: `The $${A}$ isn't added to $x$. It multiplies it.` },
-      { t: `$\\times ${p}$`, say: "It does the opposite when it crosses." },
-    ], "Yes, it turns into a divide.", "Now write your line.")
-  } else {
-    const b = all.find(t => t.bracket)!, { out, inside } = b.bracket!, [u, v] = inside.map(s => termTex(poly(s)))
-    // (only the number in front, with its sign: that is what is asked about)
-    ring(S, `${pre(k, b)}s`, `${pre(k, b)}t`)
-    askPick(S, `What does the $${out.replace("−", "-")}$ multiply?`, `The $${u}$ and the $${v}$`, [{ t: `Only the $${u}$`, say: "It multiplies everything in the bracket." }], "Yes, it multiplies both.", "Multiply both, then write your line.", S2 => {
-      const p = pre(k, b)
-      P.arrows = inside.map((_, i) => ({ from: `${p}t`, to: `${p}i${i}`, t0: S2.time + 0.2 + i * 0.5, under: true }))
-    })
-  }
+  if (P.kind.hint?.(S)) return true
+  const h = P.kind.hintOf?.(P.lines, wrongNow(S)?.v ?? null)
+  if (h) runHint(S, h)
+  else P.hinting = false
+  return !!h
 }
-
-/** x = 21 ÷ 7: a division that comes out whole, still to be worked out. */
-function workOut(q: Line): { n: number; d: number; v: number; tex: string } | null {
-  const [a, b] = q.v.split("="), u = a === "x" ? b : b === "x" ? a : ""
-  const m = /^(−?\d+)÷\(?(−?\d+)\)?$/.exec(u)
-  if (!m) return null
-  const n = Number(m[1].replace("−", "-")), d = Number(m[2].replace("−", "-"))
-  return Number.isInteger(n / d) ? { n, d, v: n / d, tex: `${n} \\div ${d < 0 ? `(${d})` : d}` } : null
+/** A question done together: a line has opened, and the student is asked about it before they write it (not if they are writing already). */
+function together(S: Scene) {
+  const P = S.page!
+  if (P.done || P.hinting || !S.input || S.input.value) return
+  P.asked = 1
+  askAbout(S)
 }
+/** Asks a hint that is written down as data (openkind.ts): its places are in the last line. */
+function runHint(S: Scene, h: Hint) {
+  const P = S.page!, k = P.lines.length - 1, at = (s: Span) => idsAt(S, k, s), end = h.end ?? "Now write your line."
+  const draw = (S2: Scene) => { if (h.arrows) P.arrows = h.arrows.map((a, i) => ({ from: at(a.from), to: at(a.to), t0: S2.time + 0.2 + i * 0.5, under: true })) }
+  const more = h.k !== "tell" && h.next ? (S2: Scene) => { S2.choice = null; S2.boxes = []; P.arrows = []; runHint(S2, h.next!) } : undefined
+  if (h.k === "tell") { if (h.ring) ring(S, h.ring.flatMap(at)); draw(S); tell(S, h.say, end); return }
+  if (h.k === "pick") { if (h.ring) ring(S, h.ring.flatMap(at)); askPick(S, h.say, h.right, h.wrong, h.yes, end, draw, more); return }
+  askTap(S, h.say, h.taps.map((t, i) => ({ key: String(i), ids: at(t.at) })), (S2, key) => {
+    const t = h.taps[Number(key)], on = t.next ? (S3: Scene) => { S3.choice = null; S3.boxes = []; P.arrows = []; runHint(S3, t.next!) } : more
+    if (t.say !== null) { speak(S2, t.say); return }
+    untap(S2)
+    ring(S2, at(t.at))
+    speak(S2, h.yes)
+    draw(S2)
+    after(S2, on ? 1.1 : 2, S3 => (on ? on(S3) : handBack(S3, end)))
+  })
+}
+/** The wrong line that is still on the page as it was sent, if there is one. */
+export const wrongNow = (S: Scene) => { const P = S.page!; return P.sent && S.input?.value === P.sent.v ? P.sent : null }
 
 /** The part of a wrong line that went wrong, rubbed out: the rest of the student's line stays, and the cursor is where that part was. */
 function rubOut(S: Scene, was: NonNullable<Page["sent"]>): boolean {
-  const P = S.page!, inp = S.input!, bad = [...new Set((was.slip.links ?? []).flatMap(l => (l.to ? [l.to] : [])))].sort((a, b) => b.from - a.from)
+  const P = S.page!, inp = S.input!, bad = [...new Map((was.slip.links ?? []).flatMap(l => (l.to ? [[l.to.join(), l.to] as const] : []))).values()].sort((a, b) => b[0] - a[0])
   if (!bad.length) return false
-  let v = was.line.v
-  for (const t of bad) v = v.slice(0, t.sign ?? t.from) + v.slice(t.to)
-  const at = bad[bad.length - 1].sign ?? bad[bad.length - 1].from
+  let v = was.v
+  for (const [a, b] of bad) v = v.slice(0, a) + v.slice(b)
+  const at = bad[bad.length - 1][0]
   Object.assign(inp, { value: v, caret: at < v.length ? at : undefined, sel: undefined, state: "idle", keep: false })
   P.begun = v
   speak(S, "I've rubbed out the wrong part. Write it again.")
   return true
 }
-
 /** The next line, started for the student: what does not change is written, and the cursor is where their part goes. */
-function begin(S: Scene, q: Line) {
-  const P = S.page!, inp = S.input!, st = stageOf(q)
-  Object.assign(inp, { value: "", caret: undefined, sel: undefined, state: "idle", keep: false })
-  const X = (q.L.some(isX) ? "L" : "R") as SideId
-  const text = (t: Term) => q.v.slice(t.sign ?? t.from, t.to)
-  const join = (ts: string[]) => ts.map((t, i) => (i === 0 ? t.replace(/^\+/, "") : /^[+−]/.test(t) ? t : `+${t}`)).join("")
-  const some = (t: Term) => isNum(t) && Math.abs(t.p[""] ?? 0) > 1e-9
-  const u = (p: { x: number }) => polyTex(p).replace(/-/g, "−").replace(/ /g, "")
-  /** The line, with the cursor at the end of this side. */
-  const set = (at: SideId, mine: string, its: string) => {
-    inp.value = at === "L" ? `${mine}=${its}` : `${its}=${mine}`
-    inp.caret = at === "L" ? mine.length : undefined
-  }
-  const cross = (t: Term) => {
-    const to = other(t.side), rest = q[to].filter(v => some(v) || isX(v)).map(text)
-    set(to, join(rest), join(q[t.side].filter(v => v !== t).map(text)) || "0")
-  }
-  if (st === "both") {
-    const to = P.side ?? ((q.r.x ?? 0) > (q.l.x ?? 0) ? "R" : "L")
-    cross(q[other(to)].find(isX)!)
-  } else if (st === "apart") cross(q[X].find(some)!)
-  else if (st === "collect") {
-    const nx = q[X].filter(isX), over = q[other(X)].filter(some), sum = u({ x: nx.reduce((n, t) => n + (t.p.x ?? 0), 0) })
-    if (q[X].some(some)) set(X, sum, "0")
-    else if (over.length > 1) set(other(X), "", sum)
-    else set(X, "", join(over.map(text)) || "0")
-  } else if (st === "divide") {
-    const n = q[other(X)].find(isNum)
-    inp.value = workOut(q) ? "x=" : `x=${n ? text(n).replace(/^\+/, "") : "0"}÷`
-    inp.caret = undefined
-  } else {
-    // up to the first product of the bracket
-    const b = terms(q).find(t => t.bracket)!, product = u({ x: 0, ...scale(poly(b.bracket!.inside[0]), poly(b.bracket!.out)[""] ?? 0) } as { x: number })
-    const sides = (["L", "R"] as const).map(s => {
-      const before = q[s].slice(0, b.i).map(text), rest = q[s].slice(b.i + 1).map(text)
-      if (s !== b.side) return { head: join(q[s].map(text)), tail: "" }
-      const head = join([...before, product])
-      return { head, tail: rest.map(t => (/^[+−]/.test(t) ? t : `+${t}`)).join("") }
-    })
-    inp.value = `${sides[0].head}${sides[0].tail}=${sides[1].head}${sides[1].tail}`
-    const at = b.side === "L" ? sides[0].head.length : sides[0].head.length + sides[0].tail.length + 1 + sides[1].head.length
-    inp.caret = at >= inp.value.length ? undefined : at
-  }
-  P.begun = inp.value
+function begin(S: Scene): boolean {
+  const P = S.page!, inp = S.input!, b: Begun | null = P.kind.begin(P.lines, P.chose)
+  if (!b || !b.v) return false
+  Object.assign(inp, { value: b.v, caret: b.at === undefined || b.at >= b.v.length ? undefined : b.at, sel: undefined, state: "idle", keep: false })
+  P.begun = b.v
   speak(S, "I've started the line for you. Now finish it.")
+  return true
+}
+
+// ── marking the check ────────────────────────────────────────────────────
+
+/** Can the working be handed in? Something is written, and nothing is being marked. */
+export const markReady = (S: Scene): boolean => { const P = S.page; return !!P && P.mark && !P.marking && !P.done && P.open && (P.lines.length > P.own || !!S.input?.value) }
+
+/** The student hands their working in: each line is marked in turn, and the first one that is wrong is put right together. */
+export function handIn(S: Scene) {
+  const P = S.page!, inp = S.input!, R = recOf(S, P.key)!
+  if (inp.value) {
+    send(S, inp)
+    // (a line that cannot be read yet is the student's to finish first)
+    if (inp.value) return
+  }
+  hush(S)
+  P.marking = true
+  show(S, ["board", "eq", ...S.keepUp ?? []])
+  speak(S, "Let's mark it.")
+  const next = (k: number, done: boolean) => (S2: Scene) => {
+    if (k >= P.lines.length) {
+      P.marking = false
+      if (done) { R.first ??= true; S.flashGood = 1; S.touched = "eq"; finish(S2); speak(S2, P.lines.length > P.own + 1 ? "Every line is right." : "Right."); return }
+      show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
+      speak(S2, "All right so far. It isn't finished yet.")
+      return
+    }
+    const J = P.kind.judge(P.lines[k], P.lines.slice(0, k))
+    if (J.k !== "wrong") { P.ticks[k] = S2.time; after(S2, 0.75, next(k + 1, J.k === "right" && J.done)); return }
+    // the first wrong line comes back to be mended, and what was built on it goes
+    R.first = false
+    P.marking = P.mark = false
+    const v = P.lines[k]
+    P.lines = P.lines.slice(0, k)
+    P.ticks = P.ticks.slice(0, k)
+    R.lines = P.lines.slice(P.own)
+    Object.assign(inp, { value: v, caret: undefined, sel: undefined })
+    eqSlow(S2.eq, 0.6, 0.1, true)
+    show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
+    speak(S2, k > P.own ? "It's right down to here. Look at this line." : "Look at this line.")
+    sendBack(S2, inp)
+    P.misses = 1
+    P.sent = { v, slip: J.slip }
+    R.slips.push(noted(J.slip))
+    after(S2, 2.2, S3 => { if (J.show) { P.slip = J.slip; J.show(S3, S4 => point(S4, J.slip)) } else point(S3, J.slip) })
+  }
+  after(S, 1.1, next(P.own, false))
 }
 
 /** A tap on the page: a part a hint asks for, or the empty right side of a line whose = is not there yet. */
@@ -660,7 +715,7 @@ function tapped(S: Scene, p: Vec): boolean {
     const pad = S.touch ? 18 : 10
     let best: string | null = null, near = Infinity
     for (const t of P.taps) {
-      const b = piecesBox(S, t.pre)
+      const b = piecesBox(S, t.ids)
       if (!b) continue
       const dx = Math.max(b.x0 - p[0], 0, p[0] - b.x1), dy = Math.max(b.y0 - p[1], 0, p[1] - b.y1)
       if (dx > pad || dy > pad) continue
@@ -672,8 +727,9 @@ function tapped(S: Scene, p: Vec): boolean {
     P.got?.(S, best)
     return true
   }
+  if (P.kind.lead || !(P.kind.rels ?? "=").includes("=")) return false
   const f = S.eq.atoms.box, e = S.eq.atoms[`o${P.lines.length}=`]
-  if (!f || !e || !inp?.value || inp.value.includes("=") || inp.state !== "idle") return false
+  if (!f || !e || !inp?.value || relAt(inp.value) >= 0 || inp.state !== "idle") return false
   if (p[0] < e.x - 6 || p[0] > f.x + f.w || p[1] < f.y - f.base || p[1] > f.y - f.base + f.h) return false
   S.typedAt = S.time
   typeKey(S, "=")
@@ -687,33 +743,34 @@ function tapped(S: Scene, p: Vec): boolean {
  * had time to read the card, if it has one), then a line opens under it. A
  * student who comes back to it finds the lines they wrote.
  */
-export function openPage(S: Scene, o: { key: string; eq: string; card?: boolean; /** said as the line opens (else what is said already stays up) */ ask?: string }) {
-  const R: Rec = recOf(S, o.key) ?? { lines: [], slips: [], hints: 0, done: false }
+export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean; /** said as the line opens (else what is said already stays up) */ ask?: string; /** a question of the check: marked when it is handed in */ mark?: boolean; /** done together, one question about each line */ guide?: boolean }) {
+  const R: Rec = recOf(S, o.key) ?? { lines: [], slips: [], hints: 0, done: false }, K = o.kind
   S.saved[SAVED + o.key] = R
-  const own = R.lines.length
-  const from = S.time + (own ? 0.3 : o.card ? 1.5 : 1)
+  const mine = R.lines.length, marked = o.mark && R.first === undefined
+  const from = S.time + (mine ? 0.3 : o.card ? 1.5 : 1)
   const P: Page = {
-    key: o.key, lines: [o.eq, ...R.lines].map(lineOf), ticks: [null, ...R.lines.map(() => -9)], from, open: false, opened: 0, settle: null, slip: null, check: null, lit: [], arrows: [],
-    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28 }, longest: ["The $-5x$ crossed over, so it becomes $+5x$.", "Both sides are $-7.125$, so $x = -\\tfrac{19}{8}$ is right."],
-    turn: 0, sent: null, misses: 0, asked: 0, hinting: false, side: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false,
+    key: o.key, kind: K, lines: [...K.first, ...R.lines], own: K.first.length, ticks: [...K.first.map(() => null), ...R.lines.map(() => (marked ? null : -9))], from, open: false, opened: 0, settle: null, slip: null, check: null, lit: [], arrows: [],
+    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, longest: K.longest,
+    turn: 0, sent: null, misses: 0, asked: 0, hinting: false, chose: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false, guide: !!o.guide, mark: !!marked, marking: false,
   }
   S.page = P
   S.eqFn = pageNode
-  show(S, ["board", "eq"])
+  show(S, ["board", "eq", ...S.keepUp ?? []])
   if (R.done) {
     // looking back at one that is finished
-    S.room = { keys: false, eq: 0 }
+    S.room = { ...S.room, keys: false, eq: S.room.col ? S.room.eq : 0 }
     speak(S, "This is your working.")
     after(S, 0.9, () => { P.finished = true })
     return
   }
-  S.room = { keys: true, eq: 0, keyRows: 3 }
+  S.room = { ...S.room, keys: true, eq: S.room.col ? S.room.eq : 0, keyRows: 3 }
   after(S, from - S.time + 1.1, S2 => {
     P.open = true
     P.quiet = P.opened = S2.time
-    startInput(S2, { kind: "alg", line: true, vars: ["x"], answer: 0, onGo: send, onKey: keyed })
-    show(S2, ["board", "eq", "keypad"])
-    if (own) speak(S2, "Carry on from your last line.")
+    startInput(S2, { kind: "alg", line: true, lead: K.lead, rels: K.lead ? "" : K.rels ?? "=", two: K.two, vars: K.vars, algOps: K.ops, answer: 0, onGo: send, onKey: keyed })
+    show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
+    if (mine) speak(S2, "Carry on from your last line.")
     else if (o.ask) speak(S2, o.ask)
+    if (o.guide) after(S2, mine ? 1.6 : o.ask ? 2.6 : 1.2, together)
   })
 }

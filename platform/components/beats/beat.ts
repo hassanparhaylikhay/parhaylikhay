@@ -32,7 +32,9 @@ export interface BeatOf<S> {
   /** "Show me how": the worked solution, one step at a time, for a student who is stuck. */
   walk?: WalkStep<S>[]
   /** A button for a stuck student that the lesson answers itself (a hint that fits the line they are on). */
-  help?: { label: string; when: (S: S) => boolean; act: (S: S) => void }
+  help?: { label: string | ((S: S) => string); when: (S: S) => boolean; act: (S: S) => void }
+  /** A question on the open board (number/open-kit.ts): the way on is through it, so a playing beat's early arrow never shows. The tests read the question from here. */
+  open?: { id: string; kind: unknown }
   /** Passed over, going on or back, while this holds: a question only some students need. ?beat=N still opens it. */
   skip?: (S: S) => boolean
 }

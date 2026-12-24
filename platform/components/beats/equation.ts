@@ -87,7 +87,7 @@ export interface EParen { k: "paren"; id: string; child: ENode; col?: string }
 /** One line of working: what is left of its equals sign, the sign, what is right of it; an outline while it is being written, a tick once it is right. */
 export interface ELine { l: ENode | null; eq: ENode; r: ENode | null; frame?: EBox; tick?: ENode }
 /** Lines of working one under another with their equals signs in one column, as on paper. The first line is where the block hangs from, so a new line never moves the ones over it. */
-export interface ELines { k: "lines"; rows: ELine[]; /** the least room either side of the equals signs, in em */ half: number; /** the most width the block may take: past it the equals signs leave the middle */ maxW: number }
+export interface ELines { k: "lines"; rows: ELine[]; /** the least room either side of the equals signs, in em */ half: number; /** the most width the block may take: past it the equals signs leave the middle */ maxW: number; /** nothing is left of the equals signs: each line goes on from the one above */ lead?: boolean }
 export type ENode = EAtom | EBox | ERow | EFrac | EParen | ELines
 
 export const atom = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, ...more })
@@ -95,7 +95,7 @@ export const op = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom =>
 export const row = (items: ENode[], gap?: number): ERow => ({ k: "row", items, gap })
 export const frac = (id: string, num: ENode, den: ENode, col?: string, left?: boolean): EFrac => ({ k: "frac", id, num, den, col, left })
 export const paren = (id: string, child: ENode, col?: string): EParen => ({ k: "paren", id, child, col })
-export const lines = (rows: ELine[], half: number, maxW: number): ELines => ({ k: "lines", rows, half, maxW })
+export const lines = (rows: ELine[], half: number, maxW: number, lead?: boolean): ELines => ({ k: "lines", rows, half, maxW, lead })
 
 // ── measuring ────────────────────────────────────────────────────────────
 
@@ -288,12 +288,13 @@ function layLines(n: ELines, size: number): Laid {
   const none: Laid = { w: 0, asc: 0.9 * size, desc: 0.25 * size, atoms: [], bars: [], parens: [] }
   const ls = n.rows.map(q => ({ q, l: q.l ? lay(q.l, size) : none, e: lay(q.eq, size), r: q.r ? lay(q.r, size) : none, t: q.tick ? lay(q.tick, size) : null }))
   const eqW = Math.max(...ls.map(x => x.e.w)), gap = 0.3 * size, pad = 0.5 * size, tickW = 0.95 * size
-  const least = n.half * size
-  const lw = Math.max(least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))
+  // (with nothing on the left, the room is all on the right: both halves of it)
+  const least = n.half * size * (n.lead ? 2 : 1)
+  const lw = Math.max(n.lead ? 0 : least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))
   // the equals signs stand in the middle of the block (and the board), until one side needs more than half of it
   const mid = eqW + 2 * gap
   let before = tickW + pad + Math.max(lw, rw), w = 2 * before + mid
-  if (w > n.maxW) {
+  if (n.lead) { before = tickW * 0.5 + pad + lw; w = before + mid + rw + pad + tickW } else if (w > n.maxW) {
     w = Math.max(n.maxW, lw + rw + mid + 2 * pad + tickW)
     before = Math.min(Math.max((w - mid) / 2, lw + pad), w - mid - rw - pad - tickW)
   }

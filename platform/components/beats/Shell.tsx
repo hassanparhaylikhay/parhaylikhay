@@ -23,6 +23,8 @@ export default function Shell({
   closeHref,
   card = null,
   onSkipCard,
+  onCarryOn,
+  onStartOver,
   onBack = null,
   onForward = null,
   children,
@@ -38,8 +40,10 @@ export default function Shell({
   onCta: () => void
   closeHref: string
   /** a section title over the board (see chapter.ts) */
-  card?: { text: string; key: string; leaving: boolean } | null
+  card?: { text: string; key: string; leaving: boolean; /** the lesson was left halfway, in this part of it: the title asks */ place?: { part: string } } | null
   onSkipCard?: () => void
+  onCarryOn?: () => void
+  onStartOver?: () => void
   /** back one frame (null: hidden) */
   onBack?: (() => void) | null
   /** forward one frame, over frames already seen (null: hidden) */
@@ -79,9 +83,19 @@ export default function Shell({
       )}
       {card && (
         <div key={card.key} className={`${styles.card} ${card.leaving ? styles.cardLeaving : ""}`}
-          onPointerDown={card.leaving ? undefined : e => { e.preventDefault(); onSkipCard?.() }}>
+          style={card.place ? { cursor: "default" } : undefined}
+          onPointerDown={card.leaving || card.place ? undefined : e => { e.preventDefault(); onSkipCard?.() }}>
           <div className={styles.cardInner}>
             <div className={styles.cardTitle}><Phrase text={card.text} /></div>
+            {card.place && (
+              <div className={styles.cardAsk}>
+                {card.place.part && <p className={styles.cardPart}>You got to <span><Phrase text={card.place.part} /></span>.</p>}
+                <div className={styles.cardButtons}>
+                  <button type="button" className={`${styles.cta} ${styles.ctaWide}`} onClick={onCarryOn}>Carry on</button>
+                  <button type="button" className={styles.cardAgain} onClick={onStartOver}>Start again</button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -151,8 +165,8 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
           onPointerDown={e => { e.preventDefault(); if (!still) press(k) }}
           onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo}
           tabIndex={still ? -1 : undefined}
-          aria-label={still ? undefined : k === "go" ? "Check" : k === "back" ? "Delete" : k}>
-          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc && !arrow ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : algPad && k === "xⁿ" ? <Tex tex={"\\square^{n}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "sqrt", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/.test(k) ? <Tex tex={k} /> : k}
+          aria-label={still ? undefined : k === "go" ? "Check" : k === "back" ? "Delete" : k === "∨" ? "or" : k}>
+          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc && !arrow ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : algPad && k === "xⁿ" ? <Tex tex={"\\square^{n}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "sqrt", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/i.test(k) ? <Tex tex={k} /> : k === "∨" ? "or" : k}
         </button>
       ))}
     </div>

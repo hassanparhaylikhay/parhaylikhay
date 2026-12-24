@@ -7,6 +7,7 @@ import Shell, { Keypad } from "./Shell"
 import type { BeatOf } from "./beat"
 import { offerShowMe, applyStep, endWalk, SHOW_ME_LABEL, TYPE_IT_IN, STEP_READ, type WalkScene } from "./walk"
 import { cardFor, cardView, CARD_HOLD, CARD_OUT, type Card } from "./chapter"
+import { keepPlace, lessonHere, placeIn } from "./place"
 
 /** What the runner needs from a lesson's board. */
 export interface RunnerScene extends WalkScene {
@@ -56,6 +57,8 @@ export interface BeatEngine<S extends RunnerScene, L extends { keypadTop: number
   keyOf?: (key: string, S: S) => string | null
   /** keys shown pressed down (SHIFT) */
   keypadLit?: (S: S) => string[]
+  /** a lesson left halfway can be carried on with: what to keep of the board beside the beat, and how it is put back (left out: no place is kept) */
+  place?: { keep: (S: S) => unknown; restore: (S: S, kept: unknown) => void }
 }
 
 /**
@@ -114,6 +117,21 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     beats[next].enter(S)
   }, [beats])
 
+  // Where the student is, kept on their device, so a lesson left halfway can be carried on with. (In a test's window only with &place.)
+  const mark = useCallback(() => {
+    const S = sceneRef.current!, n = idxRef.current
+    const q = new URLSearchParams(window.location.search)
+    if (!engine.place || card.current?.place || (q.has("debug") && !q.has("place"))) return
+    if (n === beats.length - 1) keepPlace(lessonHere(), null)
+    else if (n >= 2) keepPlace(lessonHere(), { beat: beats[n].id, part: beats.slice(0, n + 1).reverse().find(b => b.chapter)?.chapter ?? "", kept: engine.place.keep(S) })
+  }, [beats, engine])
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === "hidden") mark() }
+    window.addEventListener("pagehide", mark)
+    document.addEventListener("visibilitychange", away)
+    return () => { window.removeEventListener("pagehide", mark); document.removeEventListener("visibilitychange", away) }
+  }, [mark])
+
   // The beat one step on (or back) from `n`, over any this student does not need.
   const beside = useCallback((n: number, d: 1 | -1) => {
     const S = sceneRef.current!
@@ -128,9 +146,20 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     const c = card.current
     if (!c || c.leaving !== null) return
     c.leaving = S.time
+    c.place = undefined
     S.beatStart = S.time
     beats[idxRef.current].enter(S)
   }, [beats])
+  // From where they left it: the title leaves, and that beat is there.
+  const carryOn = useCallback(() => {
+    const S = sceneRef.current!, c = card.current, p = c?.place
+    if (!c || !p) return
+    engine.place?.restore(S, p.kept)
+    go(p.n)
+    card.current = { ...c, place: undefined, leaving: S.time }
+  }, [engine, go])
+  // Or from the beginning, with the first part's title.
+  const startOver = useCallback(() => go(0, true), [go])
 
   // Size the board to the screen, and keep it sized.
   useLayoutEffect(() => {
@@ -152,7 +181,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("debug")) {
       (window as unknown as { __beatScene?: S }).__beatScene = S;
       // what the test scripts need of each beat: an arrow beat (`cta`, no `done`) must show something (cold.cjs)
-      (window as unknown as { __beatApi?: unknown }).__beatApi = { ...engine.debug, go: (n: number) => go(n), beats: beats.map(b => ({ id: b.id, say: b.say, walk: b.walk?.length ?? 0, steps: (b.walk ?? []).map(w => ({ say: w.say, tex: w.tex ?? null, show: !!w.show })), cta: b.cta, done: !!b.done })) }
+      (window as unknown as { __beatApi?: unknown }).__beatApi = { ...engine.debug, go: (n: number) => go(n), beats: beats.map(b => ({ id: b.id, say: b.say, walk: b.walk?.length ?? 0, steps: (b.walk ?? []).map(w => ({ say: w.say, tex: w.tex ?? null, show: !!w.show })), cta: b.cta, done: !!b.done, skip: !!b.skip, open: !!b.open })) }
     }
     let raf = 0
     let last = performance.now()
@@ -161,16 +190,20 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     const loop = (t: number) => {
       if (!started) {
         started = true
-        const n = Number(new URLSearchParams(window.location.search).get("beat"))
+        const q = new URLSearchParams(window.location.search), n = Number(q.get("beat"))
         const cold = Number.isFinite(n) && n >= 1
+        // a lesson left halfway: a title that waits, and asks
+        const p = engine.place && !cold && (!q.has("debug") || q.has("place")) ? placeIn(lessonHere()) : null
+        const left = p ? beats.findIndex(b => b.id === p.beat) : -1
         go(cold ? n - 1 : 0, !cold)
+        if (p && left >= 2 && left < beats.length - 1) card.current = { text: "Welcome back", key: "place", start: S.time, leaving: null, place: { n: left, part: p.part, kept: p.kept } }
       }
       const dt = Math.min(0.05, (t - last) / 1000)
       last = t
       S.time += dt
       engine.step(S, dt)
       const c = card.current
-      if (c && c.leaving === null && S.time - c.start >= CARD_HOLD) liftCard()
+      if (c && c.leaving === null && !c.place && S.time - c.start >= CARD_HOLD) liftCard()
       if (c && c.leaving !== null && S.time - c.leaving >= CARD_OUT) card.current = null
       const waiting = !!card.current && card.current.leaving === null
       const b = beats[idxRef.current]
@@ -185,7 +218,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
           const from = idxRef.current
           advanceTimer.current = setTimeout(() => {
             advanceTimer.current = null
-            if (idxRef.current === from) go(beside(from, 1), true)
+            if (idxRef.current === from) { go(beside(from, 1), true); mark() }
           }, b.advanceAfter ?? 1800)
         }
       }
@@ -198,7 +231,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       cancelAnimationFrame(raf)
       if (advanceTimer.current) clearTimeout(advanceTimer.current)
     }
-  }, [go, beside, liftCard, beats, engine])
+  }, [go, beside, liftCard, mark, beats, engine])
 
   const fallback = engine.freeFallback === undefined ? 14 : engine.freeFallback
 
@@ -236,7 +269,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     if (c?.act === "help") { walks.current[idxRef.current] = (walks.current[idxRef.current] ?? 0) + 1; b.help?.act(S); return }
     if (b.close && c?.act === "next") { window.location.assign(closeHref); return }
     go(b.restart ? 0 : beside(idxRef.current, 1), true)
-  }, [go, beside, ctaNow, beats, closeHref])
+    mark()
+  }, [go, beside, mark, ctaNow, beats, closeHref])
 
   // Back one beat; forward one beat, only over ground already covered (or past a question after two walkthroughs).
   const canForward = useCallback(() => {
@@ -259,7 +293,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     const onKey = (e: KeyboardEvent) => {
       const S = sceneRef.current!
       if (card.current && card.current.leaving === null) {
-        if (e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); liftCard() }
+        // (on a button of the card, the key is the button's)
+        if ((e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (card.current.place) carryOn(); else liftCard() }
         return
       }
       const st = beats[idxRef.current]?.walk
@@ -281,7 +316,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [onCta, ctaReady, liftCard, engine, beats, canForward, goForward, goBack])
+  }, [onCta, ctaReady, liftCard, carryOn, engine, beats, canForward, goForward, goBack])
 
   const local = (e: React.PointerEvent): Point => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -334,6 +369,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       closeHref={closeHref}
       card={view?.card ?? null}
       onSkipCard={liftCard}
+      onCarryOn={carryOn}
+      onStartOver={startOver}
       onBack={showBack ? goBack : null}
       onForward={showForward ? goForward : null}
     >
@@ -377,7 +414,7 @@ function ctaFor<S extends RunnerScene>(b: BeatOf<S>, S: S, doneAt: number | null
   const steps = b.walk
   if (steps && w >= 0 && w < steps.length) return S.time - walkSince >= STEP_READ ? { label: "", act: "step" } : null
   if (offerShowMe(S, steps, w, walkSince)) return { label: SHOW_ME_LABEL, act: "showMe" }
-  if (b.help?.when(S)) return { label: b.help.label, act: "help" }
+  if (b.help?.when(S)) return { label: typeof b.help.label === "function" ? b.help.label(S) : b.help.label, act: "help" }
   return showsCta(b, S, doneAt, fallback) ? { label: b.free ? "" : b.cta ?? "", act: "next" } : null
 }
 
@@ -388,6 +425,6 @@ function ctaFor<S extends RunnerScene>(b: BeatOf<S>, S: S, doneAt: number | null
  */
 function showsCta<S extends RunnerScene>(b: BeatOf<S>, S: S, doneAt: number | null, fallback: number | null) {
   const elapsed = S.time - S.beatStart
-  if (b.free) return (doneAt !== null && elapsed >= (b.minPlay ?? 0) && S.time - doneAt >= 0.8) || (fallback !== null && elapsed >= (b.minPlay ?? 0) + fallback)
+  if (b.free) return (doneAt !== null && elapsed >= (b.minPlay ?? 0) && S.time - doneAt >= 0.8) || (fallback !== null && !b.open && elapsed >= (b.minPlay ?? 0) + fallback)
   return b.cta !== undefined && elapsed >= (b.ctaAfter ?? 1)
 }

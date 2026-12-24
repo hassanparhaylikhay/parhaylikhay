@@ -524,7 +524,9 @@ export interface DCol { rows: DRow[]; pad: number; padT0: number; lit: number | 
  * and vanish (a zero pair).
  */
 export interface ATile { id: string; k: "x" | "y" | "x2" | "1"; /** the letter it is written with, when not x or y (a blue a, a pink b) */ v?: string; neg?: boolean; row?: number; g?: string; side?: "L" | "R"; fill?: number; lit?: boolean; meet?: { at: string; t0: number }; /** scene time it is lifted off (it rises and fades) */ off?: number; t0: number }
-export interface ATiles { tiles: ATile[]; balance: { tilt: number } | null; tap: boolean; want?: string[]; vis: Spring }
+export interface ATiles { tiles: ATile[]; balance: Balance | null; tap: boolean; want?: string[]; vis: Spring }
+/** Two pans. `fit`: the room each side has, in units, when blocks come off it (so nothing changes size as they go). */
+export interface Balance { tilt: number; fit?: { L: number; R: number } }
 export const XLEN = 3.6, YLEN = 2.4
 /** How much of a tile shows: it fades in, and fades as it meets its pair or is lifted off. */
 export const tileShow = (S: { time: number }, t: ATile) =>
@@ -700,8 +702,12 @@ export interface NumInput {
   stale?: boolean[]
   /** boxes known to be right after a wrong answer: they stay as they are */
   okBox?: boolean[]
-  /** a whole line of working with one = in it (the open board): Enter hands it to `onGo`; `onKey` sees each key first (true: dealt with) */
+  /** a whole line of working (the open board): Enter hands it to `onGo`; `onKey` sees each key first (true: dealt with) */
   line?: boolean
+  /** the signs that may join a line's two sides (= < > ≤ ≥), `two`: two of them (−3 ≤ 3x − 2 < 7); `lead`: none, its = is there already */
+  rels?: string
+  two?: boolean
+  lead?: boolean
   onGo?: (S: Scene, inp: NumInput) => void
   onKey?: (S: Scene, key: string) => boolean
   /** a part of the line that the next key takes the place of */
@@ -823,7 +829,7 @@ export interface Scene {
   tags: Tag[]
   links: Link[]
   /** a card of numbered steps (or rules), in the middle of the board; `lit` lights one line */
-  card: { lines: string[]; lit: number | null; numbered: boolean; /** a line about this student, under the steps */ foot?: string } | null
+  card: { lines: string[]; lit: number | null; numbered: boolean; /** a line about this student, under the steps */ foot?: string; /** the end of a check: a tick beside each line that was right first time */ marks?: boolean[] } | null
   /** kept from beat to beat: what the student made (their factor trees) */
   saved: Record<string, unknown>
   /** the beat's phrase, when the lesson tells the board (a long one pushes the board down so nothing sits under it) */
@@ -901,8 +907,9 @@ export interface Scene {
   flashGood: number
   note: { text: string; until: number; tone: "wrong" | "calm" } | null
   typedAt?: number
-  /** lines of the student's own under a question (the open board: openboard.ts) */
+  /** lines of the student's own under a question (the open board: openboard.ts), and pictures that stay up beside them */
   page: Page | null
+  keepUp?: VisKey[]
   /** what the teacher says now, in place of the beat's phrase */
   voice: { text: string; key: string } | null
 }
@@ -1165,7 +1172,7 @@ export function dcol(S: Scene, rows: (Omit<DRow, "t0"> & { t0?: number; at?: num
 }
 
 /** Algebra tiles. Tiles with the same ids glide from where they were; new ones fade in (from t0). */
-export function atiles(S: Scene, tiles: (Omit<ATile, "t0"> & { t0?: number; at?: number })[], o: { balance?: { tilt: number } } = {}): ATiles {
+export function atiles(S: Scene, tiles: (Omit<ATile, "t0"> & { t0?: number; at?: number })[], o: { balance?: Balance } = {}): ATiles {
   const old = S.atiles && S.atiles.vis.v > 0.01 ? S.atiles : null
   const T: ATiles = {
     tiles: tiles.map(t => ({ ...t, t0: t.t0 ?? old?.tiles.find(x => x.id === t.id)?.t0 ?? S.time + (t.at ?? 0.2) })),
@@ -1594,6 +1601,7 @@ const FOLD_AFTER = 0.2
 export function layout(S: Scene): Layout {
   const Q = S.question
   const from = Q?.form ?? 0
+  if (S.page && Q && isCompact(S)) return pageLayout(S, from)
   const L = layoutAs(S, from, 0)
   // the height to read the picture, and (a graph the student taps or drags on) to hit its squares with a finger
   const read = L.compact ? pictureNeed(S) : 0
@@ -1616,6 +1624,20 @@ export function layout(S: Scene): Layout {
     const l = grown(S, layoutAs(S, form, 0), need)
     if (l.picRoom > best.picRoom + 4) best = l
   }
+  return best
+}
+/**
+ * The open board on a phone. The words of a question stay up while the student
+ * makes their first line from them. Once there is no room for all the lines
+ * they have written, the card gives way (a tap opens it again), and their own
+ * lines stay.
+ */
+function pageLayout(S: Scene, from: number): Layout {
+  const P = S.page!, whole = layoutAs(S, from, 0)
+  if (S.time - S.beatStart < FOLD_AFTER || (!P.own && !P.lines.length)) return whole
+  const need = (P.lines.length + (P.open ? 1 : 0) + (P.check ? 1.7 : 0)) * whole.eqSize * 1.56
+  let best = whole
+  for (let form = from + 1; form <= 2 && best.eqBottom - best.eqTop < need; form++) best = layoutAs(S, form, 0)
   return best
 }
 /** The layout with room kept for a keypad that is not up given to the picture, as far as it has a use for it. */
@@ -2315,8 +2337,9 @@ export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
     const sides: ("L" | "R")[] = ["L", "R"]
     // each pan holds its tiles in rows of at most `perRow` units
     const panW = (W * 0.42)
-    const want = Math.max(...sides.map(sd => live.filter(t => (t.side ?? "L") === sd).reduce((a, t) => a + tileSize(S, t)[0] + gap, 0)), 4)
-    const u = Math.max(8, Math.min(compact ? 22 : 30, (panW / Math.min(want, 9)), (H * 0.42) / 3))
+    const fit = T.balance.fit
+    const want = fit ? Math.max(fit.L, fit.R, 4) : Math.max(...sides.map(sd => live.filter(t => (t.side ?? "L") === sd).reduce((a, t) => a + tileSize(S, t)[0] + gap, 0)), 4)
+    const u = Math.max(8, Math.min(compact ? 22 : fit ? 42 : 30, (panW / Math.min(want, 9)), (H * 0.42) / 3))
     const perRow = panW / u
     const tilt = S.dl.btilt ?? T.balance.tilt
     const cx = (box.x0 + box.x1) / 2, beamY = box.y0 + H * 0.62
@@ -2339,7 +2362,7 @@ export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
       const rowW: Record<number, number> = {}, rowHt: Record<number, number> = {}
       for (const r of rows) { const [l, h] = tileSize(S, r.t); rowW[r.y] = Math.max(rowW[r.y] ?? 0, r.x + l); rowHt[r.y] = Math.max(rowHt[r.y] ?? 1, h) }
       for (const r of rows) at[r.t.id] = [pc[0] - (rowW[r.y] * u) / 2 + r.x * u, pc[1] - 8 - (r.y + rowHt[r.y]) * u]
-      pw[sd] = Math.max(pw[sd], Math.max(0, ...Object.values(rowW)) * u + 1.2 * u)
+      pw[sd] = Math.max(pw[sd], (fit ? Math.min(perRow, fit[sd]) : Math.max(0, ...Object.values(rowW))) * u + 1.2 * u)
     }
     return { u, at, beamY, cx, arm, ang, panAt, pw }
   }
@@ -3009,7 +3032,7 @@ export function step(S: Scene, dt: number) {
   if (S.nest) for (const r of ["N", "Z", "Q", "I"] as NRegion[]) { const key = `nest:${r}`; const t = S.nest.show.includes(r) ? 1 : 0; S.dl[key] = (S.dl[key] ?? 0) + (t - (S.dl[key] ?? 0)) * k(0.05) }
 
   // the working
-  if (S.page) S.page.space = { h: L.eqBottom - L.eqTop, size: L.eqSize }
+  if (S.page) S.page.space = { h: L.eqBottom - L.eqTop, size: L.eqSize, w: L.col ? L.col[1] - L.col[0] - 12 : S.w - 40 }
   let node = S.eqFn ? S.eqFn(S) : null
   if (node && S.eqLit.length) litPieces(node, new Set(S.eqLit))
   // what can be carried glows yellow until it is let go
@@ -4206,7 +4229,8 @@ export function startInput(S: Scene, spec: Pick<NumInput, "answer"> & Partial<Nu
 }
 
 /** The most characters an entry may hold. */
-const roomOf = (inp: NumInput) => (inp.line ? 40 : inp.kind === "alg" ? 32 : inp.full ? 22 : inp.max ?? 6)
+// (a line on the open board: as long as the narrowest phone can show)
+const roomOf = (inp: NumInput) => (inp.line ? 42 : inp.kind === "alg" ? 32 : inp.full ? 22 : inp.max ?? 6)
 /** Does a checked answer stay to be mended? A line of algebra or a long calculation does; a short number starts again, as on a calculator. */
 const mends = (inp: NumInput) => inp.kind === "alg" || (inp.kind === "num" && !!inp.calc && inp.value.length > 6 && /[×÷+−^∛√(]/.test(inp.value))
 
@@ -4220,9 +4244,10 @@ export function typeKey(S: Scene, key: string) {
   S.eq.slow = null
   if (inp.kind === "multi") { typeMulti(S, inp, key); return }
   if (key === "go" && inp.line) {
-    // a bracket left open at the end is closed, as a calculator does (one left open before the = is the student's to close)
-    const eq = inp.value.indexOf("=")
-    if (eq >= 0 && /[\dx)]$/.test(inp.value)) inp.value += ")".repeat(openIn(inp.value.slice(eq + 1)))
+    // a power or a bracket left open at the end is closed, as a calculator does (one left open before the = is the student's to close)
+    if (powOpen(inp.value) && ENDS.test(inp.value)) inp.value += "}"
+    const at = inp.value.search(/[=<>≤≥∨](?=[^=<>≤≥∨]*$)/)
+    if ((at >= 0 || inp.lead) && ENDS.test(inp.value)) inp.value += ")".repeat(openIn(inp.value.slice(at + 1)))
     inp.onGo?.(S, inp)
     return
   }
@@ -4243,8 +4268,18 @@ export function typeKey(S: Scene, key: string) {
     inp.caret = a >= inp.value.length ? undefined : a
     if (key === "back") { inp.state = "idle"; inp.keep = false; return }
   }
-  // one = is enough for a line
-  if (key === "=" && (!inp.line || inp.value.includes("="))) return
+  // one sign is enough for a line (two, where it may have them)
+  if (/^[=<>≤≥]$/.test(key)) {
+    if (!inp.line || inp.lead) return
+    const was = inp.value.match(/[=<>≤≥]/g) ?? [], or = /∨/.test(inp.value)
+    // < then = is ≤, as on a keyboard; another sign takes the place of the one just typed
+    const at = inp.caret ?? inp.value.length, last = inp.value[at - 1] ?? ""
+    if (/[<>≤≥]/.test(last) && !(key === "=" && !inp.rels?.includes("≤"))) {
+      const now = key === "=" ? (last === "<" ? "≤" : last === ">" ? "≥" : last) : key
+      if (inp.rels?.includes(now)) { inp.value = inp.value.slice(0, at - 1) + now + inp.value.slice(at); inp.state = "idle"; inp.keep = inp.fresh = false; return }
+    }
+    if (!inp.rels?.includes(key) || (!or && was.length >= (inp.two ? 2 : 1)) || (or && was.length >= 2)) return
+  }
   if (key === "back") { backAt(inp); inp.state = "idle"; inp.fresh = false; return }
   if ((inp.state === "wrong" || inp.fresh) && !inp.keep) { inp.value = ""; inp.caret = undefined }
   inp.state = "idle"
@@ -4270,6 +4305,8 @@ function typeAt(inp: NumInput, key: string) {
   typeNum(inp, key)
 }
 
+/** A line can stop, or go on with a sign, after one of these. */
+const ENDS = /[\da-zA-Z)²³}]$/
 /** Brackets opened and not closed. */
 const openIn = (v: string) => Math.max(0, (v.match(/\(/g) ?? []).length - (v.match(/\)/g) ?? []).length)
 
@@ -4574,50 +4611,54 @@ function typeMulti(S: Scene, inp: NumInput, key: string) {
 function typeAlg(inp: NumInput, key0: string) {
   const vars = inp.vars ?? ["x"]
   // the keyboard turns some letters into calculator keys: turn them back
-  const key = key0 === "×" && vars.includes("x") ? "x" : key0 === "√" && vars.includes("r") ? "r" : key0 === "π" && vars.includes("p") ? "p" : key0
+  const key = inp.line ? key0 : key0 === "×" && vars.includes("x") ? "x" : key0 === "√" && vars.includes("r") ? "r" : key0 === "π" && vars.includes("p") ? "p" : key0
   const v = inp.value
   const last = v.slice(-1)
   if (v.length >= roomOf(inp) && key !== "back") return
   if (inp.line) {
-    // an open bracket is closed by the =, and there are no powers or roots in these lines
-    if (key === "=") { if (/[\dx)]/.test(last)) inp.value += `${")".repeat(openIn(v))}=`; return }
-    if (["x²", "xⁿ", "√", "sqrt"].includes(key)) return
+    // an open bracket is closed by the = (and an open power)
+    if (/^[=<>≤≥]$/.test(key)) { if (ENDS.test(v)) inp.value += `${powOpen(v) ? "}" : ""}${")".repeat(openIn(v.slice(v.search(/[=<>≤≥∨](?=[^=<>≤≥∨]*$)/) + 1)))}${key}`; return }
+    // "or": another answer after the first
+    if (key === "∨") { if (inp.algOps?.includes("∨") && ENDS.test(v) && !v.includes("∨")) inp.value += "∨"; return }
+    if (key === "×") { if (inp.algOps?.includes("×") && ENDS.test(v) && !powOpen(v)) inp.value += "×"; return }
+    if (key === "±") { if (inp.algOps?.includes("±") && !powOpen(v)) { if (/[+−±]$/.test(v)) inp.value = `${v.slice(0, -1)}±`; else if (last !== "." && !v.includes("±")) inp.value += "±" } return }
+    if (key === "x²" && !inp.algOps?.includes("x²") || (key === "xⁿ" && !inp.algOps?.includes("xⁿ")) || (/^(√|sqrt)$/.test(key) && !inp.algOps?.includes("sqrt"))) return
   }
   // a power (pad with xⁿ): xⁿ goes up into it, and xⁿ again comes back down; ÷ inside makes a fraction power
   if (key === "xⁿ" && inp.algOps?.includes("xⁿ")) {
     if (powOpen(v)) { if (!/[{+−÷.]$/.test(v)) inp.value += "}" }
-    else if (/[\da-z)²}]/.test(last)) inp.value += "^{"
+    else if (/[\da-zA-Z)²}]/.test(last)) inp.value += "^{"
     return
   }
   if (powOpen(v)) {
     const ex = v.slice(v.lastIndexOf("^{") + 2)
     const le = ex.slice(-1)
-    if (/^\d$/.test(key)) { if (!/[a-z]/.test(le)) inp.value += key; return }
+    if (/^\d$/.test(key)) { if (!/[a-zA-Z]/.test(le)) inp.value += key; return }
     if (vars.includes(key)) { if (le !== ".") inp.value += key; return }
-    if (key === "−") { if (ex === "" || /[\da-z]/.test(le)) inp.value += key; return }
-    if (key === "+") { if (/[\da-z]/.test(le)) inp.value += key; return }
-    if (key === "÷") { if (/[\da-z]/.test(le) && !ex.includes("÷")) inp.value += key; return }
+    if (key === "−") { if (ex === "" || /[\da-zA-Z]/.test(le)) inp.value += key; return }
+    if (key === "+") { if (/[\da-zA-Z]/.test(le)) inp.value += key; return }
+    if (key === "÷") { if (/[\da-zA-Z]/.test(le) && !ex.includes("÷")) inp.value += key; return }
     if (key === "." && /\d$/.test(ex) && !/\d*\.\d*$/.test(ex.split(/[^\d.]/).pop() ?? "")) inp.value += "."
     return
   }
-  if (/^\d$/.test(key)) { if (!/[a-z)²}]/.test(last)) inp.value += key; return }
+  if (/^\d$/.test(key)) { if (!/[a-zA-Z)²}]/.test(last)) inp.value += key; return }
   if (vars.includes(key)) { if (last !== ".") inp.value += key; return }
   if (key === "+" || key === "−") {
-    if (/[\da-z)²}]/.test(last)) { inp.value += key; return }
+    if (/[\da-zA-Z)²}]/.test(last)) { inp.value += key; return }
     // a sign after a sign takes its place (to change + to −, type − after it); a + on a leading − takes the − away
     if (/[+−]/.test(last)) {
       const before = v.slice(0, -1)
-      if (/(^|[(÷=])$/.test(before)) { if (key === "+") inp.value = before }
+      if (/(^|[(÷×=<>≤≥∨])$/.test(before)) { if (key === "+") inp.value = before }
       else inp.value = before + key
       return
     }
-    if (key === "−" && (v === "" || last === "(" || (inp.line && /[=÷]/.test(last)))) inp.value += key
+    if (key === "−" && (v === "" || last === "(" || (inp.line && /[=<>≤≥∨÷×±]/.test(last)))) inp.value += key
     return
   }
   if (key === "(") { if (last !== ".") inp.value += "("; return }
-  if (key === ")") { if (/[\da-z)²}]/.test(last) && openIn(inp.line ? v.slice(v.indexOf("=") + 1) : v) > 0) inp.value += ")"; return }
-  if (key === "x²" || key === "xⁿ") { if (/[a-z)]/.test(last)) inp.value += "²"; return }
-  if (key === "÷") { if (/[\da-z)²}]/.test(last)) inp.value += "÷"; return }
+  if (key === ")") { if (/[\da-zA-Z)²}]/.test(last) && openIn(inp.line ? v.slice(v.search(/[=<>≤≥∨](?=[^=<>≤≥∨]*$)/) + 1) : v) > 0) inp.value += ")"; return }
+  if (key === "x²" || key === "xⁿ") { if ((inp.line ? /[\da-zA-Z)]/ : /[a-zA-Z)]/).test(last)) inp.value += "²"; return }
+  if (key === "÷") { if (/[\da-zA-Z)²}]/.test(last)) inp.value += "÷"; return }
   if (key === "sqrt" || (key === "√" && inp.algOps?.includes("sqrt"))) { if (last !== ".") inp.value += "√("; return }
   if (key === "." && /\d$/.test(v) && !/\d*\.\d*$/.test(v.split(/[^\d.]/).pop() ?? "")) inp.value += "."
 }
@@ -4629,9 +4670,9 @@ export function algValue(v0: string, env: Record<string, number>): number | null
   let out = ""
   for (let i = 0; i < v.length; i++) {
     const ch = v[i], prev = v[i - 1]
-    const touch = i > 0 && /[\da-z)²]/.test(prev) && (/[a-z(√]/.test(ch))
+    const touch = i > 0 && /[\da-zA-Z)²]/.test(prev) && (/[a-zA-Z(√]/.test(ch))
     if (touch) out += "×"
-    if (/[a-z]/.test(ch)) out += env[ch] === undefined ? "NaN" : `(${env[ch] < 0 ? "-" : ""}${Math.abs(env[ch])})`
+    if (/[a-zA-Z]/.test(ch)) out += env[ch] === undefined ? "NaN" : `(${env[ch] < 0 ? "-" : ""}${Math.abs(env[ch])})`
     else if (ch === "²") out += "^2"
     else out += ch
   }
@@ -4640,7 +4681,7 @@ export function algValue(v0: string, env: Record<string, number>): number | null
   return calcValue(out.replace(/(^|\()−/g, "$1-"))
 }
 /** An algebra answer as it is written: 3x(x + 4), x² − 5x; a ÷ as a fraction and √ as a root (while typing, what is missing is an empty box). */
-export const algTex = (v: string, tag: TypedMark = bare) => (/[÷√^]/.test(v) ? formulaTex(v, tag) : plainAlgTex(v, tag))
+export const algTex = (v: string, tag: TypedMark = bare) => (/[÷√^×±³]/.test(v) ? formulaTex(v, tag) : plainAlgTex(v, tag))
 /** Is a power still open (xⁿ pressed, not yet closed)? */
 export const powOpen = (v: string) => (v.match(/\^\{/g) ?? []).length > (v.match(/\}/g) ?? []).length
 /** A power's own tex: 3÷4 as a fraction, n−1, −2 (an empty one is a small box). `from`: where it starts in the line. */
@@ -4664,14 +4705,14 @@ function formulaTex(v: string, tag: TypedMark): string {
       return { tex: `${o}${e}`, inner: e }
     }
     if (ch === "√") { i++; const p = primary(); return { tex: `\\sqrt{${p.inner ?? p.tex}}` } }
-    const m = /^(\d+\.?\d*|[a-z])/.exec(v.slice(i))
+    const m = /^(\d+\.?\d*|[a-zA-Z])/.exec(v.slice(i))
     if (m) { const from = i; i += m[0].length; return { tex: [...m[0]].map((c, k) => tag(from + k, c)).join("") } }
     return { tex: gap }
   }
   const postfix = (): N => {
     let p = primary()
     for (;;) {
-      if (v[i] === "²") { p = { tex: `${p.tex}^{${tag(i, "2")}}` }; i++; continue }
+      if (v[i] === "²" || v[i] === "³") { p = { tex: `${p.tex}^{${tag(i, v[i] === "²" ? "2" : "3")}}` }; i++; continue }
       if (v[i] === "^" && v[i + 1] === "{") {
         const end = v.indexOf("}", i), from = i + 2
         const ex = end < 0 ? v.slice(from) : v.slice(from, end)
@@ -4684,17 +4725,23 @@ function formulaTex(v: string, tag: TypedMark): string {
     }
   }
   const unary = (): N => { if (v[i] === "−") { const s0 = tag(i++, "-"); const p = unary(); return { tex: `${s0}${p.tex}` } } return postfix() }
+  // (after a fraction, × starts a new factor: a ÷ b × c ÷ d is two fractions side by side)
   const term = (): string => {
-    let cur = unary()
+    let cur = unary(), before = "", split = false
     for (;;) {
-      if (v[i] === "÷") { i++; const d = unary(); cur = { tex: `\\frac{${cur.inner ?? cur.tex}}{${d.inner ?? d.tex}}` }; continue }
-      if (i < v.length && /[\da-z(√]/.test(v[i])) { const n = unary(); cur = { tex: `${cur.tex}${n.tex}` }; continue }
-      return cur.tex
+      if (v[i] === "÷") { i++; const d = unary(); cur = { tex: `\\frac{${cur.inner ?? cur.tex}}{${d.inner ?? d.tex}}` }; split = true; continue }
+      if (v[i] === "×") {
+        const o = tag(i++, "\\times"), n = unary()
+        if (split) { before += `${cur.tex} ${o} `; cur = n; split = false } else cur = { tex: `${cur.tex} ${o} ${n.tex}` }
+        continue
+      }
+      if (i < v.length && /[\da-zA-Z(√]/.test(v[i])) { const n = unary(); cur = { tex: `${cur.tex}${n.tex}` }; continue }
+      return before + cur.tex
     }
   }
   const expr = (): string => {
-    let out = v[i] === undefined ? gap : term()
-    while (v[i] === "+" || v[i] === "−") { const o = ` ${tag(i, v[i] === "+" ? "+" : "-")} `; i++; out += o + (v[i] === undefined || v[i] === ")" ? gap : term()) }
+    let out = v[i] === undefined ? gap : v[i] === "±" ? "" : term()
+    while (v[i] === "+" || v[i] === "−" || v[i] === "±") { const o = ` ${tag(i, v[i] === "+" ? "+" : v[i] === "±" ? "\\pm" : "-")} `; i++; out += o + (v[i] === undefined || v[i] === ")" ? gap : term()) }
     return out
   }
   let out = ""
@@ -4889,12 +4936,6 @@ export const CALC_ROOT_KEYS: string[][] = [
 export const FULL_KEYS: string[][] = [
   ["1", "2", "3", "4", "5", "+", "−", ".", "back"],
   ["6", "7", "8", "9", "0", "×", "÷", "go"],
-]
-/** A line of working (the open board): digits, x, brackets, + − ÷, a point and one =. The green key sends the line. */
-export const LINE_KEYS: string[][] = [
-  ["7", "8", "9", "x", "(", ")", "back"],
-  ["4", "5", "6", "+", "−", "÷", "."],
-  ["1", "2", "3", "0", "=", "go"],
 ]
 /** Values the letters take when an algebra answer is checked (any equivalent answer agrees at all of them). */
 export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.37 + k * 0.91 + i * 0.173 * (k % 2 ? -1 : 1)).toFixed(4))])))

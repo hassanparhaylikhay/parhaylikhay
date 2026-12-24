@@ -395,7 +395,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "solving-equations": {
     title: "Solving linear equations",
-    description: "Keep the balance, then move terms across the equals sign: negative terms, x on both sides, brackets and formulas, with past paper questions.",
+    description: "Take blocks off a balance, then move terms across the equals sign. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: EquationsLesson,
   },

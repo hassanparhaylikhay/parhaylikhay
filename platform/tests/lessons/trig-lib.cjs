@@ -7,8 +7,7 @@ const puppeteer = require("puppeteer-core")
 const fs = require("fs")
 const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const overlaps = require("./overlaps.cjs")
-
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+const { install, sleep, now, appears } = require("./clock.cjs")
 
 async function open(slug, name) {
   const OUT = outDir(name)
@@ -22,9 +21,10 @@ async function open(slug, name) {
   const logs = []
   page.on("pageerror", e => logs.push("PAGEERROR " + (e.stack || e.message).split("\n").slice(0, 4).join(" / ")))
   page.on("console", m => { if (m.type() === "error") logs.push(m.text()) })
+  await install(page)
   await page.evaluateOnNewDocument(overlaps.watch)
   await page.goto(URL, { waitUntil: "load", timeout: 60000 })
-  await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0, { timeout: 60000 })
+  await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0, { timeout: 60000, polling: 50 })
   await sleep(1200)
 
   let n = 0, misses = 0, lastStart = -1
@@ -36,8 +36,8 @@ async function open(slug, name) {
     return els.length ? els[els.length - 1].textContent : null
   })
   const want = async (prefix, ms = 15000) => {
-    const start = Date.now()
-    while (Date.now() - start < ms) {
+    const start = now()
+    while (now() - start < ms) {
       const p = await phrase()
       const bs = await page.evaluate(() => window.__beatScene.beatStart)
       if (p && p.startsWith(prefix) && bs !== lastStart) { lastStart = bs; await sleep(800); return true }
@@ -54,7 +54,7 @@ async function open(slug, name) {
   const tap = async (x, y) => { if (TOUCH) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await sleep(350) }
   const tapSel = async sel => { const el = await page.$(sel); if (!el) return fail("no element " + sel); const b = await el.boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2) }
   const next = async (ms = 26000) => {
-    try { await page.waitForSelector("[class*=ctaWrap] button", { timeout: ms }) } catch { return fail("no continue button on " + JSON.stringify(await phrase())) }
+    if (!(await appears(page, "[class*=ctaWrap] button", ms))) return fail("no continue button on " + JSON.stringify(await phrase()))
     await sleep(250); await tapSel("[class*=ctaWrap] button"); await sleep(300)
   }
   const expect = async (cond, msg) => { if (!cond) fail(msg + " on " + JSON.stringify(await phrase())) }

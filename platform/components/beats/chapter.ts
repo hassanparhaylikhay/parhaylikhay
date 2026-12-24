@@ -20,6 +20,8 @@ export interface Card {
   start: number
   /** scene time it started to leave, or null while it stays */
   leaving: number | null
+  /** a lesson left halfway: the title stays, and asks whether to carry on from there or start again */
+  place?: { n: number; part: string; kept: unknown }
 }
 
 /** The title card for beat `n`, or null when that beat starts no new part. */
@@ -31,7 +33,7 @@ export function cardFor(beats: { chapter?: string }[], n: number, now: number): 
 
 /** What Shell needs to draw the card. */
 export function cardView(c: Card | null) {
-  return c ? { text: c.text, key: c.key, leaving: c.leaving !== null } : null
+  return c ? { text: c.text, key: c.key, leaving: c.leaving !== null, place: c.place && { part: c.place.part } } : null
 }
 
 /** Mark where each part of a lesson starts. A title on a beat that does not exist throws, so a typo never ships. */

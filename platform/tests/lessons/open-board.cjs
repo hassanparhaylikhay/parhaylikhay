@@ -10,12 +10,20 @@
 //
 // All through, the question's card must stay where it is and everything
 // written must stay on the screen. W, H the screen; SEED for PART=random.
+// FAST=1 plays it on the board's own clock (clock.cjs): not for edit (a key is held) or random (a minute is a minute).
 const puppeteer = require("puppeteer-core")
 const { CHROME, HOST, close } = require("./lib.cjs")
+const { install, sleep, now, appears } = require("./clock.cjs")
 const PART = process.env.PART || "right"
 const TOUCH = !!process.env.TOUCH, W = +(process.env.W || (TOUCH ? 390 : 1280)), H = +(process.env.H || (TOUCH ? 664 : 800))
-const sleep = ms => new Promise(r => setTimeout(r, ms))
 const U = s => s.replace(/-/g, "−").replace(/\//g, "÷").replace(/ /g, "")
+
+/** x from a line, worked out here and not by the board. */
+const root = line => {
+  const js = line.replace(/−/g, "-").replace(/÷/g, "/").replace(/([\dx)])(?=[x(])/g, "$1*").replace("=", "-(") + ")"
+  const f = Function("x", `return ${js}`), a = f(1) - f(0)
+  return -f(0) / a
+}
 
 let checks = 0
 const problems = [], errors = []
@@ -28,11 +36,12 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
   page.on("pageerror", e => errors.push(e.message))
   page.on("console", m => { if (m.type() === "error" && !/favicon|404/.test(m.text())) errors.push(m.text()) })
   await page.setViewport({ width: W, height: H, deviceScaleFactor: 1, isMobile: TOUCH, hasTouch: TOUCH })
+  await install(page)
 
   /** Opens the lesson at a question, and starts watching what must never happen. */
   const open = async id => {
     await page.goto(`${HOST}/learn/open-board?debug&beat=${["o-first", "o-like", "o-more", "o-hard", "o-end"].indexOf(id) + 1}`, { waitUntil: "load" })
-    await page.waitForFunction(want => window.__beatScene && window.__beatScene.w > 0 && window.__beatApi && window.__beatApi.beats[window.__beatIdx ?? 0].id === want, {}, id)
+    for (let i = 0; i < 100 && !(await page.evaluate(want => !!(window.__beatScene && window.__beatScene.w > 0 && window.__beatApi && window.__beatApi.beats[window.__beatIdx ?? 0].id === want), id)); i++) await sleep(60)
     await page.evaluate(() => {
       window.__seen = { card: {}, out: null, low: null }
       // (a piece on its way to a new place may pass over an edge: it counts once it has been there for a while)
@@ -43,7 +52,7 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
         const card = document.querySelector("[class*=qcard]")
         if (P && P.opened && card && S.time - P.opened > 0.6) { const y = Math.round(card.getBoundingClientRect().top); (window.__seen.card[P.key] ??= {})[y] = 1 }
         if (P && S.vis.eq.t > 0.5) for (const [k, d] of Object.entries(S.eq.atoms)) {
-          if (stays(`out ${k}`, d.x < -2 || d.x + d.w > S.w + 2, S.time)) window.__seen.out ??= `${k} at ${Math.round(d.x)} to ${Math.round(d.x + d.w)} of ${S.w}, size ${Math.round(S.eq.size)}, writing ${S.input ? S.input.value : "nothing"} after ${P.lines.map(l => l.v).join(" | ")}`
+          if (stays(`out ${k}`, d.x < -2 || d.x + d.w > S.w + 2, S.time)) window.__seen.out ??= `${k} at ${Math.round(d.x)} to ${Math.round(d.x + d.w)} of ${S.w}, size ${Math.round(S.eq.size)}, writing ${S.input ? S.input.value : "nothing"} after ${P.lines.join(" | ")}`
           const pad = document.querySelector("[class*=keypad]"), top = pad && S.vis.keypad.v > 0.9 ? pad.getBoundingClientRect().top : S.h
           if (stays(`low ${k}`, d.y - d.base + d.h > top + 3, S.time)) window.__seen.low ??= `${k} runs into the keypad (${Math.round(d.y - d.base + d.h)} under ${Math.round(top)})`
         }
@@ -56,12 +65,12 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     const S = window.__beatScene, P = S.page, i = S.input, R = P && S.saved[`open:${P.key}`]
     return {
       beat: window.__beatApi.beats[window.__beatIdx ?? 0].id, says: S.voice ? S.voice.text : window.__beatApi.beats[window.__beatIdx ?? 0].say,
-      lines: P ? P.lines.map(l => l.v) : [], typed: i ? i.value : null, caret: i ? (i.caret === undefined ? i.value.length : i.caret) : null, state: i && i.state,
+      lines: P ? P.lines : [], typed: i ? i.value : null, caret: i ? (i.caret === undefined ? i.value.length : i.caret) : null, state: i && i.state,
       open: !!(P && P.open && S.vis.keypad.t > 0.5), done: !!(P && P.done), finished: !!(P && P.finished), taps: P ? P.taps.map(t => t.key) : [],
       choice: S.choice ? { options: S.choice.options, answer: S.choice.answer } : null, slips: R ? R.slips.map(s => s.kind) : [], hints: R ? R.hints : 0, foot: S.card ? S.card.foot : null,
     }
   })
-  const until = async (test, ms = 8000) => { const t0 = Date.now(); let s; while (Date.now() - t0 < ms) { s = await state(); if (test(s)) return s; await sleep(60) } return s }
+  const until = async (test, ms = 8000) => { const t0 = now(); let s; while (now() - t0 < ms) { s = await state(); if (test(s)) return s; await sleep(60) } return s }
   /** The sentence says this within a few seconds. */
   const says = async (text, ms) => { const s = await until(x => x.says.includes(text), ms); ok(s.says.includes(text), `should say "${text}", but says "${s.says}" (${s.typed ?? ""})`); return s }
   const click = async h => { const q = await h.boundingBox(); if (!q) return; if (TOUCH) await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2); else await page.mouse.click(q.x + q.width / 2, q.y + q.height / 2) }
@@ -77,12 +86,12 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
   const keys = async (...ks) => { for (const k of ks) await press(k) }
   /** The sent line was right: it is on the page. */
   const kept = async (line, say) => { const s = await until(x => x.lines.includes(U(line)) || x.done); ok(s.lines.includes(U(line)), `${line} should be on the page: ${s.lines.join(" | ")}`); if (say) await says(say) }
-  const button = async (name, ms = 9000) => { const h = await page.waitForSelector(`[class*=ctaWrap] button[aria-label="${name}"]`, { timeout: ms }).catch(() => null); checks++; if (!h) { fail(`no "${name}" button`); return } await sleep(350); await click(h); await sleep(250) }
+  const button = async (name, ms = 9000) => { const sel = `[class*=ctaWrap] button[aria-label="${name}"]`, h = (await appears(page, sel, ms)) ? await page.$(sel) : null; checks++; if (!h) { fail(`no "${name}" button`); return } await sleep(350); await click(h); await sleep(250) }
   const next = async id => { await button("Continue", 14000); const s = await until(x => x.beat === id); ok(s.beat === id, `should go on to ${id}, not ${s.beat}`) }
   const tap = async pre => { const p = await page.evaluate(id => window.__beatApi.pageAt(window.__beatScene, id), pre); ok(!!p, `nothing at ${pre}`); if (p) await at(p[0], p[1]) }
   const pick = async want => {
     const s = await until(x => x.choice), n = want === "right" ? s.choice.answer : s.choice.options.findIndex(o => o.replace(/[$ ]/g, "") === want)
-    await page.waitForFunction(() => window.__beatScene.vis.chips.v > 0.9, { timeout: 4000 }).catch(() => {})
+    for (let i = 0; i < 60 && !(await page.evaluate(() => window.__beatScene.vis.chips.v > 0.9)); i++) await sleep(60)
     const hs = await page.$$("[class*=choices] button")
     ok(!!hs[n], `no choice ${want} in ${JSON.stringify(s.choice && s.choice.options)}`)
     if (hs[n]) await click(hs[n])
@@ -184,13 +193,17 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     await ready(); await press("Enter"); await button("Give me a hint")
     let s = await says("I've started the line for you. Now finish it."); ok(s.typed === "9=2x−12", `started: ${s.typed}`)
     await keys("+", "5", "x", "Enter"); await kept("9=2x-12+5x")
-    // an x term and a number still together
-    await ready(); await press("Enter"); await button("Give me a hint")
-    await says("What has to cross over to leave $2x$ alone?"); await tap("o1R1"); await says("What does $-12$ become when it crosses?"); await pick("right"); await says("Now write your line.")
-    await write("9+12=2x+5x"); await kept("9+12=2x+5x")
-    // like terms to put together
+    // two x terms on one side: they are put together first
     await ready(); await press("Enter"); await button("Give me a hint")
     await says("What is $2x + 5x$?"); await pick("right"); await says("Yes, it's $7x$."); await says("Now write the whole line.")
+    await write("9=7x-12"); await kept("9=7x-12")
+    // an x term and a number still together
+    await ready(); await press("Enter"); await button("Give me a hint")
+    await says("What has to cross over to leave $7x$ alone?"); await tap("o2R1"); await says("What does $-12$ become when it crosses?"); await pick("right"); await says("Now write your line.")
+    await write("9+12=7x"); await kept("9+12=7x")
+    // two numbers to add up
+    await ready(); await press("Enter"); await button("Give me a hint")
+    await says("What is $9 + 12$?"); await pick("right"); await says("Yes, it's $21$."); await says("Now write the whole line.")
     await write("21=7x"); await kept("21=7x")
     await ready(); await press("Enter"); await button("Give me a hint")
     await says("The $7$ multiplies $x$. What does it do when it crosses?"); await pick("-7"); await says("The $7$ isn't added to $x$. It multiplies it."); await pick("right"); await says("Yes, it turns into a divide.")
@@ -199,7 +212,7 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     await keys("7", "Enter"); await kept("x=21/7", "Now work out $21 \\div 7$")
     await ready(); await press("Enter"); await button("Give me a hint"); await says("What is $21 \\div 7$?"); await pick("right"); await says("Now write your line.")
     await write("x=3"); await says("Both sides are $-6$")
-    s = await state(); ok(s.hints === 7 && s.slips.length === 0, `kept ${s.hints} hints and ${s.slips.length} slips`)
+    s = await state(); ok(s.hints === 8 && s.slips.length === 0, `kept ${s.hints} hints and ${s.slips.length} slips`)
     await watched()
     await next("o-like"); await says("You did that with a hint. Try one like it.")
     await open("o-hard"); await ready()
@@ -286,7 +299,7 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     while (Date.now() - t0 < end) {
       const s = await state(), r = rnd(); n++
       if (s.choice) await pick(rnd() < 0.5 ? "right" : s.choice.options[0].replace(/[$ ]/g, ""))
-      else if (s.taps.length && r < 0.8) { const p = await page.evaluate(k => { const P = window.__beatScene.page, t = P.taps[k % P.taps.length]; return t ? window.__beatApi.pageAt(window.__beatScene, t.pre) : null }, Math.floor(rnd() * 9)); if (p) await at(p[0], p[1]) }
+      else if (s.taps.length && r < 0.8) { const p = await page.evaluate(k => { const P = window.__beatScene.page, t = P.taps[k % P.taps.length]; return t ? window.__beatApi.pageAt(window.__beatScene, t.ids) : null }, Math.floor(rnd() * 9)); if (p) await at(p[0], p[1]) }
       else if (s.finished) { const h = await page.$("[class*=ctaWrap] button"); if (h) await click(h); await sleep(400) }
       else if (s.open && r < 0.45) { for (const ch of U(any(LINES))) await press(ch); await press("Enter"); await sleep(any([60, 300, 1200])) }
       else if (s.open && r < 0.65) for (let i = 0; i < 4; i++) await press(any(["Backspace", "Backspace", "7", "x", "+", "−", "=", "(", "÷", ".", "Enter"]))
@@ -294,18 +307,16 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
       else if (r < 0.93) await at(rnd() * W, H * (0.12 + rnd() * 0.5))
       else if (r < 0.96) { const h = await page.$(`button[aria-label="${any(["Back", "Forward"])}"]`); if (h) await click(h); await sleep(200) }
       else await sleep(700)
-      const bad = await page.evaluate(() => {
+      const look = await page.evaluate(() => {
         const S = window.__beatScene, P = S.page
         if (!P) return null
-        const val = l => { const f = (t, x) => t.reduce((a, q) => a + (q.p.x ?? 0) * x + (q.p[""] ?? 0), 0); const g = x => f(l.L, x) - f(l.R, x); const a = g(1) - g(0); return -g(0) / a }
-        const want = val(P.lines[0])
-        for (const l of P.lines) if (Math.abs(val(l) - want) > 0.01) return `a line that is not right is on the page: ${l.v}`
-        if (P.open && !S.input) return "a line is open with nothing to write in"
-        if (P.open && S.vis.keypad.t < 0.5 && S.vis.chips.t < 0.5) return "neither the keypad nor the choices are up"
         const words = [...document.querySelectorAll('[class*="phraseWrap"] > div')].map(e => e.textContent).join("")
-        if (/undefined|NaN|Infinity|\[object/.test(words)) return `says "${words}"`
-        return null
+        return { lines: P.lines, bad: P.open && !S.input ? "a line is open with nothing to write in"
+          : P.open && S.vis.keypad.t < 0.5 && S.vis.chips.t < 0.5 ? "neither the keypad nor the choices are up"
+          : /undefined|NaN|Infinity|\[object/.test(words) ? `says "${words}"` : null }
       })
+      let bad = look && look.bad
+      if (look) for (const l of look.lines) if (Math.abs(root(l) - root(look.lines[0])) > 0.01) bad = `a line that is not right is on the page: ${l}`
       checks++
       if (bad) { fail(`${bad} (step ${n})`); break }
       if (errors.length) break

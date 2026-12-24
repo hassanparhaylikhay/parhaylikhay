@@ -473,6 +473,17 @@ function PTableView({ S, L }: { S: Scene; L: Layout }) {
   return <g opacity={P.vis.v}>{out}</g>
 }
 
+/** A question's place in the check: a green tick is drawn over its number if it was right first time. */
+function MarkRing({ ok, n, size, t }: { ok: boolean; n: number; size: number; t: number }) {
+  const e = ok ? smooth(clamp(t / 0.5, 0, 1)) : 0
+  return (
+    <span style={{ flex: "none", position: "relative", width: size, height: size, borderRadius: "50%", border: `2px solid ${e > 0 ? GREEN : QUIET}`, color: QUIET, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.48, fontWeight: 600, background: `rgba(15, 238, 137, ${0.12 * e})` }}>
+      <span style={{ opacity: 1 - e }}>{n}</span>
+      {e > 0 && <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} style={{ position: "absolute" }} aria-hidden><path d="M 5 12.5 L 10 17.5 L 19 7" fill="none" stroke={GREEN} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - e} /></svg>}
+    </span>
+  )
+}
+
 /** A card of steps: numbered blue circles, one short line each; the line being talked about is lit. */
 function StepsCard({ S, L }: { S: Scene; L: Layout }) {
   const C = S.card
@@ -485,7 +496,8 @@ function StepsCard({ S, L }: { S: Scene; L: Layout }) {
         const lit = C.lit === null || C.lit === i
         return (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: compact ? 14 : 20, opacity: lit ? 1 : 0.38, transition: "opacity .6s ease", fontSize: C.numbered ? (compact ? 18 : 25) : compact ? 28 : 44, color: CHALK, lineHeight: 1.35, justifyContent: C.numbered ? "flex-start" : "center" }}>
-            {C.numbered && <span style={{ flex: "none", width: compact ? 30 : 40, height: compact ? 30 : 40, borderRadius: "50%", border: `2px solid ${BLUE}`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: compact ? 15 : 19, fontWeight: 600 }}>{i + 1}</span>}
+            {C.marks && <MarkRing ok={C.marks[i]} n={i + 1} size={compact ? 30 : 40} t={S.time - S.beatStart - 0.5 - i * 0.35} />}
+            {C.numbered && !C.marks && <span style={{ flex: "none", width: compact ? 30 : 40, height: compact ? 30 : 40, borderRadius: "50%", border: `2px solid ${BLUE}`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: compact ? 15 : 19, fontWeight: 600 }}>{i + 1}</span>}
             <span className={styles.nbCard}><Phrase text={ln} /></span>
           </div>
         )
@@ -1474,7 +1486,7 @@ function PageArrows({ S }: { S: Scene }) {
     if (!f || !t || op <= 0 || e <= 0) continue
     // from just under the term to just over the other (a sign on its own is low, so its arrow comes further down), or to just under it
     const p0: Vec = [(f.x0 + f.x1) / 2, f.base + sz * 0.26]
-    const p3: Vec = [(t.x0 + t.x1) / 2, a.under ? t.base + sz * 0.26 : t.base - sz * (a.to.endsWith("s") ? 0.64 : 0.86)]
+    const p3: Vec = [(t.x0 + t.x1) / 2, a.under ? t.base + sz * 0.26 : t.base - sz * (a.sign ? 0.64 : 0.86)]
     // down out of the term and into its new place; or a shallow curve under the line and up again
     const deep = a.under ? Math.min(sz * 0.56, sz * 0.24 + Math.abs(p3[0] - p0[0]) * 0.13) : Math.max(sz * 0.5, p3[1] - p0[1])
     // (two arrows that cross each other each run at a height of their own)

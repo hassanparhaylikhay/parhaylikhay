@@ -1,0 +1,126 @@
+/**
+ * What lessons share when their questions are done on the open board: one
+ * question, one more like it for a student who slipped or needed a hint, and
+ * the check at the end of the lesson.
+ */
+
+import { type Beat, look, room, setQuestion } from "./kit"
+import { type Scene, resetBeat } from "./scene"
+import type { Kind } from "./openkind"
+import { keepResult, lessonHere } from "../place"
+import { type Rec, forget, handIn, hint, hintReady, markReady, needsMore, openPage, recOf, recs, speak } from "./openboard"
+
+/** A question for the open board. */
+export interface Q {
+  id: string
+  /** the phrase as it comes up */
+  say: string
+  kind: Kind
+  /** the paper's own words, on a card over the lines */
+  card?: string
+  /** said as the first line opens */
+  ask?: string
+  /** pictures (and anything else) set up beside the lines */
+  scene?: (S: Scene) => void
+  /** done together: the board asks about each line as it opens */
+  guide?: boolean
+}
+
+/** One question on the open board. `hello`: what to say first to this student. */
+export function solve(q: Q, o: { hello?: (S: Scene) => string | null; skip?: (S: Scene) => boolean } = {}): Beat {
+  return {
+    id: q.id, say: q.say, free: true, open: q,
+    enter: S => {
+      resetBeat(S)
+      q.scene?.(S)
+      if (q.card) setQuestion(S, q.card, undefined, undefined, true)
+      const hello = o.hello?.(S)
+      if (hello) speak(S, hello)
+      openPage(S, { key: q.id, kind: q.kind, card: !!q.card, ask: q.ask, guide: q.guide })
+    },
+    done: S => !!S.page?.finished,
+    help: { label: "Give me a hint", when: hintReady, act: hint },
+    skip: o.skip,
+  }
+}
+
+/** The slip a question showed, in a few words: "You put the −12 right." */
+export const mended = (R: Rec | undefined) => {
+  const s = R?.slips.find(x => x.kind === "sign" && x.tex)
+  return s ? `You put the $${s.tex}$ right.` : R?.slips.length ? "You put your slip right." : null
+}
+/** How one more like the last question is brought in, for this student. */
+const again = (R: Rec | undefined, one: string) => { const m = mended(R); return m ? `${m} ${one}` : R?.hints ? `You did that with a hint. ${one.replace("Now try", "Try")}` : null }
+
+/** A question, and then one like it with new numbers for a student who slipped or needed a hint (and the next one, if that one went wrong too). */
+export function practise(q: Q, ...like: Q[]): Beat[] {
+  const all = [q, ...like]
+  return all.map((x, i) => (i === 0 ? solve(x) : solve(x, {
+    hello: S => again(recOf(S, all[i - 1].id), i === 1 ? "Now try one like it." : "One more like it."),
+    skip: S => !needsMore(recOf(S, all[i - 1].id)),
+  })))
+}
+
+/** What this student should remember about how it went: one line, at the end. */
+export function lookBack(S: Scene): string {
+  const all = recs(S).filter(r => r.done)
+  const slips = all.flatMap(r => r.slips), hints = all.reduce((n, r) => n + r.hints, 0)
+  if (!slips.length) return hints ? `You needed ${hints === 1 ? "one hint" : `${hints} hints`} and no line of yours was wrong.` : all.length === 2 ? "You solved both without a slip." : all.length ? "You solved it without a slip." : ""
+  // the kind of slip that came up most
+  const n = new Map<string, number>()
+  for (const s of slips) n.set(s.what ?? "one of the lines", (n.get(s.what ?? "one of the lines") ?? 0) + 1)
+  const [what, times] = [...n].sort((a, b) => b[1] - a[1])[0]
+  return times > 1 ? `You slipped ${times === 2 ? "twice" : `${times} times`} on ${what}, so check that first in the exam.` : `You slipped once on ${what}, and you put it right.`
+}
+
+// ── the check ────────────────────────────────────────────────────────────
+
+/** A question of the check: `what` it was on, in a few words, and another like it for a student who did not get it right first time. */
+export interface CheckQ extends Q { what: string; like: Q }
+
+/**
+ * The check at the end of a lesson: a few mixed questions, done alone. The
+ * student writes their lines and hands them in; each line is marked, and a
+ * wrong one is put right with help. Then how many were right first time, and
+ * one more on each of the others.
+ */
+export function checkUp(id: string, qs: CheckQ[]): Beat[] {
+  const of = qs.length, firsts = (S: Scene) => qs.map(q => recOf(S, q.id)?.first === true)
+  const asks: Beat[] = qs.map((q, i) => ({
+    ...solve(q),
+    enter: S => {
+      resetBeat(S)
+      q.scene?.(S)
+      if (q.card) setQuestion(S, q.card, undefined, undefined, true)
+      openPage(S, { key: q.id, kind: q.kind, card: !!q.card, mark: true })
+    },
+    say: i === 0 ? `Question $1$ of $${of}$. Write your working, then I'll mark it.` : `Question $${i + 1}$ of $${of}$.`,
+    help: {
+      label: S => (markReady(S) ? "Mark my working" : "Give me a hint"),
+      when: S => markReady(S) || hintReady(S),
+      act: S => (markReady(S) ? handIn(S) : hint(S)),
+    },
+  }))
+  const marks: Beat = {
+    id: `${id}-marks`,
+    say: "How you did.",
+    enter: S => {
+      resetBeat(S)
+      room(S, false, 0)
+      const ok = firsts(S), n = ok.filter(Boolean).length
+      speak(S, n === of ? `All $${of}$ right first time.` : n === 0 ? `You put all $${of}$ right in the end.` : `You got $${n}$ of $${of}$ right first time.`)
+      S.card = { numbered: true, lit: null, marks: ok, lines: qs.map(q => q.what), foot: n === of ? undefined : of - n === 1 ? "Next, one more like the one you missed." : "Next, one more like each of the others." }
+      look(S)
+      keepResult(lessonHere(), n, of)
+    },
+    cta: "",
+    ctaAfter: 2.4,
+  }
+  const more: Beat[] = qs.map(q => solve(q.like, { skip: S => recOf(S, q.id)?.first !== false }))
+  return [...asks, marks, ...more]
+}
+
+const ENDED = "openEnded"
+/** The first beat after "Start again" has clean pages; stepping back through a lesson keeps every line. */
+export const startsClean = (b: Beat): Beat => ({ ...b, enter: S => { if (S.saved[ENDED]) forget(S); S.saved[ENDED] = false; b.enter(S) } })
+export const ends = (S: Scene) => { S.saved[ENDED] = true }

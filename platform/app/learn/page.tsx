@@ -6,6 +6,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { BEAT_LESSONS } from "@/components/beats/registry"
 import { UNITS } from "@/app/dashboard/maths/data"
+import { Go, Score } from "./Progress"
 import styles from "./learn.module.css"
 
 /**
@@ -110,11 +111,12 @@ export default function LessonsPage() {
                         </div>
                       )}
                       <div className={styles.body}>
-                        <p className="font-mono text-[12px]" style={{ color: u.color }}>{l.code}</p>
-                        <h3 className="mt-1.5 text-[19px] sm:text-[22px] leading-[1.25] tracking-[-0.015em] text-[#f0eeea] font-medium">{l.title}</h3>
-                        <p className={`mt-auto pt-4 text-[14px] font-medium ${styles.start}`}>
-                          Start <span className={styles.arrow} aria-hidden>→</span>
+                        <p className="flex items-baseline justify-between gap-3 font-mono text-[12px]" style={{ color: u.color }}>
+                          <span>{l.code}</span>
+                          <Score slug={l.slug} />
                         </p>
+                        <h3 className="mt-1.5 text-[19px] sm:text-[22px] leading-[1.25] tracking-[-0.015em] text-[#f0eeea] font-medium">{l.title}</h3>
+                        <Go slug={l.slug} />
                       </div>
                     </Link>
                   </li>

@@ -167,7 +167,7 @@ function closeTo(v: number, sol: number): "exact" | "rounded" | "short" | null {
 }
 
 /** What a right line did, in a few words of praise that name it. */
-function didWhat(prev: Line, cur: Line): string {
+export function didWhat(prev: Line, cur: Line): string {
   if (same(cur.l, prev.r) && same(cur.r, prev.l) && cur.L.length === prev.R.length && cur.R.length === prev.L.length) return "Yes. The same line, the other way round."
   const has = (ts: Term[], p: Poly) => ts.some(t => same(t.p, p))
   // the terms that crossed the =, when every other term stayed as it was (the two sides may have been swapped as well)

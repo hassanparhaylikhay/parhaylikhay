@@ -4,9 +4,13 @@
 // factor trees, the Venn diagram, the lists, the powers table, word picks).
 // A lesson's own script adds what is special to it, including at least one
 // wrong attempt for each kind of task, with the note it should bring.
-// FROM=n starts at beat n.
+// Questions on the open board (openboard.ts) are played by their model lines;
+// with SLIPS=1 the first line of each goes in wrong first, so the questions
+// for a student who slipped are played too. FROM=n starts at beat n. FAST=1
+// plays it on the board's own clock, several times faster (clock.cjs).
 const { open, sleep } = require("./trig-lib.cjs")
 const { startOver } = require("./lib.cjs")
+const { now, real } = require("./clock.cjs")
 
 const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true }
 const smallestFactor = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return d; return n }
@@ -15,11 +19,11 @@ async function playNumber(slug, name, special = {}) {
   const T = await open(slug, name)
   const { page, next, tap, expect, fail, TOUCH, tapSel, api, drag, path } = T
 
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => ({ id: b.id, cta: b.cta, done: b.done })))
+  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => ({ id: b.id, cta: b.cta, done: b.done, skip: b.skip, open: b.open })))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
   const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
+    const t0 = now()
+    while (now() - t0 < ms) {
       if ((await idNow()) === id) {
         await sleep(300)
         const ready = await page.evaluate(() => !document.querySelector("[class*=cardInner]") && [...document.querySelectorAll("[class*=phrase]")].some(e => !/phraseOut|phraseWrap/.test(e.className) && e.textContent.trim()))
@@ -31,8 +35,8 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
   const moved = async (id, ms = 9000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) { if ((await idNow()) !== id) return true; await sleep(150) }
+    const t0 = now()
+    while (now() - t0 < ms) { if ((await idNow()) !== id) return true; await sleep(150) }
     return false
   }
   const st = () => page.evaluate(() => {
@@ -89,8 +93,8 @@ async function playNumber(slug, name, special = {}) {
     await sleep(900)
   }
   const pick = async k => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < 5000 && (await page.$$("[class*=choices] button")).length <= k) await sleep(100)
+    const t0 = now()
+    while (now() - t0 < 5000 && (await page.$$("[class*=choices] button")).length <= k) await sleep(100)
     const bs = await page.$$("[class*=choices] button")
     if (!bs[k]) return fail("no choice " + k)
     const r = await bs[k].boundingBox()
@@ -296,10 +300,84 @@ async function playNumber(slug, name, special = {}) {
     if (L.fm) { const p = await api("fmAt", L.fm); if (!p) return false; await tap(p[0], p[1]); await sleep(700); return true }
     return false
   }
+  // ── the open board ──
+  const ON = { "²": "x²", "^": "xⁿ", "}": "xⁿ", "√": "sqrt", "∛": "cbrt", "∨": "or", "\n": "Check" }, REAL = { "−": "-", "÷": "/", "×": "*", "\n": "Enter" }
+  /** Writes a line in the empty outline and sends it: real keys, and the keypad on a phone (and for what a keyboard has no key for). */
+  const writeLine = async v => {
+    const ks = []
+    for (let i = 0; i < v.length; i++) {
+      if (v[i] === "{") continue
+      if (v[i] === "³") { ks.push("^", "3", "}"); continue }
+      ks.push(v[i])
+      // (a root opens its own bracket)
+      if ((v[i] === "√" || v[i] === "∛") && v[i + 1] === "(") i++
+    }
+    for (const k of [...ks, "\n"]) {
+      if (TOUCH || (ON[k] && k !== "\n")) await tapSel(`button[aria-label="${ON[k] || k}"]`)
+      else await page.keyboard.press(REAL[k] || k)
+      await sleep(30)
+    }
+  }
+  const board = () => page.evaluate(() => {
+    const S = window.__beatScene, P = S.page, i = S.input
+    if (!P) return null
+    return {
+      n: P.lines.length - P.own, lines: P.lines, model: P.kind.model, typed: i ? i.value : "", state: i && i.state, asked: P.asked, guide: P.guide, mark: P.mark, marking: P.marking, done: P.done, finished: P.finished,
+      ready: !!(P.open && i && S.vis.keypad.t > 0.5 && S.vis.keypad.v > 0.9 && !P.settle && !P.marking && !P.done && !P.hinting && !P.slip && i.state !== "right"),
+      answer: S.choice && S.choice.state === "idle" && S.vis.chips.v > 0.9 ? S.choice.answer : null, picks: S.choice ? S.choice.options.length : 0, taps: P.taps.map(t => t.ids),
+      says: S.voice ? S.voice.text : "",
+    }
+  })
+  /** The line with one thing changed that makes it wrong. */
+  const spoilt = v => { const i = v.search(/[+−](?=[^+−]*$)/); return i > 0 && /[\da-zA-Z)²]/.test(v[i - 1]) ? v.slice(0, i) + (v[i] === "+" ? "−" : "+") + v.slice(i + 1) : v.replace(/\d(?=\D*$)/, d => String((Number(d) + 1) % 10)) }
+  /** A question on the open board, from its first line to its arrow. */
+  const playOpen = async (id, ms = 150000) => {
+    const t0 = now(), slips = !!process.env.SLIPS
+    let tapped = 0, taps = "", opened = 0, slipped = !slips, picked = false
+    while (now() - t0 < ms) {
+      const s = await board()
+      if (!s) { await sleep(150); continue }
+      if (s.finished) { await next(); return true }
+      if (s.answer !== null) {
+        // (the first time, a wrong choice before the right one)
+        if (!picked && s.answer >= 0) { picked = true; await pick(s.answer === 0 ? 1 : 0); const w = await board(); await expect(w.says !== s.says, "a wrong choice got no word") }
+        await pick(s.answer < 0 ? 0 : s.answer)
+        await sleep(300)
+        continue
+      }
+      if (s.taps.length) {
+        const k = JSON.stringify(s.taps)
+        if (k !== taps) { taps = k; tapped = 0 }
+        const p = await api("pageAt", s.taps[tapped++ % s.taps.length])
+        if (p) await tap(p[0], p[1])
+        await sleep(500)
+        continue
+      }
+      if (!s.ready) { opened = 0; await sleep(120); continue }
+      // done together: the board asks about each line first
+      if (s.guide && !s.asked && !s.typed) { opened ||= now(); if (now() - opened < 5000) { await sleep(150); continue } }
+      if (s.mark && s.n >= s.model.length) { await tapSel('[class*=ctaWrap] button[aria-label="Mark my working"]'); await sleep(600); continue }
+      if (s.typed) { await startOver(page); await sleep(60); if ((await board()).typed) for (let i = 0; i < s.typed.length; i++) await page.keyboard.press("Backspace") }
+      if (!slipped && !s.guide) {
+        slipped = true
+        await writeLine(spoilt(s.model[s.n]))
+        await sleep(500)
+        const w = await board()
+        if (s.mark) { await tapSel('[class*=ctaWrap] button[aria-label="Mark my working"]'); await sleep(3400) }
+        else await expect(w.state === "wrong" && w.says, `the wrong line ${spoilt(s.model[s.n])} got ${w.state}: ${w.says}`)
+        continue
+      }
+      await writeLine(s.model[s.n])
+      const t1 = now()
+      while (now() - t1 < 9000) { const w = await board(); if (w.done || w.n > s.n) break; if (w.state === "wrong") { fail(`${id}: the model line ${s.model[s.n]} was refused (${w.says})`); return false } await sleep(80) }
+    }
+    fail(`could not finish ${id}`)
+    return false
+  }
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
   const solve = async (id, ms = 60000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
+    const t0 = now()
+    while (now() - t0 < ms) {
       if ((await idNow()) !== id) return true
       const did = await act()
       if (!did) {
@@ -316,14 +394,17 @@ async function playNumber(slug, name, special = {}) {
   const ctx = { ...T, at, moved, st, type, slip, tapGraphAt, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
+    // (a question only for a student who slipped)
+    if (b.skip) { await sleep(400); if ((await idNow()) !== b.id) continue }
     if (!(await at(b.id))) break
     if (process.env.VERBOSE) console.log("beat", b.id)
     if (special[b.id]) { await special[b.id](ctx, b.id); continue }
     if (b.id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (b.open) { await playOpen(b.id); continue }
     if (b.cta !== undefined && !b.done) { await next(); continue }
     await solve(b.id)
   }
-  await Promise.race([T.finish(), sleep(5000)])
+  await Promise.race([T.finish(), real(5000)])
   process.exit(0)
 }
 
