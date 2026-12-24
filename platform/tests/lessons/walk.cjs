@@ -64,7 +64,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
         // several boxes (a fraction, a mixed number, a split, a time): a number in each, Enter between
         const boxes = await page.evaluate(() => window.__beatScene.input && window.__beatScene.input.boxes ? window.__beatScene.input.boxes.length : 0)
         // an algebra answer's "answer" is 0 (it is checked by its value): a number it never is
-        await type(kind === "frac" ? `${k}\n${k}` : kind === "multi" ? Array(boxes).fill(k + 1).join("\n") : kind === "alg" ? String(96 + k) : String(answer + k + Math.ceil(tolv)))
+        await type(kind === "frac" ? `${k}\n${k}` : kind === "multi" ? Array(boxes).fill(answer === k + 1 ? k + 11 : k + 1).join("\n") : kind === "alg" ? String(96 + k) : String(answer + k + Math.ceil(tolv)))
       }
       if (!(await waitBtn("Show me how", 3000))) { bad.push(`${q.id}: no "Show me how" after 3 wrong answers`); continue }
     }

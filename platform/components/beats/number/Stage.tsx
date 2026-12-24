@@ -5,13 +5,14 @@ import styles from "../beats.module.css"
 import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
 import GraphView from "./GraphView"
+import FigView from "./FigView"
 import { eqCentre, eqSeen, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay,
 } from "./scene"
 import { piecesBox } from "./openboard"
 
@@ -64,6 +65,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <FMachView S={S} L={L} />
           <CurveView S={S} L={L} />
           <GraphView S={S} L={L} />
+          <FigView S={S} L={L} />
           <SeqView S={S} L={L} />
         </g>
       </svg>
@@ -1024,6 +1026,18 @@ function ATilesView({ S, L }: { S: Scene; L: Layout }) {
       out.push(<line key={`post${k}`} x1={pc[0]} y1={y} x2={pc[0]} y2={pc[1]} stroke={col} strokeOpacity={0.6} strokeWidth={2} />)
     }
   }
+  const tile = (t: ATile, x: number, y: number, [l, h]: [number, number], u: number, e: number, id: string) => {
+    const w = l * u, hh = h * u, col = t.k === "y" ? PINK : t.k === "1" ? YELLOW : BLUE
+    const fo = t.neg ? 0.04 : t.k === "1" ? 0.5 : t.k === "x2" ? 0.14 : 0.24
+    // (on a balance the beam goes behind them)
+    if (T.balance) out.push(<rect key={`tb${id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, u * 0.18)} fill={BG} opacity={e} />)
+    out.push(<rect key={`tl${id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, u * 0.18)} fill={col} fillOpacity={fo} stroke={col} strokeWidth={t.neg ? 1.8 : 2} strokeDasharray={t.neg ? "5 4" : undefined} opacity={e} />)
+    if (t.fill !== undefined && t.k !== "1") for (let i = 1; i < Math.round(l); i++) {
+      out.push(<line key={`tc${id}${i}`} x1={x + i * u} y1={y + 3} x2={x + i * u} y2={y + hh - 3} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
+      if (t.k === "x2") out.push(<line key={`tr${id}${i}`} x1={x + 3} y1={y + i * u} x2={x + w - 3} y2={y + i * u} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
+    }
+  }
+  for (const q of T.gone) { const e = 1 - smooth(Math.min(1, (S.time - q.t0) / TILE_OUT)); if (e > 0.01) tile(q.t, q.at[0], q.at[1], q.size, q.u, e * tileShow(S, q.t), `${q.t.id}~${q.t0}`) }
   for (const t of T.tiles) {
     const x = S.dl[`ta:${t.id}x`], y = S.dl[`ta:${t.id}y`]
     if (x === undefined) continue
@@ -1032,15 +1046,9 @@ function ATilesView({ S, L }: { S: Scene; L: Layout }) {
     const e = tileShow(S, t)
     if (e <= 0.01) continue
     const col = t.k === "y" ? PINK : t.k === "1" ? YELLOW : BLUE
-    const fo = t.neg ? 0.04 : t.k === "1" ? 0.5 : t.k === "x2" ? 0.14 : 0.24
-    // (on a balance the beam goes behind them)
-    if (T.balance) out.push(<rect key={`tb${t.id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, g.u * 0.18)} fill={BG} opacity={e} />)
-    out.push(<rect key={`tl${t.id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, g.u * 0.18)} fill={col} fillOpacity={fo} stroke={col} strokeWidth={t.neg ? 1.8 : 2} strokeDasharray={t.neg ? "5 4" : undefined} opacity={e} />)
-    if (t.fill !== undefined && t.k !== "1") for (let i = 1; i < Math.round(l); i++) {
-      out.push(<line key={`tc${t.id}${i}`} x1={x + i * g.u} y1={y + 3} x2={x + i * g.u} y2={y + hh - 3} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
-      if (t.k === "x2") out.push(<line key={`tr${t.id}${i}`} x1={x + 3} y1={y + i * g.u} x2={x + w - 3} y2={y + i * g.u} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
-    }
+    tile(t, x, y, [l, h], g.u, e, t.id)
     if (T.tap && !t.meet && t.off === undefined) out.push(<rect key={`tt${t.id}`} x={x - 4} y={y - 4} width={w + 8} height={hh + 8} rx={7} fill="none" stroke={YELLOW} strokeWidth={1.4}>{breathe(0.1, 0.55, "2.2s")}</rect>)
+    if (T.pull?.id === t.id) out.push(handle([x + w, y + (t.k === "x2" ? hh : hh / 2)], S.drag?.kind === "atile", "atp"))
     if (t.lit) out.push(<rect key={`tg${t.id}`} x={x - 3} y={y - 3} width={w + 6} height={hh + 6} rx={7} fill="none" stroke={col} strokeWidth={2}>{breathe(0.15, 0.85, "1.5s")}</rect>)
   }
   return <g opacity={T.vis.v}>{out}</g>
@@ -1172,7 +1180,7 @@ function ILineView({ S, L }: { S: Scene; L: Layout }) {
   const xl = g.x0 - 22, xr = g.x1 + 22
   out.push(<line key="ax" x1={xl} y1={g.y} x2={xr} y2={g.y} stroke={CHALK} strokeOpacity={0.6} strokeWidth={2} />)
   out.push(<path key="axr" d={`M ${xr + 9} ${g.y} L ${xr - 2} ${g.y - 6} L ${xr - 2} ${g.y + 6} Z`} fill={CHALK} fillOpacity={0.6} />)
-  for (let v = Math.ceil(I.a); v <= I.b; v++) out.push(<line key={`t${v}`} x1={g.P(v)[0]} y1={g.y - 7} x2={g.P(v)[0]} y2={g.y + 7} stroke={CHALK} strokeOpacity={0.55} strokeWidth={1.6} />)
+  for (const { v, e } of g.marks) out.push(<line key={`t${v}`} x1={g.P(v)[0]} y1={g.y - 7} x2={g.P(v)[0]} y2={g.y + 7} stroke={CHALK} strokeOpacity={0.55 * e} strokeWidth={1.6} />)
   // a stretch of the line, grown over e (0 to 1) from `from` towards `to`, an arrow at an open end
   const span = (key: string, from: number, to: number, col: string, e: number, arrow: boolean) => {
     const xa = from, xb = from + (to - from) * e
@@ -1204,6 +1212,7 @@ function ILineView({ S, L }: { S: Scene; L: Layout }) {
     if (q.ends.length === 2) span(`gd${i}`, g.P(q.ends[0].v)[0], g.P(q.ends[1].v)[0], q.col, 1, false)
     q.ends.forEach((e, j) => circle(`ge${i}-${j}`, e.v, e.filled, q.col, 1))
     for (const v of q.picks) pick(v, 1, `~${i}`)
+    for (const p of q.pts ?? []) out.push(<circle key={`gp${i}-${p.id}`} cx={g.P(p.v)[0]} cy={g.y} r={g.r * 0.8} fill={p.col} />)
     out.push(<g key={`gone${i}`} opacity={o}>{out.splice(n)}</g>)
   })
   for (const r of I.rays) ray(r)

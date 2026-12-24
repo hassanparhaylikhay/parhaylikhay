@@ -28,8 +28,9 @@ import type { Rect, Vec } from "../geometry"
 import { type EAtom, type ELine, type ENode, atom, op, row, lines as block, extent, eqSlow } from "../equation"
 import {
   type Cursor, type NumInput, type Scene, type TypedMark, GREEN, YELLOW,
-  algTex, choose, cursorIn, isCompact, later, markWith, pictured, show, startInput, typeKey,
+  algTex, choose, cursorIn, isCompact, later, markWith, nextGap, pictured, show, startInput, typeKey,
 } from "./scene"
+import { figLit } from "./fig"
 import type { Begun, Hint, Judged, Kind, Link, Slip, Span } from "./openkind"
 import { numTex } from "./openmath"
 
@@ -89,6 +90,8 @@ export interface Page {
   /** the height, in ems, of the fewest lines there have to be: the ones that always stay (`held` of them), the last one and the one being written */
   least: number
   held: number
+  /** the height all of its lines take, in px */
+  tall: number
   /** beside a picture on a phone: how many lines have room under it */
   rows: number
   /** as tall as anything the teacher says here: the board keeps room for these, and so stays still */
@@ -254,6 +257,7 @@ function lineNode(K: Kind, v: string, k: string, tag: TypedMark, look: Look, ink
     l: sideNode(e < 0 ? v : v.slice(0, e), `${k}L`, 0, tag, look, ink, own, swapped),
     eq: op(`${k}=`, tag(e, e < 0 ? "=" : relTex(v[e])), look(`${k}=`, e, e + 1)),
     r: e < 0 ? null : sideNode(v.slice(e + 1), `${k}R`, e + 1, tag, look, ink, own, swapped),
+    loose: /^[a-zA-Z]=/.test(v),
   }
 }
 
@@ -282,8 +286,10 @@ function inLine(P: Page, k: number): ELine {
   const m = lineNode(K, P.lines[k], `o${k}`, plain, look, answer ? ch => ch : inkOf(K)), n = k < P.own ? { l: m.l && printed(m.l), eq: m.eq, r: m.r && printed(m.r) } : m
   // (the question's own expression is what every line after it equals: no = in front of it)
   if (K.lead && k < P.own) return { ...n, ...(K.left && k === 0 ? { l: atom("o0Lf", K.left) } : { eq: atom(`o${k}=`, "\\phantom{=}") }), tick }
-  return { ...n, tick }
+  return { ...n, ...firstOf(K, P.own, k), tick }
 }
+/** What the student's own first line starts with, when the question has no line of its own: width =, or nothing at all. */
+const firstOf = (K: Kind, own: number, k: number, live?: { live: true; dim: number }): Partial<ELine> => (!K.lead || k || own ? {} : K.left ? { l: atom("o0Lf", K.left, live) } : { eq: atom("o0=", "\\phantom{=}") })
 
 /** The line being written, in its outline, with the cursor where the next key goes. */
 function writing(P: Page, inp: NumInput, now: number): ELine {
@@ -298,6 +304,8 @@ function writing(P: Page, inp: NumInput, now: number): ELine {
     else if (!K.lead && e === 0 && at === 0) hole = "L"
     else if (!K.lead && e >= 0 && at === e + 1) { if (at === v.length) hole = "R"; else cur = { i: at, cls: "pl-cl", whole: false } }
     else cur = cursorIn(v, at, make)
+    // (a letter that waits for a number is marked itself)
+    if (cur && inp.gaps && inp.sel) cur = { ...cur, gap: inp.sel[0] }
   }
   const n = make(live ? markWith(cur) : plain)
   // a side with nothing in it yet has only the cursor (not while the outline is still on its way down, over the line above)
@@ -307,7 +315,7 @@ function writing(P: Page, inp: NumInput, now: number): ELine {
   // the = waits, faint, until it is typed (an inequality's sign is the student's to choose, so its place is empty)
   if (K.lead) n.eq = op(`o${k}=`, "=", { live: true, dim: here })
   else if (e < 0) n.eq = op(`o${k}=`, K.rels && !K.rels.includes("=") ? "\\phantom{=}" : "=", { live: true, dim: 0.28 * here })
-  return { ...n, frame: { k: "box", id: "box", tex: "", state: inp.state, wrongAt: inp.wrongAt, keep: true, frame: true }, tick: live ? undefined : tickAt(k, P.ticks[k]) }
+  return { ...n, ...firstOf(K, P.own, k, { live: true, dim: here }), frame: { k: "box", id: "box", tex: "", state: inp.state, wrongAt: inp.wrongAt, keep: true, frame: true }, tick: live ? undefined : tickAt(k, P.ticks[k]) }
 }
 
 /**
@@ -352,13 +360,16 @@ export function pageNode(S: Scene): ENode | null {
   rows.push(...puts)
   const [phone, wide] = P.kind.half ?? [3.3, 4]
   const make = (ks: number[]) => block(ks.map(k => rows[k]), isCompact(S) ? phone : wide, P.space.w, P.kind.lead)
-  const tall = () => { const e = extent(make(shown), P.space.size); return e.up + e.down + P.space.size * 0.1 > P.space.h }
+  // (in the size they are drawn in: one long line makes them all smaller)
+  const height = (n: ENode) => { let z = P.space.size, e = extent(n, z); while (z > 11 && e.w > P.space.w) e = extent(n, --z); return e.up + e.down + z * 0.1 }
+  const tall = () => height(make(shown)) > P.space.h
   // no room for all of them: the oldest line goes, but not one the next step uses (or one of the question's own, unless its card says them too)
   const shown = rows.map((_, k) => k), first = P.kind.hold ?? (S.question ? 0 : P.own), last = Math.max(0, P.lines.length - 1)
   const stay = P.kind.uses?.(P.lines, P.chose) ?? shown.slice(0, first), must = (k: number) => k >= last || stay.includes(k)
   const need = extent(make(shown.filter(must)), P.space.size)
   P.least = (need.up + need.down) / P.space.size
   P.held = first
+  P.tall = height(make(shown))
   while (shown.some(k => !must(k)) && tall()) shown.splice(shown.findIndex(k => !must(k)), 1)
   // (on the smallest screen a wrong x is put back with only the line it is on above it)
   if (P.open && puts.length && shown.every(must) && !stay.includes(last) && tall()) shown.splice(shown.indexOf(last), 1)
@@ -396,7 +407,16 @@ function keyed(S: Scene, key: string): boolean {
     mark(inp, slip)
   } else if (P.hinting) { hush(S); speak(S, "Go on, write your line.") }
   else if (P.lit.length || P.check) hush(S)
-  return false
+  const text = P.kind.snips?.[key]
+  if (text) { putText(S, text); P.quiet = S.time; speak(S, FILL) }
+  return !!text
+}
+const FILL = "Type each number, then press the arrow."
+/** Text put in the student's line for them to finish: the cursor goes to `at`, or to the first letter that waits for a number. */
+function putText(S: Scene, v: string, at?: number) {
+  const inp = S.input!
+  Object.assign(inp, { value: v, caret: at === undefined || at >= v.length ? undefined : at, sel: undefined, state: "idle", keep: false, fresh: false })
+  nextGap(inp, 0)
 }
 
 /** Where a wrong line is mended: the cursor at the slip, or the part the next key takes the place of. */
@@ -446,6 +466,8 @@ function push(S: Scene, v: string) {
   P.stuck = false
   P.begun = ""
   P.quiet = P.opened = S.time
+  // (what a question lit on a picture was for this line)
+  figLit(S, null)
 }
 /** The right line takes its place among the others, and the outline goes down to the next one. */
 function settle(S: Scene) {
@@ -624,7 +646,7 @@ function askAbout(S: Scene): boolean {
   P.hinting = true
   if (P.kind.hint?.(S)) return true
   const h = P.kind.hintOf?.(P.lines, wrongNow(S)?.v ?? null)
-  if (h) runHint(S, h)
+  if (h) runHint(S, h, h.on)
   else P.hinting = false
   return !!h
 }
@@ -640,8 +662,11 @@ export function runHint(S: Scene, h: Hint, k = S.page!.lines.length - 1) {
   const P = S.page!, at = (s: Span) => idsAt(S, k, s), end = h.end ?? "Now write your line."
   const draw = (S2: Scene) => { if (h.arrows) P.arrows = h.arrows.map((a, i) => ({ from: at(a.from), to: at(a.to), t0: S2.time + 0.2 + i * 0.5, under: true })) }
   const more = h.k !== "tell" && h.next ? (S2: Scene) => { S2.choice = null; S2.boxes = []; P.arrows = []; runHint(S2, h.next!, k) } : undefined
-  if (h.k === "tell") { if (h.ring) ring(S, h.ring.flatMap(at)); draw(S); tell(S, h.say, end); return }
-  if (h.k === "pick") { if (h.ring) ring(S, h.ring.flatMap(at)); askPick(S, h.say, h.right, h.wrong, h.yes, end, draw, more); return }
+  // (what it leaves in the line is the student's to finish)
+  const start = h.start
+  const begun = start ? (S2: Scene) => { handBack(S2, end); if (!S2.input?.value) { putText(S2, start); P.begun = start } } : undefined
+  if (h.k === "tell") { if (h.ring) ring(S, h.ring.flatMap(at)); draw(S); if (begun) { speak(S, h.say); after(S, 3.2, begun) } else tell(S, h.say, end); return }
+  if (h.k === "pick") { h.show?.(S); if (h.ring) ring(S, h.ring.flatMap(at)); askPick(S, h.say, h.right, h.wrong, h.yes, end, draw, more ?? begun); return }
   askTap(S, h.say, h.taps.map((t, i) => ({ key: String(i), ids: at(t.at) })), (S2, key) => {
     const t = h.taps[Number(key)], on = t.next ? (S3: Scene) => { S3.choice = null; S3.boxes = []; P.arrows = []; runHint(S3, t.next!, k) } : more
     if (t.say !== null) { speak(S2, t.say); return }
@@ -649,7 +674,7 @@ export function runHint(S: Scene, h: Hint, k = S.page!.lines.length - 1) {
     ring(S2, at(t.at))
     speak(S2, h.yes)
     draw(S2)
-    after(S2, on ? 1.1 : 2, S3 => (on ? on(S3) : handBack(S3, end)))
+    after(S2, on ? 1.1 : 2, S3 => (on ?? begun ?? (S4 => handBack(S4, end)))(S3))
   })
 }
 /** The wrong line that is still on the page as it was sent, if there is one. */
@@ -669,11 +694,11 @@ function rubOut(S: Scene, was: NonNullable<Page["sent"]>): boolean {
 }
 /** The next line, started for the student: what does not change is written, and the cursor is where their part goes. */
 function begin(S: Scene): boolean {
-  const P = S.page!, inp = S.input!, b: Begun | null = P.kind.begin(P.lines, P.chose)
+  const P = S.page!, b: Begun | null = P.kind.begin(P.lines, P.chose)
   if (!b || !b.v) return false
-  Object.assign(inp, { value: b.v, caret: b.at === undefined || b.at >= b.v.length ? undefined : b.at, sel: undefined, state: "idle", keep: false })
+  putText(S, b.v, b.at)
   P.begun = b.v
-  speak(S, "I've started the line for you. Now finish it.")
+  speak(S, S.input!.sel ? FILL : "I've started the line for you. Now finish it.")
   return true
 }
 
@@ -766,24 +791,26 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   const from = S.time + (mine ? 0.3 : o.card ? 1.5 : 1)
   const P: Page = {
     key: o.key, kind: K, lines: [...K.first, ...R.lines], own: K.first.length, ticks: [...K.first.map(() => null), ...R.lines.map(() => (marked ? null : -9))], from, open: false, opened: 0, settle: null, slip: null, check: null, lit: [], arrows: [],
-    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, least: 0, held: 0, longest: K.longest, rows: K.rows ?? 3,
+    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, least: 0, held: 0, tall: 0, longest: K.longest, rows: K.rows ?? 3,
     turn: 0, sent: null, misses: 0, asked: 0, hinting: false, chose: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false, guide: !!o.guide, mark: !!marked, marking: false,
   }
   S.page = P
   S.eqFn = pageNode
+  // (on a wide screen the keypad has one place, whatever came before: on the right, clear of the lines)
+  const beside = pictured(S) && !!S.room.col
+  S.room = { keys: true, eq: beside ? S.room.eq : 0, keyRows: 3, side: true, ...(beside ? { col: true } : {}) }
   show(S, ["board", "eq", ...S.keepUp ?? []])
   if (R.done) {
     // looking back at one that is finished
-    S.room = { ...S.room, keys: pictured(S), eq: S.room.col ? S.room.eq : 0 }
+    S.room = { ...S.room, keys: pictured(S) }
     speak(S, "This is your working.")
     after(S, 0.9, () => { P.finished = true })
     return
   }
-  S.room = { ...S.room, keys: true, eq: S.room.col ? S.room.eq : 0, keyRows: 3 }
   after(S, from - S.time + 1.1, S2 => {
     P.open = true
     P.quiet = P.opened = S2.time
-    startInput(S2, { kind: "alg", line: true, lead: K.lead, rels: K.lead ? "" : K.rels ?? "=", two: K.two, vars: K.vars, algOps: K.ops, answer: 0, onGo: send, onKey: keyed })
+    startInput(S2, { kind: "alg", line: true, lead: K.lead, rels: K.lead ? "" : K.rels ?? "=", two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, answer: 0, onGo: send, onKey: keyed })
     show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
     if (mine) speak(S2, "Carry on from your last line.")
     else if (o.ask) speak(S2, o.ask)

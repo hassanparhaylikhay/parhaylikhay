@@ -104,36 +104,36 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
 
   if (PART === "lines") {
     // the last number is wrong: it is the only part to be typed again
-    await open("quadratic-equations", "cs-a1")
-    let s = await wrong("(x+4)²-8")
-    ok(s.typed === "(x+4)²−8", `${where}: the line should stay: ${s.typed}`)
-    await keys("Backspace", "1", "6"); s = await state()
-    ok(s.typed === "(x+4)²−16", `${where}: after ⌫ 1 6 the line reads ${s.typed}`)
+    await open("sketching-curves", "x11-br")
+    let s = await wrong("(x-2)(x-7)")
+    ok(s.typed === "(x−2)(x−7)", `${where}: the line should stay: ${s.typed}`)
+    await keys("Backspace", "Backspace", "5", ")"); s = await state()
+    ok(s.typed === "(x−2)(x−5)", `${where}: after ⌫ ⌫ 5 ) the line reads ${s.typed}`)
     await press("Enter"); await sleep(260); s = await state()
     ok(s.state === "right", `${where}: ${s.typed} should be right (${s.note})`)
-    // the sum the other way round is the same bracket
-    await open("quadratic-equations", "cs-a1"); await right("(4+x)²-16")
-    await open("quadratic-equations", "x4-ask"); await right("(5+x)²-19")
+    // either bracket first, and a bracket's two parts either way round
+    await open("sketching-curves", "x11-br"); await right("(x-5)(x-2)")
+    await open("sketching-curves", "x11-br"); await right("(-5+x)(-2+x)")
     // the cursor goes back into the line, and a sign takes the place of a sign
-    await open("quadratic-equations", "cs-a1")
-    s = await wrong("(x-4)²-16")
+    await open("sketching-curves", "x11-br")
+    s = await wrong("(x+2)(x-5)")
     if (TOUCH) {
       const q = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-c="3"]')].pop(); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + 1, (r.top + r.bottom) / 2] })
-      ok(!!q, `${where}: the 4 cannot be found in the line`)
+      ok(!!q, `${where}: the 2 cannot be found in the line`)
       if (q) await at(q[0], q[1])
-    } else for (let i = 0; i < 6; i++) await press("ArrowLeft")
-    s = await state(); ok(s.caret === 3 && s.state === "idle", `${where}: the cursor should be after the minus, not at ${s.caret} (${s.state})`)
-    await press("+"); s = await state()
-    ok(s.typed === "(x+4)²−16" && s.caret === 3, `${where}: + should take the minus's place: ${s.typed}, cursor ${s.caret}`)
+    } else for (let i = 0; i < 7; i++) await press("ArrowLeft")
+    s = await state(); ok(s.caret === 3 && s.state === "idle", `${where}: the cursor should be after the plus, not at ${s.caret} (${s.state})`)
+    await press("−"); s = await state()
+    ok(s.typed === "(x−2)(x−5)" && s.caret === 3, `${where}: − should take the plus's place: ${s.typed}, cursor ${s.caret}`)
     await press("Enter"); await sleep(260); s = await state()
     ok(s.state === "right", `${where}: ${s.typed} should be right (${s.note})`)
     // typed into the middle
-    await open("quadratic-equations", "cs-a1")
-    await type("(x+4)-16")
+    await open("sketching-curves", "x11-ex")
+    await type("x-7x+10")
     if (!TOUCH) {
-      for (let i = 0; i < 3; i++) await press("ArrowLeft")
+      for (let i = 0; i < 6; i++) await press("ArrowLeft")
       await press("²"); s = await state()
-      ok(s.typed === "(x+4)²−16" && s.caret === 6, `${where}: a square typed in the middle: ${s.typed} at ${s.caret}`)
+      ok(s.typed === "x²−7x+10" && s.caret === 2, `${where}: a square typed in the middle: ${s.typed} at ${s.caret}`)
       await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right", `${where}: ${s.typed} should be right (${s.note})`)
     }
     // the equation of a line and an nth term, each way round
@@ -146,14 +146,14 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
 
   if (PART === "boxes") {
     // the first answer was right: it stays, and the cursor goes to the other
-    await open("quadratic-equations", "x2-roots")
-    await type("0"); await press("Enter"); await sleep(120)
-    let s = await wrong("5/3")
-    ok(s.boxes[0] === "0" && s.focus === 1, `${where}: 0 was right, so it stays and the cursor goes to the other box: ${s.boxes.join(" , ")} at ${s.focus}`)
-    await right("3/5")
+    await open("quadratic-equations", "x7-ab")
+    await type("-3"); await press("Enter"); await sleep(120)
+    let s = await wrong("16")
+    ok(s.boxes[0] === "-3" && s.focus === 1, `${where}: −3 was right, so it stays and the cursor goes to the other box: ${s.boxes.join(" , ")} at ${s.focus}`)
+    await right("-16")
     // either way round
-    await open("quadratic-equations", "x2-roots")
-    await type("0.6"); await press("Enter"); await sleep(120); await right("0")
+    await open("quadratic-equations", "x10-dim")
+    await type("8"); await press("Enter"); await sleep(120); await right("10")
     // coordinates: the first is wrong and the second right, so only the first is typed again
     await open("length-and-midpoint", "x5-m")
     await type("4"); await press("Enter"); await sleep(120)
@@ -203,9 +203,9 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     }
 
     // a held delete key goes on deleting; a tap takes one away
-    await open("quadratic-equations", "cs-a1")
-    await type("(x+4)²-16"); await press("Backspace"); s = await state()
-    ok(s.typed === "(x+4)²−1", `${where}: one tap on ⌫ leaves ${s.typed}`)
+    await open("sketching-curves", "x11-br")
+    await type("(x-2)(x-5)"); await press("Backspace"); s = await state()
+    ok(s.typed === "(x−2)(x−5", `${where}: one tap on ⌫ leaves ${s.typed}`)
     if (TOUCH) {
       const h = await page.$('button[aria-label="Delete"]'), q = await h.boundingBox()
       const t = await page.touchscreen.touchStart(q.x + q.width / 2, q.y + q.height / 2)

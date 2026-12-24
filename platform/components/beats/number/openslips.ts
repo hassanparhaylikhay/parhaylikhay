@@ -253,8 +253,8 @@ export function slipsOf(root: N): Made[] {
       add(P, ofMono({ c: more.reduce((a, x) => a + x, 0), e }), { kind: "number", at, say: words })
       for (const x of more) add(P, ofMono({ c: x, e }), { kind: "number", at, say: "Multiply the numbers in front too." })
     } else if (more.length === 1 && cs.length > 1) {
-      const one = M.find(m => near(m.c, 1))!
-      add(P, ofMono({ c: more[0] + cs.length - 1, e }), { kind: "number", at, say: `$${small(monoTex(one))}$ has a $1$ in front, and $1 \\times ${held(numTex(more[0]))}$ is $${numTex(more[0])}$.` })
+      const one = M.find(m => near(m.c, 1))!, joinedUp = fs.length === 2 && fs[0].b === fs[1].a
+      if (!joinedUp) add(P, ofMono({ c: more[0] + cs.length - 1, e }), { kind: "number", at, say: `$${small(monoTex(one))}$ has a $1$ in front, and $1 \\times ${held(numTex(more[0]))}$ is $${numTex(more[0])}$.` })
       add(P, ofMono({ c: 1, e }), { kind: "number", at, say: `The $${numTex(more[0])}$ is missing from your line.` })
     }
   }

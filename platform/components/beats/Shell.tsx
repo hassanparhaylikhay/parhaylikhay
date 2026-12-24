@@ -162,7 +162,7 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
   const row = (keys: string[], i: number) => (
     <div key={i} className={styles.keyRow}>
       {keys.map((k, j) => (
-        <button key={`${i}-${j}`} type="button" className={`${styles.key} ${k === "go" ? styles.keyGo : ""} ${k.length > 1 && k !== "go" && k !== "back" ? styles.keyFn : ""} ${k === "SHIFT" ? styles.keyShift : ""} ${lit.includes(k) ? styles.keyLit : ""}`}
+        <button key={`${i}-${j}`} type="button" className={`${styles.key} ${k === "go" ? `${styles.keyGo} ${keys.includes("formula") ? styles.keyOne : ""}` : ""} ${k.length > 1 && k !== "go" && k !== "back" ? styles.keyFn : ""} ${k === "SHIFT" ? styles.keyShift : ""} ${k === "formula" ? styles.keyWord : ""} ${lit.includes(k) ? styles.keyLit : ""}`}
           onPointerDown={e => { e.preventDefault(); if (!still) press(k) }}
           onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo}
           tabIndex={still ? -1 : undefined}

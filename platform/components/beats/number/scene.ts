@@ -24,6 +24,7 @@ import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSeen, eqSet, eqStep, eqHit, caretAt, extent, row, measure, type EqBoard, type ENode } from "../equation"
 import { phraseHeight, noteHeight, cardTextHeight, choicesHeight } from "../textsize"
 import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
+import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
 import type { Page } from "./openboard"
 
 export const CHALK = "#e8e6e0"
@@ -523,8 +524,11 @@ export interface DCol { rows: DRow[]; pad: number; padT0: number; lit: number | 
  * be filled with a number of unit cells (substitution); two tiles can meet
  * and vanish (a zero pair).
  */
-export interface ATile { id: string; k: "x" | "y" | "x2" | "1"; /** the letter it is written with, when not x or y (a blue a, a pink b) */ v?: string; neg?: boolean; row?: number; g?: string; side?: "L" | "R"; fill?: number; lit?: boolean; meet?: { at: string; t0: number }; /** scene time it is lifted off (it rises and fades) */ off?: number; t0: number }
-export interface ATiles { tiles: ATile[]; balance: Balance | null; tap: boolean; want?: string[]; vis: Spring }
+export interface ATile { id: string; k: "x" | "y" | "x2" | "1"; /** the letter it is written with, when not x or y (a blue a, a pink b) */ v?: string; /** written in it in place of its letter or its number ("": nothing) */ tex?: string; neg?: boolean; row?: number; g?: string; side?: "L" | "R"; fill?: number; lit?: boolean; meet?: { at: string; t0: number }; /** scene time it is lifted off (it rises and fades) */ off?: number; t0: number }
+export interface ATiles { tiles: ATile[]; balance: Balance | null; tap: boolean; want?: string[]; /** tiles just taken away: they fade where they stood */ gone: ATGone[]; /** a tile whose end is dragged: every tile of its letter gets longer or shorter with it (`want`: where a test takes it) */ pull?: { id: string; lo: number; hi: number; want?: number }; /** the room kept as they change size, in units across and down: they start from its left */ fit?: [number, number]; vis: Spring }
+export interface ATGone { t: ATile; at: Vec; u: number; size: [number, number]; t0: number }
+/** How long a tile that is taken away takes to fade. */
+export const TILE_OUT = 0.4
 /** Two pans. `fit`: the room each side has, in units, when blocks come off it (so nothing changes size as they go). */
 export interface Balance { tilt: number; fit?: { L: number; R: number } }
 export const XLEN = 3.6, YLEN = 2.4
@@ -542,7 +546,7 @@ export interface ABox { cols: ABCol[]; rows: ABCol[]; cells: (string | null)[][]
 export interface IRay { id: string; lo: number | null; hi: number | null; /** is this end itself in? (null: not asked yet, so it has no circle) */ loIn: boolean | null; hiIn: boolean | null; col: string; t0: number; /** when its circles came up, if that was after its line */ capT?: number }
 export interface IPt { id: string; v: number; tex: string; col: string; t0: number; /** false: only its label (it names a ray's end) */ dot?: boolean }
 export interface IEnd { v: number; filled: boolean; t0: number; fillT?: number }
-export interface IGone { rays: IRay[]; picks: number[]; ends: IEnd[]; dir: -1 | 0 | 1; col: string; t0: number }
+export interface IGone { rays: IRay[]; picks: number[]; ends: IEnd[]; pts?: IPt[]; dir: -1 | 0 | 1; col: string; t0: number }
 export interface ILine {
   a: number
   b: number
@@ -651,7 +655,7 @@ export function seq(S: Scene, o: { rows: Timed<SRow>[]; hops?: Timed<SHop>[]; do
   return Q
 }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "graph"] as const
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "graph", "fig"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -725,10 +729,14 @@ export interface NumInput {
   onKey?: (S: Scene, key: string) => boolean
   /** a part of the line that the next key takes the place of */
   sel?: [number, number]
+  /** letters that wait for a number, each in brackets of its own: (a), (b) and (c) in the quadratic formula. Enter goes from one to the next */
+  gaps?: string
   guess?: boolean
   /** what a test types to answer it (boxes split by "\n") */
   typed?: string
   slips?: Slip[]
+  /** said for a wrong answer that none of them explains */
+  other?: string
   /** judges a multi or product answer (a num answer is right when it equals `answer`, or `accept` takes it) */
   check?: (S: Scene, inp: NumInput) => Verdict
   accept?: (v: number) => boolean
@@ -751,7 +759,11 @@ export type Drag =
   | { kind: "sets"; id: string; p: Vec; moved: number }
   | { kind: "scale"; moved: number }
   | { kind: "graph"; what: GDrag; moved: number }
+  /** a part of the figure, taken hold of at `start` when it had gone this far (`was`, in its own units) */
+  | { kind: "fig"; id: string; start: Vec; was: Vec; moved: number }
   | { kind: "iline"; i: number; start: Vec; moved: number }
+  /** the end of a tile, taken hold of at `start` when it was `was` units long */
+  | { kind: "atile"; start: Vec; was: number; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab {
@@ -802,16 +814,21 @@ export interface Scene {
   onCurveTap: ((S: Scene, x: number) => void) | null
   /** a graph drawn as on the exam paper (graph.ts) */
   graph: Graph | null
+  fig: Fig | null
   onGraph: ((S: Scene, hit: GHit) => void) | null
   /** a graph's handle, ruler or trace moved (done: let go) */
   onGraphDrag: ((S: Scene, what: GDrag, v: number, done: boolean) => void) | null
   /** a point of the graph was dragged to (x, y) (done: let go) */
   onPtDrag: ((S: Scene, id: string, x: number, y: number, done: boolean) => void) | null
+  /** a part of the figure was dragged and let go (`fits`: where it goes) */
+  onFigDrop: ((S: Scene, id: string, fits: boolean) => void) | null
   seq: Seq | null
   onSeqTap: ((S: Scene, row: string, i: number) => void) | null
   onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
   /** a circle was dragged to another number */
   onILineDrag: ((S: Scene) => void) | null
+  /** a tile's end dragged to a new length, and let go */
+  onPull: ((S: Scene, v: number, done: boolean) => void) | null
   onFmTap: ((S: Scene, id: string) => void) | null
   /** arcs over the working from one piece to others (expanding: the outside term to each inside term) */
   claws: { from: string; to: string; col: string; t0: number }[]
@@ -935,7 +952,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, onGraphDrag: null, onPtDrag: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -1187,12 +1204,15 @@ export function dcol(S: Scene, rows: (Omit<DRow, "t0"> & { t0?: number; at?: num
   return D
 }
 
-/** Algebra tiles. Tiles with the same ids glide from where they were; new ones fade in (from t0). */
-export function atiles(S: Scene, tiles: (Omit<ATile, "t0"> & { t0?: number; at?: number })[], o: { balance?: Balance } = {}): ATiles {
-  const old = S.atiles && S.atiles.vis.v > 0.01 ? S.atiles : null
+/** Algebra tiles. Tiles with the same ids glide from where they were; new ones fade in (from t0), and ones that are not there any more fade out. */
+export function atiles(S: Scene, tiles: (Omit<ATile, "t0"> & { t0?: number; at?: number })[], o: { balance?: Balance; pull?: ATiles["pull"]; fit?: ATiles["fit"] } = {}): ATiles {
+  const old = S.atiles && S.atiles.vis.v > 0.01 ? S.atiles : null, stay = new Set(tiles.map(t => t.id))
+  // (one that was lifted off, or met its pair, has gone already)
+  const leave = !old ? [] : old.tiles.filter(t => !stay.has(t.id) && !t.meet && t.off === undefined && S.dl[`ta:${t.id}x`] !== undefined && tileShow(S, t) > 0.3)
   const T: ATiles = {
+    gone: [...(old?.gone.filter(q => S.time - q.t0 < TILE_OUT) ?? []), ...leave.map((t): ATGone => ({ t, at: [S.dl[`ta:${t.id}x`], S.dl[`ta:${t.id}y`]], u: S.dl.tu ?? 26, size: tileSize(S, t), t0: S.time }))],
     tiles: tiles.map(t => ({ ...t, t0: t.t0 ?? old?.tiles.find(x => x.id === t.id)?.t0 ?? S.time + (t.at ?? 0.2) })),
-    balance: o.balance ?? null, tap: false, vis: old ? old.vis : spring(),
+    balance: o.balance ?? null, tap: false, pull: o.pull, fit: o.fit, vis: old ? old.vis : spring(),
   }
   T.vis.t = 1
   S.atiles = T
@@ -1205,6 +1225,7 @@ export const tileRun = (p: string, k: ATile["k"], n: number, o: Partial<Omit<ATi
 /** The inequality number line. Rays, points and circles that stay keep their start, so only new ones grow in. */
 export function iline(S: Scene, o: { a: number; b: number; rays?: Omit<IRay, "t0">[]; pts?: Omit<IPt, "t0">[]; picks?: number[]; rings?: number[]; ends?: { v: number; filled: boolean }[]; dir?: -1 | 0 | 1; col?: string; v?: string; at?: number }): ILine {
   const old = S.iline && S.iline.vis.v > 0.01 ? S.iline : null
+  if (!old) { delete S.dl.ila; delete S.dl.ilb }
   const at = S.time + (o.at ?? 0.3)
   const I: ILine = {
     a: o.a, b: o.b,
@@ -1222,10 +1243,10 @@ export function iline(S: Scene, o: { a: number; b: number; rays?: Omit<IRay, "t0
     vis: old ? old.vis : spring(),
   }
   I.vis.t = 1
-  // what the line had and has no more fades (on the same line: another one is drawn afresh)
-  if (old && old.a === I.a && old.b === I.b) {
-    const rays = old.rays.filter(r => !I.rays.some(q => q.id === r.id && q.lo === r.lo && q.hi === r.hi)), picks = old.picks.filter(v => !I.picks.includes(v)), ends = old.ends.filter(e => !I.ends.some(q => q.v === e.v))
-    if (rays.length || picks.length || ends.length) I.gone.push({ rays, picks, ends, dir: ends.length === 1 && old.ends.length === 1 ? old.dir : 0, col: old.col, t0: S.time })
+  // what the line had and has no more fades
+  if (old) {
+    const rays = old.rays.filter(r => !I.rays.some(q => q.id === r.id && q.lo === r.lo && q.hi === r.hi)), picks = old.picks.filter(v => !I.picks.includes(v)), ends = old.ends.filter(e => !I.ends.some(q => q.v === e.v)), pts = old.pts.filter(p => p.dot !== false && !I.pts.some(q => q.id === p.id))
+    if (rays.length || picks.length || ends.length || pts.length) I.gone.push({ rays, picks, ends, pts, dir: ends.length === 1 && old.ends.length === 1 ? old.dir : 0, col: old.col, t0: S.time })
   }
   S.iline = I
   return I
@@ -1565,6 +1586,7 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   curve: () => 1.5,
   seq: S => seqWeight(S.seq),
   graph: () => 1.7,
+  fig: () => 1.4,
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -1603,6 +1625,7 @@ function pictureNeed(S: Scene): number {
   const G = S.graph
   if (G && G.vis.t > 0.5) return (G.table ? 48 : 0) + (G.square ? clamp(13 * ((G.y1 - G.y0) / G.ys + 1) + 56, 150, 216) : G.mid ? 190 : 170)
   if (S.curve && S.curve.vis.t > 0.5) return 170
+  if (S.fig && S.fig.vis.t > 0.5) return 138
   return PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5) ? 96 : 0
 }
 
@@ -1667,15 +1690,21 @@ function pageLayout(S: Scene, from: number): Layout {
   const P = S.page!, whole = layoutAs(S, from, 0), read = pictureNeed(S)
   let best = whole
   if (read > 0) {
-    if (!pageBegun(S)) return whole
-    for (let form = from + 1; form <= 2 && best.over > 0; form++) best = layoutAs(S, form, 0)
+    // (one the student has read on a frame of its own gives way to its picture from the start)
+    const pic = S.question && !S.question.first && isCompact(S) && S.time - S.beatStart >= FOLD_AFTER ? read : 0
+    if (!pageBegun(S) && !pic) return whole
+    // (once their first line is in, all of their lines are worth more than the words it came from)
+    const mine = P.lines.length > P.own ? P.tall : 0
+    for (let form = from + 1; form <= 2 && (best.over > 0 || best.eqBottom - best.eqTop < mine || best.picRoom < pic); form++) best = layoutAs(S, form, 0)
     return best
   }
   if (S.time - S.beatStart < FOLD_AFTER || (!P.own && !P.lines.length)) return whole
-  const need = Math.max(isCompact(S) ? (P.lines.length + (P.open ? 1 : 0) + (P.check ? 1.7 : 0)) * whole.eqSize * 1.56 : 0, P.least * whole.eqSize + 6)
+  const need = Math.max(isCompact(S) ? P.tall : 0, P.least * whole.eqSize + 6)
   for (let form = from + 1; form <= 2 && best.eqBottom - best.eqTop < need; form++) best = layoutAs(S, form, 0)
   return best
 }
+/** The width there is for the working. */
+const eqWide = (S: Scene, L: Layout) => (L.col ? L.col[1] - L.col[0] - 12 : L.keypadCx !== undefined ? L.board.x1 - L.board.x0 : S.w - 40)
 /** Has the student written anything on this page? (Until then the question's card stays whole beside a picture.) */
 const pageBegun = (S: Scene) => { const P = S.page!; return P.lines.length > P.own || (S.typedAt !== undefined && S.typedAt >= P.from) }
 /** The layout with room kept for a keypad that is not up given to the picture, as far as it has a use for it. */
@@ -1706,9 +1735,11 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   const side = compact ? 16 : 28
   // a wide screen can have the keypad beside the working, so the picture keeps its height
   const sidePad = !!S.room.side && w >= 960 && (S.room.keys || on(S, "keypad"))
-  const padX0 = w - side - 12 - (7 * 46 + 6 * 8)
+  // (a pad with nine keys a row is wider: it starts further to the left, and so does what is beside it)
+  const wideBy = S.page && S.page.kind.keys.some(r => r.length > 8) ? 52 : 0
+  const padX0 = w - side - 12 - (7 * 46 + 6 * 8) - wideBy
   let keypadCx: number | undefined
-  if (sidePad) { const rows = keyRowsOf(S); keypadTop = y - (rows * 46 + (rows - 1) * 8) - 4; keypadCx = padX0 + (7 * 46 + 6 * 8) / 2 }
+  if (sidePad) { const rows = keyRowsOf(S); keypadTop = y - (rows * 46 + (rows - 1) * 8) - 4; keypadCx = padX0 + (7 * 46 + 6 * 8 + wideBy) / 2 }
   else if (S.room.keys || on(S, "keypad")) {
     const kept = keyRowsOf(S) * keyH + 22
     y -= kept; keypadTop = y
@@ -1783,10 +1814,13 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     // (they run on down into the room of a keypad that is not up)
     aloneBottom = on(S, "keypad") || on(S, "chips") ? colBottom : y - 8
   } else if (page && showingAny) {
-    // under a picture on a phone: a band over the keypad for the last few lines, and the picture keeps the height it needs
-    const row0 = eqSize * 1.56, top = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 10 : 16) : phraseBottom + 10
-    const need = Math.max(pictureNeed(S), 96), least = pageBegun(S) && S.page!.lines.length ? Math.min(2, S.page!.rows) : 1, free = y - 8 - top - need
-    const band = clamp(free, least * row0 + 8, Math.max(least, S.page!.rows) * row0 + 8)
+    // under a picture on a phone: a band over the keypad for the last few lines, and the picture keeps the height it needs;
+    // with the card folded the lines have all the rest, and hang from the picture as they do from a card
+    // (it is written smaller, down to the least it can be read at, for the lines they have written)
+    const roomy = compact && form === 2, row0 = eqSize * 1.56, top = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 10 : 16) : phraseBottom + 10
+    const read = pictureNeed(S), need = Math.max(roomy ? clamp(y - 16 - top - S.page!.tall, read * 0.8, easyNeed(S)) : read, 96)
+    const least = pageBegun(S) && S.page!.lines.length ? Math.min(2, S.page!.rows) : 1, free = y - 8 - top - need
+    const band = clamp(free, least * row0 + 8, roomy ? 9999 : Math.max(Math.max(least, S.page!.rows) * row0, S.page!.tall) + 8)
     over = Math.max(0, band - free)
     eqTop = eqY = y - band
     aloneBottom = y - 4 + spare
@@ -1795,9 +1829,10 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     // the student's lines hang from the top of the page, under the question, as on paper: a new line never moves the ones over it
     eqTop = eqY = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 8 : 14) : phraseBottom + 6
     // a short screen: the lines that have to be seen are written smaller, and never touch the keypad (on a phone the card folds first)
-    const em = S.dl.pgem ?? 0, room = y - 14 - eqTop
+    // (with the keypad beside them, a row of choices comes under the lines: its room is kept, so they stay still when it does)
+    const foot = sidePad && !on(S, "chips") ? 62 : 0, em = S.dl.pgem ?? 0, room = y - foot - 14 - eqTop
     if ((!compact || !qCard || form === 2) && em * eqSize > room) eqSize = Math.max(eqSize * 0.74, room / em)
-    aloneBottom = y - 6
+    aloneBottom = y - foot - 6
     y -= eqSize * 2.4
   } else if (alone) {
     // working on its own sits between the question card (or the phrase) and the keypad, smaller if it would not fit
@@ -2419,18 +2454,19 @@ export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
       for (const r of rows) at[r.t.id] = [pc[0] - (rowW[r.y] * u) / 2 + r.x * u, pc[1] - 8 - (r.y + rowHt[r.y]) * u]
       pw[sd] = Math.max(pw[sd], (fit ? Math.min(perRow, fit[sd]) : Math.max(0, ...Object.values(rowW))) * u + 1.2 * u)
     }
-    return { u, at, beamY, cx, arm, ang, panAt, pw }
+    return { u, goal: u, at, beamY, cx, arm, ang, panAt, pw }
   }
   // rows: tiles in order, a wider gap between groups; each row centred
   const nRows = Math.max(1, ...live.map(t => (t.row ?? 0) + 1))
   const rowsOf = Array.from({ length: nRows }, (_, r) => live.filter(t => (t.row ?? 0) === r))
   const widths = rowsOf.map(rw => rw.reduce((a, t, i) => a + tileSize(S, t)[0] + (i ? (rw[i - 1].g !== t.g ? ggap : gap) : 0), 0))
   const heights = rowsOf.map(rw => Math.max(1, ...rw.map(t => tileSize(S, t)[1])))
-  const totalH = heights.reduce((a, h) => a + h, 0) + (nRows - 1) * 0.9
-  const u = Math.max(8, Math.min(compact ? 26 : 38, (W - 24) / Math.max(4, ...widths), (H - 20) / Math.max(1.5, totalH + 0.9)))
-  let y = (box.y0 + box.y1) / 2 - (totalH * u) / 2
+  const totalH = heights.reduce((a, h) => a + h, 0) + (nRows - 1) * 0.9, [fitW, fitH] = T.fit ?? [0, 0]
+  // (the size of a unit eases to what it should be: a tile that comes or goes never makes the others jump)
+  const goal = Math.max(8, Math.min(compact ? 26 : 38, (W - 24) / Math.max(4, fitW, ...widths), (H - 20) / Math.max(1.5, Math.max(fitH, totalH) + 0.9))), u = S.dl.tu ?? goal
+  let y = (box.y0 + box.y1) / 2 - (Math.max(fitH, totalH) * u) / 2
   rowsOf.forEach((rw, r) => {
-    let x = (box.x0 + box.x1) / 2 - (widths[r] * u) / 2
+    let x = (box.x0 + box.x1) / 2 - ((fitW || widths[r]) * u) / 2
     rw.forEach((t, i) => {
       if (i) x += (rw[i - 1].g !== t.g ? ggap : gap) * u
       const [l, h] = tileSize(S, t)
@@ -2439,7 +2475,7 @@ export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
     })
     y += (heights[r] + 0.9) * u
   })
-  return { u, at, beamY: 0, cx: 0, arm: 0, ang: 0, panAt: (): Vec => [0, 0], pw: { L: 0, R: 0 } }
+  return { u, goal, at, beamY: 0, cx: 0, arm: 0, ang: 0, panAt: (): Vec => [0, 0], pw: { L: 0, R: 0 } }
 }
 /** Where the inequality line is: its numbers along it, the line's height, the circles' size. */
 export function ilineGeom(S: Scene, I: ILine, box: Rect) {
@@ -2447,12 +2483,20 @@ export function ilineGeom(S: Scene, I: ILine, box: Rect) {
   const sz = compact ? 15 : 19
   const pad = compact ? 26 : 48
   const x0 = box.x0 + pad, x1 = box.x1 - pad - (I.v ? sz : 0)
-  const unit = (x1 - x0) / Math.max(1, I.b - I.a)
+  // (a new range is glided to: the numbers slide along, and the ones past the ends fade)
+  const a = S.dl.ila ?? I.a, b = S.dl.ilb ?? I.b, moving = clamp((Math.abs(a - I.a) + Math.abs(b - I.b)) * 4, 0, 1)
+  const unit = (x1 - x0) / Math.max(1, b - a)
   const y = box.y0 + (box.y1 - box.y0) * 0.5
-  const P = (v: number): Vec => [x0 + (v - I.a) * unit, y]
-  const valueAt = (x: number) => I.a + (x - x0) / unit
-  const every = unit < sz * 1.7 ? 2 : 1
-  return { sz, x0, x1, y, unit, P, valueAt, every, r: compact ? 7 : 9 }
+  const P = (v: number): Vec => [x0 + (v - a) * unit, y]
+  const valueAt = (x: number) => a + (x - x0) / unit
+  const every = (x1 - x0) / Math.max(1, I.b - I.a) < sz * 1.7 ? 2 : 1
+  /** the numbers marked on it, and how clearly each shows */
+  const marks: { v: number; e: number }[] = []
+  for (let v = Math.min(Math.floor(a), Math.ceil(I.a)); v <= Math.max(Math.ceil(b), Math.floor(I.b)); v++) {
+    const e = clamp(1 - Math.max(a - v, v - b, 0) * 3, 0, 1) * (v >= I.a && v <= I.b ? 1 : moving)
+    if (e > 0) marks.push({ v, e })
+  }
+  return { sz, x0, x1, y, unit, P, valueAt, every, marks, r: compact ? 7 : 9 }
 }
 /** Where the graph is drawn: square units filling its room, room left for the numbers on the axes. */
 export function curveGeom(S: Scene, C: Curve, box: Rect) {
@@ -3006,7 +3050,9 @@ export function step(S: Scene, dt: number) {
     const g0 = atilesGeom(S, T, lastBox("atiles"))
     if (T.balance) ez("btilt", T.balance.tilt, 0.04); else delete S.dl.btilt
     // a filled bar grows (or shrinks) to its number of cells; tiles glide to their places
-    for (const t of T.tiles) if (t.k !== "1") ez(`tf:${t.id}`, t.fill ?? (t.k === "y" ? YLEN : XLEN), 0.05)
+    for (const t of T.tiles) if (t.k !== "1") ez(`tf:${t.id}`, t.fill ?? (t.k === "y" ? YLEN : XLEN), S.drag?.kind === "atile" ? 0.24 : 0.05)
+    const unit = atilesGeom(S, T, drawnBox(S, L, "atiles")).goal
+    if (T.balance) S.dl.tu = unit; else ez("tu", unit, 0.08)
     const g = atilesGeom(S, T, drawnBox(S, L, "atiles"))
     const live = new Set<string>()
     for (const t of T.tiles) {
@@ -3022,9 +3068,10 @@ export function step(S: Scene, dt: number) {
       ez(`ta:${t.id}x`, p[0], fast ? 0.5 : 0.06); ez(`ta:${t.id}y`, p[1], fast ? 0.5 : 0.06)
     }
     for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") && !live.has(key.slice(0, -1))) delete S.dl[key]
-  } else for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") || key.startsWith("tf:")) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("ta:") || key.startsWith("tf:") || key === "tu") delete S.dl[key]
   S.abox = fade(S.abox)
   S.iline = fade(S.iline)
+  if (S.iline) { ez("ila", S.iline.a, 0.075); ez("ilb", S.iline.b, 0.075) } else { delete S.dl.ila; delete S.dl.ilb }
   if (S.iline) for (const q of S.iline.pts) ez(`ip:${q.id}`, q.v, 0.06)
   // a circle that is dragged glides from number to number (one that has just come up starts where it is)
   if (S.iline) S.iline.ends.forEach((e, i) => { if (S.time < e.t0 + 0.05) S.dl[`ie:${i}`] = e.v; else ez(`ie:${i}`, e.v, 0.24) })
@@ -3037,6 +3084,8 @@ export function step(S: Scene, dt: number) {
   } else for (const key of Object.keys(S.dl)) if (key === "fmTwo" || key.startsWith("fmw:")) delete S.dl[key]
   S.curve = fade(S.curve)
   S.graph = fade(S.graph)
+  S.fig = fade(S.fig)
+  figStep(S, ez)
   // points that glide, or are dragged, ease into each place (a snap glides, never jumps)
   if (S.graph) {
     const held = S.drag?.kind === "graph" ? S.drag.what : ""
@@ -3045,7 +3094,9 @@ export function step(S: Scene, dt: number) {
       if (!(q.glide || q.drag)) continue
       live.add(q.id)
       const f = held === `pt:${q.id}` ? 0.36 : 0.16
-      ez(`gpx:${q.id}`, q.x, f); ez(`gpy:${q.id}`, q.y, f)
+      ez(`gpx:${q.id}`, q.x, f)
+      if (q.on) S.dl[`gpy:${q.id}`] = q.on(S.dl[`gpx:${q.id}`])
+      else ez(`gpy:${q.id}`, q.y, f)
     }
     for (const key of Object.keys(S.dl)) if ((key.startsWith("gpx:") || key.startsWith("gpy:")) && !live.has(key.slice(4))) delete S.dl[key]
     // an area's shading eases to a new strength (a side lit or dimmed fades, never switches)
@@ -3097,7 +3148,7 @@ export function step(S: Scene, dt: number) {
 
   // the working
   if (S.page) {
-    S.page.space = { h: L.eqBottom - L.eqTop, size: L.eqSize, w: L.col ? L.col[1] - L.col[0] - 12 : S.w - 40 }
+    S.page.space = { h: L.eqBottom - L.eqTop, size: L.eqSize, w: eqWide(S, L) }
     // (from the start the size leaves room for the student's first line, so it stays the same as they write)
     ez("pgem", Math.max(S.page.least, S.page.held ? (S.page.held + 1) * 1.8 + 1.8 : 0), 0.08)
   } else delete S.dl.pgem
@@ -3106,7 +3157,7 @@ export function step(S: Scene, dt: number) {
   // what can be carried glows yellow until it is let go
   if (node && S.dragAtoms.length) grabPieces(node, new Set(S.dragAtoms))
   let size = L.eqSize
-  const roomW = L.col ? L.col[1] - L.col[0] - 12 : L.keypadCx !== undefined ? (L.board.x1 - L.board.x0) : S.w - 40
+  const roomW = eqWide(S, L)
   const fits = (n: ENode, sz: number) => extent(n, sz).w <= roomW
   // (a student's own line can be as long as they like: it goes smaller before it leaves the screen)
   if (node) while (size > (S.page ? 11 : 14) && !fits(node, size)) size -= 1
@@ -3587,19 +3638,19 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       const e = tileShow(S, t)
       const filled = t.fill !== undefined
       const name = t.k === "x2" ? `${t.v ?? "x"}^2` : (t.v ?? t.k)
-      const tex = filled ? String(t.k === "x2" ? t.fill! * t.fill! : t.fill) : `${t.neg ? "-" : ""}${name}`
-      out.push({ key: `at-${t.id}`, tex, col: filled ? CHALK : t.k === "y" ? PINK : BLUE, at: [x + (l * g.u) / 2, y + (h * g.u) / 2], size: Math.min(g.u * (t.k === "x2" ? 0.9 : 0.72), sz * 1.1), op: T.vis.v * e, exact: true })
+      const tex = t.tex ?? (filled ? String(t.k === "x2" ? t.fill! * t.fill! : t.fill) : `${t.neg ? "-" : ""}${name}`)
+      if (tex) out.push({ key: `at-${t.id}`, tex, ghost: true, col: filled && t.tex === undefined ? CHALK : t.k === "y" ? PINK : BLUE, at: [x + (l * g.u) / 2, y + (h * g.u) / 2], size: Math.min(g.u * (t.k === "x2" ? 0.9 : 0.72), sz * 1.1), op: T.vis.v * e, exact: true })
     }
   }
   if (S.iline && S.iline.vis.v > 0.01) {
     const I = S.iline
     const g = ilineGeom(S, I, drawnBox(S, L, "iline"))
     const op = I.vis.v
-    for (let v = Math.ceil(I.a); v <= I.b; v++) if ((v - Math.ceil(I.a)) % g.every === 0) out.push({ key: `il-n${v}`, tex: String(v), col: CHALK, at: [g.P(v)[0], g.y + g.sz * 1.35], size: g.sz, op: op * 0.9, exact: true, fade: 0.4 })
+    for (const { v, e } of g.marks) if ((v - Math.ceil(I.a)) % g.every === 0) out.push({ key: `il-n${v}`, tex: String(v), col: CHALK, at: [g.P(v)[0], g.y + g.sz * 1.35], size: g.sz, op: op * 0.9 * e, exact: true, fade: 0.4, ghost: true })
     if (I.v) out.push({ key: "il-v", tex: I.v, col: QUIET, at: [g.x1 + 30, g.y + g.sz * 1.35], size: g.sz, op, exact: true, fade: 0.4 })
     for (const q of I.pts) {
       const x = g.P(S.dl[`ip:${q.id}`] ?? q.v)[0]
-      out.push({ key: `il-p${q.id}`, tex: q.tex, col: q.col, at: [x, g.y - g.sz * 1.5], size: g.sz * 1.1, op: op * clamp((S.time - q.t0) / 0.5, 0, 1), exact: true })
+      out.push({ key: `il-p${q.id}`, tex: q.tex, col: q.col, at: [x, g.y - g.sz * 1.5], size: g.sz * 1.1, op: op * clamp((S.time - q.t0) / 0.5, 0, 1), exact: true, ghost: true })
     }
   }
   if (S.fmach && S.fmach.vis.v > 0.01) {
@@ -3632,6 +3683,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
   // the graph's labels fade out when they go
   const g0 = out.length
   graphLabels(S, L, out)
+  figLabels(S, L, out)
   for (let i = g0; i < out.length; i++) out[i].ghost = true
   if (S.seq && S.seq.vis.v > 0.01) {
     const Q = S.seq
@@ -3880,11 +3932,13 @@ export function resetBeat(S: Scene) {
   S.onTileTap = null
   S.onILineTap = null
   S.onILineDrag = null
+  S.onPull = null
   S.onFmTap = null
   S.onCurveTap = null
   S.onGraph = null
   S.onGraphDrag = null
   S.onPtDrag = null
+  S.onFigDrop = null
   S.onSeqTap = null
   S.onProbe = null
   S.cut = null
@@ -3923,6 +3977,23 @@ export function pick(S: Scene, k: number) {
 // ── the pointer ──────────────────────────────────────────────────────────
 
 const tol = (S: Scene) => (S.touch ? 30 : 20)
+
+/** Does this tile change when the one that is dragged does? (all of its letter) */
+const pulled = (T: ATiles, t: ATile) => { const me = T.tiles.find(q => q.id === T.pull?.id); return !!me && t.k !== "1" && (t.k === "y") === (me.k === "y") }
+/** Where the end that is dragged is: the right-hand end of a bar, the corner of a square. */
+export function pullEnd(S: Scene): Vec | null {
+  const T = S.atiles, t = T?.pull && T.tiles.find(q => q.id === T.pull!.id)
+  if (!t) return null
+  const x = S.dl[`ta:${t.id}x`], y = S.dl[`ta:${t.id}y`], [l, h] = tileSize(S, t), u = S.dl.tu ?? 26
+  return x === undefined ? null : [x + l * u, y + (t.k === "x2" ? h : h / 2) * u]
+}
+/** From the end that is dragged to where a test takes it. */
+export function pullTo(S: Scene): { from: Vec; to: Vec } | null {
+  const T = S.atiles, t = T?.pull && T.tiles.find(q => q.id === T.pull!.id), from = pullEnd(S), want = T?.pull?.want
+  if (!t || !from || want === undefined || want === t.fill) return null
+  const by = (want - (t.fill ?? XLEN)) * (S.dl.tu ?? 26)
+  return { from, to: [from[0] + by, from[1] + (t.k === "x2" ? by : 0)] }
+}
 
 export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
   S.touch = touch
@@ -4027,6 +4098,19 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const what = graphDown(S, p, L, touch)
     if (what) { S.drag = { kind: "graph", what, moved: 0 }; return true }
   }
+  {
+    const id = figDown(S, p, L, touch)
+    if (id) { S.drag = { kind: "fig", id, start: p, was: S.fig!.shapes.find(s => s.id === id)?.move?.by ?? [0, 0], moved: 0 }; return true }
+  }
+  // the end of a tile (or anywhere on a tile of its letter)
+  if (S.atiles?.pull && S.onPull && S.atiles.vis.t > 0.5) {
+    const T = S.atiles, me = T.tiles.find(t => t.id === T.pull!.id), u = S.dl.tu ?? 26, r = tol(S)
+    const on = me && T.tiles.find(t => {
+      const x = S.dl[`ta:${t.id}x`], y = S.dl[`ta:${t.id}y`], [l, h] = tileSize(S, t)
+      return pulled(T, t) && x !== undefined && p[0] > x - r && p[0] < x + l * u + r * 1.6 && p[1] > y - r && p[1] < y + h * u + r
+    })
+    if (me && on) { S.drag = { kind: "atile", start: p, was: me.fill ?? XLEN, moved: 0 }; return true }
+  }
   // a circle of the student's own on the number line: dragged along it, or (let go where it was) tapped
   if (S.iline?.tap === "draw" && S.iline.vis.t > 0.5) {
     const g = ilineGeom(S, S.iline, drawnBox(S, L, "iline")), near0 = S.iline.ends.map((e, i) => ({ i, d: dist(p, g.P(e.v)) })).sort((a, b) => a.d - b.d)[0]
@@ -4056,6 +4140,16 @@ export function pointerMove(S: Scene, p: Vec) {
     return
   }
   if (d.kind === "graph") { d.moved += 1; graphMove(S, p, layout(S), d.what); return }
+  if (d.kind === "fig") { d.moved = Math.max(d.moved, dist(p, d.start)); figMove(S, d.id, d.was, [p[0] - d.start[0], p[1] - d.start[1]], layout(S)); return }
+  if (d.kind === "atile" && S.atiles?.pull) {
+    d.moved = Math.max(d.moved, dist(p, d.start))
+    const T = S.atiles, P = T.pull!, me = T.tiles.find(t => t.id === P.id), dx = p[0] - d.start[0], dy = p[1] - d.start[1]
+    if (!me) return
+    // (a square's corner goes whichever way the finger does)
+    const v = clamp(Math.round(d.was + (me.k === "x2" && Math.abs(dy) > Math.abs(dx) ? dy : dx) / (S.dl.tu ?? 26)), P.lo, P.hi)
+    if (v !== me.fill) { for (const t of T.tiles) if (pulled(T, t)) t.fill = v; S.onPull?.(S, v, false) }
+    return
+  }
   if (d.kind === "iline" && S.iline) {
     d.moved = Math.max(d.moved, dist(p, d.start))
     const I = S.iline, e = I.ends[d.i]
@@ -4072,6 +4166,8 @@ export function pointerUp(S: Scene) {
   S.drag = null
   if (!d) return
   if (d.kind === "graph") { graphUp(S, d.what); return }
+  if (d.kind === "fig") { figUp(S, d.id); return }
+  if (d.kind === "atile") { const v = S.atiles?.tiles.find(t => t.id === S.atiles!.pull?.id)?.fill; if (v !== undefined && v !== d.was) S.onPull?.(S, v, true); return }
   if (d.kind === "iline") { const e = S.iline?.ends[d.i]; if (e && d.moved < 9) S.onILineTap?.(S, { v: e.v, x: d.start[0] }); return }
   if (d.kind === "tiles" && S.tiles) { S.onTiles?.(S, S.tiles.rows, true); return }
   if (d.kind === "scale" && S.scale && S.scale.level !== null) { S.onScaleLevel?.(S, S.scale.level, true); return }
@@ -4328,6 +4424,7 @@ export function typeKey(S: Scene, key: string) {
   S.eq.slow = null
   if (inp.kind === "multi") { typeMulti(S, inp, key); return }
   if (key === "go" && inp.line) {
+    if (nextGap(inp, inp.caret ?? inp.value.length)) return
     // a power or a bracket left open at the end is closed, as a calculator does (one left open before the = is the student's to close)
     if (powOpen(inp.value) && ENDS.test(inp.value)) inp.value += "}"
     const at = inp.value.search(/[=<>≤≥∨](?=[^=<>≤≥∨]*$)/)
@@ -4400,6 +4497,19 @@ function stopsOf(v: string): number[] {
   for (let i = 0; i < v.length;) { i += v.startsWith("^{", i) || v.startsWith("√(", i) ? 2 : 1; out.push(i) }
   return out
 }
+/** The next place in the line that waits for a number: its letter is marked, so the next key takes its place (false: none is left). */
+export function nextGap(inp: NumInput, from: number): boolean {
+  const v = inp.value, open = inp.gaps ? [...v].flatMap((ch, i) => (isGap(inp, i) || (ch === ")" && v[i - 1] === "(") ? [i] : [])) : []
+  if (!open.length) return false
+  const i = open.find(x => x >= from) ?? open[0]
+  inp.sel = v[i] === ")" ? undefined : [i, i + 1]
+  inp.caret = v[i] === ")" ? i : i + 1
+  inp.state = "idle"
+  inp.fresh = inp.keep = false
+  return true
+}
+const isGap = (inp: NumInput, i: number) => !!inp.gaps && inp.gaps.includes(inp.value[i] ?? " ") && inp.value[i - 1] === "(" && inp.value[i + 1] === ")"
+
 /** Put the cursor at a place in the line (a tap): the line is being mended, so it is no longer marked wrong. */
 export function setCaret(inp: NumInput, at: number) {
   const stops = stopsOf(inp.value)
@@ -4409,10 +4519,13 @@ export function setCaret(inp: NumInput, at: number) {
   inp.fresh = false
   inp.keep = false
   inp.sel = undefined
+  // (beside a letter that waits for a number: the letter itself)
+  const g = [c, c - 1].find(i => isGap(inp, i))
+  if (g !== undefined) { inp.sel = [g, g + 1]; inp.caret = g + 1 }
 }
 function moveCaret(inp: NumInput, d: -1 | 1) {
   if (!inp.value) return
-  const stops = stopsOf(inp.value), now = inp.caret ?? inp.value.length
+  const stops = stopsOf(inp.value), now = inp.sel && inp.gaps ? inp.sel[d < 0 ? 0 : 1] : inp.caret ?? inp.value.length
   const i = stops.findIndex(x => x >= now)
   setCaret(inp, stops[clamp((i < 0 ? stops.length - 1 : i) + d, 0, stops.length - 1)])
 }
@@ -4535,7 +4648,7 @@ export function calcTex(v: string, tag: TypedMark = bare): string {
 export type TypedMark = (i: number, tex: string, whole?: boolean) => string
 const bare: TypedMark = (_i, tex) => tex
 /** Where the cursor is drawn: the typed character it sits beside, and on which side of it. */
-export interface Cursor { i: number; cls: string; whole: boolean }
+export interface Cursor { i: number; cls: string; whole: boolean; /** this character is marked: the next key takes its place */ gap?: number }
 /**
  * A typed line with every character marked by its place, and the cursor drawn
  * beside the one it sits next to: after the character before it, or (where
@@ -4556,7 +4669,7 @@ export function cursorIn(v: string, caret: number, make: (tag: TypedMark) => unk
 }
 /** Marks each character by its place, with the cursor beside one of them. */
 export const markWith = (cur: Cursor | null): TypedMark => (i, tex, whole) => {
-  const here = cur?.i === i && !!whole === cur.whole ? cur.cls : null
+  const here = cur?.gap === i && !whole ? "pl-gap" : cur && cur.gap === undefined && cur.i === i && !!whole === cur.whole ? cur.cls : null
   if (whole) return here ? `\\htmlClass{${here}}{${tex}}` : tex
   const one = `\\htmlData{c=${i}}{${tex}}`
   return here ? `\\htmlClass{${here}}{${one}}` : one
@@ -4963,7 +5076,7 @@ function wrong(S: Scene, inp: NumInput, as: string, note?: string, ok?: number[]
   }
   const slip = inp.slips?.find(s => (!s.div || inp.value.includes("÷")) && sameAnswer(inp, s.v, as, s.tol))
   if (slip) say(S, slip.say, "wrong", 4.6)
-  else if (note) say(S, note, "wrong", 4.6)
+  else if (note ?? inp.other) say(S, (note ?? inp.other)!, "wrong", 4.6)
   inp.onWrong?.(S, as)
 }
 

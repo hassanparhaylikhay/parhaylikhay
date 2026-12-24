@@ -49,6 +49,8 @@ export interface GPt {
   id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean; /** it flies down from this column of the table */ from?: number
   /** the student drags it (yellow, with a breathing halo) */
   drag?: GDragPt
+  /** it stays on this curve while it glides: its height at each x */
+  on?: (x: number) => number
   /** it glides to a new place, never jumps (a dragged point always glides) */
   glide?: boolean
   /** a ring round it: look here */
@@ -622,8 +624,9 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     const d = sz * 1.25
     // a long label (a name with its coordinates) sits further out to the side, its near edge by the point
     const offs = (t: string): Record<string, Vec> => {
-      const wide = G.square ? Math.max(0, plainLen(t) - 2) * sz * 0.3 : 0
-      return { n: [0, -d], s: [0, d], e: [d * 1.1 + wide, 0], w: [-d * 1.1 - wide, 0], ne: [d * 0.85 + wide, -d * 0.85], nw: [-d * 0.85 - wide, -d * 0.85], se: [d * 0.85 + wide, d * 0.85], sw: [-d * 0.85 - wide, d * 0.85] }
+      // (so does the name of a point on a curve, or the curve would run through it)
+      const wide = G.square || p.on ? Math.max(0, plainLen(t) - 2) * sz * 0.3 : 0
+      return { n: [0, -d], s: [0, p.on ? d * 1.3 : d], e: [d * 1.1 + wide, 0], w: [-d * 1.1 - wide, 0], ne: [d * 0.85 + wide, -d * 0.85], nw: [-d * 0.85 - wide, -d * 0.85], se: [d * 0.85 + wide, d * 0.85], sw: [-d * 0.85 - wide, d * 0.85] }
     }
     const want = p.side ?? "nw"
     let tex = p.tex

@@ -1,18 +1,36 @@
-// Play-through of "Quadratic equations": every task solved from the scene, with the usual mistakes first.
+// Play-through of "Quadratic equations": the by-hand beats with the usual wrong tries first, the exam questions by their model lines.
 const { playNumber } = require("./number-lib.cjs")
 
 playNumber("quadratic-equations", "play-quadeq", {
-  "pz-tap": async c => { const p = await c.api("curveAt", "3"); await c.tap(p[0], p[1]); await c.sleep(500); await c.noteLike(/not on the/, "wrong place"); await c.solve("pz-tap") },
-  "pz-ask": async c => { await c.slip("−3\n4", /wrong way round/); await c.solve("pz-ask") },
-  "x1-roots": async c => { await c.slip("6\n5", /is right/); await c.solve("x1-roots") },
-  "x2-roots": async c => { await c.slip("0\n1.67", /not 5 div 3/); await c.solve("x2-roots") },
-  // a right value in the wrong form, then the usual slips
-  "cs-a1": async c => { await c.notYet("x²+8x", /bracket squared/); await c.slip("(x+8)²−64", /Halve/); await c.solve("cs-a1") },
-  "x4-ask": async c => { await c.slip("(x+5)²+6", /Take away the/); await c.solve("x4-ask") },
-  "x5-ask": async c => { await c.slip("5\n19", /Move the/); await c.solve("x5-ask") },
-  "x6-ab": async c => { await c.slip("3\n−16", /Half of/); await c.solve("x6-ab") },
-  "qf-c": async c => { await c.slip("1", /sign/); await c.solve("qf-c") },
-  "qf-disc": async c => { await c.slip("17", /c is -1/); await c.solve("qf-disc") },
-  "qf-plus": async c => { await c.slip("−5+√33÷4", /whole top/); await c.notYet("0.186", /round/); await c.solve("qf-plus") },
-  "x9-zero": async c => { await c.slip("2x²−3x−24", /becomes/); await c.solve("x9-zero") },
+  "tz-make": async c => {
+    await c.slip("5\n3", /5 times 3 is 15, not 0/)
+    await c.type("7\n0"); await c.voiceLike(/find a different pair/, "the first pair"); await c.sleep(1500)
+    await c.notYet("7\n0", /that pair already/)
+    await c.solve("tz-make")
+  },
+  "tz-can": async c => { await c.pick(0); await c.noteLike(/3 times 5 is 15/, "yes"); await c.solve("tz-can") },
+  // a number that makes them different, one of the two that don't, the same one again, then the other
+  "tw-find": async c => {
+    await c.slip("3", /3\^2 is 9, but 4 times 3 is 12/)
+    await c.type("4"); await c.voiceLike(/both are \$16\$/, "the first number"); await c.sleep(1800)
+    await c.notYet("4", /have that one/)
+    await c.solve("tw-find")
+  },
+  "tw-lost": async c => { await c.pick(1); await c.noteLike(/still have/, "x = 4"); await c.pick(2); await c.noteLike(/both sides the same/, "neither"); await c.solve("tw-lost") },
+  "cs-half": async c => { await c.slip("6", /whole strip/); await c.slip("12", /double/); await c.solve("cs-half") },
+  // let go too soon: it goes back
+  "cs-move": async c => {
+    const d = await c.api("figDrag")
+    await c.drag(d.from, [d.from[0] + (d.to[0] - d.from[0]) * 0.2, d.from[1] + (d.to[1] - d.from[1]) * 0.2], 12)
+    await c.sleep(300)
+    await c.voiceLike(/goes under the/, "let go too soon")
+    await c.solve("cs-move")
+  },
+  "cs-corner": async c => { await c.slip("3", /one side of it/); await c.slip("6", /length times width/); await c.solve("cs-corner") },
+  "cs-take": async c => { await c.slip("3", /one side of the corner/); await c.slip("6", /pink corner/); await c.solve("cs-take") },
+  "x7-ab": async c => { await c.slip("−16\n−3", /other way round/); await c.slip("3\n−16", /takes the minus/); await c.solve("x7-ab") },
+  "qf-none": async c => { await c.pick(0); await c.noteLike(/add to 4/, "1 and 3"); await c.pick(1); await c.noteLike(/multiply to 6/, "2 and 3"); await c.solve("qf-none") },
+  "qf-abc": async c => { await c.slip("2\n5\n1", /keeps the sign/); await c.slip("−5\n2\n−1", /goes with x/); await c.solve("qf-abc") },
+  "x10-dim": async c => { await c.slip("5\n8", /That's y/); await c.solve("x10-dim") },
+  "x11a": async c => { await c.slip("30−x", /multiply to make 30/); await c.solve("x11a") },
 })

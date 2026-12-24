@@ -294,7 +294,7 @@ export function oneOff(P: Sides, Q: Sides, rule: Rule, was: Sides = P): OneOff |
     // everything crossed over to the other side
     for (const f of found) if (near(f.w, 0) && f.own && P.length > 1 && bare(Q[f.p.side]) === f.p.n) {
       const zero = P.findIndex(n => bare(n).k === "num" && near(value(n, {}), 0)), over = turnedOver(f.M), R = zero >= 0 ? times(P, f.M) : null
-      if (zero >= 0 && R && !near(R[0], 0) && !close(Math.abs(R[0]), 1) && close(R[0], R[1])) return { kind: "number", say: `$0 \\times ${numTex(Math.abs(R[0]))}$ is still $0$.`, sure: true, from: [P[zero].a, P[zero].b], ...numAt(f.p) }
+      if (zero >= 0 && R && !near(R[0], 0) && !close(Math.abs(R[0]), 1) && close(R[0], R[1])) return { kind: "number", say: Math.abs(R[0]) < 1 && close(1 / R[0], Math.round(1 / R[0])) ? `$0 \\div ${numTex(Math.abs(1 / R[0]))}$ is still $0$.` : `$0 \\times ${numTex(Math.abs(R[0]))}$ is still $0$.`, sure: true, from: [P[zero].a, P[zero].b], ...numAt(f.p) }
       if (zero >= 0) return copied("0", [P[zero].a, P[zero].b], f.p)
       if (over !== null) return { kind: "number", say: "Nothing is left on that side, so it's $0$.", sure: true, ...numAt(f.p) }
     }

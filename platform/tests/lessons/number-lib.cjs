@@ -239,6 +239,10 @@ async function playNumber(slug, name, special = {}) {
         const p = drags[0]
         return [[p.x, p.y], [p.x + 0.5, p.y + 1], [p.x + 1, p.y + 2], [p.x + 0.5, p.y + 1], [p.x, p.y - 1], [p.x, p.y]]
       })(),
+      // a part of the figure to drag: from its middle to where it fits
+      fdrag: S.onFigDrop && window.__beatApi.figDrag ? window.__beatApi.figDrag(S) : null,
+      // the end of a tile to drag
+      pull: S.onPull && window.__beatApi.pullTo ? window.__beatApi.pullTo(S) : null,
       // a graph tap: "x,y" a place on the grid, "line:seg" the middle of a section, else an area's middle
       graph: (() => {
         const G = S.graph
@@ -310,6 +314,8 @@ async function playNumber(slug, name, special = {}) {
       if (pts.length < 2) return false
       await path(pts); await sleep(1100); return true
     }
+    if (L.fdrag) { await drag(L.fdrag.from, L.fdrag.to, 24); await sleep(1100); return true }
+    if (L.pull) { await drag(L.pull.from, L.pull.to, 24); await sleep(900); return true }
     if (L.gdrag) {
       const pts = []
       for (const q of L.gdrag) { const p = await api("graphAt", q[0], q[1]); if (p) pts.push(p) }

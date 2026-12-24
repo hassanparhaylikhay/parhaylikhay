@@ -114,14 +114,14 @@ export function setQuestion(S: Scene, text: string, say?: string | string[], sho
 /**
  * The steps of one exam question: its card stays on the board through every one of them. `short`: what the card keeps
  * on a phone with no room for the picture under it all (else it keeps everything from its first part, "(a)" or "(i)");
- * with no room even then it folds to one line, which a tap opens.
+ * with no room even then it folds to one line, which a tap opens. `seen`: the student has read it, on the steps before.
  */
-export function inQuestion(text: string, beats: Beat[], o: { short?: string } = {}): Beat[] {
+export function inQuestion(text: string, beats: Beat[], o: { short?: string; seen?: boolean } = {}): Beat[] {
   // what each of its steps says: the card sits under the tallest of them, so it keeps one place through them all
   const say = [...new Set(beats.map(b => b.say ?? ""))]
   return beats.map((b, i) => {
     const own = [b.say, ...(b.walk?.length ? [...b.walk.map(st => st.say), TYPE_IT_IN] : [])]
-    return { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say, o.short, i === 0, own) } }
+    return { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say, o.short, i === 0 && !o.seen, own) } }
   })
 }
 /** The question's first frame: it says it is a question, and the card slides in for the student to read. */
@@ -136,12 +136,15 @@ export function qIntro(id: string, board0: (S: Scene) => void, o: { after?: numb
  * `above` keeps the working so far over it.
  */
 export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
-  answer: number
+  /** (worked out from the board when it follows what the student did before) */
+  answer: number | ((S: Scene) => number)
   lead?: string
   after?: string
   form?: (S: Scene, box: ENode) => ENode
   above?: (S: Scene) => ENode
-  slips?: Slip[]
+  slips?: Slip[] | ((S: Scene) => Slip[])
+  /** said for a wrong number that none of the slips explains */
+  other?: string | ((S: Scene) => string)
   accept?: (v: number) => boolean
   walk: Walk
   then?: (S: Scene) => void
@@ -179,7 +182,8 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { tol: o.tol, answer: o.answer, slips: o.slips, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - o.answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
+      const answer = typeof o.answer === "function" ? o.answer(S) : o.answer, slips = typeof o.slips === "function" ? o.slips(S) : o.slips, other = typeof o.other === "function" ? o.other(S) : o.other
+      startInput(S, { tol: o.tol, answer, slips, other, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line

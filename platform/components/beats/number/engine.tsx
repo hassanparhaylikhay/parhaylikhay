@@ -2,6 +2,7 @@
 
 import type { BeatEngine } from "../BeatRunner"
 import { graphPoint } from "./graph"
+import { figDrag } from "./fig"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
 import { phraseHeight } from "../textsize"
@@ -9,7 +10,7 @@ import Stage from "./Stage"
 import { piecesBox, rewrite, written } from "./openboard"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  powOpen, keyRowsOf, FULL_KEYS, DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, ilineGeom, fmachGeom, curveGeom, seqGeom,
+  powOpen, keyRowsOf, FULL_KEYS, DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, pullTo, ilineGeom, fmachGeom, curveGeom, seqGeom,
 } from "./scene"
 
 /** Is there something typed that the cursor can move in? */
@@ -28,6 +29,7 @@ const lineKeyOf = (key: string, i: NonNullable<Scene["input"]>): string | null =
   if (key === "*") return "×"
   if (key === "^") return ops.includes("xⁿ") ? "xⁿ" : "x²"
   if (low === "o" && ops.includes("∨")) return "∨"
+  if (low === "f" && ops.includes("formula")) return "formula"
   // (typed out as "or", its r is not a root)
   if (low === "r" && i.value.endsWith("∨")) return null
   if (low === "r" && ops.includes("sqrt")) return "sqrt"
@@ -37,7 +39,7 @@ const lineKeyOf = (key: string, i: NonNullable<Scene["input"]>): string | null =
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) || S.page?.taps.length ? "pointer" : "default"),
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.atiles?.pull && S.onPull) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) || S.page?.taps.length ? "pointer" : "default"),
   keypadKeys: S => (S.input?.line && S.page ? S.page.kind.keys : S.input?.full && !(S.input.sq || S.input.br || S.input.root || S.input.pow) ? (keyRowsOf(S) >= 3 ? CALC_DEC_KEYS : FULL_KEYS) : S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.sq ? CALC_SQ_KEYS : S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   keypadLit: S => [...(S.keyHint ?? []), ...(S.input?.kind === "alg" && powOpen(S.input.value) ? ["xⁿ"] : [])],
   // (on the open board the green key sends the line: it is never a calculator's =)
@@ -160,6 +162,10 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     },
     /** a world point of the graph on the screen */
     graphAt: (S: Scene, x: number | string, y: number | string) => graphPoint(S, layout(S), Number(x), Number(y)),
+    /** a part of the figure to drag: where its middle is, and where it goes */
+    figDrag: (S: Scene) => figDrag(S, layout(S)),
+    /** the end of a tile to drag, and where to */
+    pullTo: (S: Scene) => pullTo(S),
     curveAt: (S: Scene, x: string) => {
       if (!S.curve) return null
       return curveGeom(S, S.curve, drawnBox(S, layout(S), "curve")).P(Number(x), 0)

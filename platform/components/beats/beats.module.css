@@ -473,11 +473,21 @@
 .keypadWide .keyGo {
   width: calc(2 * min(46px, (100vw - 68px) / 9) + 6px);
 }
+/* beside a word on a key there is room for one */
+.keypadWide .keyOne {
+  width: min(46px, calc((100vw - 68px) / 9));
+}
 /* sin, cos, tan: a word on a key, a little smaller */
 .keyFn {
   font-size: 18px;
   font-style: normal;
   color: #c8c6be;
+}
+/* a longer word on a key: two keys wide */
+.keyWord,
+.keypadWide .keyWord {
+  width: calc(2 * min(46px, (100vw - 68px) / 9) + 6px);
+  font-size: 15px;
 }
 /* SHIFT: a word on a key, small; lit while it is down */
 .keyShift {

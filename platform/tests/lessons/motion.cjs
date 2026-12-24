@@ -115,6 +115,24 @@ function skips(frames) {
         for (const s of skips(fr2)) bad.push(`${i + 1} ${beats[i]} (dragging ${want.id}): ${s}`)
       }
     }
+    // a part of the figure to drag: slowly to where it fits
+    const part = await page.evaluate(() => { const S = window.__beatScene; return S.onFigDrop && window.__beatApi.figDrag ? window.__beatApi.figDrag(S) : null })
+    if (part) {
+      const rec4 = page.evaluate(record, 3000)
+      await page.mouse.move(part.from[0], part.from[1]); await page.mouse.down()
+      for (let j = 1; j <= 16; j++) { await page.mouse.move(part.from[0] + ((part.to[0] - part.from[0]) * j) / 16, part.from[1] + ((part.to[1] - part.from[1]) * j) / 16, { steps: 4 }); await sleep(40) }
+      await page.mouse.up()
+      for (const s of skips(await rec4)) bad.push(`${i + 1} ${beats[i]} (dragging ${part.id}): ${s}`)
+    }
+    // the end of a tile to drag: slowly to where it is wanted
+    const end = await page.evaluate(() => { const S = window.__beatScene; return S.onPull && window.__beatApi.pullTo ? window.__beatApi.pullTo(S) : null })
+    if (end) {
+      const rec5 = page.evaluate(record, 3000)
+      await page.mouse.move(end.from[0], end.from[1]); await page.mouse.down()
+      for (let j = 1; j <= 16; j++) { await page.mouse.move(end.from[0] + ((end.to[0] - end.from[0]) * j) / 16, end.from[1] + ((end.to[1] - end.from[1]) * j) / 16, { steps: 4 }); await sleep(40) }
+      await page.mouse.up()
+      for (const s of skips(await rec5)) bad.push(`${i + 1} ${beats[i]} (dragging the end of a tile): ${s}`)
+    }
     // a machine to undo: tap the step it wants and watch
     for (let j = 0; j < 5; j++) {
       const box = await page.evaluate(() => { const S = window.__beatScene, F = S.fmach, id = F && F.tap && F.want && F.want[0]; return id ? { id, at: window.__beatApi.fmAt(S, id) } : null })

@@ -4,7 +4,7 @@
  * the check at the end of the lesson.
  */
 
-import { type Beat, look, room, setQuestion } from "./kit"
+import { type Beat, look, room, setQuestion, watch } from "./kit"
 import { type Scene, resetBeat } from "./scene"
 import type { Kind } from "./openkind"
 import { keepResult, lessonHere } from "../place"
@@ -24,19 +24,40 @@ export interface Q {
   scene?: (S: Scene) => void
   /** done together: the board asks about each line as it opens */
   guide?: boolean
+  /** a long question with a picture is read first, on a frame of its own: what is said there */
+  read?: string
+  /** what its card keeps on a phone once it has been read, so that the picture has the room */
+  short?: string
 }
+const cardOf = (S: Scene, q: Q, first: boolean) => { if (q.card) setQuestion(S, q.card, q.read ? [q.read, ...q.kind.longest] : undefined, q.short, first) }
+type How = { hello?: (S: Scene) => string | null; skip?: (S: Scene) => boolean }
+
+/** The first frame of a long question: the student reads all of it and takes the picture in, and goes on when they are ready. */
+const readFirst = (q: Q, o: How = {}): Beat => ({
+  ...watch(`${q.id}-read`, q.read ?? "", S => {
+    resetBeat(S)
+    q.scene?.(S)
+    cardOf(S, q, true)
+    const hello = o.hello?.(S)
+    if (hello) speak(S, hello)
+    look(S)
+  }, 5),
+  skip: o.skip,
+})
+/** All the frames of a question: read first if it is a long one, then done on the open board. */
+export const asked = (q: Q, o: How = {}): Beat[] => (q.read ? [readFirst(q, o), solve(q, { skip: o.skip })] : [solve(q, o)])
 
 /** One question on the open board. `hello`: what to say first to this student. */
-export function solve(q: Q, o: { hello?: (S: Scene) => string | null; skip?: (S: Scene) => boolean } = {}): Beat {
+export function solve(q: Q, o: How = {}): Beat {
   return {
     id: q.id, say: q.say, free: true, open: q,
     enter: S => {
       resetBeat(S)
       q.scene?.(S)
-      if (q.card) setQuestion(S, q.card, undefined, undefined, true)
+      cardOf(S, q, !q.read)
       const hello = o.hello?.(S)
       if (hello) speak(S, hello)
-      openPage(S, { key: q.id, kind: q.kind, card: !!q.card, ask: q.ask, guide: q.guide })
+      openPage(S, { key: q.id, kind: q.kind, card: !!q.card && !q.read, ask: q.ask, guide: q.guide })
     },
     done: S => !!S.page?.finished,
     help: { label: "Give me a hint", when: hintReady, act: hint },
@@ -55,11 +76,11 @@ const again = (R: Rec | undefined, one: string) => { const m = mended(R); return
 /** A question, and then one like it with new numbers for a student who slipped or needed a hint (and the next one, if that one went wrong too). */
 export function practise(q: Q, ...like: Q[]): Beat[] {
   const all = [q, ...like]
-  return all.map((x, i) => (i === 0 ? solve(x) : solve(x, {
-    hello: S => again(recOf(S, all[i - 1].id), i === 1 ? "Now try one like it." : "One more like it."),
-    skip: S => !needsMore(recOf(S, all[i - 1].id)),
-  })))
+  return all.flatMap((x, i) => (i === 0 ? asked(x) : asked(x, moreOf(all[i - 1].id, i === 1 ? undefined : "One more like it."))))
 }
+const moreOf = (of: string, one = "Now try one like it."): How => ({ hello: S => again(recOf(S, of), one), skip: S => !needsMore(recOf(S, of)) })
+/** One more like the question `of`, for a student who slipped on it or needed a hint. */
+export const oneMore = (q: Q, of: string, one?: string): Beat => solve(q, moreOf(of, one))
 
 /** What this student should remember about how it went: one line, at the end. */
 export function lookBack(S: Scene): string {
@@ -96,7 +117,7 @@ export function asCheck(b: Beat, what: string): Beat {
 }
 const isPic = (q: CheckQ | CheckPic): q is CheckPic => "beat" in q
 const partsOf = (q: CheckQ | CheckPic) => (isPic(q) ? [q.beat.id] : [q.id, ...(q.then ? [q.then.id] : [])])
-const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).map(x => ("kind" in x ? solve(x, { skip }) : { ...x, skip }))
+const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).flatMap(x => ("kind" in x ? asked(x, { skip }) : [{ ...x, skip }]))
 
 /**
  * The check at the end of a lesson: a few mixed questions, done alone. The
@@ -107,15 +128,15 @@ const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Be
 export function checkUp(id: string, qs: (CheckQ | CheckPic)[]): Beat[] {
   const of = qs.length, firsts = (S: Scene) => qs.map(q => partsOf(q).every(p => recOf(S, p)?.first === true))
   const count = (i: number, say: string) => `Question $${i + 1}$ of $${of}$. ${say}`.trim()
-  const asks: Beat[] = qs.flatMap((q, i): Beat[] => (isPic(q) ? [{ ...asCheck(q.beat, q.what), say: count(i, q.beat.say) }] : [{
+  const asks: Beat[] = qs.flatMap((q, i): Beat[] => (isPic(q) ? [{ ...asCheck(q.beat, q.what), say: count(i, q.beat.say) }] : [...(q.read ? [{ ...readFirst(q), say: count(i, q.read) }] : []), {
     ...solve(q),
     enter: S => {
       resetBeat(S)
       q.scene?.(S)
-      if (q.card) setQuestion(S, q.card, undefined, undefined, true)
-      openPage(S, { key: q.id, kind: q.kind, card: !!q.card, mark: true })
+      cardOf(S, q, !q.read)
+      openPage(S, { key: q.id, kind: q.kind, card: !!q.card && !q.read, mark: true })
     },
-    say: count(i, i === 0 ? "Write your working, then I'll mark it." : q.say),
+    say: q.read ? (i === 0 ? "Write your working, then I'll mark it." : "Now write your working.") : count(i, i === 0 ? "Write your working, then I'll mark it." : q.say),
     help: {
       label: S => (markReady(S) ? "Mark my working" : "Give me a hint"),
       when: S => markReady(S) || hintReady(S),

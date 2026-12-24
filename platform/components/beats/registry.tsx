@@ -425,7 +425,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "quadratic-equations": {
     title: "Quadratic equations",
-    description: "Why there are two answers (tap where the curve meets the x-axis), solving by factorising, completing the square, and the quadratic formula to 2 decimal places, with past paper questions.",
+    description: "Slide a point along a curve to find two answers, and carry a strip round a square to complete it. Solve past paper questions in your own lines, by factorising, completing the square and the formula, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/05",
     Lesson: QuadEqLesson,
   },

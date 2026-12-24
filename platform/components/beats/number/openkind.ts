@@ -52,11 +52,12 @@ export type Judged =
 /**
  * A smaller question for a student who is stuck, about the last line on the page. Its places are in that line.
  * `pick`: choose one of a few; `tap`: touch a part of the line; `tell`: something to look at, when there is nothing to ask.
+ * `on`: it is about this line instead. `start`: put in the student's line afterwards, for them to finish.
  */
-export type Hint =
-  | { k: "pick"; say: string; ring?: Span[]; right: string; wrong: { t: string; say: string }[]; yes: string; /** what to do with it */ end?: string; /** drawn under the line once it is answered */ arrows?: { from: Span; to: Span }[]; next?: Hint }
+export type Hint = { on?: number; start?: string } & (
+  | { k: "pick"; say: string; ring?: Span[]; right: string; wrong: { t: string; say: string }[]; yes: string; /** what to do with it */ end?: string; /** drawn under the line once it is answered */ arrows?: { from: Span; to: Span }[]; next?: Hint; /** lights a part of a picture while it is asked */ show?: (S: Scene) => void }
   | { k: "tap"; say: string; taps: { at: Span; /** what a tap here gets: words (try again), or null for the right one */ say: string | null; /** asked about this part next */ next?: Hint }[]; yes: string; end?: string; arrows?: { from: Span; to: Span }[]; next?: Hint }
-  | { k: "tell"; say: string; ring?: Span[]; end?: string; arrows?: { from: Span; to: Span }[] }
+  | { k: "tell"; say: string; ring?: Span[]; end?: string; arrows?: { from: Span; to: Span }[] })
 
 /** A line started for the student: its text, and where their part goes (left out: the end). */
 export interface Begun { v: string; at?: number }
@@ -86,6 +87,9 @@ export interface Kind {
   /** what else may be typed: "x²", "xⁿ", "sqrt", "×", "±", "∨" (or) */
   ops?: string[]
   keys: string[][]
+  /** keys that write a whole line for the student to fill in (the quadratic formula), and the letters in it that wait for a number, each in its own brackets */
+  snips?: Record<string, string>
+  gaps?: string
   /** each letter's colour (x is blue) */
   cols?: Record<string, string>
   /** the least room either side of the =, in em (on a phone, and on a wide screen) */
@@ -124,7 +128,14 @@ export function padFor(vars: string[], ops: string[] = [], rels = "", lead = fal
   const r1 = ["7", "8", "9"], r2 = ["4", "5", "6", "+", "−"], r3 = ["1", "2", "3", "0", "."], extra = [...ops, ...rels]
   r1.push(...vars.slice(0, 2), "(", ")")
   // (a pad whose = is there already has no key for it)
-  for (const k of [...vars.slice(2), ...extra, ...(lead || rels ? [] : ["="])]) (r1.length < 7 ? r1 : r2.length < 7 ? r2 : r2.length < 8 ? r2 : r1.length < 8 ? r1 : r3).push(k)
+  const more = [...vars.slice(2), ...extra.filter(x => x.length < 6), ...(lead || rels ? [] : ["="])], word = extra.filter(x => x.length >= 6)
+  if (word.length) {
+    // a word on a key is two keys wide, so it goes in the last row, and the other keys share the two rows over it
+    const per = Math.ceil((r1.length + r2.length + more.length) / 2)
+    for (const k of more) (r1.length < per ? r1 : r2).push(k)
+    return [r1, r2, [...r3, ...word, "back", "go"]]
+  }
+  for (const k of more) (r1.length < 7 ? r1 : r2.length < 7 ? r2 : r2.length < 8 ? r2 : r1.length < 8 ? r1 : r3).push(k)
   if (r1.length < 7) { r1.push("back"); return [r1, r2, [...r3, "go"]] }
   return [r1, r2, [...r3, "back", "go"]]
 }

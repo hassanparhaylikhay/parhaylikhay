@@ -85,7 +85,11 @@ export interface EFrac { k: "frac"; id: string; num: ENode; den: ENode; col?: st
 /** Brackets round a piece, drawn to fit it: as tall as what is inside, with it in their middle. */
 export interface EParen { k: "paren"; id: string; child: ENode; col?: string }
 /** One line of working: what is left of its equals sign, the sign, what is right of it; an outline while it is being written, a tick once it is right. */
-export interface ELine { l: ENode | null; eq: ENode; r: ENode | null; frame?: EBox; tick?: ENode }
+export interface ELine {
+  l: ENode | null; eq: ENode; r: ENode | null; frame?: EBox; tick?: ENode
+  /** only a letter is on its left: with no room for it in the column, it starts at the block's left edge */
+  loose?: boolean
+}
 /** Lines of working one under another with their equals signs in one column, as on paper. The first line is where the block hangs from, so a new line never moves the ones over it. */
 export interface ELines { k: "lines"; rows: ELine[]; /** the least room either side of the equals signs, in em */ half: number; /** the most width the block may take: past it the equals signs leave the middle */ maxW: number; /** nothing is left of the equals signs: each line goes on from the one above */ lead?: boolean }
 export type ENode = EAtom | EBox | ERow | EFrac | EParen | ELines
@@ -126,6 +130,8 @@ export function ensureEqStyle() {
 .pl-cl::before,.pl-cr::after{content:"";position:absolute;top:-.08em;bottom:-.08em;width:2px;border-radius:1px;background:#ff4670;animation:plCaret 1s steps(1) infinite}
 .pl-cl::before{left:-2px}
 .pl-cr::after{right:-3px}
+.pl-gap{border-radius:3px;background:rgba(255,70,112,.34);animation:plGap 1.4s ease-in-out infinite}
+@keyframes plGap{50%{background:rgba(255,70,112,.14)}}
 @keyframes plCaret{50%{opacity:0}}
 [data-typing="0"] .pl-cl::before,[data-typing="0"] .pl-cr::after{display:none}
 @media (prefers-reduced-motion:reduce){.pl-eq-bloom,.pl-eq-ring{animation-duration:1ms}}
@@ -291,9 +297,16 @@ function layLines(n: ELines, size: number): Laid {
   const eqW = Math.max(...ls.map(x => x.e.w)), gap = 0.3 * size, pad = 0.5 * size, tickW = Math.max(0.95 * size, ...ls.map(x => (x.t ? x.t.w + 0.18 * size : 0)))
   // (with nothing on the left, the room is all on the right: both halves of it)
   const least = n.half * size * (n.lead ? 2 : 1)
-  const lw = Math.max(n.lead ? 0 : least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))
-  // the equals signs stand in the middle of the block (and the board), until one side needs more than half of it
   const mid = eqW + 2 * gap
+  let lw = Math.max(n.lead ? 0 : least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))
+  // too wide with every = in one column (a formula under a long left side): a line that starts with its letter alone starts at the left edge
+  const out0 = !n.lead && lw + rw + mid + 2 * pad + tickW > n.maxW && ls.some(x => x.q.loose)
+  if (out0) {
+    const rest = ls.filter(x => !x.q.loose)
+    lw = Math.max(least, ...rest.map(x => x.l.w))
+    rw = Math.max(least, ...rest.map(x => x.r.w), ...ls.filter(x => x.q.loose).map(x => x.l.w + x.r.w - lw))
+  }
+  // the equals signs stand in the middle of the block (and the board), until one side needs more than half of it
   let before = tickW + pad + Math.max(lw, rw), w = 2 * before + mid
   if (n.lead) { before = tickW * 0.5 + pad + lw; w = before + mid + rw + pad + tickW } else if (w > n.maxW) {
     w = Math.max(n.maxW, lw + rw + mid + 2 * pad + tickW)
@@ -312,9 +325,10 @@ function layLines(n: ELines, size: number): Laid {
     under = desc
     const up = Math.max(FRAME_UP * size, asc + 0.14 * size), down = Math.max(FRAME_DOWN * size, desc + 0.14 * size)
     if (x.q.frame) out.atoms.push({ id: x.q.frame.id, x: ex - gap - lw - pad, y: base, w: lw + rw + mid + 2 * pad, base: up, h: up + down, up, down, node: x.q.frame })
-    put(x.l, ex - gap - x.l.w, base)
-    put(x.e, ex + (eqW - x.e.w) / 2, base)
-    put(x.r, ex + eqW + gap, base)
+    const at = out0 && x.q.loose ? ex - lw + x.l.w : ex
+    put(x.l, at - gap - x.l.w, base)
+    put(x.e, at + (eqW - x.e.w) / 2, base)
+    put(x.r, at + eqW + gap, base)
     if (x.t) put(x.t, ex + eqW + gap + rw + pad + 0.18 * size, base)
     if (i === 0) out.asc = x.q.frame ? up : asc
     out.desc = base + (x.q.frame ? down : desc)

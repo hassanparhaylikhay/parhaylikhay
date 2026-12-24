@@ -77,7 +77,7 @@ export function leftIn(v: string, T: N, form: Form, Q: N): string | null {
   if (form === "index") return indexLeft(v, T)
   if (form === "square") {
     const ts = itemsOf(T), sq = ts.filter(t => squareOf(t.n)), rest = ts.filter(t => !squareOf(t.n))
-    return sq.length === 1 && rest.length <= 1 && rest.every(t => t.n.k === "num") && !letters(sumOf(...rest.map(itemN), num(0))).size ? null : "Yes. Now put the numbers together."
+    return sq.length === 1 && rest.length <= 1 && rest.every(t => t.n.k === "num" || (loneFraction(t.n) && !cancels(t.n))) && !letters(sumOf(...rest.map(itemN), num(0))).size ? null : "Yes. Now put the numbers together."
   }
   if (form === "factorised") {
     const left = factorLeft(plain(v), toPoly(Q) ?? {})
@@ -190,13 +190,15 @@ function slipOf(m: Made, T: N): Slip {
   return { kind: m.kind, what: WHAT[m.kind], say: small(m.say), caret: it ? caretOf(it, m.mend) : undefined, links: [{ from: { at: m.at }, to: it ? spanOf(it) : undefined, sign: m.mend === "sign" && it?.s !== null }], tex: m.piece ? termTex(m.piece) : undefined }
 }
 
+/** What a line in brackets multiplies out to, and what it should. (Two long sums: fewer words, so it stays two lines on a phone.) */
+const comesTo = (t: Map<string, Mono>, p: Map<string, Mono>) => `That ${t.size + p.size > 5 ? "makes" : "multiplies out to"} $${polyTexN(t)}$, not $${polyTexN(p)}$.`
 const name = (m: Mono) => { const t = monoTex({ c: 1, e: m.e }); return Object.keys(m.e).length ? `$${t}$ term` : "number" }
 /** Where a line differs from the right one, when both are sums of terms. */
 function byTerm(T: N, P: N): Slip | null {
   const t = polyN(T), p = polyN(P)
   if (!t || !p) return null
   const keys = [...new Set([...t.keys(), ...p.keys()])], off = keys.filter(k => !near(t.get(k)?.c ?? 0, p.get(k)?.c ?? 0))
-  if (hasProduct(T) && !hasProduct(P)) return { kind: "factor", what: WHAT.factor, say: `That multiplies out to $${polyTexN(t)}$, not $${polyTexN(p)}$.` }
+  if (hasProduct(T) && !hasProduct(P)) return { kind: "factor", what: WHAT.factor, say: comesTo(t, p) }
   // everything put together, like terms or not: 27x, 2ab
   const total = (M: Map<string, Mono>) => [...M.values()].reduce((x, m) => x + m.c, 0)
   if (t.size < p.size && near(total(t), total(p)) && off.length > 1) {
@@ -235,7 +237,7 @@ function inBrackets(T: N, P: N): Slip | null {
   if (lack && G.some(isSum)) {
     const bareSign = near(lack.c, -1) && !Object.keys(lack.e).length, m = monoTex(lack), out = Object.keys(lack.e).length ? Object.values(lack.e).every(x => x > 0) && near(Math.abs(lack.c), 1) : Number.isInteger(lack.c)
     if (bareSign) return slip("Every sign is the other way round. Check the signs in your brackets.")
-    return slip(out ? `That multiplies out to $${polyTexN(t)}$, so $${m}$ is missing outside.` : `That multiplies out to $${polyTexN(t)}$, not $${polyTexN(p)}$.`)
+    return slip(out ? `That multiplies out to $${polyTexN(t)}$, so $${m}$ is missing outside.` : comesTo(t, p))
   }
   // each term outside a bracket, times each term in it
   for (const it of itemsOf(T)) {
@@ -261,7 +263,23 @@ function inBrackets(T: N, P: N): Slip | null {
     if (!near(u * v, c)) return slip(`$${numTex(u)}$ and $${numTex(v)}$ multiply to $${numTex(u * v)}$, not $${numTex(c)}$.`, { links })
     return slip(`$${numTex(u)}$ and $${numTex(v)}$ add to $${numTex(u + v)}$, not $${numTex(b)}$.`, { links })
   }
-  return slip(`That multiplies out to $${polyTexN(t)}$, not $${polyTexN(p)}$.`)
+  return (fs.length === 2 && sums.length === 2 ? fourOf(sums[0], sums[1], ts, slip) : null) ?? slip(comesTo(t, p))
+}
+/** Two brackets of two terms: which of their four products isn't in the sum above (the first two, the last two, then the two that go together). */
+function fourOf(A: N, B: N, ts: Mono[], slip: (say: string, more?: Partial<Slip>) => Slip): Slip | null {
+  const [a, b] = [A, B].map(s => itemsOf(s).map(x => ({ x, m: x.sg === 0 ? null : monoN(itemN(x)) })))
+  if (a.length !== 2 || b.length !== 2 || [...a, ...b].some(q => !q.m)) return null
+  const times = (i: number, j: number) => monoN(mulOf(ofMono(a[i].m!), ofMono(b[j].m!)))!, at = (i: number, j: number) => [a[i], b[j]].map(q => ({ to: spanOf(q.x) as Span }))
+  const wanted = (r: Mono) => ts.find(y => sameLetters(y, r)), together = sameLetters(times(0, 1), times(1, 0))
+  for (const [i, j] of [[0, 0], [1, 1], ...(together ? [] : [[0, 1], [1, 0]])]) {
+    const r = times(i, j), w = wanted(r)
+    if (w && !near(w.c, r.c)) return slip(`$${monoTex(a[i].m!)} \\times ${held(monoTex(b[j].m!))}$ is $${monoTex(r)}$, not $${monoTex(w)}$.`, { links: at(i, j) })
+    if (!w) return slip(`$${monoTex(a[i].m!)} \\times ${held(monoTex(b[j].m!))}$ is $${monoTex(r)}$. That isn't in the line above.`, { links: at(i, j) })
+  }
+  if (!together) return null
+  const u = times(0, 1), v = times(1, 0), c = u.c + v.c, w = wanted(u), own = monoTex({ c: 1, e: u.e }), links = [...at(0, 1), ...at(1, 0)]
+  if (near(c, w?.c ?? 0)) return null
+  return slip(w ? `Your $${own}$ terms make $${monoTex({ c, e: u.e })}$, not $${monoTex(w)}$.` : `Your $${own}$ terms make $${monoTex({ c, e: u.e })}$. There's no $${own}$ above.`, { links })
 }
 /** Only the inside of a factorised bracket was written: 2a − 3 for 6a − 9. */
 function insideOnly(T: N, P: N): Slip | null {
@@ -282,11 +300,23 @@ function squareSlip(T: N, P: N): Slip | null {
   const half = mid.c / sec.c / 2, slip = (say: string): Slip => ({ kind: "square", what: "completing the square", say })
   if (near(u.c, half * 2)) return slip(`Half of the $${numTex(half * 2)}$ goes in the bracket.`)
   if (near(u.c, -half)) return slip(`The sign in the bracket is the sign of the $${monoTex(mid)}$.`)
+  const was = itemsOf(P).map(t => squareOf(t.n)).find(Boolean)
+  if (was && !same(was, sq!)) return slip(`The line above has $(${tex(was)})^2$. Keep that bracket.`)
+  if (near(sec.c, 1) && !near(u.c, half)) return slip(`Half of $${numTex(half * 2)}$ isn't $${numTex(u.c)}$. Check the number in the bracket.`)
   // the bracket is right: it adds on half² of its own, which has to come off again
   const rest = itemsOf(T).filter(t => !squareOf(t.n)).map(itemN), r = rest.length ? value(sumOf(...rest), {}) : 0, last = [...p.values()].find(m => !Object.keys(m.e).length)?.c ?? 0, on = half * half, b = `$(${tex(sq!)})^2$`
   if (!near(sec.c, 1) || !near(u.c, half) || !Number.isFinite(r) || near(r, last - on)) return null
   if (near(r, last)) return slip(`${b} adds on $${numTex(on)}$ of its own. Take that away.`)
   if (near(r, last + on)) return slip(`${b} adds on $${numTex(on)}$, so take $${numTex(on)}$ away.`)
+  // two numbers after the bracket: one of them is right, so it's the other one
+  const ns = rest.map(n => value(n, {})), h = numTex(Math.abs(half)), signedTex = (n: number) => `${n < 0 ? "-" : "+"}${numTex(Math.abs(n))}`
+  if (ns.length === 2) {
+    if (ns.some(n => near(n, -on))) { const w = ns.find(n => !near(n, -on)) ?? -on; return slip(near(w, -last) ? `The line above has $${signedTex(last)}$. Check its sign.` : `The line above has $${signedTex(last)}$. Check that number.`) }
+    if (ns.some(n => near(n, last))) { const w = Math.abs(ns.find(n => !near(n, last)) ?? 0); return slip(near(w, 2 * Math.abs(half)) ? `That's $2 \\times ${h}$. Square the $${h}$ instead.` : `$${h} \\times ${h}$ isn't $${numTex(w)}$. Work it out again.`) }
+  }
+  // the numbers are on the page already, waiting to be put together
+  const before = itemsOf(P).filter(t => !squareOf(t.n)).map(itemN)
+  if (was && before.length === 2) return slip(`The bracket is right. Work out $${sumTex(before.map(n => monoN(n)!))}$ again.`)
   return slip(`The bracket is right. Work out $${numTex(last)} - ${numTex(on)}$ again.`)
 }
 
@@ -311,12 +341,13 @@ export function findSlip(T: N, P: N, form: Form, E: { at?: Env; slips?: Expr["sl
   // one fraction from another: the top and the bottom are looked at on their own
   const F = bare(P), G = bare(T)
   if (F.k === "div" && G.k === "div") {
-    const top = same(F.n, G.n, envs), bot = same(F.d, G.d, envs), part = (ok: string, a: N, b: N): Slip => { const s = findSlip(bare(b), bare(a), hasProduct(b) && !hasProduct(a) ? "factorised" : "simplified", {}, envs); const mine = ok === "top" ? "bottom" : "top"; return { ...s, say: s.say.startsWith("That multiplies") ? s.say.replace("That multiplies", `Your ${mine} multiplies`) : s.say.startsWith("With") || s.say.length > 60 ? s.say : `The ${ok} is right. ${s.say}` } }
+    const top = same(F.n, G.n, envs), bot = same(F.d, G.d, envs), part = (ok: string, a: N, b: N): Slip => { const s = findSlip(bare(b), bare(a), hasProduct(b) && !hasProduct(a) ? "factorised" : "simplified", { at: E.at }, envs); const mine = ok === "top" ? "bottom" : "top"; return { ...s, say: /^That (multiplies|makes)/.test(s.say) ? s.say.replace("That", `Your ${mine}`) : s.say.startsWith("With") || s.say.length > 60 ? s.say : `The ${ok} is right. ${s.say}` } }
     if (top && !bot) return part("top", F.d, G.d)
     if (bot && !top) return part("bottom", F.n, G.n)
   }
   // brackets the student made themselves are multiplied out for them
-  const own = form === "square" ? squareSlip(T, P) : form === "factorised" ? (hasProduct(T) ? inBrackets(T, P) : insideOnly(T, P)) : null
+  // (a squared bracket with a number beside it is a completed square, whatever was asked for)
+  const own = form === "square" || (form === "factorised" && T.k === "sum" && T.ts.length > 1 && T.ts.some(t => squareOf(t.n))) ? squareSlip(T, P) ?? (form === "square" ? null : inBrackets(T, P)) : form === "factorised" ? (hasProduct(T) ? inBrackets(T, P) : insideOnly(T, P)) : null
   if (own) return own
   if (E.at) {
     // (more than one may fit: the one that leaves the student's other terms right)
@@ -381,7 +412,8 @@ const pairTex = ([u, v]: [number, number]) => { const [a, b] = Math.abs(u) >= Ma
 
 /** Numbers going into a formula, then its products, then what is left. */
 function hintNumber(P: N, at?: Env): Hint | null {
-  const ts = itemsOf(P)
+  // (a fraction's top and bottom are looked at term by term)
+  const ts = itemsOf(P).flatMap(t => { const d = bare(t.n); return d.k === "div" ? [...itemsOf(bare(d.n)), ...itemsOf(bare(d.d))] : [t] })
   const t = at ? ts.find(x => letters(x.n).size) : undefined
   if (t && at) {
     const m = monoN(t.n), ls = [...letters(t.n)]
@@ -390,6 +422,11 @@ function hintNumber(P: N, at?: Env): Hint | null {
       return { k: "pick", say: `What is $${monoTex(m)}$ when $${l} = ${numTex(v)}$?`, ring: [spanOf(t)], right: `$${numTex(m.c)} \\times ${V}$`, wrong: [{ t: v >= 0 ? `$${numTex(m.c)}${numTex(v)}$` : `$${numTex(m.c)} - ${numTex(-v)}$`, say: `$${monoTex(m)}$ means $${numTex(m.c)} \\times ${monoTex({ c: 1, e: m.e })}$.` }], yes: "Yes, they multiply.", end: v < 0 || other ? `Put $${numTex(v < 0 ? v : at[other!])}$ in a bracket when it goes in.` : "Now put the numbers into the whole line." }
     }
     return { k: "tell", say: `Write $${numTex(at[ls[0]])}$ where the $${ls[0]}$ is.`, ring: [spanOf(t)], end: "Put the other numbers in too." }
+  }
+  const sq = ts.map(u => ({ u, n: bare(u.n) })).find(q => q.n.k === "pow" && !letters(q.n).size)
+  if (sq && sq.n.k === "pow") {
+    const b = value(sq.n.n, {}), p = value(sq.n.e, {}), v = b ** p, B = held(numTex(b))
+    if (Number.isInteger(p) && p > 1) return { k: "pick", say: `What is $${B}^{${p}}$?`, ring: [spanOf(sq.u)], right: $(numTex(v)), wrong: [...(near(b * p, v) ? [] : [{ t: $(numTex(b * p)), say: `That's $${B} \\times ${p}$. The power says how many times it multiplies.` }]), ...(b < 0 ? [{ t: $(numTex(-v)), say: v > 0 ? "A negative times a negative is positive." : "Three negatives multiplied make a negative." }] : [])].slice(0, 2), yes: `Yes, it's $${numTex(v)}$.`, end: "Now write the whole line." }
   }
   const x = ts.filter(u => u.sg !== 0 && (u.n.k === "mul" || u.n.k === "pow")).sort((a, b) => Number(hasMinus(b)) - Number(hasMinus(a)))[0]
   if (x) {
@@ -443,6 +480,11 @@ function hintLike(P: N): Hint | null {
   const g = ts.filter(y => sameLetters(first.m, y.m)), c = g.reduce((a, x) => a + x.m.c, 0), e = first.m.e
   const sum = sumTex(g.map(x => x.m)), mt = (n: number) => (near(n, 0) ? "$0$" : $(monoTex({ c: n, e })))
   // (all of one sign: the letters are what goes wrong; else the signs are)
+  // both taken away: −9 − 7 is not 16, and not −2
+  if (g.every(x => x.m.c < 0)) {
+    const gap = g.length === 2 ? -Math.abs(g[0].m.c - g[1].m.c) : 0, all = g.length === 2 ? "Both are taken away" : "They're all taken away"
+    return { k: "pick", say: `What is $${sum}$?`, ring: g.map(x => spanOf(x.t)), right: mt(c), wrong: [...(near(gap, 0) || near(gap, c) ? [] : [{ t: mt(gap), say: `${all}, so put them together.` }]), { t: mt(-c), say: `${all}, so it's negative.` }], yes: `Yes, it's ${mt(c)}.`, end: ts.some(y => !sameLetters(first.m, y.m)) ? "Now write the whole line." : "Now write your line." }
+  }
   const mixedUp = g.some(x => x.m.c < 0), other = (mixedUp ? [g.reduce((a, x) => a + Math.abs(x.m.c), 0), -c, 0] : [-c]).filter((n, i, l) => !near(n, c) && l.findIndex(q => near(q, n)) === i)
   const wrong = [...(Object.keys(e).length && !mixedUp ? [{ t: $(monoTex({ c, e: Object.fromEntries(Object.entries(e).map(([l, p]) => [l, p * 2])) })), say: "The letters stay as they are. Only the numbers add." }] : []), ...other.map(n => ({ t: mt(n), say: mixedUp ? "Look at the sign in front of each one." : "Both are positive, so add them." }))].slice(0, 2)
   const others = ts.filter(y => !sameLetters(first.m, y.m))

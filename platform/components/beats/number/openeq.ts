@@ -134,15 +134,23 @@ export interface Ask {
   u: string
   /** good lines to go on with (as trees), for a slip made two steps on */
   next?: Line[]
-  /** a decimal answer is wanted: to this many places */
+  /** a decimal answer is wanted: to this many places, or this many figures */
   dp?: number
+  sf?: number
   /** the answer may keep its roots: −5 ± √19 */
   surd?: boolean
   /** the question's own mistakes: a wrong line, and what to say about it */
   slips?: { v: string; say: string; kind?: string }[]
   /** what the question says the other letters are: they go into the formula first */
   given?: Env
+  /** the answers on the page already: a hint is about the one still to find */
+  found?: number[]
 }
+/** Is a rounded decimal wanted? */
+const decimal = (A: Ask) => A.dp !== undefined || A.sf !== undefined
+/** How many places this answer is wanted to (undefined: the question doesn't say). */
+const placesOf = (A: Ask, s: number) => A.dp ?? (A.sf && !near(s, 0) ? Math.max(0, A.sf - 1 - Math.floor(Math.log10(Math.abs(s)) + 1e-9)) : undefined)
+const howFar = (A: Ask) => (A.dp ? `$${A.dp}$ decimal places` : `$${A.sf}$ significant figures`)
 /** A side with numbers in the place of these letters. */
 function numbersIn(n: N, G: Env): N {
   switch (n.k) {
@@ -188,7 +196,7 @@ function closeTo(v: number, sol: number, text: string, dp?: number): "exact" | "
   if (!m || (near(sol, Math.round(sol)) && !dp)) return null
   const d = m[1]?.length ?? 0, off = Math.abs(v - sol), half = 0.5 * 10 ** -d + 1e-9
   const want = dp ?? Math.max(0, 2 - Math.floor(Math.log10(Math.abs(sol))))
-  if (off <= half) return d === want ? "rounded" : d > want ? (dp ? "long" : "rounded") : "short"
+  if (off <= half) return d === want ? "rounded" : d > want ? (dp ? "long" : "rounded") : d >= -Math.floor(Math.log10(Math.abs(sol)) + 1e-9) ? "short" : null
   return d >= want && off <= 10 ** -d + 1e-9 && Math.abs(v) < Math.abs(sol) ? "cut" : null
 }
 /** What is left to do to a value on its own (null: nothing). */
@@ -201,7 +209,7 @@ function leftAlone(n: N, text: string, A: Ask, T: Truth): string | null {
   if (f) {
     const p = Number(f[2]), q = Number(f[4]), g = gcd(p, q)
     if (p % q === 0) return `Yes. Now work out $${f[1] ? "-" : ""}${p} \\div ${f[3] ? `(-${q})` : q}$.`
-    return A.dp !== undefined ? "Yes. Now work it out as a decimal." : g > 1 ? `Yes. $${g}$ goes into both, so cancel it down.` : f[3] ? "Yes. Now tidy up the signs." : null
+    return decimal(A) ? "Yes. Now work it out as a decimal." : g > 1 ? `Yes. $${g}$ goes into both, so cancel it down.` : f[3] ? "Yes. Now tidy up the signs." : null
   }
   const roots = (x: N): N[] => { const b = bare(x); return b.k === "root" ? [b] : b.k === "sum" ? b.ts.flatMap(t => roots(t.n)) : b.k === "mul" ? b.fs.flatMap(roots) : b.k === "div" ? [...roots(b.n), ...roots(b.d)] : [] }
   const rs = roots(F), neat = rs.length === 1 && bare((rs[0] as { n: N }).n).k === "num" && !near(value(rs[0], {}), Math.round(value(rs[0], {}))) && !/×/.test(text)
@@ -238,6 +246,24 @@ const signed = (t: Item) => { const s = shown(t); return t.s !== null && t.sg > 
 /** Samples at which two expressions are compared (all the letters are given numbers). */
 const factorBetween = (a: N, b: N): number | null => { const rs = ENVS.map(e => value(a, e) / value(b, e)); return rs.every(r => Number.isFinite(r) && near(r, rs[0])) ? rs[0] : null }
 
+/** (x + 5)²: a bracket with the letter in it, squared. */
+const isSquare = (n: N, u: string) => { const b = bare(n); return b.k === "pow" && isSum(b.n) && letters(b.n).has(u) && near(value(b.e, {}), 2) }
+/** A square on its own, and the number it comes to (null: the line isn't that). */
+function squareIs(q: Eq, u: string): { F: N & { k: "pow" }; n: number; s: Side } | null {
+  for (const s of ["l", "r"] as const) {
+    const F = bare(q[s]), B = q[flip(s)]
+    if (F.k === "pow" && letters(F.n).has(u) && !letters(F.e).size && near(value(F.e, {}), 2) && !letters(B).size && value(B, {}) > 0) return { F, n: value(B, {}), s }
+  }
+  return null
+}
+/** Why a line has two parts: two square roots, or two brackets. */
+function twoParts(P: Line, u: string): string {
+  if (P.parts.length > 1) return PLAIN
+  const q = P.parts[0], sq = squareIs(q, u), r = sq ? Math.sqrt(sq.n) : NaN
+  if (hasPm(q.l) || hasPm(q.r)) return "Yes, one for each sign."
+  if (!sq) return "Yes. One of the brackets has to be $0$."
+  return near(r, Number(r.toFixed(2))) ? `Yes, the square root can be $${numTex(r)}$ or $-${numTex(r)}$.` : "Yes. There are two square roots."
+}
 /** What a right line did to the one above, in a few words. */
 export function did(P: Eq, T: Eq, u: string, swapped = false): string {
   const a = asLinear(typedLine(P), u), b = asLinear(typedLine(T), u)
@@ -256,6 +282,7 @@ export function did(P: Eq, T: Eq, u: string, swapped = false): string {
     const on = (["l", "r"] as const).filter(s => typedOf(P[s]) !== typedOf(T[s])), s: Side = on[0] ?? "l", more = hasProduct(T[s]) && !hasProduct(P[s])
     const fr = (n: N) => itemsOf(n).filter(t => hasDiv(t.n)).length
     if (fr(P[s]) > 1 && bare(T[s]).k === "div") return "Yes. That's one fraction now."
+    if (more && itemsOf(T[s]).length > 1 && itemsOf(T[s]).some(t => isSquare(t.n, u))) return "Yes. The square is completed."
     if (more) return zero(T[flip(s)]) ? "Yes. That's factorised right." : `Yes. $${u}$ is outside the bracket now.`
     if (on.length > 1) return on.some(x => hasProduct(P[x])) && !on.some(x => hasProduct(T[x])) ? "Yes. Every bracket is multiplied out." : PLAIN
     const d = didWhat(P[s], T[s], "simplified"), b = itemsOf(P[s]).filter(t => hasProduct(t.n)), k = b.length === 1 && !hasProduct(T[s]) ? factorsOf(b[0].n).filter(f => !isSum(f)) : []
@@ -441,6 +468,21 @@ function slipOf(m: Made, T: Eq, points: boolean): Slip {
 // ── reading a line ───────────────────────────────────────────────────────
 
 /** Judges a line against the ones above it (the question first, all of them right). */
+/** Which of the answers are on the page already, finished (their places in the list of answers). The first line is the question. */
+export function foundOn(lines: string[], A: Ask, T0: Truth): Set<number> {
+  const out = new Set<number>()
+  if (T0.formula) return out
+  for (const v of lines.slice(1)) {
+    const L = readLine(v)
+    if (!("bad" in L)) for (const p of L.parts) {
+      const a = alone(p, A.u), text = a ? v.slice(a.from, a.to) : ""
+      if (!a || leftAlone(a.side, text, A, T0)) continue
+      for (const y of values(a.side, T0.envs[0])) { const i = T0.sols[0].findIndex(s => { const c = closeTo(y, s, text, placesOf(A, s)); return c === "exact" || c === "rounded" }); if (i >= 0) out.add(i) }
+    }
+  }
+  return out
+}
+
 export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read {
   const v = bareLine(typed), u = A.u, L = readLine(v)
   if ("bad" in L) return { k: "calm", say: L.bad }
@@ -452,24 +494,23 @@ export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read
   // the last line that still holds every answer: what a wrong line is compared with
   const base = [...all].reverse().find(whole) ?? all[0], P = base.parts[0], from = lines.lastIndexOf(base.v)
   const lone = L.parts.map(q => alone(q, u))
-  if (L.parts.every(q => !letters(q.l).has(u) && !letters(q.r).has(u))) return { k: "wrong", slip: { kind: "lost", what: WHAT.lost, say: `The $${u}$ has gone from that line. Keep it in.`, fresh: "line" } }
+  if (L.parts.every(q => !letters(q.l).has(u) && !letters(q.r).has(u))) return sideSum(v, L, all, u) ?? { k: "wrong", slip: { kind: "lost", what: WHAT.lost, say: `The $${u}$ has gone from that line. Keep it in.`, fresh: "line" } }
   if (L.parts.length === 1 && [0.731, 2.417].every(x => T0.envs.every(e => fits(L.parts[0], u, x, e)))) return { k: "calm", say: `Both sides are the same there, so it can't tell us $${u}$.` }
 
   // ── u on its own
   if (lone.every(Boolean)) {
     const env = T0.envs[0], got = lone.map(a => ({ a: a!, text: v.slice(a!.from, a!.to), vs: values(a!.side, env) }))
-    const marks = got.flatMap(g => g.vs.map(x => ({ ...g, x, hit: S[0].map((s, i) => ({ i, how: closeTo(x, s, g.text, A.dp) })).find(h => h.how) })))
+    const marks = got.flatMap(g => g.vs.map(x => ({ ...g, x, hit: S[0].map((s, i) => ({ i, how: closeTo(x, s, g.text, placesOf(A, s)) })).find(h => h.how) })))
     // (a formula has to fit at every set of numbers)
     const ok = T0.formula ? T0.envs.every((e, i) => got.every(g => values(g.a.side, e).every(x => S[i].some(s => near(x, s, 1e-6))))) : marks.every(m => m.hit)
     if (ok && !T0.formula) {
       const bad = marks.find(m => m.hit!.how === "short" || m.hit!.how === "cut" || m.hit!.how === "long")
-      if (bad?.hit!.how === "short") return { k: "calm", say: A.dp ? `The question asks for $${A.dp}$ decimal places.` : "That's rounded too much. Give $3$ figures, or a fraction." }
+      if (bad?.hit!.how === "short") return { k: "calm", say: decimal(A) ? `The question asks for ${howFar(A)}.` : "That's rounded too much. Give $3$ figures, or a fraction." }
       if (bad?.hit!.how === "cut") { const s = S[0][bad.hit!.i], d = (bad.text.split(".")[1] ?? "").length; return { k: "wrong", slip: { kind: "round", what: WHAT.round, say: `Check the rounding. The next digit is $${Math.floor(Math.abs(s) * 10 ** (d + 1) + 1e-9) % 10}$.`, caret: bad.a.to } } }
-      if (bad?.hit!.how === "long") return { k: "right", v, say: `Yes. Now round it to $${A.dp}$ decimal places.`, done: false }
+      if (bad?.hit!.how === "long") return { k: "right", v, say: `Yes. Now round it to ${howFar(A)}.`, done: false }
       const left = got.map(g => leftAlone(g.a.side, g.text, A, T0)).find(Boolean)
       if (left) return { k: "right", v, say: left, done: false }
-      const had = all.slice(1).flatMap(q => q.parts.map(p => ({ p, a: alone(p, u) })).filter(x => x.a).flatMap(x => { const text = q.v.slice(x.a!.from, x.a!.to); return leftAlone(x.a!.side, text, A, T0) ? [] : values(x.a!.side, env).map(y => S[0].findIndex(s => { const c = closeTo(y, s, text, A.dp); return c === "exact" || c === "rounded" })) }))
-      const found = new Set([...had, ...marks.map(m => m.hit!.i)].filter(i => i >= 0))
+      const found = new Set([...foundOn(lines, A, T0), ...marks.map(m => m.hit!.i)])
       if (found.size < S[0].length) return { k: "right", v, say: "Yes, that's one of them. There's another one.", done: false }
       return { k: "right", v, done: true, say: S[0].length > 1 && marks.length < S[0].length ? "Yes, that's the other one." : `Yes, ${got.map(g => `$${u} = ${/^−?\d+\.\d+$/.test(g.text) ? g.text.replace("−", "-") : small(tex(g.a.side))}$`).join(" or ")}.` }
     }
@@ -478,7 +519,7 @@ export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read
       return left ? { k: "right", v, say: left, done: false } : { k: "right", v, done: true, say: `Yes, $${u}$ is on its own now.` }
     }
   } else {
-    if (T0.envs.every((_, i) => sameSet(sets[i], S[i]))) return { k: "right", v, say: L.parts.length > 1 ? "Yes. One of the brackets has to be $0$." : did(P, L.parts[0], u), done: false }
+    if (T0.envs.every((_, i) => sameSet(sets[i], S[i]))) return { k: "right", v, say: L.parts.length > 1 ? twoParts(base, u) : did(P, L.parts[0], u), done: false }
     // one of the two answers' own line: x − 6 = 0
     const part = T0.envs.every((_, i) => sets[i].length > 0 && sets[i].every(x => S[i].some(s => near(x, s, 1e-6))))
     if (part) {
@@ -491,9 +532,15 @@ export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read
   // ── it does not fit: which slip was it?
   const Q = L.parts[0], one = L.parts.length === 1, sure = one ? lone[0] : null
   const put = sure && !T0.formula && !hasPm(sure.side) && Number.isFinite(value(sure.side, {})) ? { put: value(sure.side, {}), putAt: [sure.from, sure.to] as Span } : {}
-  const wrong = (slip: Slip): Read => ({ k: "wrong", slip, ...put })
+  const wrong = (slip: Slip): Read => ({ k: "wrong", slip: /\^\{−/.test(A.eq + v) ? slip : { ...slip, say: overLetter(slip.say) }, ...put })
   for (const s of A.slips ?? []) { const m = readLine(s.v); if (!("bad" in m) && (m.v === v || (m.parts.length === L.parts.length && m.parts.every((p, i) => sameLine(p, L.parts[i]))))) return wrong({ kind: s.kind ?? "other", what: WHAT[s.kind ?? ""], say: s.say, ...mendAt(v, A.next?.[0]?.v) }) }
   if (inPower(P, u)) return wrong(powerSlip(P, L, u) ?? OTHER(!!sure))
+  if (!T0.formula) {
+    const s = base.parts.length > 1 ? onePart(base, L, u, from) : rootTaken(P, L, u) ?? (one ? besidePm(P, Q, u, S[0]) : null)
+    if (s) return wrong(k0(lines, from) || base.parts.length > 1 ? s : { ...s, links: [] })
+    // (the first of its two parts is not what the line is about)
+    if (base.parts.length > 1) return wrong(OTHER(false))
+  }
   // simple lines: openline.ts names the slip in the words made for them
   const a = asLinear(base.v, u), b = one ? asLinear(v, u) : null
   if (a && b) {
@@ -534,7 +581,8 @@ export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read
     if (says.length === 1 && (all1[0].kind === "sign" || all1[0].kind === "multiply")) return wrong(asAsked(slipOf(all1[0], Q, k), all1[0]))
     return wrong(OTHER(true))
   }
-  const strong = mine.find(twin) ?? mine.find(m => CROSSED.has(m.kind) && moved(m, Q))
+  // (the sides as the student has them come first, so that the term named is the one that moved)
+  const strong = mine.find(m => same(m.l, Q.l) && same(m.r, Q.r)) ?? mine.find(twin) ?? mine.find(m => CROSSED.has(m.kind) && moved(m, Q))
   if (strong) return wrong(sure ? asAsked(slipOf(strong, Q, k), strong) : slipOf(strong, Q, k))
   if (sure) {
     // a formula, several steps at once: the slip in one of the last steps, or a sign or a bracket further back
@@ -551,6 +599,9 @@ export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read
     const r = rs[i], word = s === "l" ? "left" : "right", its = s === "l" ? "right" : "left"
     if (r === null || rs[1 - i] === r || sure) continue
     if (near(r, 1)) return wrong(exprSlip(Q[flip(s)], P[flip(s)], "simplified"))
+    // one number on the other side, and it was changed: 144 ÷ 4 as 37
+    const was = value(P[flip(s)], {}), is = value(Q[flip(s)], {}), up = Number.isInteger(Number(r.toFixed(6)))
+    if (r > 0 && !letters(P[flip(s)]).size && !letters(Q[flip(s)]).size && !near(was, is) && itemsOf(P[flip(s)]).length === 1 && (up || Number.isInteger(Number((1 / r).toFixed(6))))) return wrong({ kind: "number", what: WHAT.number, say: `Work out $${numTex(was)} ${up ? "\\times" : "\\div"} ${numTex(up ? r : 1 / r)}$ again.`, links: [{ from: k ? { at: [P[flip(s)].a, P[flip(s)].b] } : undefined, to: [Q[flip(s)].a, Q[flip(s)].b] }] })
     if (r > 1 && Number.isInteger(Number(r.toFixed(6)))) return wrong({ kind: "multiply", what: WHAT.multiply, say: `You multiplied the ${word} by $${numTex(r)}$. Do the same to all of the ${its}.` })
     if (r < 1 && r > 0 && Number.isInteger(Number((1 / r).toFixed(6)))) return wrong({ kind: "divide", what: WHAT.divide, say: `You divided the ${word} by $${numTex(1 / r)}$. Do the same to all of the ${its}.` })
   }
@@ -559,6 +610,8 @@ export function judgeEq(typed: string, lines: string[], A: Ask, T0: Truth): Read
   if (T0.formula) { const n = withNumbers(all[0].parts[0], Q, sure?.side ?? null, u); if (n) return wrong({ kind: "other", say: n }) }
   return wrong(OTHER(!!sure))
 }
+/** 30x⁻¹ is written 30 over x, as in the line. */
+const overLetter = (say: string) => say.replace(/(\d+(?:\.\d+)?)?([a-zA-Z])\^\{-1\}/g, (_all, n: string | undefined, l: string) => `\\tfrac{${n ?? 1}}{${l}}`)
 /** One wrong number, as a slip (`k`: the line it was compared with). */
 const madeOf = (o: OneOff, k?: number): Slip => ({ kind: o.kind, what: WHAT[o.kind], say: o.say, caret: o.caret, links: [{ from: o.from && { ...(k === undefined ? {} : { k }), at: o.from }, to: o.to, sign: o.sign }] })
 /** The one number or sign that is wrong in a line with numbers in it (null: it isn't just one, or it can't be told where it came from). */
@@ -572,7 +625,7 @@ const OTHER = (lone: boolean): Slip => (lone ? { kind: "other", say: "Write the 
 /** Is the line it is compared with the last one on the page (so that its terms can be pointed at)? */
 const k0 = (lines: string[], from: number) => lines.length - 1 === from
 /** The same two sides (or swapped). */
-const sameLine = (a: { l: N; r: N }, b: { l: N; r: N }) => (same(a.l, b.l) && same(a.r, b.r)) || (same(a.l, b.r) && same(a.r, b.l))
+export const sameLine = (a: { l: N; r: N }, b: { l: N; r: N }) => (same(a.l, b.l) && same(a.r, b.r)) || (same(a.l, b.r) && same(a.r, b.l))
 /** Slips about a term that crossed: other terms may have crossed (rightly) in the same line. */
 const CROSSED = new Set(["sign", "lost", "multiply"])
 /** The same equation with terms moved about. */
@@ -733,20 +786,90 @@ function quadSlip(P: Eq, L: Line, u: string, S: number[], formula: boolean): Sli
   return null
 }
 
+const between = (xs: number[]) => (xs[0] + xs[1]) / 2, apart = (xs: number[]) => Math.abs(xs[0] - xs[1]) / 2
+/** (x − 3)² = 16, and then its root taken wrongly: the bracket was changed, or the number isn't the root of the other side. */
+function rootTaken(P: Eq, L: Line, u: string): Slip | null {
+  const sq = squareIs(P, u)
+  if (!sq) return null
+  const slip = (say: string, more: Partial<Slip>): Slip => ({ kind: "root", what: WHAT.root, say, ...more }), inner = bare(sq.F.n), n = numTex(sq.n)
+  for (const q of L.parts) {
+    const e: Side = letters(q.l).has(u) ? "l" : "r", d = q[flip(e)]
+    if (letters(d).size || !letters(q[e]).has(u)) return null
+    if (!same(q[e], inner) && !same(q[e], negOf(inner))) {
+      if (alone(q, u) || !isSum(inner)) continue
+      return slip(`The root of $(${tex(inner)})^2$ is $${tex(inner)}$. Keep it as it is.`, { links: [{ from: { at: [sq.F.a, sq.F.b] }, to: [q[e].a, q[e].b] }] })
+    }
+    for (const x of values(d, {})) if (Number.isFinite(x) && !near(x * x, sq.n, 1e-6)) {
+      const X = held(numTex(x)), at = { caret: d.b, links: [{ from: { at: [P[flip(sq.s)].a, P[flip(sq.s)].b] as Span }, to: [d.a, d.b] as Span }] }
+      return slip(hasRoot(d) ? `The line above has $${n}$. Check the number under your root.`
+        : near(Math.abs(x), sq.n) ? `The $${n}$ needs a square root too.`
+        : near(Math.abs(x), sq.n / 2) ? `That's half of $${n}$. What times itself makes $${n}$?`
+        : `$${X} \\times ${X}$ is $${numTex(x * x)}$, not $${n}$.`, at)
+    }
+  }
+  return null
+}
+/** x + 5 = ±√19, and then x with the 5 or the root wrong. */
+function besidePm(P: Eq, Q: Eq, u: string, S: number[]): Slip | null {
+  const o = alone(Q, u), e: Side = letters(P.l).has(u) ? "l" : "r", R = itemsOf(P[flip(e)]), ts = itemsOf(P[e]), c = ts.filter(t => !letters(t.n).has(u)), x = ts.filter(t => letters(t.n).has(u)), m = x.length === 1 ? monoN(itemN(x[0])) : null
+  if (!o || !hasPm(o.side) || R.length !== 1 || R[0].sg !== 0 || c.length !== 1 || c[0].sg === 0 || !m || !near(m.c, 1) || S.length !== 2) return null
+  const vs = values(o.side, {}), copy = (say: string, t: Item): Slip => ({ kind: "copy", what: WHAT.copy, say, links: [{ from: { at: spanOf(t) as Span } }] })
+  if (vs.length !== 2) return null
+  if (near(apart(vs), apart(S), 1e-6)) return near(between(vs), -between(S), 1e-6) ? { kind: "sign", what: WHAT.sign, say: `The $${signed(c[0])}$ crosses over, so it becomes $${crossed(c[0])}$.`, links: [{ from: { at: spanOf(c[0]) as Span } }] } : copy(`The line above has $${signed(c[0])}$. Check that number.`, c[0])
+  return near(between(vs), between(S), 1e-6) ? copy(`The line above has $${shown(R[0])}$. Check your root.`, R[0]) : null
+}
+/** x − 3 = 4 or x − 3 = −4, and then one of the two solved wrongly (`k`: which line that was). */
+function onePart(base: Line, L: Line, u: string, k: number): Slip | null {
+  const right = base.parts.map(q => sols(q, u)), ones = L.parts.map(q => alone(q, u)), vs = ones.map(o => (o ? values(o.side, {}) : []))
+  if (right.some(r => r.length !== 1) || vs.some(v => v.length !== 1 || !Number.isFinite(v[0]))) return null
+  const bad = vs.findIndex(v => !right.some(r => near(r[0], v[0], 1e-6))), i = right.findIndex(r => !vs.some(v => near(v[0], r[0], 1e-6)))
+  if (bad < 0 || i < 0) return null
+  const q = base.parts[i], e: Side = letters(q.l).has(u) ? "l" : "r", ts = itemsOf(q[e]), x = ts.filter(t => letters(t.n).has(u)), c = ts.filter(t => !letters(t.n).has(u)), m = x.length === 1 ? monoN(itemN(x[0])) : null
+  const at: Span = [ones[bad]!.from, ones[bad]!.to], slip = (kind: string, say: string): Slip => ({ kind, what: WHAT[kind], say, fresh: at, links: [{ from: { k, at: [q.a, q.b] }, to: at }] })
+  const d = value(q[flip(e)], {}), n = c.length === 1 && c[0].sg !== 0 ? value(itemN(c[0]), {}) : NaN
+  if (m && near(m.c, 1) && Number.isFinite(d + n)) return near(vs[bad][0], d + n, 1e-6) ? slip("sign", `The $${signed(c[0])}$ crosses over, so it becomes $${crossed(c[0])}$.`) : slip("number", `Work out $${numTex(d)} ${n > 0 ? "-" : "+"} ${numTex(Math.abs(n))}$ again.`)
+  return slip("number", `Solve $${tex(q.l)} = ${tex(q.r)}$ again.`)
+}
+
+/** a, b and c, read off the last line that is a quadratic with 0 on one side, or as they are once every term is on one side (null: no line is a quadratic). `zero`: is one side 0 already? `k`: which line. */
+export function abcOf(all: Line[], u: string): { abc: [number, number, number]; zero: boolean; k: number } | null {
+  const nil = (n: N) => bare(n).k === "num" && near(value(n, {}), 0)
+  for (let k = all.length - 1; k >= 0; k--) {
+    // (0 = x² − 6x − 17 is the same as x² − 6x − 17 = 0)
+    const q = all[k].parts[0], one = nil(q.l) ? q.r : nil(q.r) ? q.l : null, p = coefs(one ?? sumOf(q.l, negOf(q.r)), u)
+    if (p) return { abc: !one && p[0] < 0 ? (p.map(x => -x) as [number, number, number]) : p, zero: !!one, k }
+  }
+  return null
+}
+
+/** A line with only numbers in it, beside the formula: b² − 4ac worked out on its own (null: it is nothing like that). */
+function sideSum(v: string, L: Line, all: Line[], u: string): Read | null {
+  const q = L.parts[0], p = abcOf(all, u)
+  if (!p || L.parts.length > 1 || letters(q.l).size || letters(q.r).size) return null
+  const [a, b, c] = p.abc, m = -4 * a * c, D = b * b + m, l = value(q.l, {}), r = value(q.r, {}), near2 = (x: number) => near(x, D)
+  if (![l, r].every(Number.isFinite)) return null
+  if (near2(l) && near2(r)) return { k: "right", v, say: "Yes. That goes under the root.", done: false }
+  const four = `-4 \\times ${held(numTex(a))} \\times ${held(numTex(c))}`, slip = (say: string, at?: Span): Read => ({ k: "wrong", slip: { kind: "formula", what: WHAT.formula, say, ...(at ? { fresh: at, caret: at[1] } : {}) } })
+  // the sum is right, and what it comes to is not
+  if (near2(l) !== near2(r)) { const bad = near2(l) ? q.r : q.l, sum = near2(l) ? q.l : q.r; return slip(near(value(bad, {}), b * b - m) ? `$${four}$ is $${m > 0 ? "+" : ""}${numTex(m)}$.` : `Work out $${small(tex(sum))}$ again.`, [bad.a, bad.b]) }
+  // c or b without its sign
+  if ([l, r].some(x => near(x, b * b - m))) return slip(`$c$ is $${numTex(c)}$, so its sign goes in too.`)
+  if ([l, r].some(x => near(x, m - b * b))) return slip(`$${held(numTex(b))}^2$ is $${numTex(b * b)}$. A square is never negative.`)
+  return null
+}
+
 /** Answers from the quadratic formula with one thing wrong in it. */
 function rootsSlip(all: Line[], L: Line, u: string, A: Ask): Slip | null {
   const ones = L.parts.map(q => alone(q, u))
   if (!ones.every(Boolean)) return null
   const slip = (say: string, more: Partial<Slip> = {}): Slip => ({ kind: "formula", what: WHAT.formula, say, ...more })
   const mine = ones.flatMap(o => values(o!.side, {}).map(x => ({ x, text: L.v.slice(o!.from, o!.to) })))
-  // (a, b and c as they are read off the line: 0 = x² − 6x − 17 is the same as x² − 6x − 17 = 0)
-  const nil = (n: N) => bare(n).k === "num" && near(value(n, {}), 0), abc = (q: Eq) => { const one = nil(q.l) ? q.r : nil(q.r) ? q.l : null, p = coefs(one ?? sumOf(q.l, negOf(q.r)), u); return p && !one && p[0] < 0 ? p.map(x => -x) : p }
-  const poly = [...all].reverse().map(q => abc(q.parts[0])).find(Boolean)
+  const poly = abcOf(all, u)?.abc
   if (!poly) return null
   const [a, b, c] = poly, D = b * b - 4 * a * c, two = 2 * a, rooty = ones.some(o => hasRoot(o!.side))
   const right = [1, -1].map(s => (-b + s * Math.sqrt(D)) / two)
-  if (mine.some(m => !Number.isFinite(m.x))) return rooty ? slip("That's the root of a negative number. Check the signs under it.") : null
-  const fit = (x: number, s: number, text: string) => { const h = closeTo(x, s, text, A.dp); return h !== null && h !== "short" && h !== "cut" }
+  if (mine.some(m => !Number.isFinite(m.x))) return rooty ? slip("That's the root of a negative number. Check the signs.") : null
+  const fit = (x: number, s: number, text: string) => { const h = closeTo(x, s, text, placesOf(A, s)); return h !== null && h !== "short" && h !== "cut" }
   // one of the two answers is right
   const ok = mine.filter(m => right.some(s => fit(m.x, s, m.text)))
   if (ok.length && mine.length > 1 && !rooty) { const bad = mine.find(m => !ok.includes(m))!, at = ones.find(o => L.v.slice(o!.from, o!.to) === bad.text)!; return slip(`The $${numTex(ok[0].x)}$ is right. Work out the other one again.`, { fresh: [at.from, at.to] }) }
@@ -831,7 +954,8 @@ export function hintEq(v: string, A: Ask, T0: Truth): Hint | null {
     return { k: "pick", say: `What is $${tex(prod)}$?`, ring: [[prod.a, prod.b]], right: $(F(a * b)), wrong: [{ t: $(F(a + b)), say: `That's $${F(a)} + ${b < 0 ? `(${F(b)})` : F(b)}$.` }, ...(a * b !== 0 ? [{ t: $(F(-a * b)), say: a < 0 && b < 0 ? "A negative times a negative is positive." : a * b < 0 ? "One of them is negative, so the answer is negative." : "Both are positive, so the answer is positive." }] : [])].filter(w => w.t !== $(F(a * b))), yes: `Yes, it's $${F(a * b)}$.`, end: "Now write the whole line." }
   }
   const own = alone(q, u)
-  if (own) return hasPm(own.side) ? { k: "tell", say: "Use the $+$ for one answer and the $-$ for the other.", ring: [[own.from, own.to]], end: "Write one of them, then the other." } : { k: "tell", say: "It only has to be worked out now.", ring: [[own.from, own.to]] }
+  if (own && hasPm(own.side)) return (A.found?.length ? null : underRoot(own.side)) ?? { k: "tell", say: A.found?.length ? "You've used one of the signs. Now use the other one." : "Use the $+$ for one answer and the $-$ for the other.", ring: [[own.from, own.to]], end: A.found?.length ? "Write the other answer." : "Write one of them, then the other." }
+  if (own) return { k: "tell", say: "It only has to be worked out now.", ring: [[own.from, own.to]] }
 
   // two numbers on the side without the letter go together before anything crosses: m/2 = 5 + 4
   const numbers = T0.formula ? undefined : S.find(x => { const ts = itemsOf(q[x]).filter(some); return ts.length > 1 && ts.every(t => t.sg !== 0 && bare(t.n).k === "num") })
@@ -866,7 +990,7 @@ export function hintEq(v: string, A: Ask, T0: Truth): Hint | null {
       return { k: "pick", say: `What do you multiply every term by, to clear the fraction${fr.length > 1 ? "s" : ""}?`, ring: at, right: $(`${l}`), wrong, yes: `Yes, $${l}$.`, end: "Every term, on both sides." }
     }
     const D = ds.map(nm).join("")
-    return { k: "pick", say: `What do you multiply every term by, to clear the fraction${fr.length > 1 ? "s" : ""}?`, ring: at, right: $(D), wrong: ds.length > 1 ? [{ t: $(nm(ds[0])), say: `Then the $${small(tex(ds[1]))}$ is still on the bottom.` }] : [{ t: $(u), say: `The bottom is $${small(tex(ds[0]))}$, all of it.` }], yes: "Yes. That clears every bottom.", end: "Every term, on both sides." }
+    return { k: "pick", say: `What do you multiply every term by, to clear the fraction${fr.length > 1 ? "s" : ""}?`, ring: at, right: $(D), wrong: ds.length > 1 ? [{ t: $(nm(ds[0])), say: `Then the $${small(tex(ds[1]))}$ is still on the bottom.` }] : bare(ds[0]).k === "var" ? [{ t: $(small(tex(topOf(fr[0].t.n)))), say: `That's the top. The bottom is $${tex(ds[0])}$.` }] : [{ t: $(u), say: `The bottom is $${small(tex(ds[0]))}$, all of it.` }], yes: "Yes. That clears every bottom.", end: "Every term, on both sides." }
   }
 
   // ── a quadratic
@@ -874,24 +998,30 @@ export function hintEq(v: string, A: Ask, T0: Truth): Hint | null {
     const s = S.find(x => zero(q[flip(x)]))
     const sq = S.find(x => bare(q[x]).k === "pow" && has(q[x]) && !has(q[flip(x)]))
     if (sq) return { k: "pick", say: "What undoes the square?", ring: [[q[sq].a, q[sq].b]], right: "A square root", wrong: [{ t: "Halving", say: "$3^2$ is $9$, and half of $9$ isn't $3$." }], yes: "Yes. There are two of them, $+$ and $-$.", end: "Now write your line, with $\\pm$." }
-    if (S.some(x => hasPm(q[x]))) return undo(q, u)
+    const pm = S.find(x => hasPm(q[x]))
+    if (pm) return A.found?.length ? { k: "tell", say: "You've used one of the signs. Now use the other one.", ring: [[q[pm].a, q[pm].b]], end: "Write the other answer." } : undo(q, u)
+    // the letter is in one square and nowhere else: that is left on its own
+    const only = all.filter(x => has(x.t.n)), inside = only.length === 1 ? factorsOf(only[0].t.n).map(bare).filter(has) : []
+    if (inside.length === 1 && inside[0].k === "pow") { const h = undo(q, u); if (h) return h }
     if (!s) {
       // brackets are multiplied out first
       for (const x of S) if (hasProduct(q[x])) { const h = hintFor(bare(q[x]), "expanded"); if (h) return h }
-      const formula = A.dp !== undefined || A.surd
-      return { k: "pick", say: `There's an $${u}^2$ now. What should one side be?`, ring: S.map(x => [q[x].a, q[x].b] as Span), right: "$0$", wrong: [{ t: "It doesn't matter", say: formula ? "The formula only works when the other side is $0$." : "Two brackets tell you their values only when they make $0$." }], yes: `Yes, $0$. Then you can ${A.surd ? "complete the square" : formula ? "use the formula" : "find the brackets"}.`, end: "Move every term to one side." }
+      const formula = decimal(A) || A.surd
+      return { k: "pick", say: `There's ${/[aefhilmnorsx]/.test(u) ? "an" : "a"} $${u}^2$ now. What should one side be?`, ring: S.map(x => [q[x].a, q[x].b] as Span), right: "$0$", wrong: [{ t: "It doesn't matter", say: formula ? "The formula only works when the other side is $0$." : "Two brackets tell you their values only when they make $0$." }], yes: `Yes, $0$. Then you can ${A.surd ? "complete the square" : formula ? "use the formula" : "find the brackets"}.`, end: "Move every term to one side." }
     }
     const E = bare(q[s])
     if (E.k === "mul" || E.k === "pow") {
-      const f = factorsOf(E.k === "pow" ? E.n : E).map(bare).find(x => has(x) && isSum(x))
+      // (the bracket whose answer is not on the page yet)
+      const fs = factorsOf(E.k === "pow" ? E.n : E).map(bare).filter(x => has(x) && !A.found?.some(y => near(y, sols({ l: x, r: num(0) }, u)[0] ?? NaN))), f = fs.find(isSum)
+      if (!f && fs.length && A.found?.length) return { k: "pick", say: `What else makes $${tex(E)}$ equal to $0$?`, ring: [[E.a, E.b]], right: `$${u} = 0$`, wrong: [{ t: `$${u} = 1$`, say: `Put $1$ in, and it makes $${numTex(value(E, { [u]: 1 }))}$.` }], yes: `Yes. The $${u}$ in front makes it $0$.`, end: "Write that answer too." }
       if (f) {
         const r = sols({ l: f, r: num(0) }, u)[0], ms = itemsOf(f).map(itemN).map(monoN), k = ms.find(m => m && Object.keys(m.e).length)?.c ?? 1, c = ms.find(m => m && !Object.keys(m.e).length)?.c ?? 0, F = numF
         const wrong = [{ x: -r, say: `Put $${F(-r)}$ in, and it makes $${numTex(value(f, { [u]: -r }))}$.` }, ...(near(k, 1) ? [] : [{ x: -c, say: `Then $${monoTex({ c: k, e: { [u]: 1 } })}$ would be $${numTex(-c * k)}$.` }])].map(w => ({ t: `$${u} = ${F(w.x)}$`, say: w.say }))
-        return { k: "pick", say: `What makes $${tex(f)}$ equal to $0$?`, ring: [[f.a, f.b]], right: `$${u} = ${F(r)}$`, wrong, yes: `Yes, so that's one answer.`, end: "Write it, then find the other one." }
+        return { k: "pick", say: `What makes $${tex(f)}$ equal to $0$?`, ring: [[f.a, f.b]], right: `$${u} = ${F(r)}$`, wrong, yes: A.found?.length ? "Yes, so that's the other answer." : "Yes, so that's one answer.", end: A.found?.length ? "Write it under the first one." : "Write it, then find the other one." }
       }
       return null
     }
-    const disc = A.dp === undefined && !A.surd
+    const disc = !decimal(A) && !A.surd
     if (disc) { const h = hintFor(E, "factorised"); if (h) return h }
     if (A.surd) return hintFor(E, "square")
     const c = coefs(E, u)
@@ -929,6 +1059,16 @@ export function hintEq(v: string, A: Ask, T0: Truth): Hint | null {
     if (two) { const h = hintFor(q[two], "simplified"); if (h) return h }
   }
   return undo(q, u)
+}
+/** The top of the fraction in a term. */
+const topOf = (n: N) => bare((factorsOf(n).map(bare).find(f => f.k === "div") as N & { k: "div" }).n)
+/** The formula with its numbers in: what is under the root comes first (null: that is one number already). */
+function underRoot(side: N): Hint | null {
+  const X = inPieces(side), R = X && bare(X[1])
+  if (!R || R.k === "num" || R.k !== "sum" || letters(R).size) return null
+  const ts = itemsOf(R), v = value(R, {}), rest = ts.slice(1).reduce((a, t) => a + t.sg * value(t.n, {}), 0), first = v - rest
+  if (![v, rest].every(Number.isFinite)) return null
+  return { k: "pick", say: `What is $${small(tex(R))}$?`, ring: [[R.a, R.b]], right: `$${numTex(v)}$`, wrong: near(rest, 0) ? [] : [{ t: `$${numTex(first - rest)}$`, say: rest > 0 ? `A negative times a negative is positive, so that's $+${numTex(rest)}$.` : `That's $${numTex(first)} + ${numTex(-rest)}$. It should be $${numTex(first)} - ${numTex(-rest)}$.` }], yes: `Yes, it's $${numTex(v)}$.`, end: "Now write the line with one number under the root." }
 }
 /** A number as a fraction where that is neater: −3/2. */
 const numF = (x: number) => { const [p, q] = ratio(x); return q > 1 && q < 20 ? `${p < 0 ? "-" : ""}\\tfrac{${Math.abs(p)}}{${q}}` : numTex(x) }

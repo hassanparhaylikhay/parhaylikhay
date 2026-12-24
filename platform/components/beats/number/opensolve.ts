@@ -5,14 +5,14 @@
  * one is hinted at and started by openlinear.ts, in the words made for it.
  */
 
-import { type Env, letters, near, parse, tex, small, value } from "./openmath"
-import { type Ask, type Line, type Truth, alone, asLinear, eqOf, hintEq, judgeEq, readLine, sols, truthOf } from "./openeq"
-import { type Begun, type Hint, type Kind, modelLine, padFor } from "./openkind"
+import { type Env, itemN, itemsOf, letters, monoN, near, parse, tex, small, spanOf, value } from "./openmath"
+import { type Ask, type Line, type Truth, WHAT, abcOf, alone, asLinear, coefs, eqOf, foundOn, hintEq, judgeEq, readLine, sameLine, sols, truthOf } from "./openeq"
+import { type Begun, type Hint, type Kind, type Slip, type Span, modelLine, padFor } from "./openkind"
 import { linearBegin, linearHint, proveBy, showWrong } from "./openlinear"
 import { after, inPhrase, idsAt, putIn, speak } from "./openboard"
 import { numTex } from "./openline"
 
-export interface Solve extends Omit<Ask, "next"> {
+export interface Solve extends Omit<Ask, "next" | "found"> {
   /** one good way to do it, line by line; [ ] is what the student is left to write when a line is started for them */
   model: string[]
   /** how the question is drawn, when not as typed */
@@ -26,25 +26,52 @@ export interface Solve extends Omit<Ask, "next"> {
   cols?: Record<string, string>
   /** no check at the end */
   noProof?: boolean
+  /** a key for the quadratic formula: its a, b and c wait for the numbers */
+  formula?: boolean
+  /** "show that it simplifies to ...": the line to reach (the letter itself is not asked for) */
+  goal?: string
+  /** asked before the usual first question: why this step at all */
+  opening?: Hint
+  /** the question says "by factorisation": the formula earns nothing there */
+  brackets?: boolean
 }
 
 export function solveKind(E: Solve): Kind {
   const Q = eqOf(E.eq), u = E.u, G = E.given, T0: Truth = G ? { u, envs: [G], sols: [sols(Q, u, G)], formula: false } : truthOf(E.eq, E.u), model = E.model.map(modelLine)
   const lettersOf = (v: string) => [...v].filter(c => /[a-zA-Z]/.test(c) && c !== u)
   const vars = E.vars ?? [...new Set([u, ...letters(Q.l), ...letters(Q.r)])].sort((a, b) => Number(b === u) - Number(a === u) || a.localeCompare(b))
-  const ops = [...new Set(["÷", ...(E.ops ?? [])])]
+  const ops = [...new Set(["÷", ...(E.formula ? ["×"] : []), ...(E.ops ?? []), ...(E.formula ? ["x²", "±", "sqrt", "∨", "formula"] : [])])], F = E.formula ? formulaOf(u) : null
   const plain = (v: string) => v.replace(/=\+/g, "=").replace(/^\+/, "").replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³")
   /** The place of the last line in the model (−1: the question itself; null: the student has a way of their own). */
   const placeOf = (lines: string[]) => { if (lines.length === 1) return -1; const v = plain(lines[lines.length - 1]), i = model.findIndex(m => plain(m.full) === v || swapped(m.full) === v); return i < 0 ? null : i }
   const rest = (lines: string[]): Line[] => model.slice((placeOf(lines) ?? -1) + 1).map(m => readLine(m.full) as Line)
   const sidesAt = (x: number) => { const env: Env = { [u]: x }; return { l: value(Q.l, env), r: value(Q.r, env) } }
   const answer = model[model.length - 1].full
+  /** The answers on the page so far, and the line to go on from: not a sum written beside the formula, nor one answer while there is another to find. */
+  const soFar = (lines: string[]) => {
+    const found = [...foundOn(lines, E, T0)].map(i => T0.sols[0][i]), short = found.length > 0 && found.length < T0.sols[0].length
+    let k = lines.length - 1
+    while (k > 0 && (!lines[k].includes(u) || (short && foundOn([lines[0], lines[k]], E, T0).size > 0))) k--
+    return { found, short, k }
+  }
+  const goal = E.goal ? eqOf(E.goal) : null
 
   const kind: Kind = {
-    first: [E.eq], tex: E.tex ? [E.tex] : undefined, vars, ops, keys: padFor(vars, ops), cols: { ...(u === "x" ? {} : { [u]: "#00abfa" }), ...(vars.includes("x") && u !== "x" ? { x: "#e8e6df" } : {}), ...E.cols }, model: model.map(m => m.full),
+    first: [E.eq], tex: E.tex ? [E.tex] : undefined, vars, ops, keys: padFor(vars, ops), cols: { ...(u === "x" ? {} : { [u]: "#00abfa" }), ...(vars.includes("x") && u !== "x" ? { x: "#e8e6df" } : {}), ...(F ? ABC : {}), ...E.cols }, model: model.map(m => m.full),
+    ...(F ? { snips: { formula: F }, gaps: "abc" } : {}),
+    // (both answers are green when they were found on lines of their own)
+    answers: lines => { const n = lines.length - 1; if (goal || T0.formula || foundOn([lines[0], lines[n]], E, T0).size === T0.sols[0].length) return [n]; const on = lines.map((_, k) => k).filter(k => k > 0 && foundOn([lines[0], lines[k]], E, T0).size); return on.length ? on : [n] },
     longest: ["Try numbers. With $n = 2$, $m$ is $5$. Yours gives $n = 4.25$ back.", `Yes, ${answer.split("∨").map(p => `$${small(texOf(p))}$`).join(" or ")}.`],
     judge: (typed, lines) => {
+      const gap = F ? gapSlip(typed, F, lines, u) : null
+      if (gap) return { k: "wrong", slip: gap }
+      if (E.brackets && /[√±]/.test(typed)) return { k: "calm", say: "It says by factorisation, so make two brackets." }
       const J = judgeEq(typed, lines, { ...E, next: rest(lines) }, T0)
+      if (goal && J.k === "right") {
+        const L = readLine(typed) as Line
+        if (L.parts.length === 1 && sameLine(L.parts[0], goal)) return { ...J, done: true, say: "Yes, that's the line they gave." }
+        return L.parts.every(p => alone(p, u)) ? { k: "calm", say: "You don't have to solve it. Finish with the line they gave." } : { ...J, done: false }
+      }
       if (G && J.k === "right") {
         // (q = A − 3p: right, and the numbers still have to go in)
         if (lettersOf(J.v).length) return { ...J, done: false, say: lettersOf(lines[lines.length - 1]).length > lettersOf(J.v).length ? "Yes. Put the other number in too." : "Yes. Now put the numbers in." }
@@ -63,15 +90,26 @@ export function solveKind(E: Solve): Kind {
       return { k: "wrong", slip: J.slip, show: s && Number.isFinite(s.l) && Number.isFinite(s.r) && !near(s.l, s.r) ? showWrong(E.eq, u, typed, s) : undefined }
     },
     hintOf: lines => {
-      const last = lines[lines.length - 1], own = E.hints?.[last] ?? (lines.length === 1 ? E.hints?.[""] : undefined)
-      return own ?? hintEq(last, { ...E, next: rest(lines) }, T0)
+      const { found, k } = soFar(lines), last = lines[k], own = E.hints?.[last] ?? (k === 0 ? E.hints?.[""] : undefined)
+      const h = own ?? goalHint(last, goal, u) ?? hintEq(last, { ...E, next: rest(lines.slice(0, k + 1)), found }, T0)
+      const at = h && k < lines.length - 1 ? { ...h, on: k } : h
+      if (!at || own) return at
+      if (E.opening && lines.length === 1) return { ...E.opening, next: at } as Hint
+      if (F && at.k === "pick" && /numbers are \$a\$/.test(at.say)) return { ...at, end: "Put them into the formula.", start: F }
+      return goal && at.k === "pick" && at.right === "$0$" ? { ...at, wrong: at.wrong.map(w => ({ ...w, say: "Look at the line they gave. One side of it is $0$." })), yes: "Yes, like the line they gave." } : at
     },
     // a simple line with one letter has its own questions
     hint: S => {
       const ls = S.page!.lines, last = ls[ls.length - 1]
       return !E.hints?.[last] && !(ls.length === 1 && E.hints?.[""]) && simple(last, u) ? linearHint(S, u) : false
     },
-    begin: (lines, chose) => beginOf(lines, chose, model, placeOf(lines), u),
+    begin: (lines, chose) => {
+      const { short, k } = soFar(lines), on = lines.slice(0, k + 1)
+      if (short && k < lines.length - 1) return { v: `${u}=` }
+      // (a question that wants decimals is one for the formula)
+      if (F && (E.dp !== undefined || E.sf !== undefined) && abcOf([readLine(on[k]) as Line], u)?.zero) return { v: F }
+      return beginOf(on, chose, model, placeOf(on), u)
+    },
     prove: (S, end) => {
       const v = S.page!.lines[S.page!.lines.length - 1], own = v.split("∨").map(p => alone(eqOf(p), u)), xs = own.map(a => (a ? value(a.side, {}) : NaN))
       const first = v.split("∨")[0], s = sidesAt(xs[0])
@@ -84,6 +122,55 @@ export function solveKind(E: Solve): Kind {
     },
   }
   return kind
+}
+
+// ── the quadratic formula ────────────────────────────────────────────────
+
+/** a, b and c in the formula (x keeps its blue). */
+const ABC = { a: "#fff067", b: "#ff822c", c: "#ff4670" }
+/** The formula as a line, each letter in brackets of its own, so a negative number has them already. */
+export const formulaOf = (u: string) => `${u}=(−(b)±√((b)²−4×(a)×(c)))÷(2×(a))`
+/** What stands in each gap of the formula (null: the line isn't the formula). */
+function inGaps(v: string, F: string): { ch: string; text: string; at: Span }[] | null {
+  const out: { ch: string; text: string; at: Span }[] = []
+  let i = 0
+  for (let j = 0; j < F.length; j++) {
+    if (!/[abc]/.test(F[j]) || F[j - 1] !== "(" || F[j + 1] !== ")") { if (v[i++] !== F[j]) return null; continue }
+    let k = i, d = 0
+    while (k < v.length && (d > 0 || v[k] !== ")")) { d += v[k] === "(" ? 1 : v[k] === ")" ? -1 : 0; k++ }
+    out.push({ ch: F[j], text: v.slice(i, k), at: [i, k] })
+    i = k
+  }
+  return i === v.length ? out : null
+}
+/** The formula with a wrong number in one of its gaps: which letter it is, and where that number is in the line above. */
+function gapSlip(v: string, F: string, lines: string[], u: string): Slip | null {
+  const H = inGaps(v, F), p = abcOf(lines.map(l => readLine(l) as Line), u)
+  if (!H || !p) return null
+  const xs = H.map(h => { const n = parse(h.text); return n && !letters(n).size ? value(n, {}) : NaN })
+  if (!xs.every(Number.isFinite)) return null
+  const [a, b, c] = p.abc, want: Record<string, number> = { a, b, c }
+  // (b is squared the second time, and a and c multiply each other: 5 for −5 there, or the two swapped, comes to the same)
+  const bad = xs.findIndex((x, i) => !near(x, want[H[i].ch]) && !(i === 1 && near(Math.abs(x), Math.abs(b))) && !((i === 2 || i === 3) && near(xs[2] * xs[3], a * c)))
+  if (bad < 0) return null
+  const { ch, at } = H[bad], x = xs[bad], w = want[ch], where = ch === "a" ? `the number with $${u}^2$` : ch === "b" ? `the number with $${u}$` : "the number on its own"
+  const say = !p.zero ? "First make one side $0$. Then read off $a$, $b$ and $c$."
+    : near(x, -w) ? (bad === 0 && b > 0 ? "The minus in front is part of the formula. Put $b$ in as it is." : `$${ch}$ takes the sign in front of it.`)
+    : `$${ch}$ is ${where}.`
+  // the number itself, where it stands on its own in the line above
+  const q = (readLine(lines[p.k]) as Line).parts[0], e = ch === "a" ? 2 : ch === "b" ? 1 : 0
+  const from = p.zero ? [...itemsOf(q.l), ...itemsOf(q.r)].filter(t => { const m = monoN(itemN(t)); return m && (m.e[u] ?? 0) === e && near(m.c, w) }).map(spanOf)[0] : undefined
+  return { kind: "formula", what: WHAT.formula, say, fresh: at, caret: at[1], links: from ? [{ from: { k: p.k, at: from as Span } }] : [] }
+}
+/** Before the line they gave: a number that divides every term, when that is all that is left. */
+function goalHint(last: string, goal: { l: NonNullable<ReturnType<typeof parse>>; r: NonNullable<ReturnType<typeof parse>> } | null, u: string): Hint | null {
+  const g = goal && (coefs(goal.l, u) ?? coefs(goal.r, u)), p = g && !last.includes("∨") ? abcOf([readLine(last) as Line], u) : null
+  if (!g || !p?.zero) return null
+  const k = p.abc[0] / g[0], q = eqOf(last), side = letters(q.l).has(u) ? q.l : q.r
+  if (near(k, 1) || !p.abc.every((x, i) => near(x, k * g[i]))) return null
+  if (near(k, -1)) return { k: "tell", say: "Every sign is the opposite of the line they gave.", ring: [[side.a, side.b]], end: "Change every sign." }
+  const n = numTex(Math.abs(k))
+  return { k: "pick", say: "What do you divide by to get the line they gave?", ring: [[side.a, side.b]], right: `$${n}$`, wrong: [{ t: `$${numTex(Math.abs(k) + 1)}$`, say: `Look at the $${u}^2$ terms. Theirs is $${small(tex(goal!.l)).split(/[+-]/)[0].trim()}$.` }], yes: `Yes, $${n}$ goes into every term.`, end: "Divide every term, on both sides." }
 }
 
 const texOf = (v: string) => { const e = v.indexOf("="), a = parse(v, 0, e), b = parse(v, e + 1); return a && b ? `${tex(a)} = ${tex(b)}` : v }
