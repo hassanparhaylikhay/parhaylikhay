@@ -1,13 +1,15 @@
 // Every beat of a number lesson (LESSON picks one), opened cold at four
 // screen sizes. After it settles: no two labels on the picture sit on each
 // other, no label sits on the working, under the phrase or on the keypad,
-// nothing is off the screen, and nothing says NaN or undefined.
+// nothing is off the screen, and nothing says NaN or undefined. BEATS=15,20
+// and SIZES=360x640 look at those only. The page's clock is driven by hand
+// (lib.cjs), so each frame gets its seconds without anyone waiting for them.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, ownClock, run, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON || "factors-multiples-primes"
 const BASE = process.env.BASE || `${HOST}/learn/${LESSON}`
-const sleep = ms => new Promise(r => setTimeout(r, ms))
 const SIZES = (process.env.SIZES || "1440x900,1024x600,390x844,360x640").split(",").map(s => s.split("x").map(Number))
+const BEATS = process.env.BEATS ? process.env.BEATS.split(",").map(Number) : null
 
 ;(async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
@@ -17,15 +19,18 @@ const SIZES = (process.env.SIZES || "1440x900,1024x600,390x844,360x640").split("
   let checks = 0
   const bad = []
   await page.setViewport({ width: SIZES[0][0], height: SIZES[0][1] })
+  await ownClock(page)
+  const ready = () => page.waitForFunction(() => window.__beatApi && window.__beatScene && window.__beatScene.w > 0 && document.fonts.status === "loaded", { polling: 50 })
   await page.goto(`${BASE}?debug&beat=1`, { waitUntil: "load" })
-  await page.waitForFunction(() => window.__beatApi)
+  await ready()
   const ids = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   for (const [w, h] of SIZES) {
     await page.setViewport({ width: w, height: h })
     for (let n = 1; n <= ids.length; n++) {
+      if (BEATS && !BEATS.includes(n)) continue
       await page.goto(`${BASE}?debug&beat=${n}`, { waitUntil: "load" })
-      await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0)
-      await sleep(+(process.env.WAIT || 2600))
+      await ready()
+      await run(page, +(process.env.WAIT || 2.8))
       const look = () => page.evaluate(() => {
         const S = window.__beatScene
         const res = []
@@ -48,6 +53,7 @@ const SIZES = (process.env.SIZES || "1440x900,1024x600,390x844,360x640").split("
         }
         for (const a of atoms) if (a.left < -3 || a.right > innerWidth + 3 || a.top < 0) { res.push("working off screen"); break }
         for (const a of atoms) if (a.top < phraseBottom - 4) { res.push("working under the phrase"); break }
+        for (const a of atoms) if (keys.some(k => overlap(a, k) > 4)) { res.push("working on the keypad"); break }
         // the pictures: nothing drawn on the working
         const opOf = el => { let o = 1; for (let e = el; e && e.tagName && e.tagName.toLowerCase() !== "body"; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity || "1"); return o }
         const shapes = [...document.querySelectorAll("[data-pictures] rect, [data-pictures] line, [data-pictures] circle, [data-pictures] ellipse, [data-pictures] path, [data-pictures] polyline, [data-pictures] polygon")]
@@ -68,7 +74,7 @@ const SIZES = (process.env.SIZES || "1440x900,1024x600,390x844,360x640").split("
         return { res, n: labs.length + atoms.length }
       })
       let out = await look()
-      if (out.res.length) { await sleep(1800); const again = await look(); out = { res: out.res.filter(r => again.res.includes(r)), n: out.n } }
+      if (out.res.length) { await run(page, 1.8); const again = await look(); out = { res: out.res.filter(r => again.res.includes(r)), n: out.n } }
       checks += 1 + out.n
       for (const r of out.res) bad.push(`${w}x${h} ${n} ${ids[n - 1]}: ${r}`)
     }
@@ -76,5 +82,6 @@ const SIZES = (process.env.SIZES || "1440x900,1024x600,390x844,360x640").split("
   console.log(`${checks} checks, ${bad.length} problems`)
   for (const b of [...new Set(bad)].slice(0, 60)) console.log("  " + b)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 8) : "none")
-  await browser.close()
+  await close(browser)
+  process.exit(bad.length || errs.length ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

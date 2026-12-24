@@ -89,6 +89,12 @@
   /* a formula never breaks across two lines; the words around it can */
   white-space: nowrap;
 }
+/* a tall formula (a fraction, a column of numbers) keeps clear of the lines over and under it; any other takes no more than a line of words */
+.phrase :global(.katex .base:has(.mfrac, .mtable)),
+.qcard :global(.katex .base:has(.mfrac, .mtable)) {
+  margin-top: 0.14em;
+  margin-bottom: 0.14em;
+}
 .phraseOut {
   animation: phraseOut 380ms cubic-bezier(0.4, 0, 1, 1) both;
 }
@@ -100,6 +106,12 @@
 @keyframes phraseOut {
   from { opacity: 1; transform: translateY(0); filter: blur(0); }
   to   { opacity: 0; transform: translateY(-10px); filter: blur(4px); }
+}
+
+/* a formula with the bracket before it or the full stop after it: they move to the next line together */
+.together {
+  display: inline-block;
+  max-width: 100%;
 }
 
 /* A word to learn: yellow, nothing more. Only where a word is named. */
@@ -287,6 +299,13 @@
 .boxWrong > * {
   animation: greyOut 520ms ease-out 120ms both;
 }
+/* a line that stays to be mended only dims a little, so it can be read and its cursor seen */
+.boxKeep > * {
+  animation-name: greyLight;
+}
+@keyframes greyLight {
+  to { opacity: 0.78; }
+}
 .boxGuessed {
   border-style: solid;
   border-color: rgba(240, 238, 234, 0.45);
@@ -307,6 +326,50 @@
   border: 2px solid #0fee89;
   pointer-events: none;
   animation: ring 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* the outline round a whole line being written (the open board). It answers as the box does, only quieter: a line is wide */
+.frame {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: 0.36em;
+  border: 2px dashed rgba(255, 70, 112, 0.55);
+  background: rgba(255, 70, 112, 0.02);
+  transition: border-color 360ms, background 360ms;
+}
+.frameWrong {
+  border-style: solid;
+  border-color: rgba(240, 238, 234, 0.42);
+  background: transparent;
+  animation: sway 640ms cubic-bezier(0.37, 0, 0.32, 1) both;
+}
+.frameRight {
+  border-style: solid;
+  border-color: #0fee89;
+  background: rgba(15, 238, 137, 0.08);
+  animation: framePop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both, glowFade 1600ms ease-out both;
+}
+.frameRight::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid #0fee89;
+  pointer-events: none;
+  animation: frameRing 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes framePop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.025, 1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes frameRing {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(1.07, 1.45); opacity: 0; }
+}
+/* the pieces of a line that was sent back sway with its outline */
+.swayOnce {
+  display: inline-block;
+  animation: sway 640ms cubic-bezier(0.37, 0, 0.32, 1) both;
 }
 @keyframes sway {
   0%, 100% { transform: translateX(0); }
@@ -384,6 +447,17 @@
 .key:active {
   transform: scale(0.93);
 }
+/* the full number pad in two rows (nine across): narrower keys, as tall as any other; the green key is two wide */
+.keypadWide .keyRow {
+  gap: 6px;
+}
+.keypadWide .key {
+  width: min(46px, calc((100vw - 68px) / 9));
+  height: min(46px, calc((100vw - 80px) / 7));
+}
+.keypadWide .keyGo {
+  width: calc(2 * min(46px, (100vw - 68px) / 9) + 6px);
+}
 /* sin, cos, tan: a word on a key, a little smaller */
 .keyFn {
   font-size: 18px;
@@ -427,14 +501,21 @@
   left: 0;
   right: 0;
   display: flex;
+  /* on a narrow screen they carry on to a second row (the board keeps room for it: scene.ts, chips) */
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  padding: 0 12px;
+  box-sizing: border-box;
   z-index: 6;
   animation: ctaIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .choice {
-  height: 44px;
-  padding: 0 16px;
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 7px 16px;
+  line-height: 1.3;
   border-radius: 22px;
   background: rgba(240, 238, 234, 0.05);
   border: 1px solid rgba(240, 238, 234, 0.14);
@@ -443,6 +524,9 @@
   font-weight: 500;
   cursor: pointer;
   transition: background 200ms, border-color 200ms, color 200ms, transform 120ms;
+}
+.choice :global(.katex) {
+  white-space: nowrap;
 }
 .choice:hover {
   background: rgba(240, 238, 234, 0.1);
@@ -487,7 +571,7 @@
 }
 @media (max-width: 420px) {
   .choice {
-    padding: 0 12px;
+    padding: 7px 12px;
     font-size: 15px;
   }
 }
@@ -610,10 +694,26 @@
   100% { transform: scale(1); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tapRing, .boxRight, .boxRight::after, .boxWrong, .boxWrong > *, .choiceRight, .choiceRight::after, .choiceWrong { animation-duration: 1ms; }
+  .tapRing, .boxRight, .boxRight::after, .boxWrong, .boxWrong > *, .frameRight, .frameRight::after, .frameWrong, .swayOnce, .choiceRight, .choiceRight::after, .choiceWrong { animation-duration: 1ms; }
 }
 
 /* the number board's card of steps or rules: a formula never breaks across two lines */
 .nbCard :global(.katex) {
   white-space: nowrap;
+}
+/* a short screen: the button at the bottom sits a little lower, so the board keeps the room (scene.ts, layout) */
+@media (max-height: 699px) {
+  .ctaWrap { bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px)); }
+  .cta { height: 46px; min-width: 46px; }
+  .nav { bottom: max(17px, calc(env(safe-area-inset-bottom) + 11px)); }
+}
+/* a folded question opened over the board */
+.qopen {
+  animation: noteIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+/* a question card: a formula goes to the next line whole, and only one wider than the card itself breaks */
+.qcard :global(.katex) {
+  display: inline-block;
+  max-width: 100%;
 }

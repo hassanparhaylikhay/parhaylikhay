@@ -328,7 +328,7 @@ function Carried({ S }: { S: Scene }) {
   const a = S.eq.atoms[d.id]
   if (!a || a.node.k !== "a") return null
   const tex = S.dragTex[d.id] ?? a.node.tex
-  return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(p), color: a.node.col ?? CHALK, fontSize: S.eq.size * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
+  return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(p), color: a.node.col ?? CHALK, fontSize: S.eq.drawn * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
 }
 
 function Labels({ S }: { S: Scene }) {

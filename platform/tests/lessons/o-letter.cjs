@@ -2,7 +2,7 @@
 // still question figures. It may move when a line comes through it, but it
 // must never flick back and forth.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/circle-theorems-1"
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 ;(async () => {
@@ -48,5 +48,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     report.push(`${id}: ${moves(s)} moves, ${flips(s)} flicks`)
   }
   console.log(report.join("\n"))
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

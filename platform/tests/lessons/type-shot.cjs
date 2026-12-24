@@ -1,7 +1,7 @@
 // Type answers into one beat and screenshot after each (LESSON, BEAT id, TYPES answers split by "|", OUT, W, H).
 // For looking at feedback: a mistake's note, an unfinished answer carried to a next line.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const L = process.env.LESSON, B = process.env.BEAT
 const OUT = outDir(`types-${L}-${B}`)
@@ -25,6 +25,6 @@ const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "
     await sleep(1600)
     await page.screenshot({ path: `${OUT}/${String(i++).padStart(2, "0")}.png` })
   }
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

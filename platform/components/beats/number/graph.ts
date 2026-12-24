@@ -275,30 +275,38 @@ export function viewOf(S: Scene, G: Graph): Graph {
   const [x0, x1, y0, y1] = [S.dl["pl:vx0"], S.dl["pl:vx1"], S.dl["pl:vy0"], S.dl["pl:vy1"]]
   return x0 === G.x0 && x1 === G.x1 && y0 === G.y0 && y1 === G.y1 ? G : { ...G, x0, x1, y0, y1 }
 }
+/** How many letters a label shows (its commands and its colour left out). */
+const letters = (tex: string) => tex.replace(/\\color\{[^}]*\}/g, "").replace(/\\[a-zA-Z]+|[{}$]/g, "").length
+
 /** `fit`: where the plane sits in this box at rest (crisp), not where it is drawn while it glides. */
 export function graphGeom(S: Scene, G0: Graph, box: Rect, fit = false) {
   const G = fit ? G0 : viewOf(S, G0)
   const compact = isCompact(S)
   const sz = compact ? 12.5 : 15
   const tk = graphTicks(G)
-  const yLab = Math.max(1, ...tk.y.map(t => t.tex.replace(/\\[a-z]+|[{}]/g, "").length))
+  const yLab = Math.max(1, ...tk.y.map(t => letters(t.tex)))
   // a short room (a small phone under a question card): the road and the axes' names go, the margins tighten;
   // with no room even then, the graph is not drawn at all (never over the card or the working)
-  const tight = box.y1 - box.y0 < sz * 15
+  const room = box.y1 - box.y0
+  const tight = room < sz * 15
+  // how far it has tightened (0 to 1): the margins close up bit by bit as the room shrinks, so nothing jumps on the way
+  const snug = clamp((sz * 15 - room) / (sz * 2), 0, 1)
+  const from = (a: number, b: number) => sz * (a + (b - a) * snug)
   const roadH = G.road && !tight ? sz * 3.6 : 0
   // the table of values over the plot: two rows as on the paper
-  const rowH = tight ? sz * 1.75 : compact ? sz * 2.15 : sz * 2.5
-  const tableH = G.table ? rowH * 2 + (tight ? sz * 0.6 : sz * 1.1) : 0
+  const rowH = from(compact ? 2.15 : 2.5, 1.75)
+  const tableH = G.table ? rowH * 2 + from(1.1, 0.6) : 0
   // axes through the middle: their numbers sit beside them, so the margins only hold the x and y at the arrows
   const yInside = G.mid && G.x0 < 0, xInside = G.mid && G.y0 < 0
   const padL = yInside ? sz * 1.3 : sz * (0.62 * yLab + 1.1)
   const padR = G.mid ? sz * 2.1 : sz * (G.clock ? 2.2 : 1.6)
-  const padT = (tight ? sz * 0.9 : sz * 2.2) + roadH + tableH + (G.mid ? sz * 0.5 + (tight ? sz * 1.2 + 6 : 0) : 0)
-  const padB = G.mid ? (xInside ? sz * 1.0 : sz * 2.0) : tight ? sz * 1.7 : sz * 3.4
+  // (the y at the end of its arrow stands over it, and beside it in a short room)
+  const padT = roadH + tableH + (G.mid ? from(2.7, 1.6) : from(2.2, 0.9))
+  const padB = G.mid ? (xInside ? sz * 1.0 : sz * 2.0) : from(3.4, 1.7)
   let W = box.x1 - box.x0 - padL - padR, H = box.y1 - box.y0 - padT - padB
   let none = H < sz * 3.2
   // not too wide for its height, unless it is squeezed short (then it keeps the width, so its numbers have room)
-  W = Math.max(40, tight ? W : Math.min(W, H * 2.1)); H = Math.max(1, Math.min(H, W * 1.25))
+  W = Math.max(40, Math.min(W, H * (2.1 + 8 * clamp((sz * 11 - H) / (sz * 5), 0, 1)))); H = Math.max(1, Math.min(H, W * 1.25))
   let X0 = box.x0 + padL + (box.x1 - box.x0 - padL - padR - W) / 2
   let Y0 = box.y0 + padT + (box.y1 - box.y0 - padT - padB - H) / 2
   let ux = W / (G.x1 - G.x0), uy = H / (G.y1 - G.y0)
@@ -310,15 +318,14 @@ export function graphGeom(S: Scene, G0: Graph, box: Rect, fit = false) {
     const yLeft = G.x0 >= 0 ? sz * (0.62 * yLab + 0.9) : sz * 0.5
     // (an x-axis just above the bottom edge keeps room for its numbers under it on a small plane)
     const xLow = G.y0 >= 0 ? sz * 1.6 : G.y0 >= -2 ? sz * 1.2 : sz * 0.6
-    const pT = 16 + sz * 1.7, pB = xLow, pL = yLeft, pR = 16 + sz * 1.7
+    const pT = 16 + from(1.7, 0.3), pB = xLow, pL = yLeft, pR = 16 + sz * 1.7
     const xr = G.x1 - G.x0 + G.xs, yr = G.y1 - G.y0 + G.ys
     const aw = box.x1 - box.x0 - pL - pR, ah = box.y1 - box.y0 - tableH - pT - pB
     const u = Math.max(1, Math.min(aw / xr, ah / yr, (compact ? 52 : 74) / G.xs))
     // a whole number of pixels between grid lines (a step of 5 too), so every line lands on a half pixel
     const uu = Math.floor(u * G.xs) / G.xs
-    // a small plane is better than none (a phone with the keypad and working up): drawn down to 6 px a unit
-    // (9 on a short screen, where a plane that small would sit on the working)
-    none = uu * G.xs < (S.h < 700 ? 9 : 6)
+    // a small plane is better than none (a phone with the keypad and working up): drawn down to 6 px a unit (5 on the smallest)
+    none = uu * G.xs < (S.h < 600 ? 5 : 6)
     W = uu * (G.x1 - G.x0); H = uu * (G.y1 - G.y0)
     const fmx = uu * G.xs * 0.5
     X0 = Math.round(box.x0 + pL + (aw - W - 2 * fmx) / 2 + fmx) + 0.5
@@ -333,19 +340,19 @@ export function graphGeom(S: Scene, G0: Graph, box: Rect, fit = false) {
   const road = G.road && !tight ? { y: Y0 - padT + sz * 1.9, x0: X0 + sz * 0.6, x1: X0 + W - sz * 0.6 } : null
   // the table: a name column, then a column per x, as wide as the plot allows
   let table: { x0: number; labW: number; colW: number; y0: number; rowH: number; cx: (i: number) => number; cy: (r: number) => number } | null = null
-  if (G.table) {
+  if (G.table && (!none || room > rowH * 2 + 4)) {
     const n = G.table.xs.length
-    const widest = Math.max(1, ...G.table.xs.map(v => v.replace(/\\[a-z]+|[{}]/g, "").length), ...G.table.ys.map(v => (v ?? "").replace(/\\[a-z]+|[{}]/g, "").length))
+    const widest = Math.max(1, ...G.table.xs.map(v => letters(v)), ...G.table.ys.map(v => letters(v ?? "")))
     const labW = sz * 2.2
     const colW = Math.min(Math.max(compact ? sz * 2.4 : sz * 3.3, widest * sz * 0.7 + sz * 1.3), (Math.max(W, box.x1 - box.x0 - sz * 2) - labW) / n)
     const tw = labW + colW * n
     const x0 = (X0 + X0 + W) / 2 - tw / 2
-    const y0 = G.square ? box.y0 + sz * 0.2 : Y0 - padT + (tight ? sz * 0.3 : sz * 0.6) + roadH
+    const y0 = Math.max(box.y0 + 2, G.square ? box.y0 + sz * 0.2 : Y0 - padT + from(0.6, 0.3) + roadH)
     table = { x0, labW, colW, y0, rowH, cx: i => x0 + labW + colW * (i + 0.5), cy: r => y0 + rowH * (r + 0.5) }
   }
   // where the origin is drawn (a plane glides by it)
   const [Ox, Oy] = P(0, 0)
-  return { sz, X0, X1: X0 + W, Y0, Y1: Y0 + H, W, H, ux, uy, P, at, road, ticks: tk, tight, none, table, Ox, Oy }
+  return { sz, X0, X1: X0 + W, Y0, Y1: Y0 + H, W, H, ux, uy, P, at, road, ticks: tk, tight, snug, none, table, Ox, Oy }
 }
 export type GGeom = ReturnType<typeof graphGeom>
 
@@ -453,6 +460,18 @@ export function roadAt(S: Scene, G: Graph, g: GGeom): { u: number; now: number }
 
 /** A bracket asked for under a line that lies on the time axis goes over it instead, clear of the axis's numbers. */
 export const spanBelow = (G: Graph, s: GSpan) => !!s.below && s.y > G.y0 + 1e-9
+/** The table of values: names in the first column, the values in theirs. */
+function tableLabels(S: Scene, G: Graph, g: GGeom, op: number, out: Lab[]) {
+  if (!G.table || !g.table) return
+  const T = G.table, tg = g.table
+  const e = clamp((S.time - T.t0) / 0.5, 0, 1)
+  const tsz = g.sz * (isCompact(S) ? 1.08 : 1.25)
+  out.push({ key: "gtb-x", tex: "x", col: QUIET, at: [tg.x0 + tg.labW / 2, tg.cy(0)], size: tsz, op: op * e, exact: true })
+  out.push({ key: "gtb-y", tex: "y", col: QUIET, at: [tg.x0 + tg.labW / 2, tg.cy(1)], size: tsz, op: op * e, exact: true })
+  T.xs.forEach((v, i) => out.push({ key: `gtx-${i}`, tex: v, col: CHALKISH, at: [tg.cx(i), tg.cy(0)], size: tsz, op: op * e, exact: true }))
+  T.ys.forEach((v, i) => { if (v !== null) out.push({ key: `gty-${i}-${v}`, tex: v, col: T.ok?.includes(i) ? GREENISH : CHALKISH, at: [tg.cx(i), tg.cy(1)], size: tsz, op: op * e, exact: true, fade: 0.5 }) })
+}
+
 /** The numbers and words on the graph. */
 export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
   const G0 = S.graph
@@ -465,12 +484,13 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
   const edge = (v: number, a: number, b: number, st: number) => (gliding ? clamp((v - (a - st / 2)) / (st / 2), 0, 1) * clamp((b + st / 2 - v) / (st / 2), 0, 1) : v < a - 1e-9 || v > b + 1e-9 ? 0 : 1)
   // which of every second (or third) number: counted from the plane's own first number, so they do not change while it glides
   const nth = (v: number, i: number, a: number, st: number) => (gliding ? Math.round((v - a) / st) : i)
-  if (g.none) return
+  // (with no room for the plot, its table of values stays: the student reads from it)
+  if (g.none) { tableLabels(S, G, g, G.vis.v, out); return }
   const op = G.vis.v
   const sz = g.sz
   const fadeIn = (t0: number, d = 0.5) => clamp((S.time - t0) / d, 0, 1)
   // on a narrow graph, write every second (or third) value so they never touch; the paper's own few values always show
-  const plainW = (tex: string) => tex.replace(/\\[a-z]+|[{}]/g, "").length * sz * 0.56 + 8
+  const plainW = (tex: string) => letters(tex) * sz * 0.56 + 8
   const xEvery = G.xTicks ? 1 : Math.max(1, Math.ceil(Math.max(...g.ticks.x.map(t => plainW(t.tex))) / (G.xs * g.ux)))
   const yEvery = G.yTicks ? 1 : Math.max(1, Math.ceil((sz * 1.2) / (G.ys * g.uy)))
   // the paper's own values: a 0 that would touch a value next to it gives way (the 1 of a line that starts at 1 matters more)
@@ -498,7 +518,7 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     if (G.yTicks && crowded(t, g.ticks.y, v => g.P(G.x0, v)[1], sz * 1.15)) return
     // with axes through the middle, a number just under the x-axis would sit on its numbers: it gives way (not on a sketch, whose few values matter)
     if (G.mid && !G.sketch && G.y0 < 0 && t.v < 0 && Math.abs(g.P(G.x0, t.v)[1] - ay) < sz * 1.6) return
-    const w = t.tex.replace(/\\[a-z]+|[{}]/g, "").length
+    const w = letters(t.tex)
     out.push({ key: `gy-${t.v}`, tex: t.tex, col: tickCol, at: [yNumX(w) - (G.sketch ? sz * 0.35 : 0), g.P(G.x0, t.v)[1]], size: tickSz, op: op * 0.95 * ey, exact: true, fade: 0.4 })
   })
   const oAt: Vec = [ax - sz * 0.7, ay + sz * 0.95]
@@ -508,32 +528,24 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     // x and y at the arrows' ends, as the paper writes them
     const past = G.square ? g.ux * G.xs * 0.5 + 10 : 12
     out.push({ key: "g-xn", tex: G.xName, col: QUIET, at: [g.X1 + past + sz * 0.95, ay], size: sz * 1.15, op, exact: true, fade: 0.4 })
-    out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [ax, g.Y0 - past - sz * 0.9], size: sz * 1.15, op, exact: true, fade: 0.4 })
+    // (in a short room the y stands beside its arrow, not over it)
+    out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [ax + sz * 1.0 * g.snug, g.Y0 - past - sz * (0.9 - 1.15 * g.snug)], size: sz * 1.15, op, exact: true, fade: 0.4 })
   } else {
     if (!g.tight) out.push({ key: "g-xn", tex: G.xName, col: QUIET, at: [(g.X0 + g.X1) / 2, g.Y1 + sz * 2.4], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
     if (!g.tight) out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [g.X0 + Math.min(sz * 0.4 * G.yName.length, (g.X1 - g.X0) / 2), g.Y0 - sz * 1.15], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
   }
-  // the table: names in the first column, the values in theirs
-  if (G.table && g.table) {
-    const T = G.table, tg = g.table
-    const e = fadeIn(T.t0, 0.5)
-    const tsz = sz * (isCompact(S) ? 1.08 : 1.25)
-    out.push({ key: "gtb-x", tex: "x", col: QUIET, at: [tg.x0 + tg.labW / 2, tg.cy(0)], size: tsz, op: op * e, exact: true })
-    out.push({ key: "gtb-y", tex: "y", col: QUIET, at: [tg.x0 + tg.labW / 2, tg.cy(1)], size: tsz, op: op * e, exact: true })
-    T.xs.forEach((v, i) => out.push({ key: `gtx-${i}`, tex: v, col: CHALKISH, at: [tg.cx(i), tg.cy(0)], size: tsz, op: op * e, exact: true }))
-    T.ys.forEach((v, i) => { if (v !== null) out.push({ key: `gty-${i}-${v}`, tex: v, col: T.ok?.includes(i) ? GREENISH : CHALKISH, at: [tg.cx(i), tg.cy(1)], size: tsz, op: op * e, exact: true, fade: 0.5 }) })
-  }
+  tableLabels(S, G, g, op, out)
   for (const r of G.reads) {
     // each value comes when its dashed line reaches the axis
     const e = clamp((S.time - r.t0) / 1.6, 0, 1)
     const [px, py] = g.P(r.x, r.y)
     const xDone = r.from === "x" ? 0.05 : 1, yDone = r.from === "x" ? 1 : 0.05
     if (r.xTex) out.push({ key: `gr-x${r.id}`, tex: r.xTex, col: r.col, at: [px, (G.mid ? ay + (r.y < yAxV ? -sz * 1.0 : sz * 1.0) : g.Y1 + sz * 1.0)], size: sz * 1.12, op: op * clamp((e - xDone + 0.05) / 0.1, 0, 1), exact: true })
-    if (r.yTex) out.push({ key: `gr-y${r.id}`, tex: r.yTex, col: r.col, at: [(G.mid ? ax + (r.x < xAxV ? sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length) : -sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length)) : g.X0 - sz * (0.5 + 0.34 * r.yTex.replace(/\\[a-z]+|[{}]/g, "").length)), py], size: sz * 1.12, op: op * clamp((e - yDone + 0.05) / 0.1, 0, 1), exact: true })
+    if (r.yTex) out.push({ key: `gr-y${r.id}`, tex: r.yTex, col: r.col, at: [(G.mid ? ax + (r.x < xAxV ? sz * (0.5 + 0.34 * letters(r.yTex)) : -sz * (0.5 + 0.34 * letters(r.yTex))) : g.X0 - sz * (0.5 + 0.34 * letters(r.yTex))), py], size: sz * 1.12, op: op * clamp((e - yDone + 0.05) / 0.1, 0, 1), exact: true })
   }
   const resting = graphResting(S, G)
   // a plane keeps its labels clear of each other: boxes of what is written so far
-  const plainLen = (t: string) => t.replace(/\\color\{[^}]*\}/g, "").replace(/\\[a-zA-Z]+|[{}$]/g, "").length
+  const plainLen = letters
   const boxOf = (at: Vec, t: string, size: number): [number, number, number, number] => { const w = (plainLen(t) * 0.55 + 0.5) * size, h = size * 1.3; return [at[0] - w / 2, at[1] - h / 2, at[0] + w / 2, at[1] + h / 2] }
   const hits = (b: number[], c: number[]) => b[0] < c[2] && c[0] < b[2] && b[1] < c[3] && c[1] < b[3]
   if (G.square) {
@@ -550,6 +562,10 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     ticks.push(boxOf(q, tex, size))
     return q
   }
+  // on graph paper, the graph's own lines (a rise's size should not sit on one)
+  const paper: [Vec, Vec][] = []
+  if (!G.square && G.tris.length) for (const l of G.lines) { const lp = linePts(S, G, l).map(q => g.P(q[0], q[1])); for (let i = 0; i + 1 < lp.length; i++) paper.push([lp[i], lp[i + 1]]) }
+  const offLines = (cands: Vec[], tex: string, size: number): Vec => cands.find(c0 => !paper.some(([p, q]) => segHitsBox(p, q, boxOf(c0, tex, size)))) ?? cands[0]
   for (const r of G.tris) {
     if (r.turn) continue
     const ends = triEnds(S, G, r)
@@ -568,21 +584,27 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     let under = G.square ? Math.abs(ends.a[1]) > 1e-9 : by < ay && ends.a[1] > G.y0 + 1e-9
     // a run just above the x-axis would put its size on the axis's numbers: it goes over the run instead
     const axisY = g.P(0, 0)[1]
-    if (G.square && under && axisY > ay && axisY - ay < sz * 2.9) under = false
+    // (on a phone it may stand between the two, when there is room for its height)
+    if (G.square && under && axisY > ay && axisY - ay < sz * (isCompact(S) ? 1.25 : 2.9)) under = false
     const rsz = sz * (r.words ? 1.05 : 1.15)
     if (tx.run && still && Math.abs(bx - ax) > 2) {
-      const mx = (ax + bx) / 2, d = under ? sz * 1.2 : -sz * 1.2, q4 = (bx - ax) / 4
+      const q4 = (bx - ax) / 4, d = under ? (G.square && axisY > ay ? Math.min(sz * 1.2, (axisY - ay) * 0.52) : sz * 1.2) : -sz * 1.2
+      // (inside a low triangle it stands nearer the rise, where there is room for it between the run and the sloping line)
+      const high = Math.abs(by - ay), inside = high > 2 && high < sz * 4.8 && !under === by < ay
+      const mx = (ax + bx) / 2 + (inside ? q4 * 0.65 : 0)
       out.push({ key: `gt-r${r.id}`, tex: tx.run, col: r.runCol, rel: [mx, ay], at: clear([[mx, ay + d], [mx, ay - d], [mx + q4, ay + d], [mx - q4, ay + d], [mx + q4, ay - d], [mx - q4, ay - d]], tx.run, rsz), size: rsz, op: op * still * clamp((e - 0.4) / 0.15, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
     }
     // the rise's size outside the triangle: right of a rise on the right, left of a rise on the left
     let side = bx >= ax ? 1 : -1
-    const rw = sz * ((G.square ? 0.85 : 0.7) + 0.3 * (tx.rise ?? "").replace(/\\[a-z]+|[{}$]/g, "").length)
+    const rw = sz * ((G.square ? 0.85 : 0.7) + 0.3 * letters(tx.rise ?? ""))
     if (bx + side * rw * 1.6 > S.w - 6 || bx + side * rw * 1.6 < 6) side = -side
     // on a plane, a rise crossing the x-axis keeps its size off the axis's numbers
     let ly = (ay + by) / 2
     const numsY = axisY + sz
     if (G.square && Math.abs(ly - numsY) < sz * 1.3 && Math.abs(by - ay) > sz * 4.2) ly = ly < numsY ? numsY - sz * 1.35 : numsY + sz * 1.35
-    if (tx.rise && still && Math.abs(by - ay) > 2) out.push({ key: `gt-u${r.id}`, tex: tx.rise, col: r.riseCol, rel: [bx, (ay + by) / 2], at: clear([[bx + side * rw, ly], [bx - side * rw, ly], [bx + side * rw, ly + (by - ay) / 4], [bx + side * rw, ly - (by - ay) / 4]], tx.rise, rsz), size: rsz, op: op * still * clamp((e - 0.9) / 0.1, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
+    if (tx.rise && still && Math.abs(by - ay) > 2) out.push({ key: `gt-u${r.id}`, tex: tx.rise, col: r.riseCol, rel: [bx, (ay + by) / 2], at: G.square ? clear([[bx + side * rw, ly], [bx - side * rw, ly], [bx + side * rw, ly + (by - ay) / 4], [bx + side * rw, ly - (by - ay) / 4]], tx.rise, rsz)
+      // (beside its foot, or a little further out, when another part of the graph runs down past it)
+      : offLines([[bx + side * rw, ly], [bx + side * rw, ay + (by < ay ? 0.5 : -0.5) * sz], [bx + side * (rw + sz * 2), ly]], tx.rise, rsz), size: rsz, op: op * still * clamp((e - 0.9) / 0.1, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
   }
   // points' names; on a plane each takes the first side that is clear of the axes' numbers and names, the steps' sizes and other names
   // (the axes' names x and y get a little room round them: a name pressed against one reads as one word)

@@ -1,10 +1,11 @@
 "use client"
 
+import { ChevronDown } from "lucide-react"
 import styles from "../beats.module.css"
 import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
 import GraphView from "./GraphView"
-import { eqCentre, measure } from "../equation"
+import { eqCentre, eqSeen, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
@@ -12,6 +13,7 @@ import {
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
   scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY, seqGeom,
 } from "./scene"
+import { piecesBox } from "./openboard"
 
 /**
  * Draws the number board. Pure: everything comes from the scene. Shapes are
@@ -72,6 +74,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
       <Boxes S={S} />
       <OverWorking S={S} />
       <EquationView B={S.eq} time={S.time} opacity={S.vis.eq.v} />
+      <PageArrows S={S} />
       <Carried S={S} />
       {S.walkTex ? <div key={S.walkTex} className={`${styles.line} ${styles.walkLine}`} style={{ top: L.lineY - L.lineSize * 0.85, height: L.lineSize * 1.7, ["--line-size" as string]: `${L.lineSize}px`, ...(L.col ? { left: L.col[0], right: "auto", width: L.col[1] - L.col[0] } : {}) }}><Tex tex={S.walkTex} /></div> : null}
     </>
@@ -487,6 +490,7 @@ function StepsCard({ S, L }: { S: Scene; L: Layout }) {
           </div>
         )
       })}
+      {C.foot && <div className={styles.nbCard} style={{ fontSize: compact ? 17 : 21, lineHeight: 1.45, color: QUIET, borderTop: "1px solid rgba(232,230,224,0.12)", paddingTop: compact ? 16 : 24 }}><Phrase text={C.foot} /></div>}
     </div>
   )
 }
@@ -1352,15 +1356,40 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   if (!Q || !b) return null
   const e = clamp((S.time - Q.born) / 0.9, 0, 1)
   const ee = 1 - (1 - e) * (1 - e)
+  // (folded, it shows only its name; what it holds fades as it folds or opens out)
+  const shown = b.bar ? "" : b.text
   const was = cardText.get(S)
-  if (!was || was.text !== b.text) cardText.set(S, { text: b.text, t: was && Q.born < S.time - 0.05 ? S.time : -99 })
+  if (!was || was.text !== shown) cardText.set(S, { text: shown, t: was && Q.born < S.time - 0.05 ? S.time : -99 })
   const tf = clamp((S.time - (cardText.get(S)?.t ?? -99)) / 0.35, 0, 1)
   const hgt = S.dl.qh ?? b.y1 - b.y0
+  const pad = L.compact ? "9px 14px 11px" : "12px 20px 14px"
+  const label = { fontSize: L.compact ? 11 : 12, color: QUIET, fontWeight: 500 } as const
+  const name = <div style={{ ...label, marginBottom: L.compact ? 3 : 5 }}>Past paper question</div>
+  const words = (t: string) => t.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)
+  // on the smallest phones a folded card goes, and its name comes up beside the close button
+  const up = S.dl.qup ?? (b.up ? 1 : 0)
+  const box = { position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, boxSizing: "border-box", padding: pad, borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", color: CHALK, fontSize: b.size, lineHeight: 1.5, pointerEvents: "none" } as const
   return (
-    <div data-qcard="" style={{ position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, height: hgt, overflow: "hidden", boxSizing: "border-box", padding: L.compact ? "9px 14px 11px" : "12px 20px 14px", borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", background: "rgba(232,230,224,0.035)", color: CHALK, fontSize: b.size, lineHeight: 1.5, opacity: ee * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)`, pointerEvents: "none" }}>
-      <div style={{ fontSize: L.compact ? 11 : 12, color: QUIET, marginBottom: L.compact ? 3 : 5, fontWeight: 500 }}>Past paper question</div>
-      <div style={{ opacity: tf }}>{b.text.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)}</div>
-    </div>
+    <>
+      {up > 0.01 && (
+        <div data-qcard={up > 0.5 ? "" : undefined} data-folded="" data-up="" style={{ ...label, position: "absolute", right: 16, top: "max(14px, env(safe-area-inset-top))", height: 36, display: "flex", alignItems: "center", gap: 4, fontSize: 12, opacity: up * S.vis.board.v, pointerEvents: "none" }}>
+          Past paper question
+          <ChevronDown size={15} strokeWidth={1.8} style={{ transform: `rotate(${Q.open ? 180 : 0}deg)`, transition: "transform 200ms" }} />
+        </div>
+      )}
+      {up < 0.99 && <div data-qcard={up > 0.5 ? undefined : ""} data-folded={b.bar ? "" : undefined} className={styles.qcard} style={{ ...box, height: hgt, overflow: "hidden", background: "rgba(232,230,224,0.035)", opacity: ee * (1 - up) * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)` }}>
+        {name}
+        <div style={{ opacity: b.bar ? 1 - tf : tf }}>{words(b.text)}</div>
+        {b.bar && <ChevronDown size={15} strokeWidth={1.8} color={QUIET} style={{ position: "absolute", right: 12, top: 9, opacity: tf }} />}
+      </div>}
+      {b.bar && Q.open && (
+        <div data-qopen="" className={`${styles.qcard} ${styles.qopen}`} style={{ ...box, background: "#141b21", borderColor: "rgba(232,230,224,0.3)", zIndex: 5 }}>
+          {name}
+          <div>{words(Q.text)}</div>
+          <ChevronDown size={15} strokeWidth={1.8} color={QUIET} style={{ position: "absolute", right: 12, top: 9, transform: "rotate(180deg)" }} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -1370,15 +1399,17 @@ function Boxes({ S }: { S: Scene }) {
   const out: React.ReactNode[] = []
   for (const [i, bx] of S.boxes.entries()) {
     const ds = bx.ids.map(id => S.eq.atoms[id]).filter(Boolean)
-    if (!ds.length) continue
+    // (it comes in with its pieces, never before them)
+    const seen = Math.min(...ds.map(eqSeen))
+    if (!ds.length || seen < 0.01) continue
     const x0 = Math.min(...ds.map(d => d.x)), x1 = Math.max(...ds.map(d => d.x + d.w))
     const y0 = Math.min(...ds.map(d => d.y - d.base)), y1 = Math.max(...ds.map(d => d.y - d.base + d.h))
     const e = clamp((S.time - bx.t0) / 0.7, 0, 1)
     if (e <= 0) continue
     const ee = 1 - (1 - e) * (1 - e)
-    const px = S.eq.size * 0.22, py = S.eq.size * 0.08
+    const px = S.eq.drawn * (bx.pad ?? 0.22), py = S.eq.drawn * 0.08
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0 + px * 2) * (0.85 + 0.15 * ee), h = (y1 - y0 + py * 2) * (0.85 + 0.15 * ee)
-    out.push(<rect key={`bx${i}`} x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={S.eq.size * 0.28} fill={bx.col} fillOpacity={bx.dashed ? 0.02 : 0.06} stroke={bx.col} strokeWidth={2} strokeDasharray={bx.dashed ? "6 5" : undefined} opacity={ee} />)
+    out.push(<rect key={`bx${i}`} x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={S.eq.drawn * 0.28} fill={bx.col} fillOpacity={bx.dashed ? 0.02 : 0.06} stroke={bx.col} strokeWidth={2} strokeDasharray={bx.dashed ? "6 5" : undefined} opacity={ee * seen}>{bx.pulse && ee === 1 ? breathe(0.5, 1, "1.6s") : null}</rect>)
   }
   return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
 }
@@ -1387,19 +1418,20 @@ function Boxes({ S }: { S: Scene }) {
 function OverWorking({ S }: { S: Scene }) {
   if ((!S.cut && !S.overArcs.length && !S.claws.length) || S.vis.eq.v < 0.01) return null
   const out: React.ReactNode[] = []
-  const sz = S.eq.size
+  const sz = S.eq.drawn
   if (S.cut) {
     const d = S.eq.atoms[S.cut.after]
     const e = clamp((S.time - S.cut.t0) / 0.6, 0, 1)
     if (d && e > 0) {
       const x = d.x + d.w + sz * 0.06, ym = d.y - d.base + d.h / 2, half = d.h * 0.66
-      out.push(<line key="cut" x1={x} y1={ym - half * e} x2={x} y2={ym + half * e} stroke={S.cut.col} strokeWidth={2.4} strokeDasharray="5 5" strokeLinecap="round" />)
+      out.push(<line key="cut" x1={x} y1={ym - half * e} x2={x} y2={ym + half * e} stroke={S.cut.col} strokeWidth={2.4} strokeDasharray="5 5" strokeLinecap="round" opacity={eqSeen(d)} />)
     }
   }
   // claws: from the outside term over to each inside term
   for (const [i, c] of S.claws.entries()) {
     const a = S.eq.atoms[c.from], b = S.eq.atoms[c.to]
     if (!a || !b) continue
+    const seen = Math.min(eqSeen(a), eqSeen(b))
     const e = smooth(clamp((S.time - c.t0) / 0.7, 0, 1))
     if (e <= 0) continue
     const pa: Vec = [a.x + a.w / 2, a.y - a.base - sz * 0.08], pb: Vec = [b.x + b.w / 2, b.y - b.base - sz * 0.08]
@@ -1407,10 +1439,10 @@ function OverWorking({ S }: { S: Scene }) {
     const at = (t: number): Vec => [(1 - t) * (1 - t) * pa[0] + 2 * (1 - t) * t * ((pa[0] + pb[0]) / 2) + t * t * pb[0], (1 - t) * (1 - t) * pa[1] + 2 * (1 - t) * t * top + t * t * pb[1]]
     const pts: string[] = []
     for (let k = 0; k <= 24; k++) { const q = at((e * k) / 24); pts.push(`${q[0].toFixed(1)},${q[1].toFixed(1)}`) }
-    out.push(<polyline key={`cw${i}`} points={pts.join(" ")} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" />)
+    out.push(<polyline key={`cw${i}`} points={pts.join(" ")} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" opacity={seen} />)
     if (e > 0.96) {
       const tip = at(1), back = at(0.92), ang = Math.atan2(tip[1] - back[1], tip[0] - back[0]), hl = sz * 0.22
-      out.push(<path key={`cwh${i}`} d={`M ${tip[0] - hl * Math.cos(ang - 0.5)} ${tip[1] - hl * Math.sin(ang - 0.5)} L ${tip[0]} ${tip[1]} L ${tip[0] - hl * Math.cos(ang + 0.5)} ${tip[1] - hl * Math.sin(ang + 0.5)}`} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />)
+      out.push(<path key={`cwh${i}`} d={`M ${tip[0] - hl * Math.cos(ang - 0.5)} ${tip[1] - hl * Math.sin(ang - 0.5)} L ${tip[0]} ${tip[1]} L ${tip[0] - hl * Math.cos(ang + 0.5)} ${tip[1] - hl * Math.sin(ang + 0.5)}`} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" opacity={seen} />)
     }
   }
   for (const [i, a] of S.overArcs.entries()) {
@@ -1422,9 +1454,47 @@ function OverWorking({ S }: { S: Scene }) {
     const y = d.y - d.base - sz * 0.06, hgt = Math.max(sz * 0.32, d.w * 0.42)
     const pts: string[] = []
     for (let s = 0; s <= 18 * e; s++) { const t = s / 18; pts.push(`${(xa + (xb - xa) * t).toFixed(1)},${(y - Math.sin(t * Math.PI) * hgt).toFixed(1)}`) }
-    if (pts.length > 1) out.push(<polyline key={`oa${i}`} points={pts.join(" ")} fill="none" stroke={a.col} strokeWidth={2.2} strokeLinecap="round" />)
+    if (pts.length > 1) out.push(<polyline key={`oa${i}`} points={pts.join(" ")} fill="none" stroke={a.col} strokeWidth={2.2} strokeLinecap="round" opacity={eqSeen(d)} />)
   }
   return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
+}
+
+/**
+ * The open board's arrows, drawn slowly by pen: from a term down to what it
+ * became on the next line, or under one line from a piece of it to another.
+ * They fade as soon as the student goes on.
+ */
+function PageArrows({ S }: { S: Scene }) {
+  if (!S.page?.arrows.length || S.vis.eq.v < 0.01) return null
+  const sz = S.eq.drawn, out: React.ReactNode[] = []
+  for (const [i, a] of S.page.arrows.entries()) {
+    const f = piecesBox(S, a.from), t = piecesBox(S, a.to)
+    const op = a.out === undefined ? 1 : 1 - clamp((S.time - a.out) / 0.35, 0, 1)
+    const e = smooth(clamp((S.time - a.t0) / 1.2, 0, 1))
+    if (!f || !t || op <= 0 || e <= 0) continue
+    // from just under the term to just over the other (a sign on its own is low, so its arrow comes further down), or to just under it
+    const p0: Vec = [(f.x0 + f.x1) / 2, f.base + sz * 0.26]
+    const p3: Vec = [(t.x0 + t.x1) / 2, a.under ? t.base + sz * 0.26 : t.base - sz * (a.to.endsWith("s") ? 0.64 : 0.86)]
+    // down out of the term and into its new place; or a shallow curve under the line and up again
+    const deep = a.under ? Math.min(sz * 0.56, sz * 0.24 + Math.abs(p3[0] - p0[0]) * 0.13) : Math.max(sz * 0.5, p3[1] - p0[1])
+    // (two arrows that cross each other each run at a height of their own)
+    const lift = a.under || S.page.arrows.length < 2 ? 0 : (i % 2 ? -0.35 : 0.35) * deep
+    const p1: Vec = [p0[0], p0[1] + deep + lift], p2: Vec = [p3[0], a.under ? p3[1] + deep : p3[1] - deep + lift]
+    const at = (u: number): Vec => {
+      const v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u]
+      return [b[0] * p0[0] + b[1] * p1[0] + b[2] * p2[0] + b[3] * p3[0], b[0] * p0[1] + b[1] * p1[1] + b[2] * p2[1] + b[3] * p3[1]]
+    }
+    const pts: string[] = []
+    for (let k = 0; k <= 32; k++) { const q = at((e * k) / 32); pts.push(`${q[0].toFixed(1)},${q[1].toFixed(1)}`) }
+    const h = clamp((e - 0.9) / 0.1, 0, 1) * sz * 0.2, up = a.under ? 1 : -1
+    out.push(
+      <g key={i} opacity={op} fill="none" stroke={YELLOW} strokeWidth={Math.max(2, sz * 0.07)} strokeLinecap="round" strokeLinejoin="round">
+        <polyline points={pts.join(" ")} />
+        {h > 0 && <path d={`M ${p3[0] - h * 0.8} ${p3[1] + up * h} L ${p3[0]} ${p3[1]} L ${p3[0] + h * 0.8} ${p3[1] + up * h}`} />}
+      </g>,
+    )
+  }
+  return <svg data-arrows="" className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
 }
 
 /** The grid for multiplying out brackets: faint lines, the head row and column set off; a lit cell glows, a struck one is crossed out. */
@@ -1466,7 +1536,7 @@ function XGridView({ S, L }: { S: Scene; L: Layout }) {
 function Links({ S }: { S: Scene }) {
   if (!S.links.length || S.vis.eq.v < 0.01) return null
   const out: React.ReactNode[] = []
-  const base = S.eq.cy + S.eq.size * 0.55
+  const base = S.eq.cy + S.eq.drawn * 0.55
   for (const [i, lk] of S.links.entries()) {
     const ps = lk.ids.map(id => eqCentre(S.eq, id)).filter((p): p is Vec => !!p)
     if (ps.length < 2) continue
@@ -1474,12 +1544,13 @@ function Links({ S }: { S: Scene }) {
     if (e <= 0) continue
     const xa = Math.min(...ps.map(p => p[0])), xb = Math.max(...ps.map(p => p[0]))
     // pairs nest like rainbows: the wider the pair, the deeper its curve
-    const dip = Math.min(S.eq.size * 1.2, S.eq.size * 0.25 + (xb - xa) * 0.16)
+    const dip = Math.min(S.eq.drawn * 1.2, S.eq.drawn * 0.25 + (xb - xa) * 0.16)
     // a soft U under the pieces, drawn from the left
     const pts: string[] = []
     for (let s = 0; s <= 30 * e; s++) { const t = s / 30; pts.push(`${(xa + (xb - xa) * t).toFixed(1)},${(base + Math.sin(t * Math.PI) * dip).toFixed(1)}`) }
-    out.push(<polyline key={`lk${i}`} points={pts.join(" ")} fill="none" stroke={lk.col} strokeWidth={2.2} strokeLinecap="round" />)
-    if (e >= 1) for (const [j, p] of ps.entries()) out.push(<line key={`lt${i}-${j}`} x1={p[0]} y1={base - 4} x2={p[0]} y2={base + 2} stroke={lk.col} strokeWidth={2.2} strokeLinecap="round" />)
+    const seen = Math.min(...lk.ids.map(id => eqSeen(S.eq.atoms[id])))
+    out.push(<polyline key={`lk${i}`} points={pts.join(" ")} fill="none" stroke={lk.col} strokeWidth={2.2} strokeLinecap="round" opacity={seen} />)
+    if (e >= 1) for (const [j, p] of ps.entries()) out.push(<line key={`lt${i}-${j}`} x1={p[0]} y1={base - 4} x2={p[0]} y2={base + 2} stroke={lk.col} strokeWidth={2.2} strokeLinecap="round" opacity={seen} />)
   }
   return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
 }
@@ -1493,7 +1564,7 @@ function Carried({ S }: { S: Scene }) {
   const a = S.eq.atoms[d.id]
   if (!a || a.node.k !== "a") return null
   const tex = S.dragTex[d.id] ?? a.node.tex
-  return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.size * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
+  return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.drawn * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
 }
 
 function Labels({ S }: { S: Scene }) {

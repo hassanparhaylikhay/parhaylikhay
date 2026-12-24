@@ -999,7 +999,7 @@ function AtomGhost({ S }: { S: Scene }) {
   const a = S.eq.atoms[d.id]
   if (!a || a.node.k !== "a") return null
   return (
-    <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.size * 1.08, zIndex: 7 }}>
+    <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.drawn * 1.08, zIndex: 7 }}>
       <Tex tex={a.node.tex} />
     </div>
   )

@@ -11,7 +11,7 @@
 import { atom, row, op, type ENode } from "../equation"
 import { clamp, type Vec } from "../geometry"
 import { graph, type GraphSpec, type GLine, type GPt, type GTri, type GArea } from "./graph"
-import { type Scene, type Verdict, BLUE, PINK, CHALK, resetBeat, c, show as showVis } from "./scene"
+import { type Scene, type Verdict, type Slip, BLUE, PINK, CHALK, resetBeat, c, show as showVis } from "./scene"
 import { type Beat, type Walk, look, room, roomCol, ask, askBoxes, multiBox, fr } from "./kit"
 
 // ── numbers and coordinates ──────────────────────────────────────────────
@@ -141,12 +141,14 @@ export function askCoord(id: string, text: string, board0: (S: Scene) => void, o
     check: (_S, [a, b]): Verdict => {
       const eq = (u: number, v: number) => Math.abs(u - v) < 1e-9
       if (eq(a, o.x) && eq(b, o.y)) return { v: "right" }
+      // a value that is right stays in its box; the cursor goes to the other one
+      const ok = eq(a, o.x) ? [0] : eq(b, o.y) ? [1] : undefined
       const own = o.slip?.(a, b)
-      if (own) return { v: "wrong", say: own }
+      if (own) return { v: "wrong", say: own, ok }
       if (eq(a, o.y) && eq(b, o.x)) return { v: "wrong", say: `That is the wrong way round. The $${X("x")}$ value comes first.` }
-      if (eq(Math.abs(a), Math.abs(o.x)) && eq(Math.abs(b), Math.abs(o.y))) return { v: "wrong", say: "Check the signs. Left of the $y$-axis $x$ is negative, and below the $x$-axis $y$ is negative." }
-      if (eq(a, o.x)) return { v: "wrong", say: `The $${X("x")}$ value is right. Check the $${Y("y")}$ value.` }
-      if (eq(b, o.y)) return { v: "wrong", say: `The $${Y("y")}$ value is right. Check the $${X("x")}$ value.` }
+      if (eq(Math.abs(a), Math.abs(o.x)) && eq(Math.abs(b), Math.abs(o.y))) return { v: "wrong", say: "Check the signs. Left of the $y$-axis $x$ is negative, and below the $x$-axis $y$ is negative.", ok }
+      if (eq(a, o.x)) return { v: "wrong", say: `The $${X("x")}$ value is right. Check the $${Y("y")}$ value.`, ok }
+      if (eq(b, o.y)) return { v: "wrong", say: `The $${Y("y")}$ value is right. Check the $${X("x")}$ value.`, ok }
       return { v: "wrong" }
     },
     form: S => coordForm(S, o.lead),
@@ -159,23 +161,40 @@ export const gradRule = (id = "gr"): ENode => row([atom(`${id}l`, "\\text{gradie
 
 /**
  * A gradient, typed as the division that makes it or as its value (a
- * fraction, a decimal to 2 places or better). The run over the rise and a
- * lost minus get their own notes.
+ * fraction, a decimal to 2 places or better). The run over the rise, a lost
+ * minus, the rise or the run on its own, and too much rounding each get
+ * their own note.
  */
 export function askGrad(id: string, text: string, board0: (S: Scene) => void, o: {
   rise: number; run: number
   lead?: string
   form?: (S: Scene, box: ENode) => ENode
   above?: (S: Scene) => ENode
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   walk: Walk
   then?: (S: Scene) => void
   wait?: number
 }): Beat {
   const m = o.rise / o.run
-  const auto: { v: string; say: string }[] = []
-  if (o.rise !== 0 && Math.abs(o.run / o.rise - m) > 1e-9) auto.push({ v: fmtSlip(o.run / o.rise), say: "That is the run over the rise. The rise goes on top." })
-  if (m !== 0) auto.push({ v: fmtSlip(-m), say: m < 0 ? "Check the sign. This line goes down, so its gradient is negative." : "Check the sign. This line goes up, so its gradient is positive." })
+  const auto: (Slip & { sign?: boolean })[] = []
+  const add = (v: number, say: string, sign = false) => {
+    if (Math.abs(v - m) < 0.0102) return
+    // two slips that make the same number get the note that is true of both
+    const twin = auto.find(a => !a.div && Math.abs(Number(a.v) - v) < 0.0102)
+    if (twin) { if (!twin.sign) twin.say = "The gradient is the rise divided by the run. The rise goes on top."; return }
+    auto.push({ v: String(Number(v.toFixed(9))), say, tol: 0.0051, sign })
+  }
+  if (m !== 0) add(-m, m < 0 ? "Check the sign. This line goes down, so its gradient is negative." : "Check the sign. This line goes up, so its gradient is positive.", true)
+  if (o.rise !== 0) {
+    // typed as a division, it is plain that it went the wrong way round
+    if (Math.abs(o.run / o.rise - m) >= 0.0102) auto.push({ v: String(Number((o.run / o.rise).toFixed(9))), say: "That is the run over the rise. The rise goes on top.", tol: 0.0051, div: true })
+    add(o.run / o.rise, "That is the run over the rise. The rise goes on top.")
+    add(-o.run / o.rise, "The rise goes on top. Check the sign too.")
+    add(o.rise, "That is the rise. Now divide it by the run.")
+    add(o.run, "That is the run. Divide the rise by it.")
+    // one decimal place is too few for a gradient that goes on
+    if (Math.abs(m * 100 - Math.round(m * 100)) > 1e-6) auto.push({ v: m.toFixed(1), say: "That is rounded too much. Type the rise divided by the run." })
+  }
   return ask(id, text, board0, {
     answer: m, calc: true, dec: true, neg: true, typed: `${typedNum(o.rise)}÷${typedNum(o.run)}`,
     accept: v => Math.abs(v - m) < 0.0051,
@@ -184,4 +203,3 @@ export function askGrad(id: string, text: string, board0: (S: Scene) => void, o:
     above: o.above, walk: o.walk, then: o.then, wait: o.wait,
   })
 }
-const fmtSlip = (v: number) => (v < 0 ? `−${fmt(-v)}` : fmt(v))

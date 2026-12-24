@@ -292,7 +292,8 @@ const q16Base = (more: PlaneXLike = {}) => Q16({
 })
 type PlaneXLike = { lines?: Line[]; pts?: Pt[]; tris?: Tri[]; tap?: "grid"; want?: string[] }
 const ON_L: Vec[] = [[0, 1], [1, 3], [2, 5]]
-const picked = (S: Scene): Vec[] => (S.saved.x3 as Vec[] | undefined) ?? [[0, 1], [2, 5]]
+/** The two corners the student tapped, or the first pair when fewer than two were (they came here another way). */
+const picked = (S: Scene): Vec[] => { const p = S.saved.x3 as Vec[] | undefined; return p && p.length > 1 ? p : [[0, 1], [2, 5]] }
 const Q16A = "(a) Find the gradient of the line $L$."
 
 const GRAD_Q: Beat[] = inQuestion(Q16A, [
@@ -419,7 +420,7 @@ const FROM: Beat[] = [
   askGrad("f-grad", "So what is the gradient of $AB$?", S => { keys(S); E({ pts: [A21(), B69()], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S) }, {
     rise: 8, run: 4,
     above: () => stack("ab", ln("rr", "run", "6", "2", "4", BLUE), ln("uu", "rise", "9", "1", "8", PINK)),
-    walk: [{ say: "Divide the rise by the run.", show: glowEq("uuv", "rrv") }, { say: `That is $${Y(8)} \\div ${X(4)}$.` }],
+    walk: [{ say: "The rise goes on top.", show: glowEq("uuv") }, { say: "Divide it by the run.", show: glowEq("rrv") }],
   }),
   watch("f-rule", "The rise is the change in $y$, and the run is the change in $x$.", S => {
     keys(S); E({ pts: [A21(), B69()], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S)

@@ -4,7 +4,7 @@
 // display says the line's bearing, a live bearing says the true bearing,
 // and nothing on screen says NaN.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON || "bearings"
 const BASE = process.env.BASE || `${HOST}/learn/${LESSON}`
 const ROUNDS = +(process.env.ROUNDS || 1)
@@ -145,5 +145,5 @@ const KEYS = ["0", "1", "2", "5", "7", "9", ".", "Backspace"]
   console.log(`${LESSON}: ${checks} checks, ${bad.length} problems`)
   for (const b of bad.slice(0, 40)) console.log("  " + b)
   console.log("errors:", errs.length ? errs.slice(0, 5).join(" | ") : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

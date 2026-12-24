@@ -1,6 +1,6 @@
 // Scripted play-through of Pythagoras, the way a student would do it.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const fs = require("fs")
 const OUT = outDir("play-pythagoras")
 fs.mkdirSync(OUT, { recursive: true })
@@ -147,5 +147,5 @@ const D2R = Math.PI / 180
   await want("In summary, in a right-angled"); await dragTo("A", [0, 4]); await shot("end")
   console.log(`done, ${misses} mismatches, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
   if (logs.length) console.log("logs:", logs.slice(0, 5))
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

@@ -5,7 +5,7 @@
 // rule, no two labels on the figure sit on each other, nothing is off
 // screen, the corners stay on the board, and nothing says NaN.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const BASE = process.env.BASE || `${HOST}/learn/bearings-triangles`
 const ROUNDS = +(process.env.ROUNDS || 1)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -203,5 +203,5 @@ const KEYS = ["1", "2", "5", "9", ".", "*", "/", "+", "-", "^", "r", "c", "C", "
   console.log(`bearings-triangles: ${checks} checks, ${bad.length} problems`)
   for (const b of bad.slice(0, 30)) console.log("  " + b)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 6) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

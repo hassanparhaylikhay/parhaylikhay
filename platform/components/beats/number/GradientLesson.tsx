@@ -2,9 +2,9 @@
 
 import BeatRunner from "../BeatRunner"
 import { BEATS } from "./beats-gradient"
-import { numberEngine } from "./engine"
+import { algebraEngine } from "./engine"
 
 /** Coordinates and gradient: points on a grid, the run and the rise, gradient as rise over run, and finding a missing coordinate. */
 export default function GradientLesson({ closeHref }: { closeHref: string }) {
-  return <BeatRunner engine={numberEngine} beats={BEATS} closeHref={closeHref} />
+  return <BeatRunner engine={algebraEngine} beats={BEATS} closeHref={closeHref} />
 }

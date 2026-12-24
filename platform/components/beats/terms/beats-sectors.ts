@@ -144,8 +144,9 @@ function cuts(S: Scene, angles: number[], t0: number, per = 0.45) {
 function goRound(S: Scene, kind: "arc" | "sec", a0: number, th: number, n: number, t0: number, r = SR, per = 0.85) {
   const count = (k: number, a: number): FreeLab => {
     const m = a + th / 2
+    // (an arc's number goes just inside it: outside is where the arc's own name or length is written)
     return kind === "arc"
-      ? { key: `xn${k}`, at: at(r, m), tex: String(k + 1), col: ARC, dx: 26 * Math.cos(m * RAD), dy: -26 * Math.sin(m * RAD), size: 20 }
+      ? { key: `xn${k}`, at: at(r, m), tex: String(k + 1), col: ARC, dx: -24 * Math.cos(m * RAD), dy: 24 * Math.sin(m * RAD), size: 20 }
       : { key: `xn${k}`, at: at(r * 0.62, m), tex: String(k + 1), col: CHALK, size: 20 }
   }
   const labs: FreeLab[] = []

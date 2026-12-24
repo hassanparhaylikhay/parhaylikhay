@@ -2,7 +2,7 @@
 // over the =, pick the right choice, and take a screenshot every STEP ms for
 // DUR ms from just before the drop (LESSON, BEAT id, OUT; PICK a choice index, else the right one).
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const L = process.env.LESSON, B = process.env.BEAT, PICK = +(process.env.PICK || 0)
 const OUT = outDir(`cross-${L}-${B}`)
@@ -36,6 +36,6 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 800), STEP = +(proces
   const r = await bs[process.env.PICK ? PICK : right].boundingBox()
   await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)
   for (let t = 0; t <= DUR; t += STEP) { await shot(); await sleep(STEP) }
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

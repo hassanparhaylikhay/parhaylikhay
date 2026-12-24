@@ -1,6 +1,6 @@
 // The note must sit below the phrase's last line, never on top of it.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const OUT = outDir("note")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 ;(async () => {
@@ -29,5 +29,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     await page.screenshot({ path: `${OUT}/note-${tag}.png`, clip: { x: 0, y: 0, width: W, height: 240 } })
     console.log(tag, JSON.stringify(r), r && r.noteTop >= r.textBottom ? "OK" : "OVERLAP")
   }
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

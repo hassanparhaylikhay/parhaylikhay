@@ -6,6 +6,7 @@
 // wrong attempt for each kind of task, with the note it should bring.
 // FROM=n starts at beat n.
 const { open, sleep } = require("./trig-lib.cjs")
+const { startOver } = require("./lib.cjs")
 
 const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true }
 const smallestFactor = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return d; return n }
@@ -44,6 +45,7 @@ async function playNumber(slug, name, special = {}) {
   const PRESS = { "√": "r", "π": "p", "−": "-", "×": "*", "÷": "/", "²": "^", "}": "^", "\n": "Enter" }
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async str => {
+    await startOver(page)
     if (TOUCH) {
       for (const ch of str) {
         if (ch === "{") continue

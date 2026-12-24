@@ -31,8 +31,8 @@ function units(): Group[] {
   const out = new Map<string, Group>()
   const order = new Map<string, string>()
   for (const [slug, entry] of Object.entries(BEAT_LESSONS)) {
-    // old slugs point at the same lesson: list it once, by its first slug
-    if (seen.has(entry)) continue
+    // old slugs point at the same lesson: list it once, by its first slug (a trial is not listed at all)
+    if (seen.has(entry) || entry.trial) continue
     seen.add(entry)
     const [, unitSlug = "99", topicSlug = "99"] = entry.topicHref.match(/\/(\d+)\/(\d+)$/) ?? []
     const unit = UNITS.find(u => u.slug === unitSlug)

@@ -1,7 +1,7 @@
 // Scripted play-through. Every step waits for the phrase it expects, so a
 // beat that fails shows as a mismatch instead of desyncing what follows.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const fs = require("fs")
 const OUT = outDir("play-triangle")
 fs.mkdirSync(OUT, { recursive: true })
@@ -151,5 +151,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   console.log(`done, ${misses} mismatches, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
   console.log("logs:", logs.length ? logs.slice(0, 10) : "none")
   fs.writeFileSync(OUT + "/timeline.txt", timeline.map(t => t.join("  ")).join("\n"))
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

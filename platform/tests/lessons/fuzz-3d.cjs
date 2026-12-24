@@ -6,7 +6,7 @@
 // screen; the box's edges say its true size and its long diagonal is right;
 // the stick's live angle is its true tilt; nothing on screen says NaN.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON || "pythagoras-3d"
 const BASE = process.env.BASE || `${HOST}/learn/${LESSON}`
 const ROUNDS = +(process.env.ROUNDS || 1)
@@ -156,5 +156,5 @@ const KEYS = ["1", "2", "5", "9", ".", "*", "/", "+", "-", "^", "r", "t", "T", "
   console.log(`${LESSON}: ${checks} checks, ${bad.length} problems`)
   for (const b of bad.slice(0, 30)) console.log("  " + b)
   console.log("errors:", errs.length ? errs.slice(0, 5).join(" | ") : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

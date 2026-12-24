@@ -431,7 +431,7 @@ const CUBES: Beat[] = [
       alone(S)
       S.vals.k = 0
       later(S, 1.4, S2 => { S2.vals.k = 1 })
-      S.eqFn = S2 => row([pw("p", 10, 3), eq(), ...times("f", 3, 10), ...(S2.vals.k ? [eq("e2"), atom("r", "1000")] : [])])
+      S.eqFn = S2 => row([pw("t", 10, 3), eq("teq"), ...times("tf", 3, 10), ...(S2.vals.k ? [eq("teq2"), atom("tr", "1000")] : [])])
       look(S, ["eq"])
     },
     cta: "", ctaAfter: 4.4,
@@ -529,7 +529,7 @@ const OTHERS: Beat[] = [
           S2.mem[`t-${id}`] = 1
           S2.vals.n = (S2.vals.n ?? 0) + 1
           const c = eqCentre(S2.eq, id)
-          if (c) S2.tags.push({ key: `n${id}`, at: [c[0], c[1] + S2.eq.size * 1.1], tex: String(S2.vals.n), col: BLUE, size: S2.eq.size * 0.6 })
+          if (c) S2.tags.push({ key: `n${id}`, at: [c[0], c[1] + S2.eq.drawn * 1.1], tex: String(S2.vals.n), col: BLUE, size: S2.eq.drawn * 0.6 })
           if (S2.vals.n === 5) { S2.got.add("counted"); S2.flashGood = 1; S2.touched = "eq"; S2.atomTaps = null; say(S2, "Five $4$s.", "calm", 600) }
         }
         S.eqFn = S2 => row(fours(S2, { tap: !S2.got.has("counted") }))

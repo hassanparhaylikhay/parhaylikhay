@@ -56,7 +56,7 @@ const factorsRow = (S: Scene, p: string, fs: string[], struck: number[], at = 1.
 
 // ── 1. Simplifying ───────────────────────────────────────────────────────
 
-const X1F = () => F("q", "(2x - 1)(x + 3)", "2x(x + 3)")
+const X1F = () => F("f", "(2x - 1)(x + 3)", "2x(x + 3)")
 
 const SIMPLIFY: Beat[] = [
   watch("as-num", "To simplify a fraction, cancel a factor that is on the top and the bottom. $\\dfrac{6}{8}$ is $\\dfrac{2 \\times 3}{2 \\times 4}$, so it is $\\dfrac{3}{4}$.", S => {
@@ -66,7 +66,8 @@ const SIMPLIFY: Beat[] = [
   }, 7.4),
   watch("as-alg", "Letters cancel the same way. $\\dfrac{6x}{9x^2}$ has a $3$ and an $x$ on the top and the bottom, so it is $\\dfrac{2}{3x}$.", S => {
     alone(S)
-    S.eqFn = () => row([F("a", "6x", "9x^2"), op("e", "="), frac("b", factorsRow(S, "bt", ["3", "2", "x"], [0, 2]), factorsRow(S, "bb", ["3", "3", "x", "x"], [0, 2])), op("e2", "="), F("c", "2", "3x")])
+    // (pieces of its own: this is another fraction, not the last one changing)
+    S.eqFn = () => row([F("p", "6x", "9x^2"), op("pe", "="), frac("r", factorsRow(S, "rt", ["3", "2", "x"], [0, 2]), factorsRow(S, "rb", ["3", "3", "x", "x"], [0, 2])), op("pe2", "="), F("s", "2", "3x")])
     look(S, ["eq"])
   }, 7.4),
   askAlg("as-a1", "Your turn. Simplify $\\dfrac{10y^2}{15y}$.", S => { keys(S) }, {
@@ -130,7 +131,7 @@ const SIMPLIFY: Beat[] = [
       ],
       form2: (_S, box) => lines("w", row([F("q", "2x^2 + 5x - 3", "2x^2 + 6x")]), row([op("e", "="), X1F(), op("e2", "="), box])),
       walk: [
-        { say: "$(x + 3)$ is on the top and the bottom.", show: lit("qt", "qb") },
+        { say: "$(x + 3)$ is on the top and the bottom.", show: lit("ft", "fb") },
         { say: "What is left on the top, over what is left on the bottom.", show: lit("e2") },
       ],
     }),

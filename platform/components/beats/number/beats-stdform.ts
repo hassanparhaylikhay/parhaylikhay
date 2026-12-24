@@ -23,7 +23,7 @@
  */
 
 import { applyParts } from "../chapter"
-import { atom, row, op, frac, paren, eqSlow, type ENode } from "../equation"
+import { atom, row, op, frac, paren, eqSlow, eqHop, type ENode } from "../equation"
 import { type Scene, BLUE, PINK, CHALK, YELLOW, QUIET, resetBeat, ladder, strip, later, groupNum } from "./scene"
 import { type Beat, type Walk, look, watch, room, ask, stack, lit, inQuestion, qIntro, pickBeat, withSay, askSF, sfNode, pwAsk, tapOrder } from "./kit"
 
@@ -528,12 +528,19 @@ const FIX: Beat[] = [
 
 // ── 6. Multiplying and dividing ──────────────────────────────────────────
 
-/** (a × 10^p) × (b × 10^q), and the same regrouped: numbers together, powers together. Same ids, so they glide. */
-function mulPair(a: string, p: number, b: string, q: number, regrouped: boolean): ENode {
+/**
+ * (a × 10^p) × (b × 10^q), and on its way to numbers together, powers together, as a hand would do it: 1 the brackets
+ * go, 2 "× b" is carried over to stand beside a, 3 there is room for brackets round the numbers and round the powers,
+ * 4 they are drawn.
+ */
+function mulPair(a: string, p: number, b: string, q: number, step: number): ENode {
   const A = atom("ma", a, { col: BLUE }), B = atom("mb", b, { col: BLUE })
   const TA = ten("mp", p), TB = ten("mq", q)
-  if (!regrouped) return row([paren("m1", row([A, x("mx1"), TA])), x("mx"), paren("m2", row([B, x("mx2"), TB]))])
-  return row([paren("n1", row([A, x("mx1"), B])), x("mx"), paren("n2", row([TA, x("mx2"), TB]))])
+  if (step === 0) return row([paren("m1", row([A, x("mx1"), TA])), x("mx"), paren("m2", row([B, x("mx2"), TB]))])
+  if (step === 1) return row([A, x("mx1"), TA, x("mx"), B, x("mx2"), TB])
+  if (step === 2) return row([A, x("mx"), B, x("mx1"), TA, x("mx2"), TB])
+  const [p1, p2, col] = step === 3 ? ["r1", "r2", "rgba(0,0,0,0)"] : ["n1", "n2", undefined]
+  return row([paren(p1, row([A, x("mx"), B]), col), x("mx1"), paren(p2, row([TA, x("mx2"), TB]), col)])
 }
 /** (a × 10^p) ÷ (b × 10^q) as a fraction, and split into the numbers' fraction times the powers' fraction. */
 function divPair(a: string, p: number, b: string, q: number, split: boolean): ENode {
@@ -542,7 +549,24 @@ function divPair(a: string, p: number, b: string, q: number, split: boolean): EN
   if (!split) return frac("d1", row([A, x("mx1"), TA]), row([B, x("mx2"), TB]))
   return row([frac("d2", A, B), x("mx"), frac("d3", TA, TB)])
 }
-/** A watch beat: the pair, then regrouped (or split) with a slow glide. */
+/** A watch beat: a product is regrouped, one step after another (mulPair). */
+function swap(id: string, text: string, pair: (step: number) => ENode): Beat {
+  return {
+    id, say: text,
+    enter: S => {
+      alone(S)
+      S.vals.k = 0
+      later(S, 1.2, S2 => { S2.vals.k = 1; eqSlow(S2.eq, 0.7, 0.1) })
+      later(S, 2.1, S2 => { S2.vals.k = 2; eqHop(S2.eq, ["mx", "mb"], 1.7, 0.1) })
+      later(S, 4, S2 => { S2.vals.k = 3; eqSlow(S2.eq, 0.6, 0.1) })
+      later(S, 4.7, S2 => { S2.vals.k = 4 })
+      S.eqFn = S2 => pair(S2.vals.k)
+      look(S, ["eq"])
+    },
+    cta: "", ctaAfter: 5.8,
+  }
+}
+/** A watch beat: a quotient, then split into two with a slow glide. */
 function regroup(id: string, text: string, pair: (k: boolean) => ENode, after = 4.6): Beat {
   return {
     id, say: text,
@@ -562,11 +586,11 @@ const Q_S21b = "(b) Evaluate $(1.5 \\times 10^{14}) \\times (8 \\times 10^6)$. G
 const Q_W20b = "(b) Evaluate $\\dfrac{1.2 \\times 10^7}{2 \\times 10^{-3}}$, giving your answer in standard form."
 
 const MULDIV: Beat[] = [
-  watch("md-intro", "To multiply, we can put the numbers together and the powers of ten together.", S => { alone(S); S.eqFn = () => mulPair("3", 4, "2", 5, false); look(S, ["eq"]) }, 4.2),
-  regroup("md-swap", "Multiplying can be done in any order, so the pieces can move.", k => mulPair("3", 4, "2", 5, k), 4.8),
+  watch("md-intro", "To multiply, we can put the numbers together and the powers of ten together.", S => { alone(S); S.eqFn = () => mulPair("3", 4, "2", 5, 0); look(S, ["eq"]) }, 4.2),
+  swap("md-swap", "Multiplying can be done in any order, so the pieces can move.", k => mulPair("3", 4, "2", 5, k)),
   askSF("md-ask", "Multiply the numbers, and add the indices.", S => { alone(S); room(S, true, 3.6) }, {
     a: 6, n: 9,
-    above: () => mulPair("3", 4, "2", 5, true),
+    above: () => mulPair("3", 4, "2", 5, 4),
     form: (_S, b) => row([atom("w", "="), b]),
     slips: [{ a: 6, n: 20, say: "Multiplying powers adds the indices. It doesn't multiply them." }, { a: 5, n: 9, say: "The powers are right. Multiply the numbers, don't add them." }],
     walk: [
@@ -575,11 +599,11 @@ const MULDIV: Beat[] = [
     ],
   }),
   ...inQuestion(Q_W23b, [
-    qIntro("m1-intro", S => { alone(S); S.eqFn = () => mulPair("4", 9, "2", -2, false) }),
-    regroup("m1-swap", "Put the numbers together and the powers together.", k => mulPair("4", 9, "2", -2, k)),
+    qIntro("m1-intro", S => { alone(S); S.eqFn = () => mulPair("4", 9, "2", -2, 0) }),
+    swap("m1-swap", "Put the numbers together and the powers together.", k => mulPair("4", 9, "2", -2, k)),
     askSF("m1-ask", "Now multiply the numbers and add the indices.", S => { alone(S); room(S, true, 3.6) }, {
       a: 8, n: 7,
-      above: () => mulPair("4", 9, "2", -2, true),
+      above: () => mulPair("4", 9, "2", -2, 4),
       form: (_S, b) => row([atom("w", "="), b]),
       slips: [{ a: 8, n: 11, say: "Adding $-2$ takes $2$ away." }, { a: 8, n: -18, say: "Multiplying powers adds the indices. It doesn't multiply them." }],
       walk: [
@@ -589,11 +613,11 @@ const MULDIV: Beat[] = [
     }),
   ]),
   ...inQuestion(Q_S21b, [
-    qIntro("m2-intro", S => { alone(S); S.eqFn = () => mulPair("1.5", 14, "8", 6, false) }),
-    regroup("m2-swap", "Put the numbers together and the powers together.", k => mulPair("1.5", 14, "8", 6, k)),
+    qIntro("m2-intro", S => { alone(S); S.eqFn = () => mulPair("1.5", 14, "8", 6, 0) }),
+    swap("m2-swap", "Put the numbers together and the powers together.", k => mulPair("1.5", 14, "8", 6, k)),
     askSF("m2-ask", "Multiply the numbers and add the indices. Check the first number is less than $10$.", S => { alone(S); room(S, true, 3.6) }, {
       a: 1.2, n: 21,
-      above: () => mulPair("1.5", 14, "8", 6, true),
+      above: () => mulPair("1.5", 14, "8", 6, 4),
       form: (_S, b) => row([atom("w", "="), b]),
       notYet: (a, p) => (a === 12 && p === 20 ? "Right size. But $12$ is more than $10$. Write $12$ as $1.2 \\times 10$, then put the powers together." : `That's the right size, but the first number must be from $1$ up to $10$.`),
       walk: [

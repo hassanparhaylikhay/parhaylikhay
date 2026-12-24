@@ -1,6 +1,6 @@
 // Random drags on the polygon lesson, then read what the student sees.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/angles-in-polygons"
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 let seed = 11
@@ -94,5 +94,5 @@ const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647
   }
   console.log("sum line: done")
   console.log(`\n${checks} checks, ${fails} failures, page errors: ${errs.length}`)
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

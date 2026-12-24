@@ -912,7 +912,7 @@ export function step(S: Scene, dt: number) {
   S.eq.cx = S.w / 2
   S.eq.cy = L.eqY
   eqSet(S.eq, node, S.eq.goneTo)
-  eqStep(S.eq, dt)
+  eqStep(S.eq, dt, S.vis.eq.v > 0.05)
   S.tick?.(S)
 
   // labels glide to where they belong

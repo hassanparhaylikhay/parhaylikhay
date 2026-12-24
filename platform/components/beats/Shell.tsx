@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ChevronLeft, ChevronRight, Delete, Minus, Plus, X } from "lucide-react"
 import styles from "./beats.module.css"
 import { Phrase, Tex } from "./Tex"
@@ -47,7 +47,7 @@ export default function Shell({
   children: React.ReactNode
 }) {
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-beat-root="">
       <div className={styles.progress} style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
       <a href={closeHref} className={styles.close} aria-label="Leave the lesson">
         <X size={18} strokeWidth={1.8} />
@@ -122,11 +122,21 @@ export const DIGIT_KEYS: string[][] = [
   ["6", "7", "8", "9", "0", "go"],
 ]
 
-/** The keypad: digits by default, or any rows of keys (a calculator: see calc.ts). */
 /** A calculator's function keys, as maths (sin⁻¹ reads as it does on paper). */
 const FN_KEY_TEX: Record<string, string> = { "π": "\\pi", sin: "\\sin", cos: "\\cos", tan: "\\tan", "sin⁻¹": "\\sin^{-1}", "cos⁻¹": "\\cos^{-1}", "tan⁻¹": "\\tan^{-1}", "x²": "x^{2}", "x³": "x^{3}", "xⁿ": "x^{n}", "√": "\\sqrt{\\phantom{x}}", sqrt: "\\sqrt{\\phantom{x}}", "∛": "\\sqrt[3]{\\phantom{x}}" }
 
-export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = false }: { top: number; cx?: number; onKey: (k: string) => void; rows?: string[][]; lit?: string[]; /** shown only to point at keys (a Show me how step): it takes no presses */ still?: boolean }) {
+/** The keypad: digits by default, or any rows of keys (a calculator: see calc.ts). Holding the delete key keeps deleting. */
+export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = false, arrow = false }: { top: number; cx?: number; onKey: (k: string) => void; rows?: string[][]; lit?: string[]; /** shown only to point at keys (a Show me how step): it takes no presses */ still?: boolean; /** the green key is an arrow even on a calculator's pad (it goes on to the next box) */ arrow?: boolean }) {
+  const held = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const letGo = () => { if (held.current) { clearTimeout(held.current); held.current = null } }
+  useEffect(() => letGo, [])
+  const press = (k: string) => {
+    letGo()
+    onKey(k)
+    if (k !== "back") return
+    const again = () => { onKey(k); held.current = setTimeout(again, 60) }
+    held.current = setTimeout(again, 420)
+  }
   // a calculator's = (a pad for writing primes has × too, but it is not a calculator: its key is the arrow)
   // a calculator pad shows "=" (a product pad of primes, with its power key and no ÷, shows the arrow)
   const calc = rows.some(r => r.some(k => k.startsWith("sin") || k === "×")) && (!rows.some(r => r.includes("xⁿ")) || rows.some(r => r.includes("÷")))
@@ -138,10 +148,11 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
     <div key={i} className={styles.keyRow}>
       {keys.map((k, j) => (
         <button key={`${i}-${j}`} type="button" className={`${styles.key} ${k === "go" ? styles.keyGo : ""} ${k.length > 1 && k !== "go" && k !== "back" ? styles.keyFn : ""} ${k === "SHIFT" ? styles.keyShift : ""} ${lit.includes(k) ? styles.keyLit : ""}`}
-          onPointerDown={e => { e.preventDefault(); if (!still) onKey(k) }}
+          onPointerDown={e => { e.preventDefault(); if (!still) press(k) }}
+          onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo}
           tabIndex={still ? -1 : undefined}
           aria-label={still ? undefined : k === "go" ? "Check" : k === "back" ? "Delete" : k}>
-          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : algPad && k === "xⁿ" ? <Tex tex={"\\square^{n}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "sqrt", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/.test(k) ? <Tex tex={k} /> : k}
+          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc && !arrow ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : algPad && k === "xⁿ" ? <Tex tex={"\\square^{n}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "sqrt", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/.test(k) ? <Tex tex={k} /> : k}
         </button>
       ))}
     </div>
@@ -149,7 +160,7 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
   return (
     // centred under the board, or (beside the working on a wide screen) centred on `cx`
     // (a zero-width column centred on cx: its rows overflow it evenly both ways; transform is the entry animation's)
-    <div className={styles.keypad} aria-hidden={still || undefined} style={{ ...(cx === undefined ? { top } : { top, left: cx, right: "auto", width: 0 }), ...(still ? { pointerEvents: "none" as const } : {}) }}>
+    <div className={`${styles.keypad} ${rows.some(r => r.length > 7) ? styles.keypadWide : ""}`} aria-hidden={still || undefined} style={{ ...(cx === undefined ? { top } : { top, left: cx, right: "auto", width: 0 }), ...(still ? { pointerEvents: "none" as const } : {}) }}>
       {rows.map(row)}
     </div>
   )

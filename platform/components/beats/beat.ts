@@ -31,4 +31,8 @@ export interface BeatOf<S> {
   close?: boolean
   /** "Show me how": the worked solution, one step at a time, for a student who is stuck. */
   walk?: WalkStep<S>[]
+  /** A button for a stuck student that the lesson answers itself (a hint that fits the line they are on). */
+  help?: { label: string; when: (S: S) => boolean; act: (S: S) => void }
+  /** Passed over, going on or back, while this holds: a question only some students need. ?beat=N still opens it. */
+  skip?: (S: S) => boolean
 }

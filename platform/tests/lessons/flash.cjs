@@ -2,7 +2,7 @@
 // Typed answers, taps and word choices must light no line. Drawing or
 // moving a line or ray must light that one and nothing else.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/angles"
 const W = +(process.env.W || 1440), H = +(process.env.H || 900)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -99,5 +99,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     await rotate(2, by); await sleep(150); await expectGreen("beat 93 make them 70 and 110", ["line2"])
   }
   console.log(`${ran} checks, ${bad} wrong`)
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

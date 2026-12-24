@@ -1330,7 +1330,7 @@ export function step(S: Scene, dt: number) {
   // a short line sits in the middle of its band; a tall stack stands on the band's floor
   S.eq.cy = Math.min(L.eqY, L.eqBottom - down - size * 0.45)
   eqSet(S.eq, node, S.eq.goneTo)
-  eqStep(S.eq, dt)
+  eqStep(S.eq, dt, S.vis.eq.v > 0.05)
 
   S.labs = computeLabels(S, L, D)
   // numbers follow their places gently (quicker while a finger is moving something)

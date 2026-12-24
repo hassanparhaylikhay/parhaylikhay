@@ -171,7 +171,7 @@ const BRACKETS: Beat[] = [
       { k: "cross", id: "b", text: "Move the $-7$ across.", options: ["$+7$", "$-7$", "$\\div 7$"], answer: 0 },
       { k: "sum", side: "R", text: "Work out the right side." },
       { k: "div", text: "Move the $3$ across.", options: ["$\\div 3$", "$-3$", "$\\times 3$"], answer: 0 },
-      { k: "final", text: "So what is $x$? It doesn't divide exactly, so type $14 \\div 3$." },
+      { k: "final", text: "So what is $x$? It doesn't divide exactly, so type it as a division.", say2: "Type it with the $\\div$ key." },
     ]),
   ]),
   ...inQuestion("Solve.\n$4(2x - 3) + 5(x + 5) = 20$", [
@@ -185,7 +185,7 @@ const BRACKETS: Beat[] = [
       { k: "cross", id: "b", text: "Move the $+13$ across.", options: ["$-13$", "$+13$", "$\\div 13$"], answer: 0 },
       { k: "sum", side: "R", text: "Work out the right side." },
       { k: "div", text: "Move the $13$ that multiplies $x$ across.", options: ["$\\div 13$", "$-13$", "$\\times 13$"], answer: 0 },
-      { k: "final", text: "So what is $x$? Type it as a division." },
+      { k: "final", text: "So what is $x$? Type it as a division.", say2: "Type it with the $\\div$ key." },
     ]),
   ]),
   ...inQuestion("(b) Solve $3x = 1 - 5(x + 4)$.", [

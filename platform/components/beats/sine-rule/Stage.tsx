@@ -450,7 +450,7 @@ function Ghosts({ S }: { S: Scene }) {
     if (!a || a.node.k !== "a") return null
     // a piece of a term carries the whole term
     const tex = S.dragTex[d.id] ?? a.node.tex
-    return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.size * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
+    return <div className={`${styles.label} pl-eq-grab`} style={{ ...place(d.p), color: a.node.col ?? CHALK, fontSize: S.eq.drawn * 1.08, zIndex: 7 }}><Tex tex={tex} /></div>
   }
   if (d.kind === "label" && S.fill) {
     const it = S.fill.items[d.key]

@@ -1,7 +1,7 @@
 // Scripted play-through of the Angles lesson, the way a student would do it.
 // Waits for each phrase (and a new beat), acts, checks the board.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const fs = require("fs")
 const OUT = outDir("play-angles")
 fs.mkdirSync(OUT, { recursive: true })
@@ -295,5 +295,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 
   console.log(`done, ${misses} mismatches, ${Math.round((Date.now() - t0) / 1000)}s`)
   console.log("logs:", logs.length ? [...new Set(logs)].slice(0, 10) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

@@ -2,7 +2,7 @@
 // no NaN/undefined on screen, a phrase on screen, no title card, and
 // something drawn on the board (never a blank board under a phrase).
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || `${HOST}/learn/${process.env.LESSON || "angles"}`
 const W = +(process.env.W || 1280), H = +(process.env.H || 800)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -53,5 +53,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   }
   console.log(`${N} beats; problems:`, bad.length ? bad : "none")
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 8) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

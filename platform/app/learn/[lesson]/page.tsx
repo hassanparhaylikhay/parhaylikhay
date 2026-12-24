@@ -14,6 +14,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lesson: s
     title: entry.title,
     description: entry.description,
     openGraph: { title: `${entry.title} · Parhaylikhay`, description: entry.description, type: "website" },
+    // a trial is only for people who have its link
+    ...(entry.trial ? { robots: { index: false, follow: false } } : {}),
   }
 }
 

@@ -1,7 +1,7 @@
 // Sides 7 and 11 in "Now make it 13": the hypotenuse (root 170) must read 13.04, never 13,
 // the task must not accept it, and letting go there gets "Close" under the phrase.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 ;(async () => {
   const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
@@ -21,5 +21,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   const ok = r.labels.includes("13.04") && !r.labels.includes("13") && !!r.note && !r.locked && r.chip.every(x => !x)
   console.log(JSON.stringify(r))
   console.log(ok ? "near miss: ok" : "near miss: BAD")
-  await b.close()
+  await close(b)
 })()

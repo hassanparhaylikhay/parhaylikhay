@@ -86,6 +86,7 @@ import LineEqLesson from "./number/LineEqLesson"
 import PerpLesson from "./number/PerpLesson"
 import RegionsLesson from "./number/RegionsLesson"
 import SketchLesson from "./number/SketchLesson"
+import OpenLesson from "./number/OpenLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -98,6 +99,8 @@ type BeatLesson = {
   topicHref: string
   /** Every syllabus sub-topic it teaches, when that is more than its topic's own ("3.1", "3.3"): shown on its card */
   covers?: string[]
+  /** Not a lesson yet: it opens from its link, but is left out of the list of lessons and of search engines. */
+  trial?: true
   Lesson: ComponentType<{ closeHref: string }>
 }
 
@@ -627,6 +630,15 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     topicHref: "/dashboard/maths/04/06",
     Lesson: PolygonAnglesLesson,
   },
+}
+
+// A trial of the open board, for Hassan to try before any lesson uses it (23 Dec 2026).
+BEAT_LESSONS["open-board"] = {
+  title: "Solving an equation in your own lines",
+  description: "A trial. Solve an equation line by line, as you would on paper, and get an answer to every line you write.",
+  topicHref: "/dashboard/maths/02/05",
+  trial: true,
+  Lesson: OpenLesson,
 }
 
 // Old links keep working: the first two trig lessons were reshaped into the

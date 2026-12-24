@@ -23,6 +23,7 @@
 
 import type { Vec } from "./geometry"
 import { texHtml } from "./Tex"
+import { along, clearWay, lineOf, lineShifts, passBehind } from "./eqways"
 
 // ── the tree ─────────────────────────────────────────────────────────────
 
@@ -49,6 +50,16 @@ export interface EAtom {
   scale?: number
   /** raised by this much of the line's size (an index: 2 then a small raised 3) */
   raise?: number
+  /** the flight in from `from` goes straight there, not curving round */
+  straight?: boolean
+  /** part of a line being typed: it is drawn where it belongs at once, and rides on the line's outline (id "box") when that moves */
+  live?: boolean
+  /** its line was sent back at this time: it sways once with its outline */
+  sway?: number
+  /** a teacher's tick, drawn by pen from this time (the tex only keeps its room) */
+  tick?: number
+  /** fainter than it is, by this much (a part of a line that the next key takes the place of) */
+  dim?: number
 }
 
 /** The answer box: what the student has typed, inside a dashed box. */
@@ -60,22 +71,31 @@ export interface EBox {
   wrongAt: number
   /** an empty place in a rule for something to be dragged into (no caret; it breathes) */
   slot?: boolean
+  /** a wrong line that stays to be mended: it dims less, so its cursor is easy to see */
+  keep?: boolean
   /** smaller, and raised by this much of the line's size: a box in an index's place */
   scale?: number
   raise?: number
+  /** only an outline, round a whole line being written: the line's own pieces are drawn over it */
+  frame?: boolean
 }
 
 export interface ERow { k: "row"; items: ENode[]; /** em between plain pieces (default 0.17) */ gap?: number }
 export interface EFrac { k: "frac"; id: string; num: ENode; den: ENode; col?: string; /** the two lines start at the same place (lines of working in columns), not centred */ left?: boolean }
 /** Brackets round a piece, drawn to fit it: as tall as what is inside, with it in their middle. */
 export interface EParen { k: "paren"; id: string; child: ENode; col?: string }
-export type ENode = EAtom | EBox | ERow | EFrac | EParen
+/** One line of working: what is left of its equals sign, the sign, what is right of it; an outline while it is being written, a tick once it is right. */
+export interface ELine { l: ENode | null; eq: ENode; r: ENode | null; frame?: EBox; tick?: ENode }
+/** Lines of working one under another with their equals signs in one column, as on paper. The first line is where the block hangs from, so a new line never moves the ones over it. */
+export interface ELines { k: "lines"; rows: ELine[]; /** the least room either side of the equals signs, in em */ half: number; /** the most width the block may take: past it the equals signs leave the middle */ maxW: number }
+export type ENode = EAtom | EBox | ERow | EFrac | EParen | ELines
 
 export const atom = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, ...more })
 export const op = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, op: true, ...more })
 export const row = (items: ENode[], gap?: number): ERow => ({ k: "row", items, gap })
 export const frac = (id: string, num: ENode, den: ENode, col?: string, left?: boolean): EFrac => ({ k: "frac", id, num, den, col, left })
 export const paren = (id: string, child: ENode, col?: string): EParen => ({ k: "paren", id, child, col })
+export const lines = (rows: ELine[], half: number, maxW: number): ELines => ({ k: "lines", rows, half, maxW })
 
 // ── measuring ────────────────────────────────────────────────────────────
 
@@ -102,12 +122,18 @@ export function ensureEqStyle() {
 @keyframes plEqBloom{0%{scale:.72;filter:drop-shadow(0 0 0 rgba(15,238,137,0))}40%{scale:1.16;filter:drop-shadow(0 0 12px rgba(15,238,137,.9))}100%{scale:1;filter:drop-shadow(0 0 3px rgba(15,238,137,.35))}}
 .pl-eq-ring{border:2px solid #0fee89;border-radius:.3em;pointer-events:none;animation:plEqRing .9s cubic-bezier(.16,1,.3,1) both}
 @keyframes plEqRing{0%{scale:1;opacity:.9}100%{scale:1.35 1.8;opacity:0}}
+.pl-cl,.pl-cr{position:relative}
+.pl-cl::before,.pl-cr::after{content:"";position:absolute;top:-.08em;bottom:-.08em;width:2px;border-radius:1px;background:#ff4670;animation:plCaret 1s steps(1) infinite}
+.pl-cl::before{left:-2px}
+.pl-cr::after{right:-3px}
+@keyframes plCaret{50%{opacity:0}}
+[data-typing="0"] .pl-cl::before,[data-typing="0"] .pl-cr::after{display:none}
 @media (prefers-reduced-motion:reduce){.pl-eq-bloom,.pl-eq-ring{animation-duration:1ms}}
 `
   document.head.appendChild(s)
 }
 
-interface Metric { w: number; base: number; h: number }
+interface Metric { w: number; base: number; h: number; /** its ink: how far it reaches over its baseline, and under it */ up: number; down: number }
 const mcache = new Map<string, Metric>()
 let host: HTMLDivElement | null = null
 
@@ -119,7 +145,7 @@ export function measure(tex: string, size: number): Metric {
   const key = `${size}|${tex}`
   const hit = mcache.get(key)
   if (hit) return hit
-  if (typeof document === "undefined") return { w: tex.length * size * 0.5, base: size * 0.8, h: size }
+  if (typeof document === "undefined") return { w: tex.length * size * 0.5, base: size * 0.8, h: size, up: size * 0.7, down: 0 }
   ensureEqStyle()
   hookFonts()
   if (!host) {
@@ -136,7 +162,14 @@ export function measure(tex: string, size: number): Metric {
   const k = el.querySelector(".katex") as HTMLElement | null
   const mark = el.lastChild as HTMLElement
   const w = k ? k.getBoundingClientRect().width : r.width
-  const m = { w, base: mark.getBoundingClientRect().top - r.top, h: r.height }
+  // (KaTeX writes how high each part of the line stands, and how far it hangs under, in em, on a strut beside it)
+  let up = 0, down = 0
+  for (const s of el.querySelectorAll<HTMLElement>(".strut")) {
+    const tall = parseFloat(s.style.height) || 0, under = -(parseFloat(s.style.verticalAlign) || 0)
+    up = Math.max(up, (tall - under) * size)
+    down = Math.max(down, under * size)
+  }
+  const m = { w, base: mark.getBoundingClientRect().top - r.top, h: r.height, up, down }
   host.removeChild(el)
   if (mcache.size > 4000) mcache.clear()
   // while KaTeX's fonts are still coming, the width is the fallback font's: measure again next time
@@ -155,13 +188,16 @@ function hookFonts() {
 // ── laying out ───────────────────────────────────────────────────────────
 
 /** One piece where it belongs: `x` its left edge, `y` its baseline, both from the line's origin. */
-export interface Placed { id: string; x: number; y: number; w: number; base: number; h: number; node: EAtom | EBox }
-export interface PBar { id: string; x: number; y: number; w: number; col: string }
+export interface Placed extends Metric { id: string; x: number; y: number; node: EAtom | EBox }
+export interface PBar { id: string; x: number; y: number; w: number; col: string; /** the pieces over and under it */ holds: string[] }
 /** A pair of brackets: `x` the left edge, `w` the whole width, `top`/`bot` from the baseline, `bw` one bracket's width. */
-export interface PParen { id: string; x: number; w: number; top: number; bot: number; bw: number; col: string }
-interface Laid { w: number; asc: number; desc: number; atoms: Placed[]; bars: PBar[]; parens: PParen[] }
+export interface PParen { id: string; x: number; w: number; top: number; bot: number; bw: number; col: string; /** the pieces inside it */ holds: string[] }
+export interface Laid { w: number; asc: number; desc: number; atoms: Placed[]; bars: PBar[]; parens: PParen[] }
 
 const BOX_H = 1.55
+
+/** Just the measurements of a piece. */
+const inked = ({ w, base, h, up, down }: Metric): Metric => ({ w, base, h, up, down })
 
 function boxMetric(b: EBox, size: number): Metric & { asc: number } {
   const inner = b.tex ? measure(b.tex, size).w : 0
@@ -169,7 +205,7 @@ function boxMetric(b: EBox, size: number): Metric & { asc: number } {
   const h = BOX_H * size
   // the box sits on the maths axis, a quarter em above the baseline
   const asc = 0.25 * size + h / 2
-  return { w, base: asc, h, asc }
+  return { w, base: asc, h, up: asc, down: h - asc, asc }
 }
 
 function lay(n: ENode, size: number): Laid {
@@ -177,12 +213,12 @@ function lay(n: ENode, size: number): Laid {
     const s = size * (n.scale ?? 1)
     const m = measure(n.tex, s)
     const r = (n.raise ?? 0) * size
-    return { w: m.w, asc: m.base + r, desc: Math.max(0, m.h - m.base - r), atoms: [{ id: n.id, x: 0, y: -r, w: m.w, base: m.base, h: m.h, node: n }], bars: [], parens: [] }
+    return { w: m.w, asc: m.base + r, desc: Math.max(0, m.h - m.base - r), atoms: [{ id: n.id, x: 0, y: -r, ...inked(m), node: n }], bars: [], parens: [] }
   }
   if (n.k === "box") {
     const m = boxMetric(n, size * (n.scale ?? 1))
     const r = (n.raise ?? 0) * size
-    return { w: m.w, asc: m.asc + r, desc: Math.max(0, m.h - m.asc - r), atoms: [{ id: n.id, x: 0, y: -r, w: m.w, base: m.base, h: m.h, node: n }], bars: [], parens: [] }
+    return { w: m.w, asc: m.asc + r, desc: Math.max(0, m.h - m.asc - r), atoms: [{ id: n.id, x: 0, y: -r, ...inked(m), node: n }], bars: [], parens: [] }
   }
   if (n.k === "paren") {
     const C = lay(n.child, size)
@@ -195,7 +231,7 @@ function lay(n: ENode, size: number): Laid {
     const outer = 0.07 * size
     const inner = outer + bw + pad
     const w = inner + C.w + inner
-    const out: Laid = { w, asc: C.asc + ext, desc: C.desc + ext, atoms: [], bars: [], parens: [{ id: n.id, x: outer, w: w - 2 * outer, top: -(C.asc + ext), bot: C.desc + ext, bw, col: n.col ?? "#e8e6e0" }] }
+    const out: Laid = { w, asc: C.asc + ext, desc: C.desc + ext, atoms: [], bars: [], parens: [{ id: n.id, x: outer, w: w - 2 * outer, top: -(C.asc + ext), bot: C.desc + ext, bw, col: n.col ?? "#e8e6e0", holds: C.atoms.map(a => a.id) }] }
     for (const a of C.atoms) out.atoms.push({ ...a, x: a.x + inner })
     for (const r of C.bars) out.bars.push({ ...r, x: r.x + inner })
     for (const q of C.parens) out.parens.push({ ...q, x: q.x + inner })
@@ -225,12 +261,13 @@ function lay(n: ENode, size: number): Laid {
     out.w = x
     return out
   }
+  if (n.k === "lines") return layLines(n, size)
   const N = lay(n.num, size), D = lay(n.den, size)
   const w = Math.max(N.w, D.w) + 0.3 * size
   const axis = -0.25 * size
   const nBase = axis - 0.17 * size - N.desc
   const dBase = axis + 0.2 * size + D.asc
-  const out: Laid = { w, asc: N.asc - nBase, desc: dBase + D.desc, atoms: [], bars: [{ id: n.id, x: 0, y: axis, w, col: n.col ?? "#e8e6e0" }], parens: [] }
+  const out: Laid = { w, asc: N.asc - nBase, desc: dBase + D.desc, atoms: [], bars: [{ id: n.id, x: 0, y: axis, w, col: n.col ?? "#e8e6e0", holds: [...N.atoms, ...D.atoms].map(a => a.id) }], parens: [] }
   const nx = n.left ? 0.15 * size : (w - N.w) / 2, dx = n.left ? 0.15 * size : (w - D.w) / 2
   for (const a of N.atoms) out.atoms.push({ ...a, x: a.x + nx, y: a.y + nBase })
   for (const r of N.bars) out.bars.push({ ...r, x: r.x + nx, y: r.y + nBase })
@@ -238,6 +275,49 @@ function lay(n: ENode, size: number): Laid {
   for (const a of D.atoms) out.atoms.push({ ...a, x: a.x + dx, y: a.y + dBase })
   for (const r of D.bars) out.bars.push({ ...r, x: r.x + dx, y: r.y + dBase })
   for (const q of D.parens) out.parens.push({ ...q, x: q.x + dx, top: q.top + dBase, bot: q.bot + dBase })
+  return out
+}
+
+/** From one line of working to the next, in em (more when a fraction needs it). */
+const PITCH = 1.8
+/** The outline round a line being written reaches this far over and under its baseline, in em. */
+const FRAME_UP = 1.02, FRAME_DOWN = 0.53
+
+function layLines(n: ELines, size: number): Laid {
+  const out: Laid = { w: 0, asc: 0, desc: 0, atoms: [], bars: [], parens: [] }
+  const none: Laid = { w: 0, asc: 0.9 * size, desc: 0.25 * size, atoms: [], bars: [], parens: [] }
+  const ls = n.rows.map(q => ({ q, l: q.l ? lay(q.l, size) : none, e: lay(q.eq, size), r: q.r ? lay(q.r, size) : none, t: q.tick ? lay(q.tick, size) : null }))
+  const eqW = Math.max(...ls.map(x => x.e.w)), gap = 0.3 * size, pad = 0.5 * size, tickW = 0.95 * size
+  const least = n.half * size
+  const lw = Math.max(least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))
+  // the equals signs stand in the middle of the block (and the board), until one side needs more than half of it
+  const mid = eqW + 2 * gap
+  let before = tickW + pad + Math.max(lw, rw), w = 2 * before + mid
+  if (w > n.maxW) {
+    w = Math.max(n.maxW, lw + rw + mid + 2 * pad + tickW)
+    before = Math.min(Math.max((w - mid) / 2, lw + pad), w - mid - rw - pad - tickW)
+  }
+  const ex = before + gap
+  const put = (P: Laid, x: number, y: number) => {
+    for (const a of P.atoms) out.atoms.push({ ...a, x: a.x + x, y: a.y + y })
+    for (const r of P.bars) out.bars.push({ ...r, x: r.x + x, y: r.y + y })
+    for (const q of P.parens) out.parens.push({ ...q, x: q.x + x, top: q.top + y, bot: q.bot + y })
+  }
+  let base = 0, under = 0
+  ls.forEach((x, i) => {
+    const asc = Math.max(x.l.asc, x.e.asc, x.r.asc), desc = Math.max(x.l.desc, x.e.desc, x.r.desc)
+    if (i > 0) base += Math.max(PITCH * size * (x.e.asc / Math.max(1, none.asc) < 0.95 ? 0.86 : 1), under + 0.42 * size + asc)
+    under = desc
+    const up = Math.max(FRAME_UP * size, asc + 0.14 * size), down = Math.max(FRAME_DOWN * size, desc + 0.14 * size)
+    if (x.q.frame) out.atoms.push({ id: x.q.frame.id, x: ex - gap - lw - pad, y: base, w: lw + rw + mid + 2 * pad, base: up, h: up + down, up, down, node: x.q.frame })
+    put(x.l, ex - gap - x.l.w, base)
+    put(x.e, ex + (eqW - x.e.w) / 2, base)
+    put(x.r, ex + eqW + gap, base)
+    if (x.t) put(x.t, ex + eqW + gap + rw + pad + 0.18 * size, base)
+    if (i === 0) out.asc = x.q.frame ? up : asc
+    out.desc = base + (x.q.frame ? down : desc)
+  })
+  out.w = w
   return out
 }
 
@@ -250,8 +330,8 @@ export function extent(n: ENode, size: number): { w: number; up: number; down: n
 // ── the board ────────────────────────────────────────────────────────────
 
 /** A piece as drawn: eased toward where it belongs, or on a timed flight there. */
-export interface Drawn {
-  x: number; y: number; w: number; base: number; h: number; op: number; node: EAtom | EBox
+export interface Drawn extends Metric {
+  x: number; y: number; op: number; node: EAtom | EBox
   /** a timed flight: in from a point (curving in over the line), or a slow glide to a new place */
   flight?: { from: Vec; t0: number; dur: number; glide?: boolean; straight?: boolean; hop?: boolean }
   /** where it belonged last frame, to notice it being given a new place */
@@ -259,17 +339,30 @@ export interface Drawn {
   ty?: number
   /** when it bloomed in: a right answer taking the place of its box */
   bloom?: number
+  /** new, and waiting since this time for what is passing over its place to go by (eqways.ts) */
+  wait?: number
+  /** dimmed by this much while it passes behind another */
+  veil?: number
 }
-export interface DBar { x: number; y: number; w: number; op: number; col: string }
+export interface DBar { x: number; y: number; w: number; op: number; col: string; /** where it belonged last frame */ to?: number[]; /** a timed glide there (x, y, width) */ flight?: Glide; veil?: number }
 /** A pair of brackets as drawn (screen): eased toward where they belong. */
-export interface DParen { x: number; w: number; top: number; bot: number; bw: number; op: number; col: string }
+export interface DParen { x: number; w: number; top: number; bot: number; bw: number; op: number; col: string; /** where it belonged last frame */ to?: number[]; /** a timed glide there (x, width, top, bottom, thickness) */ flight?: Glide; veil?: number }
+/** A slow, timed glide of a bar or a bracket: the numbers it started from. */
+interface Glide { from: number[]; t0: number; dur: number }
 
 export interface EqBoard {
   node: ENode | null
+  /** the size asked for */
   size: number
+  /** the size it is written at now: it grows or shrinks to the one asked for */
+  drawn: number
   /** where the middle of the line's maths axis sits on screen */
   cx: number
   cy: number
+  /** where that middle was last frame */
+  was: Vec | null
+  /** it could be seen last frame */
+  shown: boolean
   atoms: Record<string, Drawn>
   bars: Record<string, DBar>
   parens: Record<string, DParen>
@@ -287,6 +380,8 @@ export interface EqBoard {
   stand: { v: number; t: number }
   /** lay out with no glide next frame (a beat opened cold) */
   snap: boolean
+  /** a name that two pieces of one line share, so that only one of them is drawn: a mistake in the lesson (the tests look for it) */
+  twice?: string
   /** until when every move is a slow, timed glide (an algebra step the student should watch) */
   slow: { until: number; dur: number; straight?: boolean; hop?: string[] } | null
 }
@@ -294,8 +389,8 @@ export interface EqBoard {
 /**
  * The next changes are slow: every piece given a new place travels there on
  * a timed, eased path, a little to one side so pieces swapping places pass
- * round each other (a fraction turning over). Bars and brackets follow
- * slowly too.
+ * round each other (a fraction turning over). A line that shifts as one goes
+ * straight, and its bars and brackets travel with it, on the same clock.
  */
 export function eqSlow(B: EqBoard, dur = 1.2, window = 0.4, straight = false, hop?: string[]) {
   B.slow = { until: B.time + window + dur, dur, straight, hop }
@@ -308,7 +403,7 @@ export function eqSlow(B: EqBoard, dur = 1.2, window = 0.4, straight = false, ho
 export const eqHop = (B: EqBoard, ids: string[], dur = 1.6, window = 0.3) => eqSlow(B, dur, window, false, ids)
 
 export function createBoard(): EqBoard {
-  return { node: null, size: 28, cx: 0, cy: 0, atoms: {}, bars: {}, parens: {}, gone: [], goneTo: {}, goneFade: {}, time: 0, tilt: { v: 0, t: 0 }, stand: { v: 0, t: 0 }, snap: false, slow: null }
+  return { node: null, size: 28, drawn: 28, cx: 0, cy: 0, was: null, shown: false, atoms: {}, bars: {}, parens: {}, gone: [], goneTo: {}, goneFade: {}, time: 0, tilt: { v: 0, t: 0 }, stand: { v: 0, t: 0 }, snap: false, slow: null }
 }
 
 /** Put a new equation on the board. Pieces with the same id glide; others come and go. */
@@ -328,10 +423,57 @@ export function eqClear(B: EqBoard) {
   B.stand = { v: 0, t: 0 }
 }
 
-/** Lay out the current equation and ease every piece toward its place. */
-export function eqStep(B: EqBoard, dt: number) {
+/** The same line written `f` times as big. */
+function zoom(L: Laid, f: number): Laid {
+  if (f === 1) return L
+  return {
+    w: L.w * f, asc: L.asc * f, desc: L.desc * f,
+    atoms: L.atoms.map(a => ({ ...a, x: a.x * f, y: a.y * f, w: a.w * f, base: a.base * f, h: a.h * f, up: a.up * f, down: a.down * f })),
+    bars: L.bars.map(r => ({ ...r, x: r.x * f, y: r.y * f, w: r.w * f })),
+    parens: L.parens.map(q => ({ ...q, x: q.x * f, w: q.w * f, top: q.top * f, bot: q.bot * f, bw: q.bw * f })),
+  }
+}
+
+/** Everything drawn grows (or shrinks) `f` times about a point, and so do the places it is on its way between. */
+function resize(B: EqBoard, [cx, cy]: Vec, f: number) {
+  const X = (x: number) => cx + (x - cx) * f, Y = (y: number) => cy + (y - cy) * f
+  for (const d of [...Object.values(B.atoms), ...B.gone.map(g => g.d)]) {
+    d.x = X(d.x); d.y = Y(d.y); d.w *= f; d.base *= f; d.h *= f; d.up *= f; d.down *= f
+    if (d.tx !== undefined) d.tx = X(d.tx)
+    if (d.ty !== undefined) d.ty = Y(d.ty)
+    // (a piece flying in from the picture still comes from where it was)
+    if (d.flight?.glide) d.flight.from = [X(d.flight.from[0]), Y(d.flight.from[1])]
+  }
+  const bar = ([x, y, w]: number[]) => [X(x), Y(y), w * f]
+  for (const d of Object.values(B.bars)) {
+    ;[d.x, d.y, d.w] = bar([d.x, d.y, d.w])
+    if (d.to) d.to = bar(d.to)
+    if (d.flight) d.flight.from = bar(d.flight.from)
+  }
+  const paren = ([x, w, top, bot, bw]: number[]) => [X(x), w * f, Y(top), Y(bot), bw * f]
+  for (const d of Object.values(B.parens)) {
+    ;[d.x, d.w, d.top, d.bot, d.bw] = paren([d.x, d.w, d.top, d.bot, d.bw])
+    if (d.to) d.to = paren(d.to)
+    if (d.flight) d.flight.from = paren(d.flight.from)
+  }
+}
+
+/**
+ * Lay out the current equation and ease every piece toward its place. A
+ * line that cannot be `seen` takes a new size at once; one on show grows or
+ * shrinks to it, all of it together, so no piece is given a new place by it.
+ */
+export function eqStep(B: EqBoard, dt: number, seen = true) {
   const k = (f: number) => 1 - Math.pow(1 - f, dt * 60)
   B.time += dt
+  // a line that was not on show has nothing on its way: it comes in where it belongs, at its own size
+  if (!(seen && B.shown) && !B.snap) { B.atoms = {}; B.bars = {}; B.parens = {}; B.gone = [] }
+  B.shown = seen
+  const last = B.drawn
+  B.drawn = B.snap || !Object.keys(B.atoms).length || Math.abs(B.size - last) < 0.1 ? B.size : last + (B.size - last) * k(0.12)
+  if (B.was && B.drawn !== last) resize(B, B.was, B.drawn / last)
+  B.was = [B.cx, B.cy]
+  const size = B.drawn
   B.tilt.v += (B.tilt.t - B.tilt.v) * k(0.09)
   B.stand.v += (B.stand.t - B.stand.v) * k(0.12)
   for (const g of B.gone) {
@@ -344,83 +486,99 @@ export function eqStep(B: EqBoard, dt: number) {
     }
   }
   B.gone = B.gone.filter(g => g.life > 0)
-  const seen = new Set<string>()
+  const here = new Set<string>()
   // green pieces new this frame: if the answer box leaves as they come, they are its right answer
   const bornGreen: string[] = []
   const seenBars = new Set<string>()
   const seenParens = new Set<string>()
   if (B.node) {
-    const L = lay(B.node, B.size)
+    // (laid out at the size asked for, whose letters are measured once, then written at the size it has now)
+    const L = zoom(lay(B.node, B.size), size / B.size)
     const x0 = B.cx - L.w / 2
-    const y0 = B.cy + 0.25 * B.size
+    const y0 = B.cy + 0.25 * size
     const slow = B.slow && B.time < B.slow.until ? B.slow : null
     if (B.slow && !slow) B.slow = null
     const fp = k(slow ? 0.05 : 0.17)
+    // the pieces that go up or down together (a line making room for the next) go straight, as one, with their bars
+    const rises = slow ? L.atoms.flatMap(a => { const d = B.atoms[a.id]; const dy = d && d.ty !== undefined ? y0 + a.y - d.ty : 0; return Math.abs(dy) > 1.5 ? [dy] : [] }) : []
+    const barRises = slow ? L.bars.flatMap(r => { const to = B.bars[r.id]?.to; const dy = to ? y0 + r.y - to[1] : 0; return Math.abs(dy) > 1.5 ? [dy] : [] }) : []
+    const oneWay = rises.every(v => v > 0) || rises.every(v => v < 0)
+    // (about the same: a line written smaller or bigger as it goes brings its tops and bottoms a little nearer or further)
+    const near = (v: number, dy: number) => Math.abs(v - dy) < 0.3 * size
+    const together = (dy: number) => barRises.some(v => near(v, dy)) || (oneWay && rises.length > 1 && rises.filter(v => near(v, dy)).length * 2 >= rises.length)
+    // a fraction's bar (or a bracket) travels with something it held before; when all it holds is new, so is the bar
+    const had = new Set(Object.keys(B.atoms))
+    const came = (ids: string[]) => ids.some(id => had.has(id))
+    // (and what is new in a line that goes somewhere as one goes with it)
+    const line = lineOf(B.node)
+    const carried = slow && !B.snap ? lineShifts(B, L, [x0, y0], line, slow.dur) : null
+    /** How far the fraction a new piece belongs to still is from its place: the piece comes in on it. */
+    const riding = (id: string): Vec => {
+      const r = B.snap ? undefined : L.bars.filter(q => q.col !== "rgba(0,0,0,0)" && q.holds.includes(id) && B.bars[q.id] && came(q.holds)).pop()
+      const d = r && B.bars[r.id]
+      return r && d ? [d.x + d.w / 2 - (x0 + r.x + r.w / 2), d.y - (y0 + r.y)] : [0, 0]
+    }
+    /** A bar's or a bracket's numbers, on their way to `to`: timed while moves are slow, else a spring. */
+    const glide = (d: DBar | DParen, now: number[], to: number[]): number[] => {
+      if (slow && !d.flight && d.to && to.some((v, i) => Math.abs(v - d.to![i]) > 1.5)) d.flight = { from: now, t0: B.time, dur: slow.dur }
+      d.to = to
+      if (!d.flight) return now.map((v, i) => v + (to[i] - v) * fp)
+      const { from, t0, dur } = d.flight, u = Math.min(1, (B.time - t0) / dur), e = u * u * (3 - 2 * u)
+      if (u >= 1) d.flight = undefined
+      return from.map((v, i) => v + (to[i] - v) * e)
+    }
+    // how far the outline of the line being typed still is from its place: what is typed in it rides along
+    const ride = () => { const f = B.atoms.box; return f?.node.k === "box" && f.node.frame && f.ty !== undefined ? f.y - f.ty : 0 }
     for (const a of L.atoms) {
-      seen.add(a.id)
+      if (here.has(a.id)) B.twice = a.id
+      here.add(a.id)
       const tx = x0 + a.x, ty = y0 + a.y
       const d = B.atoms[a.id]
+      if (a.node.k === "a" && a.node.live) {
+        B.atoms[a.id] = { x: tx, y: ty + ride(), ...inked(a), op: 1, node: a.node, tx, ty }
+        continue
+      }
       if (!d) {
         const from = a.node.k === "a" ? a.node.from : undefined
         const fly = a.node.k === "a" ? a.node.fly : undefined
         if (from && !B.snap) {
-          B.atoms[a.id] = { x: from[0] - a.w / 2, y: from[1] - a.h / 2 + a.base, w: a.w, base: a.base, h: a.h, op: fly ? 1 : 0.35, node: a.node }
-          if (fly) B.atoms[a.id].flight = { from: [from[0] - a.w / 2, from[1] - a.h / 2 + a.base], t0: B.time, dur: fly }
-        } else B.atoms[a.id] = { x: tx, y: ty + (B.snap ? 0 : 0.35 * B.size), w: a.w, base: a.base, h: a.h, op: B.snap ? 1 : 0, node: a.node, tx, ty }
+          B.atoms[a.id] = { x: from[0] - a.w / 2, y: from[1] - a.h / 2 + a.base, ...inked(a), op: fly ? 1 : 0.35, node: a.node }
+          if (fly) B.atoms[a.id].flight = { from: [from[0] - a.w / 2, from[1] - a.h / 2 + a.base], t0: B.time, dur: fly, ...(a.node.k === "a" && a.node.straight ? { glide: true, straight: true } : {}) }
+        } else {
+          const [ox, oy] = riding(a.id), on = Math.hypot(ox, oy) > 2
+          // (while moves are slow, it waits until its place is clear: see clearWay)
+          const waits = !!slow && !on && !B.snap
+          B.atoms[a.id] = { x: tx + ox, y: ty + (on ? oy : B.snap || waits ? 0 : 0.35 * size), ...inked(a), op: B.snap ? 1 : 0, node: a.node, tx, ty, ...(waits ? { wait: B.time } : {}) }
+          if (on && slow) B.atoms[a.id].flight = { from: [tx + ox, ty + oy], t0: B.time, dur: slow.dur, glide: true, straight: true }
+        }
         if (!B.snap && a.node.k === "a" && (a.node.col ?? "").toLowerCase() === "#0fee89") bornGreen.push(a.id)
         continue
       }
-      d.node = a.node
-      d.w = a.w; d.base = a.base; d.h = a.h
+      if (d.wait !== undefined) {
+        Object.assign(d, { node: a.node, x: tx, y: ty, ...inked(a), op: 0, tx, ty })
+        continue
+      }
+      // written differently (4 becomes 4x), a piece keeps its middle where it was: the top of a fraction stays over its bar
+      if (a.node.k === "a" && Math.abs(d.w - a.w) > 0.5) {
+        const by = (d.w - a.w) / 2
+        d.x += by
+        if (d.flight) d.flight.from = [d.flight.from[0] + by, d.flight.from[1]]
+      }
+      // an answer box widens with what is typed in it, in step with the pieces it pushes along
+      const wide = a.node.k === "box" && !a.node.frame && d.node.k === "box" && !B.snap && Math.abs(a.w - d.w) > 0.3 ? d.w + (a.w - d.w) * k(0.17) : a.w
+      Object.assign(d, { node: a.node, ...inked(a), w: wide })
+      // the outline of a line being typed widens with it at once; only its way down to the next line is a glide
+      if (a.node.k === "box" && a.node.frame) d.x = tx
       // given a new place while moves are slow: a timed glide there
       if (slow && !d.flight && d.tx !== undefined && d.ty !== undefined && Math.hypot(tx - d.tx, ty - d.ty) > 1.5) {
-        d.flight = { from: [d.x, d.y], t0: B.time, dur: slow.dur, glide: true, straight: slow.straight, hop: !!slow.hop?.includes(a.id) }
+        d.flight = { from: [d.x, d.y], t0: B.time, dur: slow.dur, glide: true, straight: slow.straight || together(ty - d.ty), hop: !!slow.hop?.includes(a.id) }
+        if (carried?.(a.id)) d.flight.straight = true
       }
       d.tx = tx; d.ty = ty
-      if (d.flight?.glide && d.flight.hop) {
-        // over the top of the line (or, going down into a denominator, down first and then along under it)
-        const u = Math.min(1, (B.time - d.flight.t0) / d.flight.dur)
-        const e = u * u * (3 - 2 * u)
-        const [fx, fy] = d.flight.from
-        // down into a denominator (its place is under the line's middle): down first, then along;
-        // up out of one: along underneath first, then up; else over the top of the line
-        const down = ty - a.base + a.h / 2 > B.cy + 0.2 * B.size
-        const up = !down && fy - a.base + a.h / 2 > B.cy + 0.2 * B.size
-        const cx = down ? fx : up ? tx : (fx + tx) / 2, cy = down ? ty + 0.4 * B.size : up ? fy + 0.4 * B.size : Math.min(fy, ty) - 2.2 * B.size
-        const q = 1 - e
-        d.x = q * q * fx + 2 * q * e * cx + e * e * tx
-        d.y = q * q * fy + 2 * q * e * cy + e * e * ty
-        d.op += (1 - d.op) * k(0.14)
-        if (u >= 1) delete d.flight
-        continue
-      }
-      if (d.flight?.glide) {
-        // eased, bowing a little to one side: down to the left, up to the right
-        const u = Math.min(1, (B.time - d.flight.t0) / d.flight.dur)
-        const e = u * u * (3 - 2 * u)
-        const [fx, fy] = d.flight.from
-        const dy = ty - fy
-        const bow = Math.sin(Math.PI * e) * Math.min(1.2 * B.size, Math.abs(dy) * 0.6) * (dy > 0 ? -1 : 1)
-        // pieces sharing out into rows go straight, so the rows never cross on the way
-        d.x = fx + (tx - fx) * e + (Math.abs(dy) > 4 && !d.flight.straight ? bow : 0)
-        d.y = fy + dy * e
-        d.op += (1 - d.op) * k(0.14)
-        if (u >= 1) delete d.flight
-        continue
-      }
       if (d.flight) {
-        // a slow flight, eased at both ends, toward wherever its place is now. It curves
-        // in from above, or, for the bottom of a fraction, round the right-hand end and in
-        // under the bar, so it never passes over what is already there.
         const u = Math.min(1, (B.time - d.flight.t0) / d.flight.dur)
-        const e = u * u * (3 - 2 * u)
-        const [fx, fy] = d.flight.from
-        const below = ty - a.base + a.h / 2 > B.cy + 0.2 * B.size
-        const cx = tx + (below ? 3.8 : -0.6) * B.size, cy = ty + (below ? 0.7 : -1.8) * B.size
-        const q = 1 - e
-        d.x = q * q * fx + 2 * q * e * cx + e * e * tx
-        d.y = q * q * fy + 2 * q * e * cy + e * e * ty
-        d.op = 1
+        ;[d.x, d.y] = along(B, d.flight, [tx, ty], a, u)
+        d.op = d.flight.glide ? d.op + (1 - d.op) * k(0.14) : 1
         if (u >= 1) delete d.flight
         continue
       }
@@ -430,40 +588,56 @@ export function eqStep(B: EqBoard, dt: number) {
       if (Math.abs(tx - d.x) < 0.05) d.x = tx
       if (Math.abs(ty - d.y) < 0.05) d.y = ty
     }
+    if (slow || L.atoms.some(a => B.atoms[a.id].wait !== undefined)) clearWay(B, L, [x0, y0], line, carried)
+    passBehind(B, L, [x0, y0], line, k)
     for (const r of L.bars) {
+      if (seenBars.has(r.id)) B.twice = r.id
       seenBars.add(r.id)
       const tx = x0 + r.x, ty = y0 + r.y
-      const d = B.bars[r.id]
-      if (!d) { B.bars[r.id] = { x: tx + r.w / 2, y: ty, w: B.snap ? r.w : 0, op: B.snap ? 1 : 0, col: r.col }; if (B.snap) B.bars[r.id].x = tx; continue }
-      d.x += (tx - d.x) * fp
-      d.y += (ty - d.y) * fp
-      d.w += (r.w - d.w) * fp
+      let d: DBar | undefined = B.bars[r.id]
+      if (d?.to && !came(r.holds) && Math.hypot(tx + r.w / 2 - d.to[0] - d.to[2] / 2, ty - d.to[1]) > 0.6 * size) { B.bars[`${r.id} was ${B.time}`] = d; d = undefined }
+      if (!d && r.holds.some(id => B.atoms[id]?.wait !== undefined)) continue
+      if (!d) {
+        const c = r.holds.length ? carried?.(r.holds[0]) : undefined
+        // new in a line that is on its way, it goes along with it; else it grows from its middle
+        if (c) B.bars[r.id] = { x: tx + c.v[0], y: ty + c.v[1], w: r.w, op: 0, col: r.col, to: [tx, ty, r.w], flight: { from: [tx + c.out[0], ty + c.out[1], r.w], t0: c.t0, dur: c.dur } }
+        else B.bars[r.id] = { x: B.snap ? tx : tx + r.w / 2, y: ty, w: B.snap ? r.w : 0, op: B.snap ? 1 : 0, col: r.col, to: [tx, ty, r.w] }
+        continue
+      }
+      ;[d.x, d.y, d.w] = glide(d, [d.x, d.y, d.w], [tx, ty, r.w])
       d.op += (1 - d.op) * k(0.14)
       d.col = r.col
     }
     for (const q of L.parens) {
+      if (seenParens.has(q.id)) B.twice = q.id
       seenParens.add(q.id)
       const tx = x0 + q.x, top = y0 + q.top, bot = y0 + q.bot
-      const d = B.parens[q.id]
-      if (!d) { B.parens[q.id] = { x: tx, w: q.w, top, bot, bw: q.bw, op: B.snap ? 1 : 0, col: q.col }; continue }
-      d.x += (tx - d.x) * fp
-      d.w += (q.w - d.w) * fp
-      d.top += (top - d.top) * fp
-      d.bot += (bot - d.bot) * fp
-      d.bw += (q.bw - d.bw) * fp
+      let d: DParen | undefined = B.parens[q.id]
+      if (d?.to && !came(q.holds) && Math.hypot(tx + q.w / 2 - d.to[0] - d.to[1] / 2, top - d.to[2]) > 0.6 * size) { B.parens[`${q.id} was ${B.time}`] = d; d = undefined }
+      if (!d && q.holds.some(id => B.atoms[id]?.wait !== undefined)) continue
+      if (!d) {
+        const c = q.holds.length ? carried?.(q.holds[0]) : undefined, [ox, oy] = c?.v ?? [0, 0]
+        B.parens[q.id] = { x: tx + ox, w: q.w, top: top + oy, bot: bot + oy, bw: q.bw, op: B.snap ? 1 : 0, col: q.col, to: [tx, q.w, top, bot, q.bw] }
+        if (c) B.parens[q.id].flight = { from: [tx + c.out[0], q.w, top + c.out[1], bot + c.out[1], q.bw], t0: c.t0, dur: c.dur }
+        continue
+      }
+      ;[d.x, d.w, d.top, d.bot, d.bw] = glide(d, [d.x, d.w, d.top, d.bot, d.bw], [tx, q.w, top, bot, q.bw])
       d.op += (1 - d.op) * k(0.14)
       d.col = q.col
     }
   }
-  const leaving = Object.keys(B.atoms).filter(id => !seen.has(id))
+  const leaving = Object.keys(B.atoms).filter(id => !here.has(id))
   const boxLeft = leaving.some(id => B.atoms[id].node.k === "box")
   for (const id of leaving) {
+    // a key pressed in a line being typed changes it at once: nothing of what it was fades under it (nor a second cursor)
+    const n = B.atoms[id].node
+    if (n.k === "a" && n.live && here.has("box")) { delete B.atoms[id]; continue }
     // a box giving way to its answer goes at once, with what stood beside it (its unit): nothing fades over the answer
     B.gone.push({ d: B.atoms[id], to: B.goneTo[id] ?? null, life: boxLeft && bornGreen.length ? 0.25 : 1 })
     delete B.atoms[id]
   }
   // the right answer takes the box's place: it blooms in where it belongs, with a small pop and a ring
-  if (boxLeft) for (const id of bornGreen) { const d = B.atoms[id]; if (d && !d.flight) { d.bloom = B.time; d.y = d.ty ?? d.y; d.op = 0.6 } }
+  if (boxLeft) for (const id of bornGreen) { const d = B.atoms[id]; if (d && !d.flight) { d.bloom = B.time; d.y = d.ty ?? d.y; d.op = 0.6; delete d.wait } }
   for (const id of Object.keys(B.bars)) {
     if (seenBars.has(id)) continue
     const d = B.bars[id]
@@ -482,6 +656,9 @@ export function eqStep(B: EqBoard, dt: number) {
   }
   B.snap = false
 }
+
+/** How much of a piece can be seen: it is coming in, or passing behind another. */
+export const eqSeen = (d: Drawn | undefined) => (d ? d.op * (d.veil ?? 1) : 0)
 
 /** The middle of a piece on screen, if it is on the board. */
 export function eqCentre(B: EqBoard, id: string): Vec | null {
@@ -502,6 +679,28 @@ export function eqHit(B: EqBoard, p: Vec, ids?: string[], pad = 10): string | nu
     const dd = Math.hypot(p[0] - c[0], p[1] - c[1])
     if (dd < bd) { bd = dd; best = id }
   }
+  return best
+}
+
+/**
+ * Where a tap in the answer box puts the cursor: the place in what was typed
+ * nearest to it (0 is before the first character). A tap on a sign goes after
+ * the sign, so the next key changes it. Null when nothing typed is under it.
+ */
+export function caretAt(p: Vec): number | null {
+  if (typeof document === "undefined") return null
+  let best: number | null = null, bd = Infinity
+  document.querySelectorAll<HTMLElement>(`.${ATOM_CLASS} [data-c]`).forEach(el => {
+    const i = Number(el.dataset.c), r = el.getBoundingClientRect()
+    if (!r.width) return
+    const dy = p[1] < r.top ? r.top - p[1] : p[1] > r.bottom ? p[1] - r.bottom : 0
+    const sign = /^[+\u2212=\u00d7\u00f7]$/.test(el.textContent ?? "")
+    for (const [x, at] of [[r.left, i], [r.right, i + 1]] as const) {
+      const inside = sign && p[0] >= r.left - 3 && p[0] <= r.right + 3
+      const d = Math.hypot(inside ? (at === i ? 60 : 0) : p[0] - x, dy * 1.5)
+      if (d < bd) { bd = d; best = at }
+    }
+  })
   return best
 }
 

@@ -6,7 +6,7 @@
 // label or piece of the equation is off screen, the triangle stays inside its
 // board, and nothing on screen says NaN.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON || "trigonometry"
 const BASE = process.env.BASE || `${HOST}/learn/${LESSON}`
 const ROUNDS = +(process.env.ROUNDS || 2)
@@ -142,5 +142,5 @@ const KEYS = ["1", "2", "5", "9", ".", "*", "/", "s", "c", "t", "S", "C", "T", "
   console.log(`${LESSON}: ${checks} checks, ${bad.length} problems`)
   for (const b of bad.slice(0, 30)) console.log("  " + b)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 6) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

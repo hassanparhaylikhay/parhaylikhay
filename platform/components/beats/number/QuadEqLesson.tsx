@@ -2,9 +2,9 @@
 
 import BeatRunner from "../BeatRunner"
 import { BEATS } from "./beats-quadeq"
-import { numberEngine } from "./engine"
+import { algebraEngine } from "./engine"
 
 /** Quadratic equations: two answers, factorising, completing the square, the formula. */
 export default function QuadEqLesson({ closeHref }: { closeHref: string }) {
-  return <BeatRunner engine={numberEngine} beats={BEATS} closeHref={closeHref} />
+  return <BeatRunner engine={algebraEngine} beats={BEATS} closeHref={closeHref} />
 }

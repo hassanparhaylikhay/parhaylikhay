@@ -13,6 +13,10 @@ export interface RunnerScene extends WalkScene {
   flashGood: number
   drag: unknown
   note: { text: string; until: number; tone?: "wrong" | "calm" } | null
+  /** a picture is still in the keypad's room: the keys come in once it has left */
+  wait?: boolean
+  /** what the teacher says now, in place of the beat's phrase (a new key brings it in as a new phrase) */
+  voice?: { text: string; key: string } | null
 }
 
 type Point = [number, number]
@@ -46,8 +50,10 @@ export interface BeatEngine<S extends RunnerScene, L extends { keypadTop: number
   freeFallback?: number | null
   /** the keypad's keys, when not just digits (a calculator) */
   keypadKeys?: (S: S) => string[][] | undefined
+  /** the green key is an arrow even on a calculator's pad */
+  keypadArrow?: (S: S) => boolean
   /** the keypad key a keyboard key stands for (default: digits, Backspace, Enter) */
-  keyOf?: (key: string) => string | null
+  keyOf?: (key: string, S: S) => string | null
   /** keys shown pressed down (SHIFT) */
   keypadLit?: (S: S) => string[]
 }
@@ -85,7 +91,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const lastP = useRef<Point>([0, 0])
   // the furthest beat reached: a student who steps back can step forward again up to here, never past it
   const furthest = useRef(0)
-  // how many times "Show me how" was opened on each beat: after two, the student may step past a question they are stuck on
+  // how many times "Show me how" was opened (or a hint asked for) on each beat: after two, the student may step past a question they are stuck on
   const walks = useRef<Record<number, number>>({})
 
   const go = useCallback((n: number, titled = false) => {
@@ -101,9 +107,19 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     walkAt.current = -1
     // a new part of the lesson: its title first, and the beat starts as the title leaves
     card.current = titled ? cardFor(beats, next, S.time) : null
+    S.voice = null
+    S.walkSay = null
     if (card.current) { S.note = null; return }
     S.beatStart = S.time
     beats[next].enter(S)
+  }, [beats])
+
+  // The beat one step on (or back) from `n`, over any this student does not need.
+  const beside = useCallback((n: number, d: 1 | -1) => {
+    const S = sceneRef.current!
+    let k = n + d
+    while (beats[k]?.skip?.(S)) k += d
+    return beats[k] ? k : n
   }, [beats])
 
   // The title leaves (on its own, or because the student tapped): the beat starts.
@@ -169,7 +185,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
           const from = idxRef.current
           advanceTimer.current = setTimeout(() => {
             advanceTimer.current = null
-            if (idxRef.current === from) go(from + 1, true)
+            if (idxRef.current === from) go(beside(from, 1), true)
           }, b.advanceAfter ?? 1800)
         }
       }
@@ -182,7 +198,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       cancelAnimationFrame(raf)
       if (advanceTimer.current) clearTimeout(advanceTimer.current)
     }
-  }, [go, liftCard, beats, engine])
+  }, [go, beside, liftCard, beats, engine])
 
   const fallback = engine.freeFallback === undefined ? 14 : engine.freeFallback
 
@@ -216,9 +232,11 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       else endWalk(S)
       return
     }
+    // (a hint counts as "Show me how" does: after two of them the student may step past the question)
+    if (c?.act === "help") { walks.current[idxRef.current] = (walks.current[idxRef.current] ?? 0) + 1; b.help?.act(S); return }
     if (b.close && c?.act === "next") { window.location.assign(closeHref); return }
-    go(b.restart ? 0 : idxRef.current + 1, true)
-  }, [go, ctaNow, beats, closeHref])
+    go(b.restart ? 0 : beside(idxRef.current, 1), true)
+  }, [go, beside, ctaNow, beats, closeHref])
 
   // Back one beat; forward one beat, only over ground already covered (or past a question after two walkthroughs).
   const canForward = useCallback(() => {
@@ -227,13 +245,13 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     const midWalk = !!st && walkAt.current >= 0 && walkAt.current < st.length
     return i < beats.length - 1 && !beats[i].close && !midWalk && (i < furthest.current || (walks.current[i] ?? 0) >= 2)
   }, [beats])
-  const goBack = useCallback(() => { if (idxRef.current > 0 && !(card.current && card.current.leaving === null)) go(idxRef.current - 1) }, [go])
+  const goBack = useCallback(() => { if (idxRef.current > 0 && !(card.current && card.current.leaving === null)) go(beside(idxRef.current, -1)) }, [go, beside])
   const goForward = useCallback(() => {
     if (card.current && card.current.leaving === null) return
     if (!canForward()) return
-    const n = idxRef.current + 1
+    const n = beside(idxRef.current, 1)
     go(n, n > furthest.current)
-  }, [go, canForward])
+  }, [go, beside, canForward])
 
   // Keyboard: digits for answers, Enter or the right arrow to continue,
   // the left arrow to step back.
@@ -248,7 +266,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       const stepping = !!st && walkAt.current >= 0 && walkAt.current < st.length
       if (S.input && S.vis.keypad.t > 0.5 && !stepping) {
         if (engine.keyOf) {
-          const k = engine.keyOf(e.key)
+          const k = engine.keyOf(e.key, S)
           if (k) { e.preventDefault(); typeWith(engine, S, k); return }
         } else {
           if (/^\d$/.test(e.key)) { typeWith(engine, S, e.key); return }
@@ -296,7 +314,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const walking = !!steps && w >= 0
   // the box's cursor blinks only while something can be typed: the keypad is up and not held still by a Show me how step
   const typing = !!S && !!S.input && S.vis.keypad.t > 0.5 && !(walking && w < (steps?.length ?? 0))
-  const phrase = !S || waiting ? "" : walking && w < steps.length ? steps[w].say : walking ? TYPE_IT_IN : beat.say
+  const phrase = !S || waiting ? "" : walking && w < steps.length ? steps[w].say : walking ? TYPE_IT_IN : S.voice?.text ?? beat.say
   const { Stage } = engine
   const idx = view?.idx ?? 0
   const midWalk = walking && w < (steps?.length ?? 0)
@@ -307,7 +325,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     <Shell
       progress={(view?.idx ?? 0) / (beats.length - 1)}
       phrase={phrase}
-      phraseKey={!S ? "-" : waiting ? `card-${view?.card?.key}` : `${beat.id}${walking ? `~${w}` : ""}`}
+      phraseKey={!S ? "-" : waiting ? `card-${view?.card?.key}` : `${beat.id}${walking ? `~${w}` : S.voice ? `~${S.voice.key}` : ""}`}
       note={waiting ? null : S?.note?.text ?? null}
       noteKey={String(S?.note?.until ?? 0)}
       noteTone={S?.note?.tone ?? "wrong"}
@@ -340,8 +358,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
           <span key={`fx${t.k}`} className={`${styles.tapRing} ${t.good ? styles.tapGood : styles.tapSoft}`} style={{ left: t.p[0], top: t.p[1] }} aria-hidden />
         ))}
       </div>
-      {S && L && S.input && S.vis.keypad.t > 0.5 && (
-        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} still={walking && w < (steps?.length ?? 0)} onKey={k => typeWith(engine, sceneRef.current!, k)} />
+      {S && L && S.input && S.vis.keypad.t > 0.5 && !(S.wait && (S.vis.keypad.v ?? 1) < 0.3) && (
+        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} still={walking && w < (steps?.length ?? 0)} arrow={engine.keypadArrow?.(S)} onKey={k => typeWith(engine, sceneRef.current!, k)} />
       )}
       {S && L && engine.controls?.(S, L)}
     </Shell>
@@ -355,10 +373,11 @@ function typeWith<S extends RunnerScene>(engine: { typeKey: (S: S, key: string) 
 }
 
 /** What the button at the bottom does right now, if it is up. */
-function ctaFor<S extends RunnerScene>(b: BeatOf<S>, S: S, doneAt: number | null, w: number, walkSince: number, fallback: number | null): { label: string; act: "next" | "showMe" | "step" } | null {
+function ctaFor<S extends RunnerScene>(b: BeatOf<S>, S: S, doneAt: number | null, w: number, walkSince: number, fallback: number | null): { label: string; act: "next" | "showMe" | "step" | "help" } | null {
   const steps = b.walk
   if (steps && w >= 0 && w < steps.length) return S.time - walkSince >= STEP_READ ? { label: "", act: "step" } : null
   if (offerShowMe(S, steps, w, walkSince)) return { label: SHOW_ME_LABEL, act: "showMe" }
+  if (b.help?.when(S)) return { label: b.help.label, act: "help" }
   return showsCta(b, S, doneAt, fallback) ? { label: b.free ? "" : b.cta ?? "", act: "next" } : null
 }
 

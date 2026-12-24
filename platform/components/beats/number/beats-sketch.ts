@@ -134,7 +134,7 @@ const SHAPES: Beat[] = [
       notes: { 0: "That is a quadratic, a U or upside down U.", 2: "That is a quadratic.", 3: "That one goes through $O$, as $0^3 - 3 \\times 0 = 0$.", 4: "That is a quadratic." },
     }),
     watch("x1-mark", "Each right equation earns a mark. Check the shape first, then where it crosses the $y$-axis.", S => { keys(S); s21(2)(S) }, 5),
-  ]),
+  ], { short: "Write the correct equation underneath each sketch." }),
   // w25_22 Q17
   ...inQuestion("17 Sketch the graph of each function.\nShow the value where each graph intersects the $y$-axis.\n(a) $y = x^3 - 3$", [
     pickBeat("x2-shape", "Which way does $y = x^3 - 3$ go on the right?", S => { keys(S); sk({ x0: -2.6, x1: 2.6, y0: -8, y1: 6 })(S) }, {

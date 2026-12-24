@@ -2,13 +2,13 @@
 // screen sizes and left to settle: no two labels sit on each other, none is
 // off the screen or up in the phrase, none sits on the working line, the
 // keypad or the word choices, no block square is off the screen, and nothing
-// says NaN.
+// says NaN. The page's clock is driven by hand (lib.cjs), so each frame gets
+// its seconds without anyone waiting for them.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, ownClock, run, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON || "decimals"
 const BASE = process.env.BASE || `${HOST}/learn/${LESSON}`
 const SIZES = (process.env.SIZES || "1440x900,1280x720,390x844,360x640,820x1180,1024x600").split(",").map(s => s.split("x").map(Number))
-const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 ;(async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
@@ -18,15 +18,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   let checks = 0
   const bad = []
   await page.setViewport({ width: 1280, height: 800 })
+  await ownClock(page)
+  const ready = () => page.waitForFunction(() => window.__beatApi && window.__beatScene && window.__beatScene.w > 0 && document.fonts.status === "loaded", { polling: 50 })
   await page.goto(`${BASE}?debug&beat=1`, { waitUntil: "load" })
-  await page.waitForFunction(() => window.__beatApi)
+  await ready()
   const ids = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   for (const [W, H] of SIZES) {
     await page.setViewport({ width: W, height: H })
     for (let n = 1; n <= ids.length; n++) {
       await page.goto(`${BASE}?debug&beat=${n}`, { waitUntil: "load" })
-      await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0)
-      await sleep(+(process.env.WAIT || 3600))
+      await ready()
+      await run(page, +(process.env.WAIT || 3.6))
       checks++
       const r = await page.evaluate(() => {
         const out = []
@@ -57,6 +59,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   }
   console.log(`${checks} checks, ${bad.length} problems${bad.length ? "\n  " + bad.join("\n  ") : ""}`)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 6) : "none")
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

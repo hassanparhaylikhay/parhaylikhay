@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "quick (about 10 minutes) or full (about an hour)"
+        description: "quick (about 40 minutes here) or full (hours)"
         default: quick
 
 concurrency:

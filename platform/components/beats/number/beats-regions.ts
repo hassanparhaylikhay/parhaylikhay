@@ -322,12 +322,12 @@ const FIND: Beat[] = [
       target: "2x+1", vars: ["x"], form: "any", lead: "y",
       above: () => stack("p", row([atom("a", `x \\ge 1${ok}`)]), row([atom("b", `y \\le 5${ok}`)])),
       notes: lineNotes(2, 1),
-      walk: [{ say: `$L$ crosses the $y$-axis at $${C(1)}$.` }, { say: `So $y = 2x + ${C(1)}$.` }],
+      walk: [{ say: "The gradient, $2$, goes in front of $x$." }, { say: "The number on the end is where $L$ crosses the $y$-axis." }],
     }),
     pickBeat("x1-L", "So which inequality goes with $L$?", S => { pickRoom(S); q16({ lit: "L" })(S); show(() => stack("p", row([atom("a", `x \\ge 1${ok}`)]), row([atom("b", `y \\le 5${ok}`)])))(S) }, {
       options: signs("y", "2x + 1"), answer: 0, notes: signNotes(0, true),
     }),
-    watch("x1-mark", "Each inequality earns a mark. The one with $L$ follows on from your equation of $L$, and the three lines alone earn one mark.", S => {
+    watch("x1-mark", "Each inequality earns a mark. The three equations alone would earn just one.", S => {
       keys(S); q16()(S); show(() => stack("p", row([atom("a", "x \\ge 1,\\;\\; y \\le 5")]), row([atom("c", "y \\ge 2x + 1")])))(S)
     }, 6.4),
   ]),

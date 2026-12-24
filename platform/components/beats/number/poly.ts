@@ -121,7 +121,13 @@ export function polyDiffNote(typed: Poly, target: Poly): string | null {
 }
 
 /** A mistake students make, worked out for this question, and what to say. */
-export interface Mistake { p: Poly; say: string }
+export interface Mistake {
+  p: Poly
+  say: string
+  /** what went wrong with a bracket, and which of its products it happened to */
+  kind?: "first" | "sign" | "add"
+  at?: number
+}
 
 /** The sign rule for a product of two numbers' signs. */
 const signRule = (a: number, b: number) => (a < 0 && b < 0 ? "Two negatives make a positive." : a < 0 || b < 0 ? "A negative times a positive is negative." : "Two positives make a positive.")
@@ -133,12 +139,12 @@ export function expandMistakes(out: string, inside: string[]): Mistake[] {
   const prods = ts.map(t => mul(o, t))
   const right = add(...prods)
   const ms: Mistake[] = []
-  if (ts.length > 1) ms.push({ p: add(prods[0], ...ts.slice(1)), say: `The $${polyTex(o)}$ multiplies every term inside the bracket, not just the first.` })
-  prods.forEach((pr, i) => ms.push({ p: sub(right, scale(pr, 2)), say: `Check the sign of $${termParen(o)} \\times ${termParen(ts[i])}$. ${signRule(lead(o), lead(ts[i]))}` }))
+  if (ts.length > 1) ms.push({ p: add(prods[0], ...ts.slice(1)), say: `The $${polyTex(o)}$ multiplies every term inside the bracket, not just the first.`, kind: "first", at: 1 })
+  prods.forEach((pr, i) => ms.push({ p: sub(right, scale(pr, 2)), say: `Check the sign of $${termParen(o)} \\times ${termParen(ts[i])}$. ${signRule(lead(o), lead(ts[i]))}`, kind: "sign", at: i }))
   if (Object.keys(o).length === 1 && o[""] !== undefined) {
     // 4(2x − 3) as 6x + 1 (4 added to each) or 6x − 7 (4 added to each size)
     const addEach = (f: (c: number) => number) => add(...ts.map(t => { const k = Object.keys(t)[0]; return { [k]: f(t[k]) } }))
-    for (const p of [addEach(c => c + o[""]), addEach(c => c + Math.sign(c) * o[""])]) ms.push({ p, say: "Multiply, don't add. The number outside times each term." })
+    for (const p of [addEach(c => c + o[""]), addEach(c => c + Math.sign(c) * o[""])]) ms.push({ p, say: "Multiply, don't add. The number outside times each term.", kind: "add" })
   }
   ts.forEach((t, i) => {
     const k = Object.keys(t)[0]

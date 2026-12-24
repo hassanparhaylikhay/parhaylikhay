@@ -19,7 +19,7 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, eqSlow, type ENode } from "../equation"
 import { type Scene, type VRegion, type VItem, BLUE, PINK, ORANGE, CHALK, YELLOW, GREEN, QUIET, resetBeat, lists, hops, venn, ptable, trees, treeRoot, later, say, over, primesOf, powTex } from "./scene"
-import { type Beat, type Walk, look, watch, room, ask, askBoxes, askProduct, askValue, stack, lit, inQuestion, qIntro, ghost } from "./kit"
+import { type Beat, type Walk, look, watch, room, ask, askBoxes, askProduct, askValue, stack, lit, inQuestion, qIntro, ghost, withSay } from "./kit"
 
 // ── lists ────────────────────────────────────────────────────────────────
 
@@ -709,4 +709,4 @@ const PARTS: [string, string][] = [
 ]
 applyParts(BEATS_LIST, PARTS)
 
-export const BEATS = BEATS_LIST
+export const BEATS = withSay(BEATS_LIST)

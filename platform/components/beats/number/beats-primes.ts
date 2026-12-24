@@ -25,7 +25,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, paren, eqSlow, eqCentre, type ENode } from "../equation"
 import type { Vec } from "../geometry"
 import { type Scene, BLUE, PINK, CHALK, YELLOW, ORANGE, GREEN, QUIET, resetBeat, trees, treeRoot, splitNode, restoreTrees, tiles, cubes, later, say, primesOf, powTex } from "./scene"
-import { type Beat, type Walk, look, watch, room, ask, askProduct, askValue, pickBeat, treeWork, leavesRow, stack, lit, inQuestion, qIntro } from "./kit"
+import { type Beat, type Walk, look, watch, room, ask, askProduct, askValue, pickBeat, treeWork, leavesRow, stack, lit, inQuestion, qIntro, withSay } from "./kit"
 
 // ── boards ───────────────────────────────────────────────────────────────
 
@@ -391,12 +391,12 @@ const EXAM: Beat[] = [
     }, 3.6),
     watch("s25-sq", "$228^2$ means $228 \\times 228$.", S => {
       treeBoard(S, "t228", 228, T228)
-      S.eqFn = () => row([atom("n", "51\\,984"), op("e", "="), atom("s", "228^2"), op("e2", "="), atom("a1", "228", { col: BLUE }), op("x", "\\times"), atom("a2", "228", { col: PINK })])
+      S.eqFn = () => row([atom("n", "51\\,984"), op("e", "="), atom("s", "228^2"), op("e2", "="), atom("a1", "228", { col: BLUE }), op("ax", "\\times"), atom("a2", "228", { col: PINK })])
       look(S, ["eq"])
     }, 3.6),
     watch("s25-twice", "Each $228$ is $2^2 \\times 3 \\times 19$, so $51\\,984$ is those primes twice over.", S => {
       treeBoard(S, "t228", 228, T228)
-      S.eqFn = () => stack("w", row([atom("n", "51\\,984"), op("e", "="), atom("a1", "228", { col: BLUE }), op("x", "\\times"), atom("a2", "228", { col: PINK })]), row([atom("n2", "51\\,984"), op("e2", "="), twice228()]))
+      S.eqFn = () => stack("w", row([atom("n", "51\\,984"), op("e", "="), atom("a1", "228", { col: BLUE }), op("ax", "\\times"), atom("a2", "228", { col: PINK })]), row([atom("n2", "51\\,984"), op("e2", "="), twice228()]))
       look(S, ["eq"])
     }, 4.2),
     askProduct("s25-q10b", "So what is $51\\,984$ as a product of primes?", S => { treeBoard(S, "t228", 228, T228) }, {
@@ -938,4 +938,4 @@ const PARTS: [string, string][] = [
 ]
 applyParts(BEATS_LIST, PARTS)
 
-export const BEATS = BEATS_LIST
+export const BEATS = withSay(BEATS_LIST)

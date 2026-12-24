@@ -1,10 +1,12 @@
 // Shared helpers for the trigonometry play-throughs: open the page, wait for
 // phrases, and do what a student does on the trig board (turn the arm, slide
 // the triangle, tap sides and cards, drag chips onto the equation, tap or
-// drag pieces of the equation, type on the calculator).
+// drag pieces of the equation, type on the calculator). All the while it
+// watches that no maths is written over other maths (overlaps.cjs).
 const puppeteer = require("puppeteer-core")
 const fs = require("fs")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
+const overlaps = require("./overlaps.cjs")
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
@@ -20,6 +22,7 @@ async function open(slug, name) {
   const logs = []
   page.on("pageerror", e => logs.push("PAGEERROR " + (e.stack || e.message).split("\n").slice(0, 4).join(" / ")))
   page.on("console", m => { if (m.type() === "error") logs.push(m.text()) })
+  await page.evaluateOnNewDocument(overlaps.watch)
   await page.goto(URL, { waitUntil: "load", timeout: 60000 })
   await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0, { timeout: 60000 })
   await sleep(1200)
@@ -152,9 +155,10 @@ async function open(slug, name) {
     await page.keyboard.press("Enter"); await sleep(700)
   }
   const finish = async () => {
+    for (const what of await overlaps.found(page)) fail(what)
     console.log(`done, ${misses} mismatches, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
     if (logs.length) console.log("logs:", logs.slice(0, 5))
-    await browser.close()
+    await close(browser)
   }
   return { page, want, next, tap, tapSel, drag, path, shot, expect, fail, S, api, corner, sideMid, roleSide, tapSide, tapRole, turnTo, slideTo, dropLine, tapCard, atomAt, tapAtom, chipAt, dropChip, solveIt, type, finish, sleep, TOUCH }
 }

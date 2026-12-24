@@ -1,6 +1,6 @@
 "use client"
 
-import katex from "katex"
+import katex, { type KatexOptions } from "katex"
 import styles from "./beats.module.css"
 
 /**
@@ -10,10 +10,18 @@ import styles from "./beats.module.css"
  */
 const cache = new Map<string, string>()
 
+/** The answer box marks each typed character (where a tap lands, where the cursor sits): the only HTML KaTeX may write. */
+const OPTIONS: KatexOptions = {
+  throwOnError: false,
+  output: "html",
+  trust: c => c.command === "\\htmlData" || c.command === "\\htmlClass",
+  strict: (code: string) => (code === "htmlExtension" ? "ignore" : "warn"),
+}
+
 export function texHtml(tex: string): string {
   let html = cache.get(tex)
   if (html === undefined) {
-    html = katex.renderToString(tex, { throwOnError: false, output: "html" })
+    html = katex.renderToString(tex, OPTIONS)
     if (cache.size > 2000) cache.clear()
     cache.set(tex, html)
   }
@@ -24,19 +32,62 @@ export function Tex({ tex, className, style }: { tex: string; className?: string
   return <span className={className} style={style} dangerouslySetInnerHTML={{ __html: texHtml(tex) }} />
 }
 
+// ── words with maths in them ─────────────────────────────────────────────
+
+type Bit = { tex: string } | { words: string }
+/** What is written touching a formula and must not be left alone on the next line: a full stop or question mark, "-axis", the s of "xs". */
+const TAIL = /^(?:[.,;:?!%)\]’”]+|-[a-z]+[.,;:?!)]*|s(?![a-z]))/
+const HEAD = /[([“‘]$/
+
+/** A wide gap (an em space), where a line may end. */
+const GAP = "\u2003"
+/** Items written in one formula with wide gaps between them (a list of equations, the terms of a sequence), each on its own, so a line may end between two of them. */
+function items(tex: string): string[] {
+  const out = [""]
+  let depth = 0
+  for (let i = 0; i < tex.length; i++) {
+    const gap = depth === 0 ? /^\\q?quad(?![a-zA-Z])/.exec(tex.slice(i)) : null
+    if (gap) { i += gap[0].length - 1; out.push(""); continue }
+    if (tex[i] === "{") depth++
+    else if (tex[i] === "}") depth--
+    out[out.length - 1] += tex[i]
+  }
+  return out.map(t => t.trim())
+}
+
+/** A phrase in the pieces that stay together: a formula keeps the bracket before it and the punctuation after it on its own line. */
+export function phrasePieces(text: string): Bit[][] {
+  const isTex = (p: string | undefined) => !!p && p.length > 1 && p.startsWith("$") && p.endsWith("$")
+  const parts = text.split(/(\$[^$]+\$)/g).filter(Boolean).flatMap(p => (isTex(p) && p.includes("quad")
+    ? items(p.slice(1, -1)).flatMap((t, i) => [...(i ? [GAP] : []), ...(t ? [`$${t}$`] : [])])
+    : [p]))
+  const out: Bit[][] = []
+  parts.forEach((p, i) => {
+    if (!isTex(p)) { if (p) out.push([{ words: p }]); return }
+    const piece: Bit[] = [{ tex: p.slice(1, -1) }]
+    const before = out.at(-1)?.[0]
+    if (before && out.at(-1)!.length === 1 && "words" in before && HEAD.test(before.words)) {
+      piece.unshift({ words: before.words.slice(-1) })
+      before.words = before.words.slice(0, -1)
+      if (!before.words) out.pop()
+    }
+    const after = parts[i + 1]
+    const m = after && !isTex(after) ? TAIL.exec(after) : null
+    if (m) { piece.push({ words: m[0] }); parts[i + 1] = after.slice(m[0].length) }
+    out.push(piece)
+  })
+  return out
+}
+
 /**
  * A phrase of plain words with $...$ maths inside it. A word the student
  * should learn is written *like this*: it shows in yellow.
  */
 export function Phrase({ text }: { text: string }) {
-  const parts = text.split(/(\$[^$]+\$)/g).filter(Boolean)
+  const bit = (b: Bit, i: number) => ("tex" in b ? <Tex key={i} tex={b.tex} /> : <Words key={i} text={b.words} />)
   return (
     <>
-      {parts.map((p, i) =>
-        p.startsWith("$") && p.endsWith("$")
-          ? <Tex key={i} tex={p.slice(1, -1)} />
-          : <Words key={i} text={p} />,
-      )}
+      {phrasePieces(text).map((p, i) => (p.length > 1 ? <span key={i} className={styles.together}>{p.map(bit)}</span> : bit(p[0], i)))}
     </>
   )
 }
@@ -52,4 +103,12 @@ function Words({ text }: { text: string }) {
       )}
     </>
   )
+}
+
+/** The same phrase as HTML, for measuring how it will draw (textsize.ts). */
+export function phraseHtml(text: string): string {
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  const words = (t: string) => t.split(/(\*[^*]+\*)/g).filter(Boolean).map(b => (b.length > 2 && b.startsWith("*") && b.endsWith("*") ? `<span class="${styles.keyword}">${esc(b.slice(1, -1))}</span>` : `<span>${esc(b)}</span>`)).join("")
+  const bit = (b: Bit) => ("tex" in b ? `<span>${texHtml(b.tex)}</span>` : words(b.words))
+  return phrasePieces(text).map(p => (p.length > 1 ? `<span class="${styles.together}">${p.map(bit).join("")}</span>` : bit(p[0]))).join("")
 }

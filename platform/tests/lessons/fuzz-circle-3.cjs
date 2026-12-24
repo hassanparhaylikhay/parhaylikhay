@@ -2,7 +2,7 @@
 // drag: midpoints are midpoints, right angles are right, linked chords keep
 // their length, lengths agree with Pythagoras, labels stay on screen.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/circle-theorems-3"
 const ROUNDS = +(process.env.ROUNDS || 3)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -90,5 +90,5 @@ const IDS = ["move-AB", "fold-play", "slide-X", "move-chords", "slide-OX", "shor
   console.log(`${checks} checks, ${bad.length} problems`)
   for (const b of [...new Set(bad)].slice(0, 30)) console.log("  ", b)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 5) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

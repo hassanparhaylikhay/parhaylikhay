@@ -32,7 +32,9 @@ export interface WalkScene {
   beatStart: number
   input: { state: string; tries: number; value: string; fresh?: boolean } | null
   walkTex: string | null
-  vis: { keypad: { t: number }; hint: { t: number }; line: { t: number } }
+  /** what the step on the board says (a board that lays itself out round the phrase needs it) */
+  walkSay?: string | null
+  vis: { keypad: { t: number; /** how far it has come in */ v?: number }; hint: { t: number }; line: { t: number } }
   note: unknown
   /** calculator keys a step lights (what to press); the keypad stays up to show them */
   keyHint?: string[]
@@ -67,6 +69,7 @@ export function applyStep<S extends WalkScene>(S: S, step: WalkStep<S>) {
   // a step with no working of its own keeps the line before it; the
   // student's wrong answer never shows during the walkthrough
   S.walkTex = step.tex ?? S.walkTex ?? ""
+  S.walkSay = step.say
   S.vis.keypad.t = S.keyHint?.length ? 1 : 0
   S.vis.hint.t = 0
   S.vis.line.t = 1
@@ -75,6 +78,7 @@ export function applyStep<S extends WalkScene>(S: S, step: WalkStep<S>) {
 /** Walkthrough over: the keypad comes back with an empty box. */
 export function endWalk(S: WalkScene) {
   S.walkTex = null
+  S.walkSay = null
   S.vis.keypad.t = 1
   if (S.input) {
     S.input.value = ""

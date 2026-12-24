@@ -2,9 +2,9 @@
 /**
  * Runs the lesson tests against a production build of the site.
  *
- *   node tests/lessons/run.mjs quick          what CI runs on every push (about 10 minutes)
+ *   node tests/lessons/run.mjs quick          what CI runs on every push (under an hour there)
  *   node tests/lessons/run.mjs full           everything: play-throughs on desktop and phone,
- *                                             walkthroughs, fuzz, flicker (about an hour)
+ *                                             walkthroughs, fuzz, flicker (a few hours)
  *   node tests/lessons/run.mjs cold:pythagoras play:pythagoras ...   chosen jobs by name
  *   node tests/lessons/run.mjs list           the job names
  *
@@ -139,6 +139,10 @@ for (const [short, slug] of LESSONS) {
   // the 3D lessons share one too
   const fuzz = short.startsWith("trig") ? { script: "fuzz-trig.cjs", env: { LESSON: slug } } : short.endsWith("-3d") || short === "solids" || short === "planes" || short === "nets" || short === "units" || short === "volume" || short === "surface" || short === "cones" || short === "compound" ? { script: "fuzz-3d.cjs", env: { LESSON: slug } } : ["bearings", "scale-drawings", "drawing-bearings", "measure", "construct"].includes(short) ? { script: "fuzz-bearings.cjs", env: { LESSON: slug } } : short.startsWith("similar") ? { script: "fuzz-similar.cjs", env: { LESSON: slug } } : short.endsWith("decimals") ? { script: "fuzz-decimals.cjs", env: { LESSON: slug } } : short.startsWith("terms") || short === "sym" || short === "perimeter" || short === "circles" || short === "sectors" ? { script: "fuzz-terms.cjs", env: { LESSON: slug } } : ["factors", "primes", "hcf", "fractions", "addfrac", "mulfrac", "powers", "indices", "types", "rounding", "stdform", "surds", "bounds", "percent", "ratio", "interest", "time", "sets", "negative", "oporder", "ordering", "algebra", "expand", "equations", "ineq", "simul", "subject", "factor2", "quadeq", "algfrac", "algind", "fraceq", "seq", "prop", "travel", "speed", "graphs", "sketch", "funcs", "gradient", "length", "lineeq", "perp", "regions"].includes(short) ? { script: "fuzz-number.cjs", env: { LESSON: slug } } : { script: `fuzz-${short}.cjs`, env: {} }
   JOBS.push({ name: `fuzz:${short}`, ...fuzz, pass: short === "triangle" || short === "polygons" ? PASS.fuzzOld : PASS.fuzz })
+  // the number board's lessons: every frame at the height a phone's browser leaves (a graph is drawn, a card cuts nothing)
+  if (fuzz.script === "fuzz-number.cjs") JOBS.push({ name: `fits:${short}`, script: "fits.cjs", env: { LESSON: slug }, pass: out => /\d+ frames, .* 0 problems/.test(out) && /errors: none/.test(out) })
+  // a fraction in the working moves in one piece
+  JOBS.push({ name: `fractions:${short}`, script: "fractions.cjs", env: { LESSON: slug }, pass: out => /looks at a fraction, 0 problems/.test(out) && /errors: none/.test(out) })
   // the coordinate plane lessons: nothing skips between beats or while a point is dragged
   if (["gradient", "length", "lineeq", "perp", "regions"].includes(short)) JOBS.push({ name: `motion:${short}`, script: "motion.cjs", env: { LESSON: slug }, pass: out => /steps between beats, 0 problems/.test(out) })
 }
@@ -149,10 +153,17 @@ JOBS.push({ name: "nav", script: "nav.cjs", env: {}, pass: out => /all good/.tes
 JOBS.push({ name: "overshoot", script: "overshoot.cjs", env: {}, pass: out => /overshoot: ok/.test(out) && /errors: none/.test(out) })
 JOBS.push({ name: "o-letter", script: "o-letter.cjs", env: {}, pass: out => /flicks/.test(out) && !/\b[1-9]\d* flicks/.test(out) })
 JOBS.push({ name: "right-mark", script: "right-mark.cjs", env: {}, pass: out => /side changes/.test(out) && !/\b[1-9]\d* side changes/.test(out) })
+// the open board: its judge on its own, then the board played by students of every kind (desktop, and a phone in a browser)
+JOBS.push({ name: "open-line", script: "open-line.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
+for (const part of ["right", "slips", "hints", "wrong", "edit", "random"]) for (const phone of [false, true])
+  JOBS.push({ name: `${phone ? "open-phone" : "open"}:${part}`, script: "open-board.cjs", env: { PART: part, ...(phone ? { TOUCH: "1" } : {}) }, pass: PASS.fuzz })
+// an answer typed, got wrong and put right, in the algebra and graph lessons
+for (const part of ["numbers", "lines", "boxes", "steps"]) for (const phone of [false, true])
+  JOBS.push({ name: `${phone ? "edit-phone" : "edit"}:${part}`, script: "edit.cjs", env: { PART: part, ...(phone ? { TOUCH: "1" } : {}) }, pass: PASS.fuzz })
 JOBS.push({ name: "flash", script: "flash.cjs", env: {}, pass: out => /\d+ checks, 0 wrong/.test(out) })
 
 const SUITES = {
-  quick: JOBS.filter(j => j.name.startsWith("cold:") || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark"].includes(j.name)),
+  quick: JOBS.filter(j => /^(cold|fits|fractions):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps"].includes(j.name)),
   full: JOBS,
 }
 

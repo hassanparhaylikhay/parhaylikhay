@@ -231,8 +231,8 @@ const PARALLEL: Beat[] = [
       answer: 0.2, calc: true, dec: true, typed: "1÷5",
       above: () => row([atom("ly", "y"), op("le", "="), atom("lx", "\\frac{x}{5}"), op("lp", "+"), atom("lc", "3")]),
       form: (_S, box) => row([atom("ql", W("gradient")), op("qe", "="), box]),
-      slips: [{ v: "3", say: "$3$ is where $L$ crosses the $y$-axis. The gradient goes with $x$." }, { v: "5", say: "$\\frac{x}{5}$ is $\\frac{1}{5}$ of $x$." }],
-      walk: [{ say: "$\\frac{x}{5}$ is the same as $\\frac{1}{5}x$.", show: glowEq("lx") }, { say: "The gradient is the number in front of $x$." }],
+      slips: [{ v: "3", say: "$3$ is where $L$ crosses the $y$-axis. The gradient goes with $x$." }, { v: "5", say: "$x$ is divided by $5$ here, not multiplied by it." }],
+      walk: [{ say: "The gradient is the number that multiplies $x$.", show: glowEq("lx") }, { say: "Dividing by $5$ is the same as multiplying by what?", show: glowEq("lx") }],
     }),
   ]),
   ...inQuestion(W18AB, [
@@ -512,7 +512,7 @@ const FINDP: Beat[] = [
       above: () => row([atom("a", "2y"), op("e", "="), atom("b", "5x"), op("p", "+"), atom("c", "3")]),
       form: (_S, box) => row([atom("ql", `\\text{gradient of } L`), op("qe", "="), box]),
       slips: [{ v: "5", say: "Divide by $2$ first, so it reads $y = \\ldots$" }, { v: "1.5", say: "That is where $L$ crosses the $y$-axis. The gradient goes with $x$." }],
-      walk: [{ say: "Divide both sides by $2$ to get $y$ on its own.", show: glowEq("a") }, { say: "$y = \\frac{5}{2}x + \\frac{3}{2}$. The gradient goes with $x$." }],
+      walk: [{ say: "Divide both sides by $2$ to get $y$ on its own.", show: glowEq("a") }, { say: "The gradient is then the number in front of $x$.", show: glowEq("b") }],
     }),
     ask("x6-m", "So what is the gradient of the perpendicular line?", S => { keys(S); s13()(S) }, {
       answer: -0.4, calc: true, dec: true, neg: true, typed: "−2÷5",

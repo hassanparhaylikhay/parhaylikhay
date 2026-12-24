@@ -7,14 +7,14 @@
 
 import type { GHit } from "./graph"
 import type { BeatOf } from "../beat"
-import type { WalkStep } from "../walk"
+import { TYPE_IT_IN, type WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
 import { diagnose, factorLeft, fracLeft, parsePoly, type Mistake } from "./poly"
 import { monoLeft, monoNote } from "./mono"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, productTex, splitNode, treeLeaves, saveTrees, tightAbove, exprTex, parseExpr, plainLen, surdTex, parseSurd, surdValue, surdSimplest, calcTex, numValue, groupNum, curveY,
-  type NRegion,
+  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inputTex, boxTex, boxVal, numValue, curveY,
+  type NRegion, type Slip,
 } from "./scene"
 
 export type Beat = BeatOf<Scene>
@@ -24,8 +24,11 @@ export type Walk = WalkStep<Scene>[]
 export const look = (S: Scene, more: VisKey[] = []) => { show(S, ["board", ...more]); eqSlow(S.eq, 1.6, 0.5) }
 /** A Show me how step's light: these pieces of the working breathe. */
 export const lit = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
-/** A watching beat: the arrow comes after `after` seconds. */
-export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
+/**
+ * A watching beat: the arrow comes after `after` seconds. It starts from a cleared board, so the keypad and the
+ * working of the question before it hand their room to the picture.
+ */
+export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { show(S, []); enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
 /** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
 export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? "" } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
@@ -64,10 +67,9 @@ export function growDown(S: Scene, id: string, top: ENode, bottom: ENode, bottom
   later(S, at, S2 => { S2.vals.wd = 1 })
 }
 
+export { groupDigits } from "./scene"
 /** The answer box, for a line's tail. */
-/** A long whole number in groups of three, as numbers are printed (41 006). */
-export const groupDigits = (v: string) => (/^\d{5,}$/.test(v) ? v.replace(/\B(?=(\d{3})+$)/g, "\\,") : v)
-export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.input?.kind === "product" ? productTex(S.input.value) : S.input?.kind === "expr" ? exprTex(S.input.value) : S.input?.kind === "surd" ? surdTex(S.input.value) : S.input?.kind === "alg" ? algTex(S.input.value) : S.input?.calc && /[×÷+−=^∛(]|\d-/.test(S.input.value) ? calcTex(S.input.value) : groupDigits(S.input?.value ?? ""), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9 })
+export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: inputTex(S.input), state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9, keep: !!S.input?.keep })
 /** The answer box up in an index's place: small and raised. */
 export const powBox = (S: Scene, id = "box"): ENode => ({ ...(boxNode(S, id) as EBox), scale: 0.6, raise: 0.45 })
 /** A power: the base, then its index small and raised. Ids `${id}b` and `${id}e`. */
@@ -93,7 +95,9 @@ export const pwAsk = (S: Scene, id: string, base: string | number, o: { col?: st
 export function multiBox(S: Scene, i: number): EBox {
   const inp = S.input!
   const v = inp.boxes[i] ?? ""
-  return { k: "box", id: `b${i}`, tex: v.replace("−", "-"), state: inp.state, wrongAt: inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
+  // a box that was right in a wrong answer stays as it is
+  const state = inp.state === "wrong" && inp.okBox?.[i] ? "idle" : inp.state
+  return { k: "box", id: `b${i}`, tex: boxTex(inp, i), state, wrongAt: inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
 }
 export const fracBoxes = (S: Scene, i0 = 0): ENode => frac("fbx", multiBox(S, i0), multiBox(S, i0 + 1))
 export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S, 1)], 0.08)
@@ -101,19 +105,24 @@ export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S,
 // ── exam questions ───────────────────────────────────────────────────────
 
 /** Put an exam question on the board, as on the paper. The same question stays put from step to step; a new one slides in. */
-export function setQuestion(S: Scene, text: string, say?: string | string[], short?: string) {
-  S.question = { text, born: S.qLast?.text === text ? S.qLast.born : S.time, say, short }
+export function setQuestion(S: Scene, text: string, say?: string | string[], short?: string, first = false, own?: string[]) {
+  const same = S.qLast?.text === text ? S.qLast : null
+  // (a card folded for the picture stays folded through the question's steps; its first frame opens it)
+  S.question = { text, born: same?.born ?? S.time, say, short, first, own, form: first ? 0 : same?.form ?? 0 }
   S.qLast = S.question
 }
 /**
  * The steps of one exam question: its card stays on the board through every one of them. `short`: what the card keeps
- * on a phone with no room for the picture under it all (else it keeps everything from its first part, "(a)" or "(i)").
+ * on a phone with no room for the picture under it all (else it keeps everything from its first part, "(a)" or "(i)");
+ * with no room even then it folds to one line, which a tap opens.
  */
 export function inQuestion(text: string, beats: Beat[], o: { short?: string } = {}): Beat[] {
-  // the longest phrases of its steps (in letters, and once its maths is drawn), so the card can sit under them at every step
-  const says = beats.map(b => b.say ?? "")
-  const say = [says.reduce((a, c) => (c.length > a.length ? c : a), ""), says.reduce((a, c) => (plainLen(c) > plainLen(a) ? c : a), "")]
-  return beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say, o.short) } }))
+  // what each of its steps says: the card sits under the tallest of them, so it keeps one place through them all
+  const say = [...new Set(beats.map(b => b.say ?? ""))]
+  return beats.map((b, i) => {
+    const own = [b.say, ...(b.walk?.length ? [...b.walk.map(st => st.say), TYPE_IT_IN] : [])]
+    return { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say, o.short, i === 0, own) } }
+  })
 }
 /** The question's first frame: it says it is a question, and the card slides in for the student to read. */
 export function qIntro(id: string, board0: (S: Scene) => void, o: { after?: number; say?: string } = {}): Beat {
@@ -132,7 +141,7 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   after?: string
   form?: (S: Scene, box: ENode) => ENode
   above?: (S: Scene) => ENode
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   accept?: (v: number) => boolean
   walk: Walk
   then?: (S: Scene) => void
@@ -170,12 +179,7 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     id, say: text,
     enter: S => {
       board0(S)
-      startInput(S, { tol: o.tol, answer: o.answer, slips: o.slips, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - o.answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => {
-        const vd = o.check!(S2, numValue(inp))
-        // a wrong calculation says what it makes
-        if (vd.v === "wrong" && !vd.say && inp.calc && /[×÷+−^∛√(]/.test(inp.value)) return { v: "wrong", say: `That makes $${groupNum(Number(numValue(inp).toFixed(4)))}$.` }
-        return vd
-      } : undefined })
+      startInput(S, { tol: o.tol, answer: o.answer, slips: o.slips, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - o.answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(o.answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
@@ -216,8 +220,15 @@ export function askBoxes(id: string, text: string, board0: (S: Scene) => void, o
       board0(S)
       startInput(S, {
         kind: "multi", shape: o.shape, boxes: Array(o.n).fill(""), answer: o.answer, typed: o.typed, boxNeg: o.boxNeg, boxDec: o.boxDec,
-        check: (S2, inp) => o.check(S2, inp.boxes.map(b => Number(b.replace("−", "-")))),
-        onRight: S2 => o.then?.(S2, S2.input!.boxes.map(b => Number(b.replace("−", "-")))),
+        check: (S2, inp) => {
+          const vals = inp.boxes.map(boxVal), vd = o.check(S2, vals)
+          if (vd.v !== "wrong" || vd.ok || o.shape === "time") return vd
+          // the boxes that were right stay: each is tried beside the right answers to the others
+          const want = o.typed.split("\n").map(boxVal)
+          const ok = vals.flatMap((v, i) => (o.check(S2, want.map((w, k) => (k === i ? v : w))).v === "right" ? [i] : []))
+          return ok.length && ok.length < o.n ? { ...vd, ok } : vd
+        },
+        onRight: S2 => o.then?.(S2, S2.input!.boxes.map(boxVal)),
       })
       S.eqFn = S2 => (o.above && !tightAbove(S2) ? stack("work", o.above(S2), o.form(S2)) : o.form(S2))
       look(S, ["eq", "keypad"])
@@ -340,7 +351,7 @@ export function askFrac(id: string, text: string, board0: (S: Scene) => void, o:
   above?: (S: Scene) => ENode
   lowest?: boolean
   mixed?: boolean
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   walk: Walk
   then?: (S: Scene) => void
   /** what a test types: "top\nbottom" (default the answer itself) */
@@ -396,7 +407,7 @@ export function askMixed(id: string, text: string, board0: (S: Scene) => void, o
   lead?: ENode
   form?: (S: Scene, boxes: ENode) => ENode
   above?: (S: Scene) => ENode
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   walk: Walk
   then?: (S: Scene) => void
 }): Beat {
@@ -481,7 +492,7 @@ export function askValue(id: string, text: string, board0: (S: Scene) => void, o
   lead: string
   typed: string
   above?: (S: Scene) => ENode
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   walk: Walk
   then?: (S: Scene) => void
 }): Beat {
@@ -620,7 +631,7 @@ export function askSurd(id: string, text: string, board0: (S: Scene) => void, o:
   lead?: string
   form?: (S: Scene, box: ENode) => ENode
   above?: (S: Scene) => ENode
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   /** what to say when the value is right but not simplest */
   notYet?: (v: string) => string
   /** the value is right only in this form (a number left as a root is wrong here) */
@@ -1482,7 +1493,7 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
   lead?: string
   form2?: (S: Scene, box: ENode) => ENode
   above?: (S: Scene) => ENode
-  slips?: { v: string; say: string }[]
+  slips?: Slip[]
   notes?: (typed: string) => string | undefined
   walk: Walk
   then?: (S: Scene) => void

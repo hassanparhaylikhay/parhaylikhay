@@ -2,7 +2,7 @@
 
 import type { Vec } from "../geometry"
 import { type Scene, type Layout, GRID, YELLOW, PINK, GREEN, clamp, smooth, drawnBox } from "./scene"
-import { type Graph, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaPts, GONE } from "./graph"
+import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaPts, GONE } from "./graph"
 
 const AXIS = "#888780"
 const MAJOR = "#3b4247"
@@ -21,6 +21,19 @@ function cut(ps: Vec[], len: number): Vec[] {
 }
 const lenOf = (ps: Vec[]) => ps.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - ps[i][0], p[1] - ps[i][1]), 0)
 
+/** The table of values: the paper's two rows, with a breathing box where a value is wanted. */
+function tableLines(S: Scene, G: Graph, g: GGeom, out: React.ReactNode[]) {
+  if (!G.table || !g.table) return
+  const T = G.table, tg = g.table
+  const e = clamp((S.time - T.t0) / 0.5, 0, 1)
+  const n = T.xs.length, W = tg.labW + tg.colW * n
+  out.push(<rect key="tbo" x={tg.x0} y={tg.y0} width={W} height={tg.rowH * 2} fill="none" stroke="#7a7875" strokeWidth={1.3} opacity={e} />)
+  out.push(<line key="tbm" x1={tg.x0} y1={tg.y0 + tg.rowH} x2={tg.x0 + W} y2={tg.y0 + tg.rowH} stroke="#7a7875" strokeWidth={1.1} opacity={e} />)
+  for (let i = 0; i <= n; i++) { const x = tg.x0 + tg.labW + tg.colW * i; out.push(<line key={`tbc${i}`} x1={x} y1={tg.y0} x2={x} y2={tg.y0 + tg.rowH * 2} stroke="#7a7875" strokeWidth={i === 0 ? 2.2 : 1.1} opacity={e} />) }
+  for (const i of T.lit ?? []) out.push(<rect key={`tbl${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={PINK} fillOpacity={0.1} stroke={PINK} strokeWidth={1.8}>{breathe(0.35, 1, "1.5s")}</rect>)
+  for (const i of T.ok ?? []) out.push(<rect key={`tbk${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={GREEN} fillOpacity={0.1} stroke={GREEN} strokeWidth={1.6} />)
+}
+
 /** The graph: graph paper (or a sketch), the axes, areas, lines drawn like a pen, triangles, readings, points and the road. */
 export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
   const G0 = S.graph
@@ -28,8 +41,9 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
   // a plane gliding to a new range is drawn over the range in view now
   const G = viewOf(S, G0)
   const g = graphGeom(S, G0, drawnBox(S, L, "graph"))
-  if (g.none) return null
   const out: React.ReactNode[] = []
+  // (with no room for the plot, its table of values stays: the student reads from it)
+  if (g.none) { tableLines(S, G, g, out); return <g opacity={G.vis.v}>{out}</g> }
   const P = g.P
   // graph paper: minor lines faint, major lines a little stronger
   // a graph becoming a sketch: its grid fades away
@@ -275,17 +289,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<circle key="hhalo" cx={hx} cy={hy} r={16} fill={H.col} fillOpacity={0.16}>{breathe(0.4, 1, "1.6s")}</circle>)
     out.push(<circle key="hdot" cx={hx} cy={hy} r={8.5} fill={H.col} />)
   }
-  // the table of values: the paper's two rows, with a breathing box where a value is wanted
-  if (G.table && g.table) {
-    const T = G.table, tg = g.table
-    const e = clamp((S.time - T.t0) / 0.5, 0, 1)
-    const n = T.xs.length, W = tg.labW + tg.colW * n
-    out.push(<rect key="tbo" x={tg.x0} y={tg.y0} width={W} height={tg.rowH * 2} fill="none" stroke="#7a7875" strokeWidth={1.3} opacity={e} />)
-    out.push(<line key="tbm" x1={tg.x0} y1={tg.y0 + tg.rowH} x2={tg.x0 + W} y2={tg.y0 + tg.rowH} stroke="#7a7875" strokeWidth={1.1} opacity={e} />)
-    for (let i = 0; i <= n; i++) { const x = tg.x0 + tg.labW + tg.colW * i; out.push(<line key={`tbc${i}`} x1={x} y1={tg.y0} x2={x} y2={tg.y0 + tg.rowH * 2} stroke="#7a7875" strokeWidth={i === 0 ? 2.2 : 1.1} opacity={e} />) }
-    for (const i of T.lit ?? []) out.push(<rect key={`tbl${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={PINK} fillOpacity={0.1} stroke={PINK} strokeWidth={1.8}>{breathe(0.35, 1, "1.5s")}</rect>)
-    for (const i of T.ok ?? []) out.push(<rect key={`tbk${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={GREEN} fillOpacity={0.1} stroke={GREEN} strokeWidth={1.6} />)
-  }
+  tableLines(S, G, g, out)
   over(G, out)
   // the road: a walker on it moves as the line is drawn, and a faint line on the graph shows the time
   if (G.road && g.road) {

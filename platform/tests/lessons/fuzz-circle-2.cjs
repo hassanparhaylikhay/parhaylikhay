@@ -2,7 +2,7 @@
 // circle, D pulled off and back, the line slid and tilted, P outside.
 // After every drag the numbers on screen must obey the theorems.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/circle-theorems-2"
 const ROUNDS = +(process.env.ROUNDS || 3)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -102,5 +102,5 @@ const IDS = ["move-quad", "still-180", "pull-D", "D-back", "why-play", "slide-on
   console.log(`${checks} checks, ${bad.length} problems`)
   for (const b of [...new Set(bad)].slice(0, 30)) console.log("  ", b)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 5) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

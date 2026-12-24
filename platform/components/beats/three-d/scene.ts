@@ -1148,7 +1148,7 @@ export function step(S: Scene, dt: number) {
   S.eq.cx = L.midX
   S.eq.cy = L.eqY
   eqSet(S.eq, node, S.eq.goneTo)
-  eqStep(S.eq, dt)
+  eqStep(S.eq, dt, S.vis.eq.v > 0.05)
   S.tick?.(S)
 
   S.labs = computeLabels(S, L)

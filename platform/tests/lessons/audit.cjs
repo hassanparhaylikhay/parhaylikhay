@@ -2,7 +2,7 @@
 // it is, and each Show me how step (its words, its line, and whether it
 // changes the figure: a step that shows nothing is flagged).
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const SLUG = process.env.LESSON
 ;(async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
@@ -22,6 +22,6 @@ const SLUG = process.env.LESSON
     })
   })
   console.log(`\n${beats.length} beats, ${beats.filter(b => b.walk).length} with Show me how, ${flags} steps that show nothing`)
-  await Promise.race([browser.close(), new Promise(r => setTimeout(r, 3000))])
+  await close(browser)
   process.exit(0)
 })()

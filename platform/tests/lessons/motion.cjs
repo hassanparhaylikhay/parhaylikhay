@@ -6,7 +6,7 @@
 //    with no fade.
 // FROM / TO pick a stretch of beats; W, H the screen.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON
 const W = +(process.env.W || 1280), H = +(process.env.H || 800)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -118,6 +118,6 @@ function skips(frames) {
   }
   console.log(`${n} steps between beats, ${bad.length} problems`)
   for (const b of bad.slice(0, 80)) console.log("  " + b)
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

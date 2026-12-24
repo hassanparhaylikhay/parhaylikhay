@@ -4,7 +4,7 @@
 // that skips the magnet altogether). B must end exactly on the diameter, and
 // the beat must move on. Bug from a student on 17 Oct 2026.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const BASE = HOST + "/learn/circle-theorems-1"
 
@@ -49,5 +49,5 @@ const BASE = HOST + "/learn/circle-theorems-1"
     console.log(`${ok ? "ok " : "BAD"} ${c.name}: locked ${r.locked}, B at ${r.bDeg.toFixed(3)} deg, moved on ${movedOn}`)
   }
   console.log(bad ? `overshoot: ${bad} BAD` : "overshoot: ok", "errors:", errs.length ? errs.slice(0, 3) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

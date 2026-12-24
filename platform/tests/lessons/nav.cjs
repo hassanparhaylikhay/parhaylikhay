@@ -1,7 +1,7 @@
 // Back and forward: back steps one frame; forward only over frames already
 // seen; on a question, forward appears after two Show me how attempts.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 let bad = 0
 const expect = (what, ok) => { if (!ok) { bad++; console.log("  FAIL", what) } else console.log("  ok", what) }
@@ -62,6 +62,6 @@ const expect = (what, ok) => { if (!ok) { bad++; console.log("  FAIL", what) } e
   expect("forward skips past the question", (await idx()) === before + 1)
 
   console.log(bad ? `${bad} problems` : "all good", "errors:", errs.length ? errs.slice(0, 3) : "none")
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

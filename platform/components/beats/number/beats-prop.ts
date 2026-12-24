@@ -378,7 +378,7 @@ const POWERS: Beat[] = [
     pic(S, 0); sqTable({ x2: true, k: 1 })(S); later(S, 1.2, sqTable({ x2: true, k: 2 })); later(S, 2.2, sqTable({ x2: true, k: 3 }))
   }, 6),
   watch("sq-k", "So $y = 3x^2$. Any square proportion is $y = kx^2$.", S => {
-    pic(S, 2.4); sqTable({ x2: true, k: 3 })(S); cascade(S, "w", [yk(`${K(3)}${X("x")}^2`), yk(`${K("k")}${X("x")}^2`)], 1.8)
+    pic(S, 2.4); sqTable({ x2: true, k: 3 })(S); cascade(S, "w", [yk(`${K(3)}${X("x")}^2`), eqn("g", Y("y"), `${K("k")}${X("x")}^2`)], 1.8)
   }, 6),
   // w18_11 Q3
   ...inQuestion("3 $y$ is directly proportional to the square of $x$.\nGiven that $y = 8$ when $x = 4$, find $y$ when $x = 3$.", [
@@ -774,7 +774,7 @@ const LETTERS: Beat[] = [
       form2: (_S, box) => row([atom("qn", K("k")), op("qe", "="), box]),
       slips: [{ v: "4t", say: "$k$ is multiplied by $4$. Divide $t$ by $4$." }, { v: "4÷t", say: "Divide $t$ by $4$, not $4$ by $t$." }],
       notes: () => "$k$ is multiplied by $4$. Divide $t$ by $4$ to undo it.",
-      walk: [{ say: "$k$ is multiplied by $4$.", show: lit("sr") }, { say: "Divide $t$ by $4$. Type $t \\div 4$." }],
+      walk: [{ say: "$k$ is multiplied by $4$.", show: lit("sr") }, { say: "Do the opposite to $t$, and $k$ is on its own.", show: lit("sl") }],
     }),
     watch("x15-mark", "Finding $k = \\frac{t}{4}$ earns one mark on its own.", S => { alone(S); show(() => row([atom("gl", Y("y")), op("ge", "="), F("g", K("t"), "4"), atom("gx", X("x"))]))(S) }, 4.8),
     askAlg("x15-x", "Now put in $y = 2$. What is $x$?", S => { keys(S) }, {

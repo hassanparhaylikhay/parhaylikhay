@@ -469,9 +469,9 @@ const GRAD: Beat[] = [
       keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false }, tris: [eTri] })(S)
     }, 6.4),
     ask("x5-grad", "So the rise is $3.3$ and the run is $1.5$. What is the gradient?", S => { keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false }, tris: [{ ...eTri, at: 0 }] })(S) }, {
-      answer: 2.2, calc: true, dec: true, accept: v => v >= 1.7 && v <= 2.5,
+      answer: 2.2, calc: true, dec: true, tol: 0.0051, typed: "3.3÷1.5",
       form: (_S, box) => row([atom("ql", words("gradient")), op("qe", "="), box]),
-      slips: [{ v: "0.45454545454545453", say: "Rise $\\div$ run, so $3.3 \\div 1.5$." }, { v: "4.95", say: "Rise $\\div$ run. Divide, do not multiply." }],
+      slips: [{ v: "0.454545455", say: "That is the run over the rise. The rise goes on top.", tol: 0.0051 }, { v: "4.95", say: "That multiplies them. Divide the rise by the run." }, { v: "1.8", say: "That is $3.3 - 1.5$. Divide the rise by the run." }],
       walk: [{ say: "The rise is $3.3$.", show: lit("ql") }, { say: "The run is $1.5$. Divide the rise by the run." }],
     }),
     watch("x5-mark", "A tangent drawn at $(2, 1.6)$ earns one mark. A gradient from $1.7$ to $2.5$ earns the other.", S => { keys(S); eFull({ ruler: { at: [2, 1.6], m: ET, want: ET, len: 1.0, f: eF, turn: false } })(S) }, 6),

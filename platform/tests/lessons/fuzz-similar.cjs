@@ -6,7 +6,7 @@
 // the figure sit on each other, nothing is off screen, every corner is on
 // the board, and nothing says NaN.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST } = require("./lib.cjs")
+const { CHROME, HOST, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON || "similar-shapes"
 const BASE = process.env.BASE || `${HOST}/learn/${LESSON}`
 const ROUNDS = +(process.env.ROUNDS || 1)
@@ -142,5 +142,5 @@ const KEYS = ["1", "2", "5", "9", ".", "*", "/", "Backspace"]
   console.log(`${LESSON}: ${checks} checks, ${bad.length} problems`)
   for (const b of bad.slice(0, 40)) console.log("  " + b)
   console.log("errors:", errs.length ? [...new Set(errs)].slice(0, 6) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

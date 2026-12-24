@@ -1,6 +1,6 @@
 // Scripted play-through of Circle theorems I, the way a student would do it.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const fs = require("fs")
 const OUT = outDir("play-circle-1")
 fs.mkdirSync(OUT, { recursive: true })
@@ -314,5 +314,5 @@ const D2R = Math.PI / 180
 
   console.log(`done, ${misses} mismatches, ${Math.round((Date.now() - t0) / 1000)}s`)
   console.log("logs:", logs.length ? [...new Set(logs)].slice(0, 10) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

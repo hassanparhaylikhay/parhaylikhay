@@ -382,7 +382,7 @@ const FIND: Beat[] = [
     }),
     nthAsk("x11-ask", "So what is the $n$th term?", S => { keys(S); B(F10({ m: true, down: true }))(S) }, {
       target: "39−4n", ts: S10, under: "t", mistakes: nthMistakes(-4, 39),
-      walk: [{ say: "It starts with $-4n$.", show: S => { S.eqLit = ["nl"] } }, { say: "Then add $39$. It can be written $39 - 4n$.", show: S => { S.eqLit = ["ne"] } }],
+      walk: [{ say: "It starts with $-4n$.", show: S => { S.eqLit = ["nl"] } }, { say: "Then add the number you just found.", show: S => { S.eqLit = ["ne"] } }],
     }),
   ]),
   ...inQuestion("(a) These are the first five terms of a sequence.\n$5 \\quad 12 \\quad 19 \\quad 26 \\quad 33$\n(i) Find the next term of the sequence.\n(ii) Find an expression for the $n$th term of the sequence.", [

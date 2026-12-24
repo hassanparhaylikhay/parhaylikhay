@@ -1,7 +1,7 @@
 // Random drags, then read what the student actually sees. Every check is on
 // the DOM labels, not on the maths underneath.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/angles-in-a-triangle"
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 let seed = 7
@@ -128,5 +128,5 @@ const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647
   console.log("sum line: done")
 
   console.log(`\n${checks} checks, ${fails} failures (${smoothFails} not smooth), page errors: ${errs.length}`)
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

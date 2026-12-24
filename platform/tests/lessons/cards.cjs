@@ -2,7 +2,7 @@
 // going forward into a new part shows that part's title; a tap skips it;
 // ?beat=N opens without a title.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn"
 const OUT = outDir("cards")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -63,5 +63,5 @@ const state = () => {
   const c4 = await page.evaluate(state)
   expect(`going back shows no title: ${c4.card}`, !c4.card)
   console.log(bad ? `${bad} problems` : "all good", "errors:", errs.length ? errs.slice(0, 3) : "none")
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

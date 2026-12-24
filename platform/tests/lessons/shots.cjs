@@ -1,6 +1,6 @@
 // Screenshot every beat of a lesson, opened cold.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const fs = require("fs")
 const BASE = process.env.BASE || `${HOST}/learn/${process.env.LESSON || "angles"}`
 const OUT = outDir("shots-" + (process.env.LESSON || "lesson"))
@@ -22,6 +22,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     await page.screenshot({ path: `${OUT}/${String(n).padStart(3, "0")}-${beats[n - 1]}.png` })
   }
   // closing the browser can hang after many pages: give it a moment, then go
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

@@ -19,7 +19,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, frac, eqSlow, type ENode } from "../equation"
 import type { Vec } from "../geometry"
 import { type Scene, type Bar, type BSeg, BLUE, PINK, CHALK, YELLOW, QUIET, resetBeat, bars, barOf, barsGeom, drawnBox, layout, later, say, over } from "./scene"
-import { type Beat, look, watch, room, ask, askFrac, askMixed, pickBeat, fr, mixed, stack, lit, inQuestion, qIntro } from "./kit"
+import { type Beat, look, watch, room, ask, askFrac, askMixed, pickBeat, fr, mixed, stack, lit, inQuestion, qIntro, withSay } from "./kit"
 
 // ── boards ───────────────────────────────────────────────────────────────
 
@@ -503,4 +503,4 @@ const PARTS: [string, string][] = [
 ]
 applyParts(BEATS_LIST, PARTS)
 
-export const BEATS = BEATS_LIST
+export const BEATS = withSay(BEATS_LIST)

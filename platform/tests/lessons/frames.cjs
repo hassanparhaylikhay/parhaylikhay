@@ -2,7 +2,7 @@
 // every STEP ms for DUR ms (LESSON, BEAT id or number, OUT, W, H). For looking
 // at motion frame by frame.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const L = process.env.LESSON, B = process.env.BEAT
 const OUT = outDir(`frames-${L}-${B}`)
@@ -20,6 +20,6 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 800), STEP = +(proces
     await page.screenshot({ path: `${OUT}/${String(i).padStart(3, "0")}.png` })
     await sleep(STEP)
   }
-  await Promise.race([browser.close(), sleep(3000)])
+  await close(browser)
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

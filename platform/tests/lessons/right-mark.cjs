@@ -1,6 +1,6 @@
 // Which side of the line the right-angle mark sits on, frame by frame, while T slides and the line tilts.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir } = require("./lib.cjs")
+const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const BASE = process.env.BASE || HOST + "/learn/circle-theorems-2"
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 ;(async () => {
@@ -26,5 +26,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     } else for (let k = 0; k < 60; k++) { s.push(await side()); await sleep(25) }
     console.log(`${id}: ${flips(s)} side changes over ${s.length} frames`)
   }
-  await browser.close()
+  await close(browser)
 })().catch(e => { console.error(e); process.exit(1) })

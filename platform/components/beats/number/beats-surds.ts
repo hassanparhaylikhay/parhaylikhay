@@ -157,15 +157,16 @@ const MULTIPLY: Beat[] = [
     enter: S => {
       alone(S)
       S.vals.k = 0
-      at(S, [[1.6, S2 => { S2.vals.k = 1; eqSlow(S2.eq, 1.2, 0.4) }]])
+      // (√36 comes up to the end of the line above it; then the 6 they share goes, and it closes up)
+      at(S, [[2.8, S2 => { S2.vals.k = 1; eqSlow(S2.eq, 1.2, 0.4) }]])
       S.eqFn = S2 => (S2.vals.k
-        ? row([a("r4", rt(4)), x("x1"), a("r9", rt(9)), eq(), a("q36", rt(36))])
-        : row([a("r4", rt(4)), x("x1"), a("r9", rt(9)), eq(), a("t6", 6, BLUE), eq("e2"), a("q36", rt(36))]))
+        ? row([a("r4", rt(4)), x("x1"), a("r9", rt(9)), eq("ea"), a("q36", rt(36))])
+        : row([a("r4", rt(4)), x("x1"), a("r9", rt(9)), eq("ea"), a("t6", 6, BLUE), eq("e2"), a("q36", rt(36))]))
       look(S, ["eq"])
     },
-    cta: "", ctaAfter: 5.0,
+    cta: "", ctaAfter: 5.6,
   },
-  watch("mu-ab", "This works for any two numbers: $\\sqrt{a} \\times \\sqrt{b} = \\sqrt{ab}$.", S => { alone(S); S.eqFn = () => row([a("ra", "\\sqrt{a}"), x("x1"), a("rb", "\\sqrt{b}"), eq(), a("rab", "\\sqrt{ab}", BLUE)]); look(S, ["eq"]) }, 4.4),
+  watch("mu-ab", "This works for any two numbers: $\\sqrt{a} \\times \\sqrt{b} = \\sqrt{ab}$.", S => { alone(S); S.eqFn = () => row([a("ra", "\\sqrt{a}"), x("x1"), a("rb", "\\sqrt{b}"), eq("ea"), a("rab", "\\sqrt{ab}", BLUE)]); look(S, ["eq"]) }, 4.4),
   ask("mu-28", "Work out $\\sqrt{2} \\times \\sqrt{8}$.", S => { alone(S); room(S, true, 2.4) }, {
     answer: 4,
     form: (_S, box) => row([a("r2", rt(2)), x("x1"), a("r8", rt(8)), eq(), box]),

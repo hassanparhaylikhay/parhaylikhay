@@ -58,14 +58,14 @@ function twoRoots(roots: [number, number], why: Record<string, string>, more: { 
     const [u, v] = vals
     const is = (a: number, b: number) => near(a, b, tol)
     if ((is(u, roots[0]) && is(v, roots[1])) || (is(u, roots[1]) && is(v, roots[0]))) return { v: "right" }
-    if (is(u, v)) return { v: "wrong", say: "Both answers are the same. Each bracket gives its own answer." }
+    if (is(u, v)) return { v: "wrong", say: "Both answers are the same. Each bracket gives its own answer.", ok: roots.some(r => is(u, r)) ? [0] : undefined }
     if ((is(u, -roots[0]) && is(v, -roots[1])) || (is(u, -roots[1]) && is(v, -roots[0]))) return { v: "wrong", say: `Both signs are the wrong way round. ${why[String(roots[0])]}` }
     for (const k of [0, 1]) {
       const got = [u, v].findIndex(x => is(x, roots[k]))
       if (got < 0) continue
       const other = roots[1 - k], typed = [u, v][1 - got]
       const hit = more.find(m => near(typed, m.v, 0.006))
-      return { v: "wrong", say: `$x = ${fmt(roots[k])}$ is right. ${hit ? hit.say : is(typed, -other) ? `Check the sign of the other. ${why[String(other)]}` : why[String(other)]}` }
+      return { v: "wrong", say: `$x = ${fmt(roots[k])}$ is right. ${hit ? hit.say : is(typed, -other) ? `Check the sign of the other. ${why[String(other)]}` : why[String(other)]}`, ok: [got] }
     }
     const hit = more.find(m => near(u, m.v, 0.006) || near(v, m.v, 0.006))
     return { v: "wrong", say: hit?.say ?? "Put each bracket equal to $0$, and solve each one." }
@@ -207,8 +207,11 @@ const FACT: Beat[] = [
 const sd = (tex: string, w: number, col: string): ABCol => ({ tex, w, col })
 const X = sd("x", XLEN, BLUE)
 const CSQ = (cells: (string | null)[][], o: { lit?: string[] } = {}) => (S: Scene) => abox(S, [X, sd("3", 3, YELLOW)], [X, sd("3", 3, YELLOW)], cells, o)
-/** "(x + a)² + b" typed as a bracket squared, then a number. */
-const squared = (t: string) => /^\(x[+−]\d+(\.\d+)?\)²([+−]\d+(\.\d+)?)?$/.test(t)
+/** "(x + a)² + b": one bracket squared and at most one number, in either order, and either way round in the bracket ((4 + x)² − 16, −16 + (x + 4)²). */
+const squared = (t: string) => {
+  const m = /^(−?\d+(?:\.\d+)?\+)?\((?:x[+−]\d+(?:\.\d+)?|−?\d+(?:\.\d+)?[+−]x)\)²([+−]\d+(?:\.\d+)?)?$/.exec(t)
+  return !!m && !(m[1] && m[2])
+}
 const notSquared = "Write it as a bracket squared, then a number, like $(x + a)^2 + b$."
 
 const SQUARE: Beat[] = [

@@ -179,12 +179,12 @@ const BACK: Beat[] = [
       slips: [{ v: "20", say: "The $2$ is added, so it moves across as $-2$. $18 - 2$." }, { v: "−16", say: "$18 - 2$ is $16$. The minus stays with the $6x$." }],
       walk: [{ say: "Moving across does the opposite.", show: lit("wa") }, { say: "So $-6x = 18 - 2$." }],
     }),
-    ask("x5-x", "So $x = 16 \\div (-6)$. What is $x$? Type it as a division.", S => { keys(S) }, {
+    ask("x5-x", "So what is $x$? It doesn't divide exactly, so type it as a division.", S => { keys(S) }, {
       answer: -8 / 3, neg: true, calc: true, dec: true, typed: "−16÷6",
       accept: v => Math.abs(v + 8 / 3) < 0.006,
       above: () => row([A("wa", `-6${X("x")} = 16`)]),
       form: (_S, box) => row([A("ql", X("x")), op("qe", "="), box]),
-      slips: [{ v: "−96", say: "The $-6$ multiplies $x$, so it moves across as $\\div (-6)$." }, { v: "2.6666666666666665", say: "$16$ divided by a negative is negative." }, { v: "−2.6", say: "That is cut short. Type it as $-16 \\div 6$, or $-2.67$." }],
+      slips: [{ v: "−96", say: "The $-6$ multiplies $x$, so it moves across as $\\div (-6)$." }, { v: "2.6666666666666665", say: "$16$ divided by a negative is negative." }, { v: "−2.6", say: "That is cut short. Type the division, or give it to $2$ decimal places." }],
       walk: [{ say: "The $-6$ multiplies $x$, so divide by $-6$.", show: lit("wa") }, { say: "A positive divided by a negative is negative." }],
     }),
     watch("x5-mark", "So $x = -\\frac{8}{3}$. The first step, $-6x = 18 - 2$, earns one of the two marks.", S => { keys(S); show(() => row([A("a", `${X("x")} = ${G("-\\tfrac{8}{3}")}`)]))(S) }, 5.6),

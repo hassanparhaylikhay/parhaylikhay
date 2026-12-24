@@ -527,7 +527,7 @@ export function step(S: Scene, dt: number) {
   S.eq.cx = L.midX
   S.eq.cy = L.eqY
   eqSet(S.eq, node, S.eq.goneTo)
-  eqStep(S.eq, dt)
+  eqStep(S.eq, dt, S.vis.eq.v > 0.05)
 
   S.labs = computeLabels(S, L)
   const fl = k(S.drag ? 0.6 : 0.22)
