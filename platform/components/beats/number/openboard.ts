@@ -28,7 +28,7 @@ import type { Rect, Vec } from "../geometry"
 import { type EAtom, type ELine, type ENode, atom, op, row, lines as block, extent, eqSlow } from "../equation"
 import {
   type Cursor, type NumInput, type Scene, type TypedMark, GREEN, YELLOW,
-  algTex, choose, cursorIn, isCompact, later, markWith, show, startInput, typeKey,
+  algTex, choose, cursorIn, isCompact, later, markWith, pictured, show, startInput, typeKey,
 } from "./scene"
 import type { Begun, Hint, Judged, Kind, Link, Slip, Span } from "./openkind"
 import { numTex } from "./openmath"
@@ -86,6 +86,8 @@ export interface Page {
   onTap: (S: Scene, p: Vec) => boolean
   /** what the layout gives the lines: their height, and the size they are written in */
   space: { h: number; size: number; w: number }
+  /** beside a picture on a phone: how many lines have room under it */
+  rows: number
   /** as tall as anything the teacher says here: the board keeps room for these, and so stays still */
   longest: string[]
   /** goes up when what is being shown is stopped: anything still waiting to happen then does not */
@@ -118,6 +120,7 @@ export interface Page {
 
 const SAVED = "open:"
 export const recOf = (S: Scene, key: string) => S.saved[SAVED + key] as Rec | undefined
+export const keepRec = (S: Scene, key: string, r: Rec) => { S.saved[SAVED + key] = r }
 /** Did this question go wrong anywhere, or need a hint? */
 export const needsMore = (R: Rec | undefined) => !!R && (R.slips.length > 0 || R.hints > 0)
 export const recs = (S: Scene): Rec[] => Object.entries(S.saved).filter(([k]) => k.startsWith(SAVED)).map(([, r]) => r as Rec)
@@ -515,7 +518,8 @@ function finish(S: Scene) {
   P.done = R.done = true
   P.open = false
   S.input = null
-  S.room = { ...S.room, keys: false, eq: S.room.col ? S.room.eq : 0 }
+  // (a picture beside the lines stays where it is, and so does the room of the keypad)
+  S.room = { ...S.room, keys: pictured(S), eq: S.room.col ? S.room.eq : 0 }
   show(S, ["board", "eq", ...S.keepUp ?? []])
   eqSlow(S.eq, 0.8, 0.2, true)
   const end = (S2: Scene) => { P.finished = true; P.quiet = S2.time }
@@ -750,7 +754,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   const from = S.time + (mine ? 0.3 : o.card ? 1.5 : 1)
   const P: Page = {
     key: o.key, kind: K, lines: [...K.first, ...R.lines], own: K.first.length, ticks: [...K.first.map(() => null), ...R.lines.map(() => (marked ? null : -9))], from, open: false, opened: 0, settle: null, slip: null, check: null, lit: [], arrows: [],
-    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, longest: K.longest,
+    taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, longest: K.longest, rows: K.rows ?? 3,
     turn: 0, sent: null, misses: 0, asked: 0, hinting: false, chose: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false, guide: !!o.guide, mark: !!marked, marking: false,
   }
   S.page = P
@@ -758,7 +762,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   show(S, ["board", "eq", ...S.keepUp ?? []])
   if (R.done) {
     // looking back at one that is finished
-    S.room = { ...S.room, keys: false, eq: S.room.col ? S.room.eq : 0 }
+    S.room = { ...S.room, keys: pictured(S), eq: S.room.col ? S.room.eq : 0 }
     speak(S, "This is your working.")
     after(S, 0.9, () => { P.finished = true })
     return

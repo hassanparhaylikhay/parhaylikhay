@@ -401,7 +401,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "inequalities": {
     title: "Inequalities",
-    description: "Inequality signs on a number line you draw on, integers, solving like an equation, dividing by a negative, and three-part inequalities, with past paper questions.",
+    description: "Tap the numbers that fit, draw inequalities on a number line, find the integers, and see why the sign turns round. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/06",
     Lesson: InequalitiesLesson,
   },

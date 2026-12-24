@@ -113,6 +113,8 @@ for (const name of files) {
     // ── the pad has every key the model needs (and a point, so that a pad never says what the answer is made of)
     const pad = new Set(K.keys.flat())
     for (const k of new Set([".", ...model.flatMap(keysOf)])) { checks++; if (!pad.has(k)) note(where, `its pad has no ${k} key`) }
+    // (beside a picture the pad has a column of its own: no row can be longer than eight keys, and the arrow is as wide as two)
+    for (const r of K.keys) { checks++; if (r.length + (r.includes("go") ? 1 : 0) > 8) note(where, `a row of its pad is too long: ${r.join(" ")}`) }
 
     // ── right
     {
@@ -189,6 +191,7 @@ for (const name of files) {
         if (v) {
           words(where, said(S))
           print(`      started: ${v.slice(0, at)}▏${v.slice(at)}`)
+          if (/(^|[^\d.])0(?=[a-z(])/.test(v)) note(where, `started with a 0 in front of a letter: ${v}`)
           // what was started has to be a part of a right line: the model's own next one, or a line the judge takes once it is filled in
           const next = model[i], fits = next.startsWith(v.slice(0, at)) && next.endsWith(v.slice(at))
           if (!fits && SHOW) print(`      (the model goes on: ${next})`)

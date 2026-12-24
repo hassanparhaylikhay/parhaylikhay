@@ -76,6 +76,8 @@ async function playNumber(slug, name, special = {}) {
     if (re) await expect(re.test(s.note || ""), `no calm note like ${re} for ${str}: ${s.note}`)
   }
   const noteLike = async (re, what) => { const s = await st(); await expect(re.test(s.note || ""), `${what}: no note like ${re} (${s.note})`) }
+  /** What the teacher says where the phrase is (a by-hand beat, the open board). */
+  const voiceLike = async (re, what) => { const v = await page.evaluate(() => { const S = window.__beatScene; return S.voice ? S.voice.text : "" }); await expect(re.test(v), `${what}: does not say ${re} (${v})`) }
   const tapGraphAt = async (x, y) => { const p = await api("graphAt", x, y); if (!p) return fail(`no graph point ${x},${y}`); await tap(p[0], p[1]); await sleep(700) }
   const tapSeqCell = async key => { const p = await api("seqAt", key); if (!p) return fail("no cell " + key); await tap(p[0], p[1]); await sleep(600) }
   const tapAtom = async id => { const p = await api("atomAt", id); if (!p) return fail("no piece " + id); await tap(p[0], p[1]); await sleep(700) }
@@ -314,6 +316,8 @@ async function playNumber(slug, name, special = {}) {
     }
     for (const k of [...ks, "\n"]) {
       if (TOUCH || (ON[k] && k !== "\n")) await tapSel(`button[aria-label="${ON[k] || k}"]`)
+      // (a keyboard has no key for these: < and then = makes ≤)
+      else if (k === "≤" || k === "≥") { await page.keyboard.press(k === "≤" ? "<" : ">"); await page.keyboard.press("=") }
       else await page.keyboard.press(REAL[k] || k)
       await sleep(30)
     }
@@ -391,7 +395,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, tapGraphAt, notYet, noteLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, st, type, slip, tapGraphAt, notYet, noteLike, voiceLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     // (a question only for a student who slipped)

@@ -79,6 +79,8 @@ export interface Kind {
   cols?: Record<string, string>
   /** the least room either side of the =, in em (on a phone, and on a wide screen) */
   half?: [number, number]
+  /** beside a picture on a phone: how many lines have room under it (default 3) */
+  rows?: number
   /** as tall as anything said here: the board keeps room for these, and so stays still */
   longest: string[]
   judge: (typed: string, lines: string[]) => Judged

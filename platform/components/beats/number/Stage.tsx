@@ -11,7 +11,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY, seqGeom,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, aboxGeom, ilineGeom, fmachGeom, curveGeom, curveY, seqGeom, type IRay,
 } from "./scene"
 import { piecesBox } from "./openboard"
 
@@ -1178,42 +1178,57 @@ function ILineView({ S, L }: { S: Scene; L: Layout }) {
     if (arrow && e > 0.98) { const s = Math.sign(to - from); out.push(<path key={`${key}a`} d={`M ${xb + s * 12} ${g.y} L ${xb - s * 2} ${g.y - 8} L ${xb - s * 2} ${g.y + 8} Z`} fill={col} />) }
   }
   const circle = (key: string, v: number, filled: boolean, col: string, e: number, fillT?: number) => {
+    if (e <= 0) return
     const [x, y] = g.P(v)
     const pop = fillT !== undefined ? 1 + 0.35 * Math.sin(Math.PI * clamp((S.time - fillT) / 0.45, 0, 1)) : 1
     out.push(<circle key={key} cx={x} cy={y} r={g.r * (0.6 + 0.4 * e) * pop} fill={filled ? col : BG} stroke={col} strokeWidth={2.6} opacity={e} />)
   }
-  for (const r of I.rays) {
-    const e = smooth(clamp((S.time - r.t0) / 0.9, 0, 1))
+  const ray = (r: IRay, k = "") => {
+    const e = smooth(clamp((S.time - r.t0) / 1.3, 0, 1)), cap = clamp((S.time - (r.capT ?? r.t0)) / 0.35, 0, 1)
     const lo = r.lo === null ? xl : g.P(r.lo)[0], hi = r.hi === null ? xr : g.P(r.hi)[0]
-    if (r.lo !== null) span(`rl${r.id}`, lo, r.hi === null ? hi : (lo + hi) / 2, r.col, e, r.hi === null)
-    if (r.hi !== null) span(`rh${r.id}`, hi, r.lo === null ? lo : (lo + hi) / 2, r.col, e, r.lo === null)
-    if (r.lo !== null) circle(`cl${r.id}`, r.lo, r.loIn, r.col, clamp((S.time - r.t0) / 0.35, 0, 1))
-    if (r.hi !== null) circle(`ch${r.id}`, r.hi, r.hiIn, r.col, clamp((S.time - r.t0) / 0.35, 0, 1))
+    if (r.lo !== null) span(`rl${r.id}${k}`, lo, r.hi === null ? hi : (lo + hi) / 2, r.col, e, r.hi === null)
+    if (r.hi !== null) span(`rh${r.id}${k}`, hi, r.lo === null ? lo : (lo + hi) / 2, r.col, e, r.lo === null)
+    if (r.lo !== null && r.loIn !== null) circle(`cl${r.id}${k}`, r.lo, r.loIn, r.col, cap, r.capT)
+    if (r.hi !== null && r.hiIn !== null) circle(`ch${r.id}${k}`, r.hi, r.hiIn, r.col, cap, r.capT)
   }
+  const pick = (v: number, u: number, k = "") => out.push(<circle key={`pk${v}${k}`} cx={g.P(v)[0]} cy={g.y} r={g.r * 0.85 * (1 + 0.4 * Math.sin(Math.PI * u))} fill={YELLOW} stroke={YELLOW} strokeWidth={2} />)
+  // what has gone fades where it was
+  I.gone.forEach((q, i) => {
+    const o = 1 - smooth(clamp((S.time - q.t0) / 0.45, 0, 1))
+    if (o <= 0) return
+    const n = out.length
+    for (const r of q.rays) ray(r, `~${i}`)
+    if (q.ends.length === 1 && q.dir) span(`gd${i}`, g.P(q.ends[0].v)[0], q.dir > 0 ? xr : xl, q.col, 1, true)
+    if (q.ends.length === 2) span(`gd${i}`, g.P(q.ends[0].v)[0], g.P(q.ends[1].v)[0], q.col, 1, false)
+    q.ends.forEach((e, j) => circle(`ge${i}-${j}`, e.v, e.filled, q.col, 1))
+    for (const v of q.picks) pick(v, 1, `~${i}`)
+    out.push(<g key={`gone${i}`} opacity={o}>{out.splice(n)}</g>)
+  })
+  for (const r of I.rays) ray(r)
   // the student's own: a stretch between two circles, or from one circle the way they chose
+  const endX = (e: { v: number }) => g.P(S.dl[`ie:${I.ends.findIndex(q => q.v === e.v)}`] ?? e.v)[0]
   if (I.ends.length === 2) {
     const [a, b] = [...I.ends].sort((p, q) => p.v - q.v)
-    const e = smooth(clamp((S.time - Math.max(a.t0, b.t0)) / 0.8, 0, 1))
-    const xa = g.P(a.v)[0], xb = g.P(b.v)[0]
+    const e = smooth(clamp((S.time - Math.max(a.t0, b.t0)) / 1.2, 0, 1))
+    const xa = endX(a), xb = endX(b)
     span("ea", xa, (xa + xb) / 2, I.col, e, false); span("eb", xb, (xa + xb) / 2, I.col, e, false)
   } else if (I.ends.length === 1 && I.dir !== 0) {
-    const e = smooth(clamp((S.time - I.dirT0) / 0.9, 0, 1))
-    span("ed", g.P(I.ends[0].v)[0], I.dir > 0 ? xr : xl, I.col, e, true)
+    const e = smooth(clamp((S.time - I.dirT0) / 1.3, 0, 1))
+    span("ed", endX(I.ends[0]), I.dir > 0 ? xr : xl, I.col, e, true)
   }
   I.ends.forEach((en, k) => {
-    circle(`ec${k}`, en.v, en.filled, I.col, clamp((S.time - en.t0) / 0.35, 0, 1), en.fillT)
-    if (I.tap === "circles") out.push(<circle key={`ei${k}`} cx={g.P(en.v)[0]} cy={g.y} r={g.r + 8} fill="none" stroke={YELLOW} strokeWidth={1.6}>{breathe(0.15, 0.7, "1.8s")}</circle>)
+    circle(`ec${k}`, S.dl[`ie:${k}`] ?? en.v, en.filled, I.col, clamp((S.time - en.t0) / 0.35, 0, 1), en.fillT)
+    if (I.tap === "circles" || (I.tap === "draw" && S.drag?.kind !== "iline")) out.push(<circle key={`ei${k}`} cx={endX(en)} cy={g.y} r={g.r + 8} fill="none" stroke={YELLOW} strokeWidth={1.6}>{breathe(0.15, 0.7, "1.8s")}</circle>)
   })
   // which way? a faint arrow each side of the circle, breathing
-  if (I.tap === "side" && I.ends.length === 1) {
-    const x = g.P(I.ends[0].v)[0]
+  if ((I.tap === "side" || (I.tap === "draw" && I.n === 1 && !I.dir)) && I.ends.length === 1) {
+    const x = endX(I.ends[0])
     for (const s of [-1, 1]) out.push(<path key={`sd${s}`} d={`M ${x + s * 50} ${g.y - 36} L ${x + s * 72} ${g.y - 24} L ${x + s * 50} ${g.y - 12}`} fill="none" stroke={YELLOW} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">{breathe(0.2, 0.9, "1.6s")}</path>)
   }
   // numbers that can be tapped breathe faintly under their marks
-  if (I.tap === "ints" || I.tap === "vals") for (let v = Math.ceil(I.a); v <= I.b; v++) if (!I.picks.includes(v)) out.push(<circle key={`ti${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r * 0.7} fill="none" stroke={YELLOW} strokeWidth={1.3}>{breathe(0.08, 0.45, "2.2s")}</circle>)
+  if (I.tap === "ints" || I.tap === "vals" || (I.tap === "draw" && I.ends.length < (I.n ?? 1))) for (let v = Math.ceil(I.a); v <= I.b; v++) if (!I.picks.includes(v)) out.push(<circle key={`ti${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r * 0.7} fill="none" stroke={YELLOW} strokeWidth={1.3}>{breathe(0.08, 0.45, "2.2s")}</circle>)
   for (const v of I.picks) {
-    const u = clamp((S.time - (I.pickT[v] ?? -9)) / 0.4, 0, 1)
-    out.push(<circle key={`pk${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r * 0.85 * (1 + 0.4 * Math.sin(Math.PI * u))} fill={YELLOW} stroke={YELLOW} strokeWidth={2} />)
+    pick(v, clamp((S.time - (I.pickT[v] ?? -9)) / 0.4, 0, 1))
   }
   for (const v of I.rings) out.push(<circle key={`rg${v}`} cx={g.P(v)[0]} cy={g.y} r={g.r + 9} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.2, 0.9, "1.5s")}</circle>)
   for (const q of I.pts) {

@@ -107,3 +107,82 @@ export function balanceBeat(id: string, text: string, o: {
     },
   }
 }
+
+/**
+ * A balance that tips, for an inequality: x + 3 > 7, x too heavy for its side
+ * to come level. A block off one side alone may tip it the other way; the same
+ * off both sides and it tips as before. It is done when x is alone.
+ */
+export function tipBeat(id: string, text: string, o: {
+  /** x and this many blocks on the left pan, this many on the right */
+  l: number; r: number
+  /** what x weighs, for the drawing: a half, so that the pans never come level */
+  val: number
+  end: string
+}): Beat {
+  type Kind = "l" | "r"
+  const run = (k: Kind, n: number) => Array.from({ length: n }, (_, i): Omit<ATile, "t0"> => ({ id: `${k}${i}`, k: "1", side: k === "r" ? "R" : "L" }))
+  const all: Omit<ATile, "t0">[] = [{ id: "x0", k: "x", side: "L" }, ...run("l", o.l), ...run("r", o.r)]
+  const fit = { L: 3.92 + o.l * 1.32 - 0.32, R: o.r * 1.32 - 0.32 }
+  let off = new Map<string, number>(), touched = 0
+  const left = (k: Kind) => all.filter(t => t.id[0] === k && !off.has(t.id))
+  /** how much heavier the right side is */
+  const heavier = () => left("r").length - left("l").length - o.val
+  const way = Math.sign(o.r - o.l - o.val)
+  const even = () => left("l").length - left("r").length === o.l - o.r
+  /** what a good next tap is */
+  const next = (): string[] => { const k: Kind = o.r - left("r").length < o.l - left("l").length ? "r" : "l"; return left(k).slice(-1).map(t => t.id) }
+  const draw = (S: Scene, lit: string[] = []) => {
+    const d = heavier(), over = S.got.has("alone")
+    const T = atiles(S, all.filter(t => !(S.time - (off.get(t.id) ?? Infinity) > 0.95)).map(t => ({ ...t, off: off.get(t.id), lit: lit.includes(t.id) })), { balance: { tilt: Math.sign(d) * Math.min(1, 0.4 + 0.15 * Math.abs(d)), fit } })
+    T.tap = !over
+    T.want = over ? [] : next()
+  }
+  const line = () => `x${left("l").length ? ` + ${left("l").length}` : ""} ${heavier() < 0 ? ">" : "<"} ${left("r").length}`
+  return {
+    id, say: text,
+    enter: S => {
+      resetBeat(S)
+      room(S, false, 0)
+      off = new Map()
+      touched = S.time
+      draw(S)
+      S.eqFn = () => {
+        const l = left("l").length, d = heavier()
+        return row([atom("bx", X), ...(l ? [op("bp", "+"), atom("bl", String(l))] : []), op("eq", d < 0 ? ">" : "<", Math.sign(d) === way ? {} : { col: YELLOW }), atom("br", String(left("r").length))])
+      }
+      S.onTileTap = (S2, tid) => {
+        if (S2.got.has("alone") || off.has(tid)) return
+        touched = S2.time
+        if (tid === "x0") { speak(S2, "Leave the $x$ on. Take blocks off."); return }
+        const k = tid[0] as Kind
+        if (k === "r" && left("r").length - 1 < o.r - o.l) { speak(S2, "The left side has no blocks left to match that one."); return }
+        off.set(tid, S2.time)
+        const same = Math.sign(heavier()) === way
+        if (even() && !left("l").length) {
+          S2.got.add("alone")
+          S2.flashGood = 1
+          S2.touched = "atiles"
+          speak(S2, o.end)
+        } else if (even()) speak(S2, `The same off both sides, and it tips as before. $${line()}$.`)
+        else if (!same) speak(S2, `Now the ${way < 0 ? "right" : "left"} side is heavier. Take one off there too.`)
+        else speak(S2, `You took more off the ${o.r - left("r").length > o.l - left("l").length ? "right" : "left"} side. Take the same off the other.`)
+        draw(S2)
+        eqSlow(S2.eq, 0.5, 0.05, true)
+        later(S2, 1, S3 => draw(S3))
+      }
+      look(S, ["eq"])
+    },
+    done: S => S.got.has("alone"),
+    advanceAfter: 4600,
+    help: {
+      label: "Give me a hint",
+      when: S => !S.got.has("alone") && S.time - touched >= 14,
+      act: S => {
+        touched = S.time
+        speak(S, even() ? "Take one block off each side." : `Take one off the ${next()[0]?.[0] === "r" ? "right" : "left"} side too.`)
+        draw(S, even() ? [...left("l").slice(-1), ...left("r").slice(-1)].map(t => t.id) : next())
+      },
+    },
+  }
+}

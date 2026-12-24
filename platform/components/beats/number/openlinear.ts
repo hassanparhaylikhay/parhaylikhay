@@ -267,7 +267,7 @@ export function linearBegin(line: string, chose: string | null, u: string): Begu
     return out({ v: `x=${n ? text(n).replace(/^\+/, "") : "0"}÷` })
   }
   // up to the first product of the bracket
-  const b = terms(q).find(t => t.bracket)!, product = of({ x: 0, ...scale(poly(b.bracket!.inside[0]), poly(b.bracket!.out)[""] ?? 0) } as { x: number })
+  const b = terms(q).find(t => t.bracket)!, product = of(scale(poly(b.bracket!.inside[0]), poly(b.bracket!.out)[""] ?? 0) as { x: number })
   const sides = (["L", "R"] as const).map(s => {
     const before = q[s].slice(0, b.i).map(text), rest = q[s].slice(b.i + 1).map(text)
     if (s !== b.side) return { head: join(q[s].map(text)), tail: "" }

@@ -8,7 +8,7 @@ import { type Beat, look, room, setQuestion } from "./kit"
 import { type Scene, resetBeat } from "./scene"
 import type { Kind } from "./openkind"
 import { keepResult, lessonHere } from "../place"
-import { type Rec, forget, handIn, hint, hintReady, markReady, needsMore, openPage, recOf, recs, speak } from "./openboard"
+import { type Rec, forget, handIn, hint, hintReady, keepRec, markReady, needsMore, openPage, recOf, recs, speak } from "./openboard"
 
 /** A question for the open board. */
 export interface Q {
@@ -75,8 +75,28 @@ export function lookBack(S: Scene): string {
 
 // ── the check ────────────────────────────────────────────────────────────
 
-/** A question of the check: `what` it was on, in a few words, and another like it for a student who did not get it right first time. */
-export interface CheckQ extends Q { what: string; like: Q }
+/** A question of the check: `what` it was on, in a few words, and another like it for a student who did not get it right first time (its parts, if it has more than one). `then`: its second part, done on a picture. */
+export interface CheckQ extends Q { what: string; like: Q | (Q | Beat)[]; then?: Beat }
+/** A question of the check that is all done on a picture. */
+export interface CheckPic { what: string; beat: Beat; like: Beat }
+
+/** A beat on a picture as a part of the check: right first time only if nothing went wrong on the way, and Show me how was not asked for. */
+export function asCheck(b: Beat, what: string): Beat {
+  let slipped = false
+  return {
+    ...b,
+    enter: S => { slipped = false; b.enter(S) },
+    done: S => {
+      slipped ||= S.got.has("slipped") || S.note?.tone === "wrong" || S.input?.state === "wrong" || S.choice?.state === "wrong" || !!S.walkSay
+      const ok = b.done?.(S) ?? false
+      if (ok && !recOf(S, b.id)) keepRec(S, b.id, { lines: [], slips: slipped ? [{ kind: "picture", tex: "", what }] : [], hints: 0, done: true, first: !slipped })
+      return ok
+    },
+  }
+}
+const isPic = (q: CheckQ | CheckPic): q is CheckPic => "beat" in q
+const partsOf = (q: CheckQ | CheckPic) => (isPic(q) ? [q.beat.id] : [q.id, ...(q.then ? [q.then.id] : [])])
+const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).map(x => ("kind" in x ? solve(x, { skip }) : { ...x, skip }))
 
 /**
  * The check at the end of a lesson: a few mixed questions, done alone. The
@@ -84,9 +104,10 @@ export interface CheckQ extends Q { what: string; like: Q }
  * wrong one is put right with help. Then how many were right first time, and
  * one more on each of the others.
  */
-export function checkUp(id: string, qs: CheckQ[]): Beat[] {
-  const of = qs.length, firsts = (S: Scene) => qs.map(q => recOf(S, q.id)?.first === true)
-  const asks: Beat[] = qs.map((q, i) => ({
+export function checkUp(id: string, qs: (CheckQ | CheckPic)[]): Beat[] {
+  const of = qs.length, firsts = (S: Scene) => qs.map(q => partsOf(q).every(p => recOf(S, p)?.first === true))
+  const count = (i: number, say: string) => `Question $${i + 1}$ of $${of}$. ${say}`.trim()
+  const asks: Beat[] = qs.flatMap((q, i): Beat[] => (isPic(q) ? [{ ...asCheck(q.beat, q.what), say: count(i, q.beat.say) }] : [{
     ...solve(q),
     enter: S => {
       resetBeat(S)
@@ -94,13 +115,13 @@ export function checkUp(id: string, qs: CheckQ[]): Beat[] {
       if (q.card) setQuestion(S, q.card, undefined, undefined, true)
       openPage(S, { key: q.id, kind: q.kind, card: !!q.card, mark: true })
     },
-    say: i === 0 ? `Question $1$ of $${of}$. Write your working, then I'll mark it.` : `Question $${i + 1}$ of $${of}$.`,
+    say: count(i, i === 0 ? "Write your working, then I'll mark it." : ""),
     help: {
       label: S => (markReady(S) ? "Mark my working" : "Give me a hint"),
       when: S => markReady(S) || hintReady(S),
       act: S => (markReady(S) ? handIn(S) : hint(S)),
     },
-  }))
+  }, ...(q.then ? [asCheck(q.then, q.what)] : [])]))
   const marks: Beat = {
     id: `${id}-marks`,
     say: "How you did.",
@@ -116,7 +137,8 @@ export function checkUp(id: string, qs: CheckQ[]): Beat[] {
     cta: "",
     ctaAfter: 2.4,
   }
-  const more: Beat[] = qs.map(q => solve(q.like, { skip: S => recOf(S, q.id)?.first !== false }))
+  // (one more like it only for a student who has done the question and got something in it wrong)
+  const more: Beat[] = qs.flatMap(q => asBeats(q.like, S => !partsOf(q).some(p => recOf(S, p)?.first === false)))
   return [...asks, marks, ...more]
 }
 

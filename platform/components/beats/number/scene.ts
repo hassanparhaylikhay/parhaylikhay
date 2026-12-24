@@ -539,9 +539,10 @@ export interface ABCol { tex: string; w: number; col: string; ask?: boolean }
 export interface ABox { cols: ABCol[]; rows: ABCol[]; cells: (string | null)[][]; lit: string[]; even: boolean; t0: number; vis: Spring }
 
 /** A number line for inequalities: shown rays (a circle at each end, open or filled, an arrow off an open-ended side), picked integers, points, and the student's own circles and direction. */
-export interface IRay { id: string; lo: number | null; hi: number | null; loIn: boolean; hiIn: boolean; col: string; t0: number }
+export interface IRay { id: string; lo: number | null; hi: number | null; /** is this end itself in? (null: not asked yet, so it has no circle) */ loIn: boolean | null; hiIn: boolean | null; col: string; t0: number; /** when its circles came up, if that was after its line */ capT?: number }
 export interface IPt { id: string; v: number; tex: string; col: string; t0: number; /** false: only its label (it names a ray's end) */ dot?: boolean }
 export interface IEnd { v: number; filled: boolean; t0: number; fillT?: number }
+export interface IGone { rays: IRay[]; picks: number[]; ends: IEnd[]; dir: -1 | 0 | 1; col: string; t0: number }
 export interface ILine {
   a: number
   b: number
@@ -557,8 +558,11 @@ export interface ILine {
   dir: -1 | 0 | 1
   dirT0: number
   col: string
-  /** what a tap does: pick integers, put a circle at a number, fill a circle, choose a side */
-  tap: "ints" | "vals" | "circles" | "side" | null
+  /** what a tap does: pick integers, put a circle at a number, fill a circle, choose a side; "draw": all of these, as on paper, with `n` circles that can be dragged */
+  tap: "ints" | "vals" | "circles" | "side" | "draw" | null
+  n?: 1 | 2
+  /** what is no longer there, fading where it was */
+  gone: IGone[]
   /** what a test taps next: "v:-3" a number, "c:2" a circle, "side:1" a side */
   want?: string[]
   /** the letter at the right-hand end */
@@ -738,6 +742,7 @@ export type Drag =
   | { kind: "sets"; id: string; p: Vec; moved: number }
   | { kind: "scale"; moved: number }
   | { kind: "graph"; what: GDrag; moved: number }
+  | { kind: "iline"; i: number; start: Vec; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab {
@@ -796,6 +801,8 @@ export interface Scene {
   seq: Seq | null
   onSeqTap: ((S: Scene, row: string, i: number) => void) | null
   onILineTap: ((S: Scene, t: { v: number; x: number }) => void) | null
+  /** a circle was dragged to another number */
+  onILineDrag: ((S: Scene) => void) | null
   onFmTap: ((S: Scene, id: string) => void) | null
   /** arcs over the working from one piece to others (expanding: the outside term to each inside term) */
   claws: { from: string; to: string; col: string; t0: number }[]
@@ -919,7 +926,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, onGraphDrag: null, onPtDrag: null, seq: null, onSeqTap: null, onILineTap: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, onGraph: null, onGraphDrag: null, onPtDrag: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
@@ -1192,17 +1199,25 @@ export function iline(S: Scene, o: { a: number; b: number; rays?: Omit<IRay, "t0
   const at = S.time + (o.at ?? 0.3)
   const I: ILine = {
     a: o.a, b: o.b,
-    rays: (o.rays ?? []).map(r => { const p = old?.rays.find(q => q.id === r.id); return { ...r, t0: p && p.lo === r.lo && p.hi === r.hi ? p.t0 : at } }),
+    rays: (o.rays ?? []).map(r => {
+      const p = old?.rays.find(q => q.id === r.id), same = p && p.lo === r.lo && p.hi === r.hi
+      return { ...r, t0: same ? p.t0 : at, capT: r.capT ?? (same ? (p.loIn !== r.loIn || p.hiIn !== r.hiIn ? S.time + 0.2 : p.capT) : undefined) }
+    }),
     pts: (o.pts ?? []).map(q => ({ ...q, t0: old?.pts.find(w => w.id === q.id)?.t0 ?? at })),
     picks: o.picks ?? [],
     rings: o.rings ?? [],
     pickT: Object.fromEntries((o.picks ?? []).map(v => [v, old?.pickT[v] ?? S.time])),
     ends: (o.ends ?? []).map(e => { const p = old?.ends.find(w => w.v === e.v); return { ...e, t0: p?.t0 ?? at, fillT: p && p.filled !== e.filled ? S.time : p?.fillT } }),
     dir: o.dir ?? 0, dirT0: old && old.dir === (o.dir ?? 0) ? old.dirT0 : S.time,
-    col: o.col ?? BLUE, tap: null, v: o.v ?? "x",
+    col: o.col ?? BLUE, tap: null, gone: old?.gone.filter(q => S.time - q.t0 < 0.5) ?? [], v: o.v ?? "x",
     vis: old ? old.vis : spring(),
   }
   I.vis.t = 1
+  // what the line had and has no more fades (on the same line: another one is drawn afresh)
+  if (old && old.a === I.a && old.b === I.b) {
+    const rays = old.rays.filter(r => !I.rays.some(q => q.id === r.id && q.lo === r.lo && q.hi === r.hi)), picks = old.picks.filter(v => !I.picks.includes(v)), ends = old.ends.filter(e => !I.ends.some(q => q.v === e.v))
+    if (rays.length || picks.length || ends.length) I.gone.push({ rays, picks, ends, dir: ends.length === 1 && old.ends.length === 1 ? old.dir : 0, col: old.col, t0: S.time })
+  }
   S.iline = I
   return I
 }
@@ -1568,6 +1583,8 @@ function phraseEnd(w: number, text: string | string[], exact = false): number {
   return 44 + (real > guess + 2 || (exact && real > 0) ? real : guess)
 }
 
+/** Is there a picture on the board? */
+export const pictured = (S: Scene) => PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5)
 /** The height the picture needs to be read, in px (0: none is up). */
 function pictureNeed(S: Scene): number {
   const G = S.graph
@@ -1601,7 +1618,7 @@ const FOLD_AFTER = 0.2
 export function layout(S: Scene): Layout {
   const Q = S.question
   const from = Q?.form ?? 0
-  if (S.page && Q && isCompact(S)) return pageLayout(S, from)
+  if (S.page && isCompact(S)) return pageLayout(S, from)
   const L = layoutAs(S, from, 0)
   // the height to read the picture, and (a graph the student taps or drags on) to hit its squares with a finger
   const read = L.compact ? pictureNeed(S) : 0
@@ -1633,13 +1650,20 @@ export function layout(S: Scene): Layout {
  * lines stay.
  */
 function pageLayout(S: Scene, from: number): Layout {
-  const P = S.page!, whole = layoutAs(S, from, 0)
+  const P = S.page!, whole = layoutAs(S, from, 0), read = pictureNeed(S)
+  let best = whole
+  if (read > 0) {
+    if (!pageBegun(S)) return whole
+    for (let form = from + 1; form <= 2 && best.over > 0; form++) best = layoutAs(S, form, 0)
+    return best
+  }
   if (S.time - S.beatStart < FOLD_AFTER || (!P.own && !P.lines.length)) return whole
   const need = (P.lines.length + (P.open ? 1 : 0) + (P.check ? 1.7 : 0)) * whole.eqSize * 1.56
-  let best = whole
   for (let form = from + 1; form <= 2 && best.eqBottom - best.eqTop < need; form++) best = layoutAs(S, form, 0)
   return best
 }
+/** Has the student written anything on this page? (Until then the question's card stays whole beside a picture.) */
+const pageBegun = (S: Scene) => { const P = S.page!; return P.lines.length > P.own || (S.typedAt !== undefined && S.typedAt >= P.from) }
 /** The layout with room kept for a keypad that is not up given to the picture, as far as it has a use for it. */
 const grown = (S: Scene, l: Layout, need: number, close = false) => { const give = Math.min(l.spare, need > 0 ? Math.max(need, easyNeed(S)) - l.picRoom : 0); return give > 0 ? layoutAs(S, l.form, give, close) : l }
 
@@ -1657,7 +1681,7 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   const showingAny = PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5) || !!S.card
   // working with no picture is the page itself: it sits in the middle of the board, written bigger
   const alone = !showingAny && on(S, "eq")
-  let eqSize = page ? (compact ? (w < 400 ? 28 : 30) : h < 780 ? 34 : 38) : alone ? (compact ? (w < 400 ? 28 : 32) : 42) : compact ? (w < 400 ? 24 : 27) : 34
+  let eqSize = page && !showingAny ? (compact ? (w < 400 ? 28 : 30) : h < 780 ? 34 : 38) : alone ? (compact ? (w < 400 ? 28 : 32) : 42) : compact ? (w < 400 ? 24 : 27) : 34
   const lineSize = compact ? 20 : 24
   // (over the button at the bottom: see .ctaWrap, a little lower on a short screen)
   let y = h - (h < 700 ? 66 : compact ? 80 : 94)
@@ -1739,7 +1763,21 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     qCard = { W, hq: up ? 0 : bar ? QBAR : whole, size, top, text, bar, up, full: whole }
     picTop = home + qCard.hq + (compact ? 10 : 16)
   }
-  if (page) {
+  if (page && showingAny && colMode) {
+    // beside a picture on a wide screen: the lines have the column on the right, from its top, as on paper
+    eqTop = eqY = qCard ? (qTarget ?? qCard.top) + qCard.hq + 14 : phraseBottom + 10
+    // (they run on down into the room of a keypad that is not up)
+    aloneBottom = on(S, "keypad") || on(S, "chips") ? colBottom : y - 8
+  } else if (page && showingAny) {
+    // under a picture on a phone: a band over the keypad for the last few lines, and the picture keeps the height it needs
+    const row0 = eqSize * 1.56, top = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 10 : 16) : phraseBottom + 10
+    const need = Math.max(pictureNeed(S), 96), least = pageBegun(S) && S.page!.lines.length ? Math.min(2, S.page!.rows) : 1, free = y - 8 - top - need
+    const band = clamp(free, least * row0 + 8, Math.max(least, S.page!.rows) * row0 + 8)
+    over = Math.max(0, band - free)
+    eqTop = eqY = y - band
+    aloneBottom = y - 4 + spare
+    y = eqTop
+  } else if (page) {
     // the student's lines hang from the top of the page, under the question, as on paper: a new line never moves the ones over it
     eqTop = eqY = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 8 : 14) : phraseBottom + 6
     aloneBottom = y - 6
@@ -2970,6 +3008,8 @@ export function step(S: Scene, dt: number) {
   S.abox = fade(S.abox)
   S.iline = fade(S.iline)
   if (S.iline) for (const q of S.iline.pts) ez(`ip:${q.id}`, q.v, 0.06)
+  // a circle that is dragged glides from number to number (one that has just come up starts where it is)
+  if (S.iline) S.iline.ends.forEach((e, i) => { if (S.time < e.t0 + 0.05) S.dl[`ie:${i}`] = e.v; else ez(`ie:${i}`, e.v, 0.24) })
   S.fmach = fade(S.fmach)
   S.curve = fade(S.curve)
   S.graph = fade(S.graph)
@@ -3810,6 +3850,7 @@ export function resetBeat(S: Scene) {
   S.onDRowTap = null
   S.onTileTap = null
   S.onILineTap = null
+  S.onILineDrag = null
   S.onFmTap = null
   S.onCurveTap = null
   S.onGraph = null
@@ -3957,6 +3998,11 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const what = graphDown(S, p, L, touch)
     if (what) { S.drag = { kind: "graph", what, moved: 0 }; return true }
   }
+  // a circle of the student's own on the number line: dragged along it, or (let go where it was) tapped
+  if (S.iline?.tap === "draw" && S.iline.vis.t > 0.5) {
+    const g = ilineGeom(S, S.iline, drawnBox(S, L, "iline")), near0 = S.iline.ends.map((e, i) => ({ i, d: dist(p, g.P(e.v)) })).sort((a, b) => a.d - b.d)[0]
+    if (near0 && near0.d < Math.max(16, Math.min(tol(S), g.unit * 0.62))) { S.drag = { kind: "iline", i: near0.i, start: p, moved: 0 }; return true }
+  }
   tapAt(S, p, L)
   S.drag = { kind: "none", moved: 0 }
   return false
@@ -3981,6 +4027,14 @@ export function pointerMove(S: Scene, p: Vec) {
     return
   }
   if (d.kind === "graph") { d.moved += 1; graphMove(S, p, layout(S), d.what); return }
+  if (d.kind === "iline" && S.iline) {
+    d.moved = Math.max(d.moved, dist(p, d.start))
+    const I = S.iline, e = I.ends[d.i]
+    if (d.moved < 9 || !e || I.tap !== "draw") return
+    const v = clamp(Math.round(ilineGeom(S, I, drawnBox(S, layout(S), "iline")).valueAt(p[0])), Math.ceil(I.a), Math.floor(I.b))
+    if (v !== e.v && !I.ends.some((q, i) => i !== d.i && q.v === v)) { e.v = v; S.onILineDrag?.(S) }
+    return
+  }
   if (d.kind === "atom") { d.moved = Math.max(d.moved, dist(p, d.start)); d.p = p }
 }
 
@@ -3989,6 +4043,7 @@ export function pointerUp(S: Scene) {
   S.drag = null
   if (!d) return
   if (d.kind === "graph") { graphUp(S, d.what); return }
+  if (d.kind === "iline") { const e = S.iline?.ends[d.i]; if (e && d.moved < 9) S.onILineTap?.(S, { v: e.v, x: d.start[0] }); return }
   if (d.kind === "tiles" && S.tiles) { S.onTiles?.(S, S.tiles.rows, true); return }
   if (d.kind === "scale" && S.scale && S.scale.level !== null) { S.onScaleLevel?.(S, S.scale.level, true); return }
   if (d.kind === "venn" && S.venn) {

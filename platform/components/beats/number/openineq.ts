@@ -313,3 +313,46 @@ function threeHint(v: string, u: string, W: (t: string) => string): Hint | null 
     yes: "Yes, divide all three.", end: "Now write all three parts.", next: c < 0 ? turnAsk(c, true) : undefined,
   }
 }
+
+// ── reading one off a number line ────────────────────────────────────────
+
+/** What a number line shows: from `lo` to `hi` (null: no end that way), each end itself in or not. */
+export interface Shown { lo: number | null; hi: number | null; loIn?: boolean; hiIn?: boolean }
+
+/** "Write down the inequality represented on the number line." The student reads the number, the side and the circle. */
+export function readKind(R: Shown, u = "x"): Kind {
+  const N = (v: number) => numTex(v), T: Region[] = [...(R.lo === null ? [] : [{ b: R.lo, up: true, on: !!R.loIn }]), ...(R.hi === null ? [] : [{ b: R.hi, up: false, on: !!R.hiIn }])], two = T.length > 1
+  const typed = (v: number) => String(v).replace("-", "−"), sg = (on: boolean, up: boolean) => (up ? (on ? "≥" : ">") : on ? "≤" : "<")
+  const model = two ? `${typed(T[0].b)}${sg(T[0].on, false)}${u}${sg(T[1].on, false)}${typed(T[1].b)}` : `${u}${sg(T[0].on, T[0].up)}${typed(T[0].b)}`
+  const bad = (kind: string, say: string, h?: Half, at?: Span): Judged => ({ k: "wrong", slip: { kind, what: kind === "strict" ? "open and filled circles" : kind === "turn" ? "which way the line runs" : "reading the number", say, ...(kind === "number" || !h ? {} : { caret: h.at + 1, fresh: [h.at, h.at + 1] as Span }), links: at ? [{ to: at }] : [] } })
+  return {
+    first: [], rels: "<>≤≥", two, vars: [u], cols: u === "x" ? undefined : { [u]: "#00abfa" }, model: [model], rows: 1,
+    keys: [["7", "8", "9", "<", ">", "back"], ["4", "5", "6", "≤", "≥", "−"], ["1", "2", "3", "0", ".", u, "go"]],
+    longest: ["The circle is filled in, so $x$ can be $-2$ itself."],
+    judge: (raw, lines) => {
+      const v = bare(raw), hs = halvesOf(v)
+      if (!hs.length) return { k: "calm", say: `Write $${u}$, a sign, and the number.` }
+      const C = hs.map(h => regionOf(h, u))
+      if (C.some(c => !c)) return { k: "calm", say: `Write $${u}$ on one side of the sign and a number on the other.` }
+      const place = (c: Region): Span => { const i = v.indexOf(typed(c.b)); return i < 0 ? [0, v.length] : [i, i + typed(c.b).length] }
+      for (const [i, h] of hs.entries()) {
+        const c = C[i]!, t = T.find(q => near(q.b, c.b))
+        if (!t) return bad("number", `There's no circle at $${N(c.b)}$ on the line. Read where the circle${two ? "s are" : " is"}.`, h, place(c))
+        if (t.up !== c.up) return bad("turn", `That says $${u}$ is ${c.up ? "more" : "less"} than $${N(t.b)}$. Which way does the line run?`, h, [h.at, h.at + 1])
+        if (t.on !== c.on) return bad("strict", t.on ? `The circle is filled in, so $${u}$ can be $${N(t.b)}$ itself.` : `The circle is open, so $${u}$ can't be $${N(t.b)}$ itself.`, h, [h.at, h.at + 1])
+      }
+      const has1 = T.map(t => C.some(c => near(c!.b, t.b)) || lines.some(l => halvesOf(l).some(h => { const c = regionOf(h, u); return !!c && near(c.b, t.b) })))
+      if (hs.length < T.length) return { k: "right", v, done: false, say: has1.every(Boolean) ? "Yes. Now write both as one line." : "Yes, that's one end. Now the other one." }
+      return { k: "right", v, done: true, say: `Yes, $${texOf(v)}$.` }
+    },
+    hintOf: () => {
+      const t = T[0], n = N(t.b)
+      return {
+        k: "pick", say: `Look at the circle at $${n}$. Can $${u}$ be $${n}$ itself?`, right: t.on ? "Yes, it's filled in" : "No, it's open", wrong: [{ t: t.on ? "No" : "Yes", say: t.on ? "A filled circle means the number is included." : "An open circle means the number is left out." }], yes: "Yes.",
+        next: two ? undefined : { k: "pick", say: `Is $${u}$ more than $${n}$, or less?`, right: t.up ? "More, the line runs right" : "Less, the line runs left", wrong: [{ t: t.up ? "Less" : "More", say: `The line runs to the ${t.up ? "right, where the numbers are bigger" : "left, where the numbers are smaller"}.` }], yes: "Yes.", end: `Now write it, starting with $${u}$.` },
+        end: "Now write the inequality.",
+      }
+    },
+    begin: () => (two ? null : { v: u }),
+  }
+}
