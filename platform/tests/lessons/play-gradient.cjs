@@ -8,8 +8,20 @@ async function dragPt(c, from, to, n = 12) {
   await c.path(scr); await c.sleep(900)
 }
 
+/** Where a point is now. */
+const at = (c, id) => c.page.evaluate(id => { const p = window.__beatScene.graph.pts.find(q => q.id === id); return [p.x, p.y] }, id)
+
 playNumber("coordinates-and-gradient", "play-gradient", {
-  "c-drag": async c => { await dragPt(c, [3, 2], [4, 5]); await c.noteLike(/across first/, "the point swapped round"); await c.solve("c-drag") },
+  "c-first": async c => { const p = await at(c, "p"); await dragPt(c, p, [p[0] - 2, p[1] + 1]); await c.noteLike(/Both numbers/, "both numbers changed"); await c.thenSays(/across/, "what the first number is"); await c.solve("c-first") },
+  "c-left": async c => { const p = await at(c, "p"); await dragPt(c, p, [p[0] - 2, p[1]]); await c.noteLike(/still on the right/, "not far enough"); await c.thenSays(/negative/, "x is negative"); await c.solve("c-left") },
+  "s-steep": async c => { const p = await at(c, "B"); await dragPt(c, p, [7, 2]); await c.noteLike(/Steeper/, "a gentle line"); await c.solve("s-steep") },
+  "s-run": async c => { await c.slip("5", /Count from A/); await c.thenSays(/run/, "its name"); await c.solve("s-run") },
+  "g-make": async c => { const p = await at(c, "B"); await dragPt(c, p, [4, 2]); await c.noteLike(/3 up for every/, "a third"); await c.solve("g-make") },
+  "n-rise": async c => { await c.slip("2", /minus sign/); await c.solve("n-rise") },
+  "f-pick": async c => { await c.pick(0); await c.noteLike(/from D to C/, "the two ways round"); await c.solve("f-pick") },
+  "c2": async c => { await c.slip("7", /misses B/); await c.solve("c2") },
+  "c5": async c => { await c.slip("2", /add that on/); await c.solve("c5") },
+  "c-drag": async c => { await dragPt(c, await at(c, "p"), [4, 5]); await c.noteLike(/across first/, "the point swapped round"); await c.solve("c-drag") },
   "x1-plot": async c => { await c.tapGraphAt(6, 3); await c.noteLike(/across first/, "D swapped round"); await c.solve("x1-plot") },
   "x2-a": async c => { await c.slip("1\n-2", /wrong way round/); await c.solve("x2-a") },
   "s-which": async c => { await c.tapGraphAt(4.5, 2); await c.noteLike(/gentler/, "the gentle line"); await c.solve("s-which") },

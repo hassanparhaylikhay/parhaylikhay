@@ -120,7 +120,7 @@ const LESSONS = [
 ]
 
 /** The lessons whose exam questions are worked on the open board. */
-const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq", "factor2", "algfrac", "algind", "prop", "funcs", "sketch", "seq", "travel", "speed", "graphs"]
+const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq", "factor2", "algfrac", "algind", "prop", "funcs", "sketch", "seq", "travel", "speed", "graphs", "perp", "regions", "length", "lineeq"]
 
 const noPageErrors = out => !/PAGEERROR/.test(out)
 const PASS = {
@@ -142,10 +142,12 @@ for (const [short, slug] of LESSONS) {
   if (OPEN.includes(short)) {
     JOBS.push({ name: `slips:${short}`, script: `play-${short}.cjs`, env: { FAST: "1", SLIPS: "1" }, pass: PASS.play })
     JOBS.push({ name: `slips-phone:${short}`, script: `play-${short}.cjs`, env: { FAST: "1", SLIPS: "1", TOUCH: "1", W: "390", H: "664" }, pass: PASS.play })
+    // every key of the open board's keypads is on the screen of a narrow phone
+    JOBS.push({ name: `pads:${short}`, script: "pads.cjs", env: { LESSON: slug }, pass: out => /[1-9]\d* keypads, 0 with a key off/.test(out) })
   }
   // the trig lessons share one fuzz script, told which lesson by LESSON
   // the 3D lessons share one too
-  const fuzz = short.startsWith("trig") ? { script: "fuzz-trig.cjs", env: { LESSON: slug } } : short.endsWith("-3d") || short === "solids" || short === "planes" || short === "nets" || short === "units" || short === "volume" || short === "surface" || short === "cones" || short === "compound" ? { script: "fuzz-3d.cjs", env: { LESSON: slug } } : ["bearings", "scale-drawings", "drawing-bearings", "measure", "construct"].includes(short) ? { script: "fuzz-bearings.cjs", env: { LESSON: slug } } : short.startsWith("similar") ? { script: "fuzz-similar.cjs", env: { LESSON: slug } } : short.endsWith("decimals") ? { script: "fuzz-decimals.cjs", env: { LESSON: slug } } : short.startsWith("terms") || short === "sym" || short === "perimeter" || short === "circles" || short === "sectors" ? { script: "fuzz-terms.cjs", env: { LESSON: slug } } : ["factors", "primes", "hcf", "fractions", "addfrac", "mulfrac", "powers", "indices", "types", "rounding", "stdform", "surds", "bounds", "percent", "ratio", "interest", "time", "sets", "negative", "oporder", "ordering", "algebra", "expand", "equations", "ineq", "simul", "subject", "factor2", "quadeq", "algfrac", "algind", "fraceq", "seq", "prop", "travel", "speed", "graphs", "sketch", "funcs", "gradient", "length", "lineeq", "perp", "regions"].includes(short) ? { script: "fuzz-number.cjs", env: { LESSON: slug } } : { script: `fuzz-${short}.cjs`, env: {} }
+  const fuzz = short.startsWith("trig") ? { script: "fuzz-trig.cjs", env: { LESSON: slug } } : short.endsWith("-3d") || short === "solids" || short === "planes" || short === "nets" || short === "units" || short === "volume" || short === "surface" || short === "cones" || short === "compound" ? { script: "fuzz-3d.cjs", env: { LESSON: slug } } : ["bearings", "scale-drawings", "drawing-bearings", "measure", "construct"].includes(short) ? { script: "fuzz-bearings.cjs", env: { LESSON: slug } } : short.startsWith("similar") ? { script: "fuzz-similar.cjs", env: { LESSON: slug } } : short.endsWith("decimals") ? { script: "fuzz-decimals.cjs", env: { LESSON: slug } } : short.startsWith("terms") || short === "sym" || short === "perimeter" || short === "circles" || short === "sectors" ? { script: "fuzz-terms.cjs", env: { LESSON: slug } } : ["factors", "primes", "hcf", "fractions", "addfrac", "mulfrac", "powers", "indices", "types", "rounding", "stdform", "surds", "bounds", "percent", "ratio", "interest", "time", "sets", "negative", "oporder", "ordering", "algebra", "expand", "equations", "ineq", "simul", "subject", "factor2", "quadeq", "algfrac", "algind", "fraceq", "seq", "prop", "travel", "speed", "graphs", "sketch", "funcs", "gradient", "length", "lineeq", "perp", "regions", "length"].includes(short) ? { script: "fuzz-number.cjs", env: { LESSON: slug } } : { script: `fuzz-${short}.cjs`, env: {} }
   JOBS.push({ name: `fuzz:${short}`, ...fuzz, pass: short === "triangle" || short === "polygons" ? PASS.fuzzOld : PASS.fuzz })
   // the number board's lessons: every frame at the height a phone's browser leaves (a graph is drawn, a card cuts nothing)
   if (fuzz.script === "fuzz-number.cjs") JOBS.push({ name: `fits:${short}`, script: "fits.cjs", env: { LESSON: slug }, pass: out => /\d+ frames, .* 0 problems/.test(out) && /errors: none/.test(out) })
@@ -178,7 +180,7 @@ for (const part of ["numbers", "lines", "boxes", "steps", "bars"]) for (const ph
 JOBS.push({ name: "flash", script: "flash.cjs", env: {}, pass: out => /\d+ checks, 0 wrong/.test(out) })
 
 const SUITES = {
-  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps", "edit:bars", "edit-phone:bars"].includes(j.name)),
+  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone|pads):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps", "edit:bars", "edit-phone:bars"].includes(j.name)),
   full: JOBS,
 }
 

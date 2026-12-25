@@ -332,7 +332,7 @@ function writing(P: Page, inp: NumInput, now: number): ELine {
   if (hole === "R") n.r = atom(`o${k}Rp`, "\\htmlClass{pl-cl}{\\phantom{0}}", { live: true, dim: K.lead ? here : undefined })
   // the = waits, faint, until it is typed (an inequality's sign is the student's to choose, so its place is empty)
   if (K.lead) n.eq = op(`o${k}=`, "=", { live: true, dim: here })
-  else if (e < 0) n.eq = op(`o${k}=`, K.rels && !K.rels.includes("=") ? "\\phantom{=}" : "=", { live: true, dim: 0.28 * here })
+  else if (e < 0) n.eq = op(`o${k}=`, /[<>≤≥]/.test(K.rels ?? "") ? "\\phantom{=}" : "=", { live: true, dim: 0.28 * here })
   return { ...n, ...(tag === null ? firstOf(K, P.own, k, { live: true, dim: here }) : {}), ...(tag !== null ? { l: atom(`o${k}Lf`, tag, { live: true, dim: here }) } : {}), frame: { k: "box", id: "box", tex: "", state: inp.state, wrongAt: inp.wrongAt, keep: true, frame: true }, tick: live ? undefined : tickAt(k, P.ticks[k]) }
 }
 
@@ -498,6 +498,7 @@ function settle(S: Scene) {
   P.settle = null
   push(S, v)
   recOf(S, P.key)!.lines.push(v)
+  P.kind.kept?.(S, P.lines)
   if (done) finish(S)
   else { eqSlow(S.eq, 0.55, 0.1, true); if (P.guide) after(S, 1, together) }
 }
@@ -826,6 +827,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   const beside = pictured(S) && !!S.room.col
   S.room = { keys: true, eq: beside ? S.room.eq : 0, keyRows: 3, side: true, ...(beside ? { col: true } : {}) }
   show(S, ["board", "eq", ...S.keepUp ?? []])
+  if (mine && !marked) K.kept?.(S, P.lines)
   if (R.done) {
     // looking back at one that is finished
     S.room = { ...S.room, keys: pictured(S) }

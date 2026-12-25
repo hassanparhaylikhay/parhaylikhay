@@ -425,7 +425,7 @@ const POWERS: Beat[] = [
     kind: prop({ y: "p", x: "q", to: "x²", at: ["2", "12"], k: "3", finds: [{ u: "a", at: { q: "7" }, is: "147" }, { u: "b", at: { p: "48" }, is: "4", also: ["−4"] }], beside: true, back: ["a=3×7²", "a=147", "48=3b²", "b²=[16]", "b=4"] }),
   }, {
     id: "x11-like", say: LIKE, card: "$p$ is directly proportional to $q^2$.\nWhen $q = 3$, $p = 18$.\nWhen $q = 5$, $p = a$.\nWhen $q = b$, $p = 72$.\nCalculate the value of $a$ and the value of $b$.",
-    kind: prop({ y: "p", x: "q", to: "x²", at: ["3", "18"], k: "2", finds: [{ u: "a", at: { q: "5" }, is: "50" }, { u: "b", at: { p: "72" }, is: "6", also: ["−6"] }], back: ["a=2×5²", "a=50", "72=2b²", "b²=[36]", "b=6"] }),
+    kind: prop({ y: "p", x: "q", to: "x²", at: ["3", "18"], k: "2", finds: [{ u: "a", at: { q: "5" }, is: "50" }, { u: "b", at: { p: "72" }, is: "6", also: ["−6"] }], beside: true, back: ["a=2×5²", "a=50", "72=2b²", "b²=[36]", "b=6"] }),
   }),
 ]
 

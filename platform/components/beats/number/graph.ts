@@ -703,6 +703,7 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
       }
       taken.push(boxOf([px + o[0], py + o[1]], tex, sz * 1.15))
     }
+    if (p.drag) o = glideOff(S, p.id, o)
     out.push({ key: `gp-${p.id}`, tex, col: p.drag ? "#fff067" : p.col, rel: [px, py], at: [px + o[0], py + o[1]], size: sz * 1.15, op: op * fadeIn(p.t0), exact: true, pulse: p.pulse, phrase: p.phrase, fade: 0.3 })
   }
   for (const a of G.areas) {
@@ -739,9 +740,14 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
       const L0 = Math.hypot(lp[1][0] - lp[0][0], lp[1][1] - lp[0][1])
       const ms = [0.85, 1.8, 2.8, 3.8, 5]
       for (let m = 6; m < L0 - 0.85; m += 1) ms.push(m)
-      search: for (const strict of [true, false]) for (const m of ms) for (const below of [false, true]) {
+      // the place it had last frame first; while the plane glides it stays there (a name never hops on the way)
+      const mem = nameMem.get(S) ?? new Map<string, [number, boolean]>()
+      nameMem.set(S, mem)
+      const last0 = mem.get(l.id), held = last0 && spot(along(last0[0]), last0[1])
+      if (last0 && held && (S.dl["pl:moving"] === 1 || fits(held, true))) at = held
+      else search: for (const strict of [true, false]) for (const m of ms) for (const below of [false, true]) {
         const w = along(m), q = spot(w, below)
-        if (fits(q, strict)) { at = q; anchor = g.P(w[0], w[1]); break search }
+        if (fits(q, strict)) { at = q; anchor = g.P(w[0], w[1]); mem.set(l.id, [m, below]); break search }
       }
       taken.push(boxOf(at, l.name, sz * 1.1))
     }
@@ -773,6 +779,20 @@ function segHitsBox(a: Vec, b: Vec, box: number[]): boolean {
 }
 /** A label's text without its colours (to read what it starts with). */
 const plainTex = (t: string) => t.replace(/\\color\{[^}]*\}/g, "").replace(/[{}]/g, "")
+/** Where a dragged point's name stands beside it now: when it takes another side it glides there, and never hops. */
+const offMem = new WeakMap<Scene, Map<string, { o: Vec; t: number }>>()
+function glideOff(S: Scene, id: string, to: Vec): Vec {
+  const mem = offMem.get(S) ?? new Map<string, { o: Vec; t: number }>()
+  offMem.set(S, mem)
+  const was = mem.get(id), dt = was ? S.time - was.t : 1
+  // (not drawn just before: it starts where it belongs)
+  const k = dt < 0 || dt > 0.25 ? 1 : 1 - Math.exp(-dt * 12)
+  const o: Vec = was ? [was.o[0] + (to[0] - was.o[0]) * k, was.o[1] + (to[1] - was.o[1]) * k] : to
+  mem.set(id, { o, t: S.time })
+  return o
+}
+/** Where along its line each name stood last (how far back from its end, and on which side). */
+const nameMem = new WeakMap<Scene, Map<string, [number, boolean]>>()
 /** The side each point's name last took, per scene. */
 const sideMem = new WeakMap<Scene, Map<string, string>>()
 const centroid = (ps: Vec[]): Vec => [ps.reduce((s, p) => s + p[0], 0) / ps.length, ps.reduce((s, p) => s + p[1], 0) / ps.length]

@@ -1,7 +1,26 @@
 // Play-through of "Regions and inequalities": every task solved from the scene, with the usual mistakes first.
 const { playNumber } = require("./number-lib.cjs")
 
+/** Drag P from where it is to another place. */
+async function dragP(c, to, n = 12) {
+  const from = await c.page.evaluate(() => { const p = window.__beatScene.graph.pts.find(q => q.id === "P"); return [p.x, p.y] }), scr = []
+  for (let i = 0; i <= n; i++) { const p = await c.api("graphAt", from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n); if (p) scr.push(p) }
+  await c.path(scr); await c.sleep(900)
+}
+
 playNumber("regions-and-inequalities", "play-regions", {
+  "r-line": async c => { await c.tapGraphAt(3, 2); await c.noteLike(/how far across/, "x is 3"); await c.solve("r-line") },
+  "r-drag": async c => { await dragP(c, [2, 1]); await c.noteLike(/exactly 2/, "on the line"); await c.solve("r-drag") },
+  "r-solid": async c => { await c.pick(1); await c.noteLike(/equal to/, "said no"); await c.solve("r-solid") },
+  "r-dash": async c => { await c.pick(0); await c.noteLike(/not more than/, "said yes"); await c.solve("r-dash") },
+  "s-drag": async c => { await dragP(c, [3, 1]); await c.noteLike(/y is less/, "still below"); await c.solve("s-drag") },
+  "s-below": async c => { await c.tapGraphAt(-2, 3); await c.noteLike(/more than x/, "above the line"); await c.solve("s-below") },
+  "s-origin": async c => { await c.tapGraphAt(1, 2); await c.noteLike(/on the line too/, "on the line"); await c.tapGraphAt(-2, 3); await c.sleep(500); await c.voiceLike(/is in the region/, "a point that fits"); await c.solve("s-origin") },
+  "s-origin2": async c => { await c.tapGraphAt(3, 0); await c.noteLike(/on the other side/, "the wrong side"); await c.solve("s-origin2") },
+  "x2": async c => { await c.openSlip("y≥x+1", /doesn't fit/); await c.openSlip("y≤x+5", /Right gradient/); await c.playOpen("x2") },
+  "x3": async c => { await c.openSlip("y≤2", /broken/); await c.playOpen("x3") },
+  "x4": async c => { await c.openSlip("y≥2", /uses/); await c.playOpen("x4") },
+  "c5": async c => { await c.tapGraphAt(1, 0); await c.noteLike(/broken line/, "on the line x = 1"); await c.solve("c5") },
   "r-left": async c => { await c.tapGraphAt(4, 0); await c.noteLike(/more than 2/, "the right side"); await c.solve("r-left") },
   "r-up": async c => { await c.tapGraphAt(0, -2); await c.noteLike(/less than 1/, "below the line"); await c.solve("r-up") },
   "r-which": async c => { await c.pick(1); await c.noteLike(/broken/, "y ≤ −1"); await c.solve("r-which") },
@@ -17,11 +36,5 @@ playNumber("regions-and-inequalities", "play-regions", {
   "x1-x": async c => { await c.pick(1); await c.noteLike(/other side/, "x ≤ 1"); await c.solve("x1-x") },
   "x1-y": async c => { await c.pick(3); await c.noteLike(/solid/, "y < 5"); await c.solve("x1-y") },
   "x1-l": async c => { await c.slip("2x-1", /sign of c/); await c.solve("x1-l") },
-  "x2-bc": async c => { await c.pick(0); await c.noteLike(/other side/, "x ≥ 4"); await c.solve("x2-bc") },
-  "x3-y2": async c => { await c.pick(1); await c.noteLike(/broken/, "y ≤ 2"); await c.solve("x3-y2") },
-  "x3-d": async c => { await c.slip("x+2", /sign of the gradient/); await c.solve("x3-d") },
-  "x3-hs": async c => { await c.pick(1); await c.noteLike(/other side/, "y ≤ x/2"); await c.solve("x3-hs") },
-  "x4-ab": async c => { await c.pick(1); await c.noteLike(/left out/, "y ≥ 2"); await c.solve("x4-ab") },
-  "x4-cas": async c => { await c.pick(1); await c.noteLike(/not true/, "y > 2x"); await c.solve("x4-cas") },
   "x4-k": async c => { await c.tapGraphAt(6, 7); await c.noteLike(/outside/, "(6, 7)"); await c.solve("x4-k") },
 })

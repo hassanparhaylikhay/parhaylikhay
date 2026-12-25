@@ -18,7 +18,7 @@ import { solveKind } from "./opensolve"
 import type { Part } from "./openwords"
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-7 * Math.max(1, Math.abs(b))
-const asHint = (parts: Part[] | undefined, end: string): Hint | null =>
+export const asHint = (parts: Part[] | undefined, end: string): Hint | null =>
   parts?.reduceRight<Hint | undefined>((next, p) => ({ k: "pick", say: p.say, right: p.right, wrong: p.wrong, yes: p.yes, show: p.show, end, next }), undefined) ?? null
 /** A slip read with lines on the page that aren't really there: its arrows keep only to the lines that are. */
 const moved = (s: Slip, by: number, own: number): Slip => ({

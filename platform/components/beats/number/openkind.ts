@@ -109,6 +109,8 @@ export interface Kind {
   begin: (lines: string[], chose: string | null) => Begun | null
   /** are the student's lines only the answer, with no working? (left out: when there is only one of them) */
   noWork?: (mine: string[]) => boolean
+  /** a right line has taken its place (or the page is opened again with these lines on it): what that changes in the picture beside them */
+  kept?: (S: Scene, lines: string[]) => void
   /** once the answer is right: how to check it (then `end`) */
   prove?: (S: Scene, end: (S: Scene) => void) => void
   /** one good way to do it, line by line (the tests play these) */

@@ -1,8 +1,8 @@
 /**
  * Coordinates and gradient (3.1, 3.3), on the number board's coordinate plane.
  *
- * A point is x across and y up from the origin (negatives left and down);
- * the student drags points to coordinates and reads them. Two points make a
+ * The student drags a point and finds out what its two numbers do: x across
+ * and y up from the origin (negatives left and down). Two points make a
  * line; going from one to the other is a step: the run across (blue), then
  * the rise up or down (pink), each counted out square by square. The
  * gradient is the rise divided by the run: worked out, made by the student
@@ -11,6 +11,10 @@
  * for flat ones. From coordinates alone the rise is the change in y and the
  * run the change in x, taken from the same point. A missing coordinate is
  * found by walking steps of the gradient from the known point.
+ *
+ * The first exam question of each kind is done together, the next ones alone;
+ * a wrong gradient is drawn as a line, so that the student sees it miss the
+ * other point. Five mixed questions at the end.
  *
  * Exam questions (read from the papers, answers from the mark schemes):
  * s25_13 Q6(a) plot D (3, 6) [1]; w25_12 Q8 (a) A (−2, 1) [1], (b) p = 6
@@ -26,9 +30,11 @@ import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
 import type { Vec } from "../geometry"
 import { type Scene, BLUE, YELLOW, PINK } from "./scene"
-import { type Beat, look, watch, ask, tapGraph, dragPt, inQuestion, qIntro, withSay, stack, fr } from "./kit"
+import { type Beat, look, watch, ask, tapGraph, dragPt, pickBeat, inQuestion, qIntro, withSay, stack, fr } from "./kit"
+import { checkUp, lookBack, pictured } from "./open-kit"
+import { speak } from "./openboard"
 import {
-  X, Y, nm, coord, named, plane, keys, open, glowEq, dot, grab, lattice, along, thru, lineAB, seg, stepPts, stepAB,
+  X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, along, thru, lineAB, seg, stepPts, stepAB,
   askCoord, askGrad, gradRule, type Pt, type Line, type Tri,
 } from "./coord-kit"
 
@@ -40,33 +46,71 @@ const saved = (S: Scene, k: string, d: Vec): Vec => (S.saved[k] as Vec | undefin
 const C = plane(-6, 6, -5, 5)
 const xAxis = (glow = true): Line => lineAB("xa", [-6, 0], [6, 0], { col: BLUE, glow, at: 0.1, dur: 1 })
 const yAxis = (glow = true): Line => lineAB("ya", [0, -5], [0, 5], { col: PINK, glow, at: 0.1, dur: 1 })
-/** the walk to a point: across from the origin (blue), then up or down (pink) */
-const walkTo = (x: number, y: number, o: { up?: boolean; at?: number } = {}): Tri[] => [
-  stepAB("wr", [0, 0], [x, 0], { runTex: nm(x), at: o.at ?? 0.3, arrows: true }),
-  ...(o.up === false ? [] : [stepAB("wu", [x, 0], [x, y], { riseTex: nm(y), at: (o.at ?? 0.3) + 0.9, arrows: true })]),
-]
-const P0 = (x: number, y: number, o: { at?: number; tex?: boolean } = {}): Pt => dot("p", x, y, { tex: o.tex === false ? undefined : coord(x, y), side: x < 0 ? "nw" : "ne", at: o.at ?? 0 })
-const CL = lattice(-6, 6, -5, 5, [[0, 0]])
+/** where the student's point is (it stays where they leave it from beat to beat) */
+const cp = (S: Scene): Vec => saved(S, "cp", [3, 2])
+const CL = lattice(-6, 6, -5, 5)
 /** the student's point, dragged; its label says where it is */
-const live = (S: Scene, _id: string, x: number, y: number) => { const q = S.graph?.pts.find(p => p.id === "p"); if (q) { q.tex = coord(x, y); q.side = x < 0 ? "nw" : "ne" } }
+const live = (S: Scene, _id: string, x: number, y: number) => { S.saved.cp = [x, y]; const q = S.graph?.pts.find(p => p.id === "p"); if (q) { q.tex = coord(x, y); q.side = x < 0 ? "nw" : "ne" } }
+/** The student's point, with the way to it from the origin following it: across (blue), then up or down (pink). */
+const walker = (S: Scene, want?: Vec, o: { lines?: Line[]; tris?: Tri[]; from?: Vec } = {}) => {
+  const [x, y] = o.from ?? cp(S)
+  C({ pts: [dot("o", 0, 0), grab("p", x, y, CL, { tex: coord(x, y), side: x < 0 ? "nw" : "ne" })], lines: o.lines, tris: o.tris ?? [stepPts("way", "o", "p", { at: 0.4 })], dragWant: want ? { p: want.join(",") } : undefined })(S)
+}
+/** The student's point, shown and not dragged. */
+const stays = (S: Scene): Pt[] => { const [x, y] = cp(S); return [dot("p", x, y, { tex: coord(x, y), side: x < 0 ? "nw" : "ne", col: YELLOW })] }
+/** A place where only that number has changed. */
+const aside = (k: 0 | 1, [x, y]: Vec): Vec => (k ? [x, y > 1 ? y - 3 : y + 3] : [x > 2 ? x - 3 : x + 3, y])
+/** One of its two numbers is to change and the other to stay (from where the point was put down last). */
+const onlyOne = (k: 0 | 1) => (S: Scene, x: number, y: number, done: boolean): true | string | null => {
+  if (!done) return null
+  const at: Vec = [x, y], was = S.saved.c0 as Vec
+  const me = at[k] !== was[k], other = at[1 - k] !== was[1 - k]
+  if (!me && !other) return null
+  if (me && !other) return true
+  S.saved.c0 = at
+  if (S.graph) S.graph.dragWant = { p: aside(k, at).join(",") }
+  return me ? `Both numbers changed. Move it straight ${k ? "up or down" : "across"}.` : `That changed the ${k ? "first" : "second"} number. Move it straight ${k ? "up or down" : "across"}.`
+}
+const startHere = (S: Scene) => { S.saved.c0 = cp(S) }
 
 const COORDS: Beat[] = [
-  watch("c-grid", "This is a coordinate grid.", S => { open(S); C()(S) }, 4),
-  watch("c-xax", "The line going across is the $x$-axis.", S => { open(S); C({ lines: [xAxis()] })(S) }, 3.8),
-  watch("c-yax", "The line going up is the $y$-axis.", S => { open(S); C({ lines: [yAxis()] })(S) }, 3.8),
-  watch("c-o", "They cross at a point called the *origin*.", S => { open(S); C({ pts: [dot("o", 0, 0, { ring: YELLOW })] })(S) }, 4),
-  watch("c-pt", "This point is at $(3, 2)$.", S => { open(S); C({ pts: [P0(3, 2, { at: 0.3 })] })(S) }, 3.8),
-  watch("c-along", `The first number tells you how far across. Here it is $${X(3)}$.`, S => { open(S); C({ pts: [P0(3, 2)], tris: walkTo(3, 2, { up: false }) })(S) }, 4.4),
-  watch("c-up", `The second tells you how far up. Here it is $${Y(2)}$.`, S => { open(S); C({ pts: [P0(3, 2)], tris: walkTo(3, 2) })(S) }, 4.4),
-  watch("c-order", "Across always comes first, then up.", S => { open(S); C({ pts: [P0(3, 2)], tris: walkTo(3, 2, { at: -9 }) })(S) }, 3.6),
-  dragPt("c-drag", "Drag the point to $(5, 4)$.", S => { open(S); C({ pts: [grab("p", 3, 2, CL, { tex: coord(3, 2), side: "ne" })], dragWant: { p: "5,4" } })(S) }, {
+  dragPt("c-play", "Drag the point, and watch its two numbers.", S => { open(S); walker(S) }, { live, free: true, minPlay: 5 }),
+  dragPt("c-first", "Now change only the *first* number.", S => { open(S); startHere(S); walker(S, aside(0, cp(S))) }, {
+    live, check: onlyOne(0), wait: 4400,
+    then: S => speak(S, `The first number, $${X("x")}$, is how far *across*.`),
+    walk: [{ say: "Move it straight across, left or right." }],
+  }),
+  dragPt("c-second", "Now change only the *second* number.", S => { open(S); startHere(S); walker(S, aside(1, cp(S))) }, {
+    live, check: onlyOne(1), wait: 4400,
+    then: S => speak(S, `The second number, $${Y("y")}$, is how far *up*.`),
+    walk: [{ say: "Move it straight up or down." }],
+  }),
+  watch("c-xax", "The line going across is the $x$-axis.", S => { open(S); C({ pts: stays(S), lines: [xAxis()] })(S) }, 3.8),
+  watch("c-yax", "The line going up is the $y$-axis.", S => { open(S); C({ pts: stays(S), lines: [yAxis()] })(S) }, 3.8),
+  dragPt("c-o", "Drag the point to where the two axes cross.", S => { open(S); const [x, y] = cp(S); walker(S, [0, 0], { tris: [], from: x || y ? [x, y] : [3, 2] }) }, {
+    live, wait: 4200,
+    check: (_S, x, y, done) => (x === 0 && y === 0 ? true : !done ? null : `That is $${coord(x, y)}$. Go to where the two axes cross.`),
+    then: S => speak(S, "This point is called the *origin*."),
+    walk: [{ say: "The $x$-axis goes across and the $y$-axis goes up.", show: S => walker(S, [0, 0], { tris: [], lines: [xAxis(), yAxis()] }) }],
+  }),
+  dragPt("c-drag", "Drag the point to $(5, 4)$.", S => { open(S); const [x, y] = cp(S); walker(S, [5, 4], { from: x === 5 && y === 4 ? [0, 0] : [x, y] }) }, {
     live,
     check: (_S, x, y, done) => (x === 5 && y === 4 ? true : !done ? null : x === 4 && y === 5 ? `That is $${coord(4, 5)}$. Go $${X(5)}$ across first, then $${Y(4)}$ up.` : `That is $${coord(x, y)}$. Look for $${coord(5, 4)}$.`),
-    walk: [{ say: `Start at the origin and go $${X(5)}$ across.`, show: S => { C({ pts: S.graph?.pts.map(p => ({ ...p })) ?? [], tris: [stepAB("wr", [0, 0], [5, 0], { runTex: "5" })], dragWant: { p: "5,4" } })(S) } }, { say: `Then $${Y(4)}$ up.` }],
+    walk: [{ say: `Start at the origin and go $${X(5)}$ across.`, show: S => walker(S, [5, 4], { tris: [stepAB("wr", [0, 0], [5, 0], { runTex: "5" })] }) }, { say: `Then $${Y(4)}$ up.` }],
   }),
-  watch("c-left", `Left of the $y$-axis, $x$ is negative. This is $${coord(-4, 1)}$.`, S => { open(S); C({ pts: [P0(-4, 1)], tris: walkTo(-4, 1, { at: 0.8 }) })(S) }, 5.4),
-  watch("c-down", `Below the $x$-axis, $y$ is negative. This is $${coord(2, -3)}$.`, S => { open(S); C({ pts: [P0(2, -3)], tris: walkTo(2, -3, { at: 0.8 }) })(S) }, 5.4),
-  dragPt("c-drag2", "Drag the point to $(-3, -2)$.", S => { open(S); C({ pts: [grab("p", 2, -3, CL, { tex: coord(2, -3), side: "ne" })], dragWant: { p: "-3,-2" } })(S) }, {
+  dragPt("c-left", "Drag the point to the left of the $y$-axis.", S => { open(S); const [x, y] = cp(S); walker(S, [-4, y], { lines: [yAxis()], from: x < 0 ? [5, 4] : [x, y] }) }, {
+    live, wait: 4400,
+    check: (_S, x, _y, done) => (!done ? null : x < 0 ? true : x === 0 ? "That is on the $y$-axis. Go further left." : "That is still on the right of the $y$-axis."),
+    then: S => speak(S, `Left of the $y$-axis, $${X("x")}$ is *negative*.`),
+    walk: [{ say: "Take it across the pink line." }],
+  }),
+  dragPt("c-down", "Now drag it below the $x$-axis.", S => { open(S); const [x, y] = cp(S); walker(S, [x, -3], { lines: [xAxis()], from: y < 0 ? [x, 2] : [x, y] }) }, {
+    live, wait: 4400,
+    check: (_S, _x, y, done) => (!done ? null : y < 0 ? true : y === 0 ? "That is on the $x$-axis. Go further down." : "That is still above the $x$-axis."),
+    then: S => speak(S, `Below the $x$-axis, $${Y("y")}$ is *negative*.`),
+    walk: [{ say: "Take it down across the blue line." }],
+  }),
+  dragPt("c-drag2", "Drag the point to $(-3, -2)$.", S => { open(S); const [x, y] = cp(S); walker(S, [-3, -2], { from: x === -3 && y === -2 ? [2, -3] : [x, y] }) }, {
     live,
     check: (_S, x, y, done) => {
       if (x === -3 && y === -2) return true
@@ -76,7 +120,7 @@ const COORDS: Beat[] = [
       if (x === -2 && y === -3) return `That is $${coord(-2, -3)}$. Across comes first, then down.`
       return `That is $${coord(x, y)}$. Look for $${coord(-3, -2)}$.`
     },
-    walk: [{ say: `Go $3$ to the left, to $${X(-3)}$.`, show: S => { C({ pts: S.graph?.pts.map(p => ({ ...p })) ?? [], tris: [stepAB("wr", [0, 0], [-3, 0], { runTex: "-3" })], dragWant: { p: "-3,-2" } })(S) } }, { say: `Then $2$ down, to $${Y(-2)}$.` }],
+    walk: [{ say: `Go $3$ to the left, to $${X(-3)}$.`, show: S => walker(S, [-3, -2], { tris: [stepAB("wr", [0, 0], [-3, 0], { runTex: "-3" })] }) }, { say: `Then $2$ down, to $${Y(-2)}$.` }],
   }),
 ]
 
@@ -130,11 +174,36 @@ const runRise = (run?: number, rise?: number) => (S: Scene) => {
   look(S, ["eq"])
 }
 
+/** where the student left B while making lines */
+const sB = (S: Scene): Vec => saved(S, "sB", [5, 3])
+const slopeOf = (x: number, y: number) => (x === 1 ? Infinity : (y - 1) / (x - 1))
+const steepBoard = (S: Scene, from: Vec, want?: Vec) => { keys(S); B({ pts: [A11(), ptB(from[0], from[1], { drag: true })], lines: [thru("l", "A", "B", { at: 0.4 })], dragWant: want ? { B: want.join(",") } : undefined })(S) }
+const keepB = (S: Scene, _id: string, x: number, y: number) => { S.saved.sB = [x, y] }
+/** A to B with its line, and the step so far */
+const onAB = (S: Scene, tris: Tri[]) => B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })], tris })(S)
+
 const STEEP: Beat[] = [
-  watch("s-two", "Two points make a straight line.", S => { keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: 0.9 })] })(S) }, 4.2),
-  dragPt("s-play", "Drag $B$ around, and watch the line.", S => { keys(S); B({ pts: [A11(), ptB(5, 3, { drag: true })], lines: [thru("l", "A", "B", { at: -9 })] })(S) }, { free: true, minPlay: 6 }),
-  watch("s-steep", "This line is steep.", S => { keys(S); B({ pts: [A11(), ptB(3, 6)], lines: [thru("l", "A", "B", { at: -9, glow: true })] })(S) }, 3.4),
-  watch("s-gentle", "This one is gentle.", S => { keys(S); B({ pts: [A11(), ptB(8, 3)], lines: [thru("l", "A", "B", { at: -9, glow: true })] })(S) }, 3.4),
+  dragPt("s-play", "Two points make a line. Drag $B$ and watch it.", S => steepBoard(S, sB(S)), { live: keepB, free: true, minPlay: 5 }),
+  dragPt("s-steep", "Now make the line steep.", S => { const b = sB(S); steepBoard(S, slopeOf(b[0], b[1]) >= 2 ? [5, 3] : b, [3, 7]) }, {
+    live: keepB, wait: 3600,
+    check: (_S, x, y, done) => {
+      if (!done) return null
+      const m = slopeOf(x, y)
+      return m === Infinity ? "That goes straight up. Move $B$ a little to the right." : m >= 2 ? true : m < 0 ? "That line goes down. Make it climb to the right." : "Steeper than that. Take $B$ higher, or closer to $A$."
+    },
+    then: S => speak(S, "It climbs fast, so it is *steep*."),
+    walk: [{ say: "Drag $B$ up high, just to the right of $A$." }],
+  }),
+  dragPt("s-gentle", "Now make it gentle, but still climbing.", S => { const b = sB(S), m = slopeOf(b[0], b[1]); steepBoard(S, m > 0 && m <= 0.5 ? [3, 7] : b, [8, 3]) }, {
+    live: keepB, wait: 3600,
+    check: (_S, x, y, done) => {
+      if (!done) return null
+      const m = slopeOf(x, y)
+      return m > 0 && m <= 0.5 ? true : m === 0 ? "That is flat. Make it climb a little." : m < 0 ? "That line goes down. Make it climb a little." : "Gentler than that. Take $B$ lower, and further from $A$."
+    },
+    then: S => speak(S, "It climbs slowly, so it is *gentle*."),
+    walk: [{ say: "Drag $B$ far to the right, just a little higher than $A$." }],
+  }),
   tapGraph("s-which", "Which of these two lines is steeper? Tap it.", S => {
     keys(S); B({ pts: [A11()], lines: [lineAB("g", [1, 1], [8, 3], { at: 0.2 }), lineAB("s", [1, 1], [3, 6], { at: 0.5 })], tap: "line", want: ["s:0"] })(S)
   }, {
@@ -142,22 +211,22 @@ const STEEP: Beat[] = [
     then: S => { B({ pts: [A11()], lines: [lineAB("g", [1, 1], [8, 3]), lineAB("s", [1, 1], [3, 6], { glow: true })] })(S) },
     walk: [{ say: "Follow each line from $A$ to the right. Which one climbs faster?" }],
   }),
-  watch("s-how", "To measure how steep a line is, we step from $A$ to $B$.", S => { keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })] })(S) }, 4.4),
-  watch("s-run", "First we go across, under $B$. This is the *run*.", S => {
-    keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepAB("r", [1, 1], [5, 1], { count: 0.5, at: 0.6 })] })(S)
-  }, 5),
-  watch("s-run4", `The run is $${X(4)}$.`, S => {
-    keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9, lit: "run" })] })(S); runRise(4)(S)
-  }, 3.4),
-  watch("s-rise", "Then we go up to $B$. This is the *rise*.", S => {
-    keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("u", [5, 1], [5, 3], { count: 0.5, at: 0.6 })] })(S); runRise(4)(S)
-  }, 4.6),
-  watch("s-rise2", `The rise is $${Y(2)}$.`, S => {
-    keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("u", [5, 1], [5, 3], { riseTex: "2", at: -9, lit: "rise" })] })(S); runRise(4, 2)(S)
-  }, 3.4),
-  watch("s-step", "The run and the rise make a step under the line.", S => {
-    keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, fill: true, at: -9 })] })(S); runRise(4, 2)(S)
-  }, 4),
+  watch("s-how", "To measure how steep a line is, we step from $A$ to $B$.", S => { keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [thru("l", "A", "B", { at: 0.2 })] })(S) }, 4.4),
+  ask("s-run", "First, how far across is it to get under $B$?", S => { keys(S); onAB(S, [stepAB("r", [1, 1], [5, 1], { at: 0.4 })]) }, {
+    answer: 4, calc: true, wait: 4400,
+    form: (_S, box) => row([atom("rl", W("across")), op("re", "="), box]),
+    slips: [{ v: "5", say: `$${X(5)}$ is how far $B$ is from the origin. Count from $A$.` }, { v: "2", say: "That is how far up. Count the squares across." }, { v: "6", say: "Go only until you are right under $B$." }],
+    then: S => { onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9, lit: "run" })]); speak(S, "This is called the *run*.") },
+    walk: [{ say: "Count the squares along the blue arrow.", show: S => onAB(S, [stepAB("rc", [1, 1], [5, 1], { count: 0.5, at: 0 })]) }],
+  }),
+  ask("s-rise", "Then how far up is it to $B$?", S => { keys(S); onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("u", [5, 1], [5, 3], { at: 0.4 })]) }, {
+    answer: 2, calc: true, wait: 4400,
+    form: (_S, box) => row([atom("ul", W("up")), op("ue", "="), box]),
+    above: () => row([atom("rl", W("run")), op("re", "="), atom("rv", X(4))]),
+    slips: [{ v: "3", say: `$${Y(3)}$ is how high $B$ is. Count from the end of the run.` }, { v: "4", say: "That is the run. Count the squares going up." }],
+    then: S => { onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("u", [5, 1], [5, 3], { riseTex: "2", at: -9, lit: "rise" })]); speak(S, "This is called the *rise*.") },
+    walk: [{ say: "Count the squares along the pink arrow.", show: S => onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("uc", [5, 1], [5, 3], { count: 0.5, at: 0 })]) }],
+  }),
   dragPt("s-make", "Drag $B$ to $(7, 5)$, and watch the step.", S => {
     keys(S); B({ pts: [A11(), ptB(5, 3, { drag: true })], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, fill: true, at: -9 })], dragWant: { B: "7,5" } })(S)
   }, {
@@ -216,16 +285,14 @@ const GRAD: Beat[] = [
     keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S); gradLine()(S)
   }, 4.2),
   askGrad("g-first", "Work out the gradient of this line.", S => { keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S) }, {
-    rise: 2, run: 4, above: () => gradRule(),
+    rise: 2, run: 4, above: () => gradRule(), wait: 4400,
+    then: S => speak(S, `$2 \\div 4 = ${half}$, so its gradient is $${half}$.`),
     walk: [
       { say: `The rise is $${Y(2)}$.`, show: S => { B({ pts: [A11(), ptB(5, 3)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "rise" })] })(S) } },
       { say: `The run is $${X(4)}$.`, show: S => { B({ pts: [A11(), ptB(5, 3)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "run" })] })(S) } },
       { say: "Divide the rise by the run." },
     ],
   }),
-  watch("g-half", `$2 \\div 4 = ${half}$, so the gradient of this line is $${half}$.`, S => {
-    keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S); gradLine([Y(2), X(4), half])(S)
-  }, 4.6),
   watch("g-each", `For every $${X(1)}$ across, this line rises $${Y(half)}$.`, S => {
     keys(S); B({ pts: [A11(), ptB(5, 3)], lines: [lineAB_()], tris: unitSteps([1, 1], 0.5, 4) })(S); gradLine([Y(2), X(4), half])(S)
   }, 6),
@@ -248,23 +315,36 @@ const GRAD: Beat[] = [
       const [bx, by] = saved(S, "gB", [4, 5])
       const pts = [A11(), ptB(bx, by)]
       askGrad("g-yours", "", S2 => { keys(S2); B({ pts, lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S2) }, {
-        rise: by - 1, run: bx - 1, above: () => gradRule(), walk: [],
+        rise: by - 1, run: bx - 1, above: () => gradRule(), walk: [], then: S2 => speak(S2, "It is steeper, so its gradient is *bigger*."),
       }).enter(S)
     },
     done: S => S.input?.state === "right",
-    advanceAfter: 3200,
+    advanceAfter: 4200,
     walk: [
       { say: "Read the rise of your step, in pink.", show: S => { const [bx, by] = saved(S, "gB", [4, 5]); B({ pts: [A11(), ptB(bx, by)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "rise" })] })(S) } },
       { say: "Read its run, in blue.", show: S => { const [bx, by] = saved(S, "gB", [4, 5]); B({ pts: [A11(), ptB(bx, by)], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "run" })] })(S) } },
       { say: "Divide the rise by the run." },
     ],
   },
-  watch("g-bigger", `Your line is steeper, and its gradient is bigger than $${half}$.`, S => {
-    const [bx, by] = saved(S, "gB", [4, 5])
-    keys(S); B({ pts: [A11(), ptB(bx, by)], lines: [lineAB_(true), lineAB("old", [1, 1], [5, 3], { col: "#7a7875", dash: true, at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S); gradLine()(S)
-  }, 4.6),
+  dragPt("g-make", "Now drag $B$ to make a gradient of $3$.", S => {
+    const [bx, by] = saved(S, "gB", [4, 5]), was = (by - 1) / (bx - 1) === 3
+    keys(S); B({ pts: [A11(), ptB(was ? 5 : bx, was ? 3 : by, { drag: true })], lines: [lineAB_()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })], dragWant: { B: "3,7" } })(S); gradLine()(S)
+  }, {
+    check: (_S, x, y, done) => {
+      if (!done) return null
+      const run = x - 1, rise = y - 1
+      if (run === 0) return "That goes straight up. Move it across too."
+      const m = rise / run
+      if (Math.abs(m - 3) < 1e-9) return true
+      if (Math.abs(m - 1 / 3) < 1e-9) return "That is $1$ up for every $3$ across. We want $3$ up for every $1$."
+      if (Math.abs(m + 3) < 1e-9) return "That goes down. Make it go up."
+      return `Here it is $${Y(nm(rise))} \\div ${X(nm(run))}$. We want $3$.`
+    },
+    then: S => speak(S, "It goes $3$ up for every $1$ across."), wait: 4000,
+    walk: [{ say: "The rise must be $3$ times the run." }, { say: "From $A$, go $1$ across and $3$ up." }],
+  }),
   watch("g-which", "Does it matter which two points on a line we use?", S => {
-    keys(S); B({ pts: [A11(), dot("C", 5, 3, { tex: "C", side: "nw" })], lines: [lineAB("l", [1, 1], [5, 3], { at: -9 })], tris: [stepPts("t", "A", "C", { auto: true, at: -9 })] })(S); gradLine([Y(2), X(4), half])(S)
+    keys(S); B({ pts: [A11(), dot("C", 5, 3, { tex: "C", side: "nw" })], lines: [lineAB("l", [1, 1], [5, 3], { at: 0.2 })], tris: [stepPts("t", "A", "C", { auto: true, at: 0.6 })] })(S); gradLine([Y(2), X(4), half])(S)
   }, 4.4),
   dragPt("g-far", "Drag $C$ along the line, as far as it goes.", S => {
     keys(S); B({ pts: [A11(), grab("C", 5, 3, along([1, 1], [2, 1], 1, 4), { tex: "C", side: "nw" })], lines: [lineAB("l", [1, 1], [5, 3], { at: -9 })], tris: [stepPts("t", "A", "C", { auto: true, at: -9 })], dragWant: { C: "9,5" } })(S); gradLine()(S)
@@ -272,15 +352,16 @@ const GRAD: Beat[] = [
     check: (_S, x, _y, done) => (x === 9 ? true : done ? "Keep going, to the end of the line." : null),
     walk: [{ say: "Drag $C$ up the line, to the right." }],
   }),
-  watch("g-still", `Now the run is $${X(8)}$ and the rise is $${Y(4)}$. $4 \\div 8$ is still $${half}$.`, S => {
-    keys(S); B({ pts: [A11(), dot("C", 9, 5, { tex: "C", side: "nw" })], lines: [lineAB("l", [1, 1], [5, 3], { at: -9 })], tris: [stepPts("t", "A", "C", { auto: true, at: -9 })] })(S); gradLine([Y(4), X(8), half])(S)
-  }, 5.4),
+  askGrad("g-still", "What is the gradient from this bigger step?", S => {
+    keys(S); B({ pts: [A11(), dot("C", 9, 5, { tex: "C", side: "nw" })], lines: [lineAB("l", [1, 1], [5, 3], { at: -9 })], tris: [stepPts("t", "A", "C", { auto: true, at: -9 })] })(S)
+  }, {
+    rise: 4, run: 8, above: () => gradRule(), wait: 4200,
+    then: S => speak(S, `It is still $${half}$, the same all along the line.`),
+    walk: [{ say: `The rise is $${Y(4)}$ and the run is $${X(8)}$.` }, { say: "Divide the rise by the run." }],
+  }),
   watch("g-any", `The step can go anywhere on the line. Its gradient is always $${half}$.`, S => {
     keys(S); B({ pts: [], lines: [lineAB("l", [1, 1], [5, 3], { at: -9 })], tris: [stepAB("a1", [-1, 0], [1, 1], { at: 0.3 }), stepAB("a2", [3, 2], [5, 3], { at: 1.2 }), stepAB("a3", [7, 4], [9, 5], { at: 2.1 })] })(S); gradLine()(S)
   }, 5.4),
-  watch("g-same", "So a straight line has the same gradient all the way along.", S => {
-    keys(S); B({ pts: [], lines: [lineAB("l", [1, 1], [5, 3], { at: -9, glow: true })] })(S); gradLine()(S)
-  }, 4),
 ]
 
 // w22_11 Q16(a): the paper's grid 0 to 4 across, 0 to 6 up; L through (0, 1) and (2.5, 6); x = 1, y = 5 and the shaded triangle
@@ -333,35 +414,34 @@ const downLine = (glow = false): Line => thru("l", "A", "B", { at: -9, glow })
 
 const DOWN: Beat[] = [
   watch("n-down", "This line goes down as it goes across.", S => { keys(S); B({ pts: [A15(), B53()], lines: [downLine(true)] })(S) }, 3.8),
-  watch("n-run", `The run from $A$ is $${X(4)}$, across to the right.`, S => {
-    keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepAB("r", [1, 5], [5, 5], { count: 0.5, at: 0.5 })] })(S); runRise(4)(S)
-  }, 4.8),
-  watch("n-rise", "Then we go down to $B$.", S => {
-    keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepAB("r", [1, 5], [5, 5], { runTex: "4", at: -9 }), stepAB("u", [5, 5], [5, 3], { count: 0.55, at: 0.5 })] })(S); runRise(4)(S)
-  }, 4),
-  watch("n-neg", `Going down, the rise is negative. It is $${Y(-2)}$.`, S => {
-    keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "rise" })] })(S); runRise(4, -2)(S)
-  }, 4.4),
+  watch("n-neg", "Now we step across, then down. Going down, the rise is *negative*.", S => {
+    keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepAB("r", [1, 5], [5, 5], { runTex: "4", at: 0.3 }), stepAB("u", [5, 5], [5, 3], { at: 1.4, lit: "rise" })] })(S); runRise(4)(S)
+  }, 5),
+  ask("n-rise", "So what is the rise here?", S => {
+    keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepAB("r", [1, 5], [5, 5], { runTex: "4", at: -9 }), stepAB("u", [5, 5], [5, 3], { at: -9, lit: "rise" })] })(S)
+  }, {
+    answer: -2, calc: true, neg: true,
+    form: (_S, box) => row([atom("ul", W("rise")), op("ue", "="), box]),
+    above: () => row([atom("rl", W("run")), op("re", "="), atom("rv", X(4))]),
+    slips: [{ v: "2", say: "You counted right. It goes down, so it needs a minus sign." }, { v: "3", say: `$${Y(3)}$ is how high $B$ is. Count down from the end of the run.` }, { v: "4", say: "That is the run. Count the squares going down." }],
+    walk: [{ say: "Count the squares along the pink arrow." }, { say: "It goes down, so put a minus sign in front." }],
+  }),
   askGrad("n-grad", "Work out the gradient of this line.", S => { keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S) }, {
-    rise: -2, run: 4, above: () => gradRule(),
+    rise: -2, run: 4, above: () => gradRule(), wait: 4400,
+    then: S => speak(S, `It is $-${half}$. A line going down has a *negative* gradient.`),
     walk: [
       { say: `The rise is $${Y(-2)}$, because the line goes down.`, show: S => { B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "rise" })] })(S) } },
       { say: `The run is $${X(4)}$.`, show: S => { B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "run" })] })(S) } },
       { say: "Divide the rise by the run. Keep the minus sign." },
     ],
   }),
-  watch("n-ans", `$-2 \\div 4 = -${half}$. The gradient is negative.`, S => {
-    keys(S); B({ pts: [A15(), B53()], lines: [downLine()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S); gradLine([Y(-2), X(4), `-${half}`])(S)
-  }, 4.4),
-  watch("n-ups", "Lines that go up, from left to right, have positive gradients.", S => {
-    keys(S); B({ lines: [lineAB("u1", [0, 0], [3, 6], { at: 0.2, glow: true }), lineAB("u2", [0, 1], [8, 5], { at: 0.7, glow: true })] })(S); gradLine()(S)
-  }, 4.4),
-  watch("n-downs", "Lines that go down have negative gradients.", S => {
-    keys(S); B({ lines: [lineAB("d1", [0, 6], [6, 0], { at: 0.2, glow: true }), lineAB("d2", [1, 7], [3, 1], { at: 0.7, glow: true })] })(S); gradLine()(S)
-  }, 4.4),
-  watch("n-flat", "A flat line does not rise at all, so its gradient is $0$.", S => {
-    keys(S); B({ lines: [lineAB("f", [0, 4], [6, 4], { at: 0.2, glow: true })], tris: [stepAB("t", [2, 4], [6, 4], { runTex: "4", at: 0.9 })] })(S); gradLine([Y(0), X(4), "0"])(S)
-  }, 4.6),
+  dragPt("n-flat", "Now drag $B$ to make the gradient $0$.", S => {
+    keys(S); B({ pts: [A15(), grab("B", 5, 3, lattice(-1, 9, -1, 7, [[1, 5]]), { tex: "B", side: "ne" })], lines: [downLine()], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })], dragWant: { B: "6,5" } })(S); gradLine()(S)
+  }, {
+    check: (_S, x, y, done) => (!done ? null : x === 1 ? "That is straight up and down. Move it across too." : y === 5 ? true : `Here the rise is $${Y(nm(y - 5))}$. For a gradient of $0$, it must be $0$.`),
+    then: S => speak(S, "A *flat* line has gradient $0$."), wait: 3800,
+    walk: [{ say: `The rise has to be $${Y(0)}$.` }, { say: "Put $B$ level with $A$." }],
+  }),
   tapGraph("n-tap", "Tap the line with a negative gradient.", S => {
     keys(S); B({ lines: [lineAB("up", [0, 1], [4, 7], { at: 0.2 }), lineAB("fl", [0, 3], [5, 3], { at: 0.5 }), lineAB("dn", [3, 7], [9, 1], { at: 0.8 })], tap: "line", want: ["dn:0"] })(S); gradLine()(S)
   }, {
@@ -426,14 +506,13 @@ const FROM: Beat[] = [
     keys(S); E({ pts: [A21(), B69()], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S)
     S.eqFn = () => row([atom("gl", W("gradient")), op("ge", "="), fr("gf", "9 - 1", "6 - 2", { tcol: PINK, bcol: BLUE }), op("ge2", "="), atom("gv", "2")]); look(S, ["eq"])
   }, 5),
-  watch("f-same", "Take both from the same point. Here we took $A$ from $B$ both times.", S => {
-    keys(S); E({ pts: [A21(), B69()], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S)
-    S.eqFn = () => row([atom("gl", W("gradient")), op("ge", "="), fr("gf", "9 - 1", "6 - 2", { tcol: PINK, bcol: BLUE, pulse: true }), op("ge2", "="), atom("gv", "2")]); look(S, ["eq"])
-  }, 5),
-  watch("f-back", "Taking $B$ from $A$ both times gives the same answer.", S => {
-    keys(S); E({ pts: [A21(), B69("e")], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "B", "A", { auto: true, at: 0.3 })] })(S)
-    S.eqFn = () => row([atom("gl", W("gradient")), op("ge", "="), fr("gf", "1 - 9", "2 - 6", { tcol: PINK, bcol: BLUE }), op("ge2", "="), fr("gg", "-8", "-4", { tcol: PINK, bcol: BLUE }), op("ge3", "="), atom("gv", "2")]); look(S, ["eq"])
-  }, 5.4),
+  pickBeat("f-pick", "Which one gives the gradient of $CD$?", S => {
+    pickRoom(S); E({ pts: [dot("C", 1, 2, { tex: named("C", 1, 2), side: "se" }), dot("D", 4, 8, { tex: named("D", 4, 8), side: "se" })], lines: [thru("cd", "C", "D", { at: 0.3 })] })(S)
+  }, {
+    options: ["$\\dfrac{8 - 2}{1 - 4}$", "$\\dfrac{8 - 2}{4 - 1}$", "$\\dfrac{4 - 1}{8 - 2}$"], answer: 1,
+    notes: { 0: "The top goes from $C$ to $D$, but the bottom goes from $D$ to $C$.", 2: "That is the run over the rise. The change in $y$ goes on top." },
+    rightNote: "Both go the *same way*, from $C$ to $D$.", after: 4200,
+  }),
 ]
 
 // w24_11 Q11(b): A (2, 4), B (5, −2)
@@ -478,12 +557,12 @@ const FROM_Q: Beat[] = [
   ]),
   ...inQuestion(Q16B, [
     qIntro("x5-intro", S => { keys(S); Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: 0.4 })] })(S) }),
-    askGrad("x5-grad", "Work out the gradient of $PQ$.", S => { keys(S); Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: -9 })], tris: [stepAB("t", [-2, 1], [6, 13], { at: 0.2 })] })(S) }, {
-      rise: 12, run: 8,
+    askGrad("x5-grad", "This one on your own. Find the gradient of $PQ$.", S => { keys(S); Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: -9 })] })(S) }, {
+      rise: 12, run: 8, at: [-2, 1],
       slips: [{ v: "3", say: "$6 - (-2)$ is $6 + 2 = 8$, not $4$." }],
       walk: [
-        { say: `The rise is $${Y("13 - 1")}$.`, show: S => { Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: -9 })], tris: [stepAB("t", [-2, 1], [6, 13], { at: -9, lit: "rise" })] })(S) } },
-        { say: `The run is $${X("6 - (-2)")}$, which is $6 + 2$.`, show: S => { Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: -9 })], tris: [stepAB("t", [-2, 1], [6, 13], { at: -9, lit: "run" })] })(S) } },
+        { say: `The rise is $${Y("13 - 1")}$.`, show: S => { Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: -9 })], tris: [stepAB("t", [-2, 1], [6, 13], { at: 0, lit: "rise" })] })(S) } },
+        { say: `The run is $${X("6 - (-2)")}$, which is $6 + 2$.`, show: S => { Q16b({ pts: q16bPts(), lines: [seg("pq", [-2, 1], [6, 13], { at: -9 })], tris: [stepAB("t", [-2, 1], [6, 13], { at: 0, lit: "run" })] })(S) } },
         { say: "Divide the rise by the run." },
       ],
     }),
@@ -494,11 +573,11 @@ const FROM_Q: Beat[] = [
   ]),
   ...inQuestion(Q20A, [
     qIntro("x6-intro", S => { keys(S); Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: 0.4 })] })(S) }),
-    askGrad("x6-grad", "Work out the gradient of $PM$.", S => { keys(S); Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepAB("t", [-3, 10], [0, 4], { at: 0.2 })] })(S) }, {
-      rise: -6, run: 3,
+    askGrad("x6-grad", "On your own again. Find the gradient of $PM$.", S => { keys(S); Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })] })(S) }, {
+      rise: -6, run: 3, at: [-3, 10],
       walk: [
-        { say: `From $P$ to $M$ the rise is $${Y("4 - 10")}$.`, show: S => { Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepAB("t", [-3, 10], [0, 4], { at: -9, lit: "rise" })] })(S) } },
-        { say: `The run is $${X("0 - (-3)")}$.`, show: S => { Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepAB("t", [-3, 10], [0, 4], { at: -9, lit: "run" })] })(S) } },
+        { say: `From $P$ to $M$ the rise is $${Y("4 - 10")}$.`, show: S => { Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepAB("t", [-3, 10], [0, 4], { at: 0, lit: "rise" })] })(S) } },
+        { say: `The run is $${X("0 - (-3)")}$.`, show: S => { Q20({ pts: q20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepAB("t", [-3, 10], [0, 4], { at: 0, lit: "run" })] })(S) } },
         { say: "Divide the rise by the run." },
       ],
     }),
@@ -548,30 +627,23 @@ const MISSING: Beat[] = [
   ]),
   ...inQuestion(Q17B, [
     qIntro("x8-intro", S => { keys(S); Q17({ pts: q17Pts() })(S) }),
-    watch("x8-mean", `$-\\frac{3}{4}$ means $${Y(3)}$ down for every $${X(4)}$ across.`, S => { keys(S); Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: 0.4 })] })(S) }, 5),
-    ask("x8-down", "How far down is it from $B$ to the line $y = -1$?", S => { keys(S); Q17({ pts: q17Pts(), lines: [yLine17(), seg("dn", [1, 5], [1, -1], { col: PINK, dash: true, at: 0.3, w: 2 })] })(S) }, {
-      answer: 6, calc: true,
-      form: (_S, box) => row([atom("dl", W("down")), op("de", "="), box]),
-      slips: [{ v: "4", say: "From $5$ down to $0$ is $5$, then $1$ more to $-1$." }, { v: "5", say: "That gets to $0$. It goes $1$ more, down to $-1$." }],
-      walk: [{ say: "$B$ is at $y = 5$.", show: S => { Q17({ pts: q17Pts().map(p => (p.id === "B" ? { ...p, ring: YELLOW } : p)), lines: [yLine17()] })(S) } }, { say: "Count down from $5$ to $-1$.", show: S => { Q17({ pts: q17Pts(), lines: [yLine17()], tris: [stepAB("c", [1, 5], [1, -1], { count: 0.4 })] })(S) } }],
-    }),
-    ask("x8-steps", `Each step goes $${Y(3)}$ down. How many steps make $6$ down?`, S => { keys(S); Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: -9 })] })(S) }, {
-      answer: 2, calc: true,
-      form: (_S, box) => row([atom("sl", W("steps")), op("se", "="), box]),
-      walk: [{ say: "How many $3$s make $6$?", show: S => { Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: -9, lit: "rise" }), big2({ at: 0.2, lit: "rise" })] })(S) } }, { say: "Divide $6$ by $3$." }],
-    }),
-    ask("x8-across", `Each step is $${X(4)}$ across. How far across is $C$ from $B$?`, S => { keys(S); Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: -9 }), big2({ at: 0.3 })] })(S) }, {
-      answer: 8, calc: true,
-      form: (_S, box) => row([atom("al", W("across")), op("ae", "="), box]),
-      above: () => row([atom("sl", W("steps")), op("se", "="), atom("sv", "2")]),
-      walk: [{ say: "Two steps of $4$ across.", show: S => { Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: -9, lit: "run" }), big2({ at: -9, lit: "run" })] })(S) } }, { say: "Multiply $2$ by $4$." }],
-    }),
-    ask("x8-p", "So what is $p$?", S => { keys(S); Q17({ pts: [...q17Pts(), dot("C", 9, -1, { tex: "C", side: "se", col: YELLOW })], lines: [yLine17()], tris: [big1({ at: -9 }), big2({ at: -9 })] })(S) }, {
-      answer: 9, calc: true,
+    ask("x8-p", "This one on your own. Find $p$.", S => { keys(S); Q17({ pts: q17Pts() })(S) }, {
+      answer: 9, calc: true, neg: true, dec: true, wait: 3600,
       form: (_S, box) => row([atom("pl", "p"), op("pe", "="), box]),
-      above: () => row([atom("al", W("across")), op("ae", "="), atom("av", "8")]),
-      slips: [{ v: "8", say: "That is how far across from $B$. $B$ is at $x = 1$, so add the $1$." }],
-      walk: [{ say: "$B$ is at $x = 1$, and $C$ is $8$ further across.", show: S => { Q17({ pts: [...q17Pts().map(p => (p.id === "B" ? { ...p, ring: YELLOW } : p)), dot("C", 9, -1, { tex: "C", side: "se", col: YELLOW })], lines: [yLine17()], tris: [stepAB("w", [1, -1], [9, -1], { runTex: "8", at: 0 })] })(S) } }, { say: "Add $8$ to $1$." }],
+      slips: [
+        { v: "8", say: "That is how far across from $B$. $B$ is at $x = 1$, so add the $1$." },
+        { v: "5.5", say: `$-\\frac{3}{4}$ is $${Y(3)}$ down for every $${X(4)}$ across, not $4$ down for every $3$.` },
+        { v: "4.5", say: `$-\\frac{3}{4}$ is $${Y(3)}$ down for every $${X(4)}$ across, not $4$ down for every $3$.` },
+        { v: "−7", say: "To go down with a negative gradient, go to the right of $B$." },
+        { v: "5", say: "That is one step, down to $y = 2$. Keep going, down to $-1$." },
+        { v: "6", say: "$6$ is how far down it goes. How far across is that?" },
+      ],
+      then: S => { Q17({ pts: [...q17Pts(), dot("C", 9, -1, { tex: "C", side: "se", col: YELLOW })], lines: [yLine17()], tris: [big1({ at: 0 }), big2({ at: 0.5 })] })(S) },
+      walk: [
+        { say: "$C$ has $y = -1$. How far down is that from $B$?", show: S => { Q17({ pts: q17Pts(), lines: [yLine17()], tris: [stepAB("c", [1, 5], [1, -1], { at: 0 })] })(S) } },
+        { say: `$-\\frac{3}{4}$ means $${Y(3)}$ down for every $${X(4)}$ across.`, show: S => { Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: 0 })] })(S) } },
+        { say: "How many of those steps reach $y = -1$? Start from $B$'s $x$.", show: S => { Q17({ pts: q17Pts(), lines: [yLine17()], tris: [big1({ at: -9 }), big2({ at: 0 })] })(S) } },
+      ],
     }),
     watch("x8-mark", "On paper, this equation earns the first mark, and $p = 9$ the second.", S => {
       keys(S); Q17({ pts: [...q17Pts(), dot("C", 9, -1, { tex: named("C", 9, -1), side: "se" })], lines: [yLine17(), lineAB("bc", [1, 5], [9, -1], { at: 0.2 })] })(S)
@@ -579,6 +651,91 @@ const MISSING: Beat[] = [
     }, 5.4),
   ]),
 ]
+
+// ── check yourself ───────────────────────────────────────────────────────
+
+const readPt = (id: string, text: string, x: number, y: number, n: string): Beat => {
+  const base = (more: Pt[] = [], tris: Tri[] = []) => C({ pts: [dot(n, x, y, { tex: n, side: x < 0 ? "nw" : "ne" }), ...more], tris })
+  return askCoord(id, text, S => { keys(S); base()(S) }, {
+    x, y,
+    walk: [
+      { say: `Start at the origin. How far across is $${n}$, and which way?`, show: base([], [stepAB("wr", [0, 0], [x, 0], { at: 0 })]) },
+      { say: "Then how far up or down?", show: base([], [stepAB("wr", [0, 0], [x, 0], { at: -9 }), stepAB("wu", [x, 0], [x, y], { at: 0 })]) },
+    ],
+  })
+}
+type Named = [string, number, number]
+/** The gradient through two points, with no step drawn: from a picture, or from their coordinates. */
+const gradOf = (id: string, text: string, P: ReturnType<typeof plane>, [a, ax, ay]: Named, [b, bx, by]: Named, coords: boolean): Beat => {
+  const down = by < ay
+  const base = (tris: Tri[] = []) => P({
+    pts: [dot(a, ax, ay, { tex: coords ? named(a, ax, ay) : a, side: down ? "ne" : "nw" }), dot(b, bx, by, { tex: coords ? named(b, bx, by) : b, side: down ? "ne" : "nw" })],
+    lines: [thru("l", a, b, { at: coords ? 0.5 : 0.2 })], tris,
+  })
+  return askGrad(id, text, S => { keys(S); base()(S) }, {
+    rise: by - ay, run: bx - ax, at: [ax, ay],
+    walk: [
+      { say: `How far up or down is it from $${a}$ to $${b}$? That is the rise.`, show: base([stepAB("t", [ax, ay], [bx, by], { at: 0, lit: "rise" })]) },
+      { say: "How far across is it? That is the run.", show: base([stepAB("t", [ax, ay], [bx, by], { at: -9, lit: "run" })]) },
+      { say: "Divide the rise by the run." },
+    ],
+  })
+}
+/** Drag B so that the line from A has this gradient (its rise and run). */
+const makeGrad = (id: string, text: string, A: Vec, from: Vec, [up, across]: Vec, tex: string): Beat => {
+  const base = (tris: Tri[] = []) => B({ pts: [dot("A", A[0], A[1], { tex: "A", side: "nw" }), grab("B", from[0], from[1], lattice(-1, 9, -1, 7, [A]), { tex: "B", side: "ne" })], lines: [thru("l", "A", "B", { at: 0.3 })], tris, dragWant: { B: `${A[0] + across},${A[1] + up}` } })
+  return dragPt(id, text, S => { keys(S); base()(S) }, {
+    check: (_S, x, y, done) => {
+      if (!done) return null
+      const run = x - A[0], rise = y - A[1], want = up / across
+      if (run === 0) return "That is straight up and down. Move it across too."
+      const m = rise / run
+      if (Math.abs(m - want) < 1e-9) return true
+      if (Math.abs(m + want) < 1e-9) return want < 0 ? "That goes up. A negative gradient goes down." : "That goes down. A positive gradient goes up."
+      if (Math.abs(m * want - 1) < 1e-9) return "You used the run over the rise. The rise goes on top."
+      return `Here the rise is $${Y(nm(rise))}$ and the run is $${X(nm(run))}$. That is not $${tex}$.`
+    },
+    walk: [{ say: `$${tex}$ is $${Y(Math.abs(up))}$ ${up < 0 ? "down" : "up"} for every $${X(across)}$ across.` }, { say: `From $A$, go $${X(across)}$ across, then $${Y(Math.abs(up))}$ ${up < 0 ? "down" : "up"}.` }],
+  })
+}
+/** B is known, C is (p, y1), and the gradient of BC is m. */
+const findP = (id: string, text: string, [bx, by]: Vec, y1: number, m: number): Beat => {
+  const P = plane(-1, 7, -1, 9), rise = y1 - by, run = rise / m, k = Math.abs(m), way = m < 0 ? "down" : "up"
+  const base = (lines: Line[] = [], tris: Tri[] = []) => P({ pts: [dot("B", bx, by, { tex: named("B", bx, by), side: "ne" })], lines, tris })
+  const yl = lineAB("yl", [-1, y1], [7, y1], { col: PINK, dash: true, at: 0 })
+  return ask(id, text, S => { keys(S); base()(S) }, {
+    answer: bx + run, calc: true, neg: true, dec: true,
+    form: (_S, box) => row([atom("pl", "p"), op("pe", "="), box]),
+    slips: [
+      { v: String(run), say: `That is how far across from $B$. $B$ is at $x = ${bx}$, so add that on.` },
+      { v: String(bx - run).replace("-", "−"), say: "That is to the left of $B$. Which way does this gradient go?" },
+      { v: String(bx + Math.abs(rise) * k), say: `It goes $${Y(k)}$ ${way} for every $${X(1)}$ across, not the other way.` },
+      { v: String(Math.abs(rise)), say: `That is how far ${way} it goes. How far across is that?` },
+    ],
+    walk: [
+      { say: `$C$ has $y = ${y1}$. How far ${way} is that from $B$?`, show: base([yl], [stepAB("u", [bx, by], [bx, y1], { at: 0 })]) },
+      { say: `The gradient means $${Y(k)}$ ${way} for every $${X(1)}$ across.`, show: base([yl], [stepAB("s", [bx, by], [bx + 1, by + m], { at: 0 })]) },
+      { say: "So how far across is it? Start from $B$'s $x$." },
+    ],
+  })
+}
+const CHECK = checkUp("c", [
+  pictured("reading coordinates",
+    ["Write down the coordinates of the point $P$.", readPt("c1", "What are the coordinates of $P$?", -3, 4, "P")],
+    ["Write down the coordinates of the point $Q$.", readPt("c1-like", "One more. What are the coordinates of $Q$?", 5, -2, "Q")]),
+  pictured("gradient from a picture",
+    ["The line passes through $A$ and $B$.\nFind the gradient of the line.", gradOf("c2", "What is the gradient of this line?", B, ["A", 1, 6], ["B", 5, 0], false)],
+    ["The line passes through $A$ and $B$.\nFind the gradient of the line.", gradOf("c2-like", "One more. What is the gradient?", B, ["A", 1, 2], ["B", 7, 5], false)]),
+  pictured("gradient from coordinates",
+    ["$A$ is the point $(-1, 3)$ and $B$ is the point $(5, -9)$.\nFind the gradient of the line $AB$.", gradOf("c3", "Find the gradient of $AB$.", plane(-3, 7, -10, 4), ["A", -1, 3], ["B", 5, -9], true)],
+    ["$A$ is the point $(-4, 1)$ and $B$ is the point $(2, 10)$.\nFind the gradient of the line $AB$.", gradOf("c3-like", "One more. Find the gradient of $AB$.", plane(-6, 4, -1, 11), ["A", -4, 1], ["B", 2, 10], true)]),
+  pictured("drawing a gradient",
+    ["$A$ is a point on the grid.\nThe gradient of the line $AB$ is $\\frac{3}{2}$.", makeGrad("c4", "Drag $B$ so that the gradient is $\\tfrac{3}{2}$.", [2, 1], [7, 2], [3, 2], "\\frac{3}{2}")],
+    ["$A$ is a point on the grid.\nThe gradient of the line $AB$ is $-\\frac{1}{2}$.", makeGrad("c4-like", "One more. Make the gradient $-\\tfrac{1}{2}$.", [1, 5], [5, 6], [-1, 2], "-\\frac{1}{2}")]),
+  pictured("a missing coordinate",
+    ["$B$ is the point $(1, 1)$ and $C$ is the point $(p, 7)$.\nThe gradient of the line $BC$ is $3$.\nFind the value of $p$.", findP("c5", "Find $p$.", [1, 1], 7, 3)],
+    ["$B$ is the point $(2, 8)$ and $C$ is the point $(p, 2)$.\nThe gradient of the line $BC$ is $-2$.\nFind the value of $p$.", findP("c5-like", "One more. Find $p$.", [2, 8], 2, -2)]),
+])
 
 // ── the end ──────────────────────────────────────────────────────────────
 
@@ -596,6 +753,7 @@ const END: Beat[] = [
           "A line going up has a positive gradient, a line going down a negative one, and a flat line has gradient $0$.",
           "A straight line has the same gradient all the way along.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -603,15 +761,16 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...COORDS, ...COORD_Q, ...STEEP, ...GRAD, ...GRAD_Q, ...DOWN, ...FROM, ...FROM_Q, ...MISSING, ...END]
+const BEATS_LIST: Beat[] = [...COORDS, ...COORD_Q, ...STEEP, ...GRAD, ...GRAD_Q, ...DOWN, ...FROM, ...FROM_Q, ...MISSING, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
-  ["c-grid", "Coordinates"],
-  ["s-two", "How steep is a line?"],
+  ["c-play", "Coordinates"],
+  ["s-play", "How steep is a line?"],
   ["g-name", "Gradient"],
   ["n-down", "Lines that go down"],
   ["f-coords", "Gradient from two points"],
   ["x7-intro", "A missing coordinate"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

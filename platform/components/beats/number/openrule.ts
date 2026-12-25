@@ -132,7 +132,7 @@ export function ruleKind(W: Rule): Kind {
     for (const p of W0) {
       const at = pairAt(p, e), sw = swapFor(p)
       for (const w of W.wrong ?? []) if (like(asRule(eqOf(w.rule)), at)) { const x = p[other]; if (w.put && x) return w.put.replaceAll("#", small(tex(parse(x)!))); if (!lines.some(l => sortAt(l) === "general")) return w.say }
-      if (sw && like(asRule(R), pairAt(sw, e))) return `They're the wrong way round. The question says ${pair$(p)}.`
+      if (sw && like(asRule(R), pairAt(sw, e))) return `Wrong way round. The question says ${pair$(p)}.`
     }
     if (consts.includes(u)) for (const p of W.pairs) for (const f of W.finds) if (f.at[other] && like(R, pairAt({ ...p, [other]: f.at[other] }, e))) return `${is$(lead, p[lead])} goes with ${is$(other, p[other])}.`
     if (!consts.includes(u)) for (const p of W.pairs) { const rest = without(p, u); if (like(asRule(R), pairAt(rest, e))) return `That's the pair you were given. Now it's ${pair$(W.finds.find(f => f.u === u)!.at)}.` }
@@ -156,7 +156,7 @@ export function ruleKind(W: Rule): Kind {
       const zs = sols(X, l, without({ ...e, [u]: mine }, l)), z = seen.find(y => zs.some(x => near(x, y.x, 1e-6)))
       if (!z) continue
       const it = `$${small(tex(z.n))}$`
-      return consts.includes(l) ? (isFound(lines, l) ? `You found ${is$(l, W.is[l])}, not ${it}.` : `That uses ${it} for $${l}$. Find $${l}$ from the pair you know first.`) : `The question says ${is$(l, p[l])}, not ${it}.`
+      return consts.includes(l) ? (isFound(lines, l) ? (/frac/.test(it) ? `You found ${is$(l, W.is[l])}. Use that here.` : `You found ${is$(l, W.is[l])}, not ${it}.`) : `That uses ${it} for $${l}$. Find $${l}$ from the pair you know first.`) : `The question says ${is$(l, p[l])}, not ${it}.`
     }
     return null
   }

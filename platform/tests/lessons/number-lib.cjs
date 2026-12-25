@@ -63,6 +63,8 @@ async function playNumber(slug, name, special = {}) {
     padsSeen.add(pad)
     await expect(!off.length, `a press lands on the wrong key: ${off.join(", ")}`)
   }
+  /** A key of the pad (some pads have both brackets on one key). */
+  const keyOn = k => (k === "(" || k === ")" ? `button[aria-label="${k}"], button[aria-label="( )"]` : `button[aria-label="${k}"]`)
   /** Type on the keyboard (or the keypad on a phone): digits, ^ a power, * ×, a line break moves to the next box; Enter at the end. */
   const type = async line => {
     await startOver(page)
@@ -73,7 +75,7 @@ async function playNumber(slug, name, special = {}) {
         if (ch === "{") continue
         // a square root is "√" on a calculator pad and "sqrt" on the algebra pad
         const k = ch === "√" ? ((await page.$('button[aria-label="√"]')) ? "√" : "sqrt") : KEY[ch] || ch
-        await tapSel(`button[aria-label="${k}"]`); await sleep(70)
+        await tapSel(keyOn(k)); await sleep(70)
       }
       await tapSel('button[aria-label="Check"]'); await sleep(800); return
     }
@@ -363,7 +365,7 @@ async function playNumber(slug, name, special = {}) {
       if ((v[i] === "√" || v[i] === "∛") && v[i + 1] === "(") i++
     }
     for (const k of [...ks, "\n"]) {
-      if (TOUCH || (ON[k] && k !== "\n")) await tapSel(`button[aria-label="${ON[k] || k}"]`)
+      if (TOUCH || (ON[k] && k !== "\n")) await tapSel(keyOn(ON[k] || k))
       // (a keyboard has no key for these: < and then = makes ≤)
       else if (k === "≤" || k === "≥") { await page.keyboard.press(k === "≤" ? "<" : ">"); await page.keyboard.press("=") }
       else await page.keyboard.press(REAL[k] || k)
@@ -427,6 +429,18 @@ async function playNumber(slug, name, special = {}) {
     fail(`could not finish ${id}`)
     return false
   }
+  /** A wrong line on the open board: taken as wrong, with these words where the phrase is. */
+  const openSlip = async (line, re) => {
+    const t0 = now()
+    while (now() - t0 < 30000) { const s = await board(); if (s && s.ready) break; await sleep(120) }
+    const s = await board()
+    if (s && s.typed) { await startOver(page); await sleep(60); if ((await board()).typed) for (let i = 0; i < s.typed.length; i++) await page.keyboard.press("Backspace") }
+    await writeLine(line); await sleep(600)
+    const w = await board()
+    await expect(w && w.state === "wrong" && re.test(w.says), `the wrong line ${line} got ${w && w.state}, not ${re}: ${w && w.says}`)
+  }
+  /** Do the one thing a beat asks for, and hear what is said about it before the lesson moves on. */
+  const thenSays = async (re, what) => { await act(); await sleep(500); await voiceLike(re, what) }
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
   const solve = async (id, ms = 60000) => {
     const t0 = now()
@@ -444,7 +458,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, stroke, st, type, slip, tapGraphAt, notYet, noteLike, voiceLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, openSlip, playOpen, thenSays, at, moved, stroke, st, type, slip, tapGraphAt, notYet, noteLike, voiceLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     // (a question only for a student who slipped)

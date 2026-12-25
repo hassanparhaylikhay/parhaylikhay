@@ -10,8 +10,8 @@
 
 import { atom, row, op, type ENode } from "../equation"
 import { clamp, type Vec } from "../geometry"
-import { graph, type GraphSpec, type GLine, type GPt, type GTri, type GArea } from "./graph"
-import { type Scene, type Verdict, type Slip, BLUE, PINK, CHALK, resetBeat, c, show as showVis } from "./scene"
+import { graph, ptAt, triEnds, type GraphSpec, type GLine, type GPt, type GTri, type GArea } from "./graph"
+import { type Scene, type Verdict, type Slip, BLUE, PINK, CHALK, resetBeat, c, show as showVis, isCompact } from "./scene"
 import { type Beat, type Walk, look, room, roomCol, ask, askBoxes, multiBox, fr } from "./kit"
 
 // ── numbers and coordinates ──────────────────────────────────────────────
@@ -156,6 +156,44 @@ export function askCoord(id: string, text: string, board0: (S: Scene) => void, o
   })
 }
 
+/** Take lines off the plane: they fade out where they were. */
+export function dropLines(S: Scene, ...ids: string[]) {
+  const G = S.graph, off = G?.lines.filter(l => ids.includes(l.id)) ?? []
+  if (!G || !off.length) return
+  G.going.push({ t: S.time, pts: [], lines: off, tris: [], areas: [], reads: [], spans: [] })
+  G.lines = G.lines.filter(l => !off.includes(l))
+}
+/** A line of the student's own that is wrong, dashed and grey: through `at`, with gradient m. False when it is there already. */
+export function drawLine(S: Scene, id: string, at: Vec, m: number, name?: string): boolean {
+  const G = S.graph, pts: Vec[] = [at, [at[0] + 1, at[1] + m]]
+  if (!G) return false
+  const up = G.lines.find(l => l.id === id), near = (p: Vec, q: Vec) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6
+  if (up && near(up.pts[0], pts[0]) && near(up.pts[1], pts[1])) return false
+  dropLines(S, id)
+  G.lines.push({ id, pts, ext: true, col: "#888780", dash: true, t0: S.time, dur: 0.9, name })
+  return true
+}
+/**
+ * The line a wrong gradient would make, from the start of the step (or from
+ * `at`): the student sees it miss the other point. What to say about it when
+ * nothing else says what went wrong; null when it is too near the right one
+ * to be told apart.
+ */
+export function drawMine(S: Scene, typed: string, m: number, at?: Vec): string | null {
+  const G = S.graph, v = Number(typed.replace(/−/g, "-"))
+  if (!G || !Number.isFinite(v)) return null
+  const r = G.tris[0], ends = r ? triEnds(S, G, r) : null
+  const from = at ?? ends?.a
+  if (!from) return null
+  if (Math.abs(v - m) < 0.12 * Math.max(1, Math.abs(m))) { dropLines(S, "mine"); return null }
+  // (on a phone the note says it, and the plane has no room for a name)
+  drawLine(S, "mine", from, v, isCompact(S) ? undefined : `gradient $${nm(v)}$`)
+  // the point it should have gone through
+  const near = (p: Vec, q: Vec) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6
+  const other = G.pts.find(p => { if (!p.tex || !/^[A-Z]/.test(p.tex)) return false; const q = ptAt(S, p); return ends && !at ? near([q[0], q[1]], ends.b) : !near([q[0], q[1]], from) && Math.abs(q[1] - from[1] - m * (q[0] - from[0])) < 1e-6 })
+  return `A line with gradient $${nm(v)}$ goes like this. It misses ${other ? `$${other.tex![0]}$` : "the other point"}.`
+}
+
 /** gradient = rise / run, the rise pink over the run blue. */
 export const gradRule = (id = "gr"): ENode => row([atom(`${id}l`, "\\text{gradient}"), op(`${id}e`, "="), fr(`${id}f`, "\\text{rise}", "\\text{run}", { tcol: PINK, bcol: BLUE })])
 
@@ -163,7 +201,7 @@ export const gradRule = (id = "gr"): ENode => row([atom(`${id}l`, "\\text{gradie
  * A gradient, typed as the division that makes it or as its value (a
  * fraction, a decimal to 2 places or better). The run over the rise, a lost
  * minus, the rise or the run on its own, and too much rounding each get
- * their own note.
+ * their own note, and the line a wrong one makes is drawn.
  */
 export function askGrad(id: string, text: string, board0: (S: Scene) => void, o: {
   rise: number; run: number
@@ -174,6 +212,8 @@ export function askGrad(id: string, text: string, board0: (S: Scene) => void, o:
   walk: Walk
   then?: (S: Scene) => void
   wait?: number
+  /** where the line starts, when no step is drawn (a wrong gradient is drawn from there) */
+  at?: Vec
 }): Beat {
   const m = o.rise / o.run
   const auto: (Slip & { sign?: boolean })[] = []
@@ -200,6 +240,8 @@ export function askGrad(id: string, text: string, board0: (S: Scene) => void, o:
     accept: v => Math.abs(v - m) < 0.0051,
     slips: [...(o.slips ?? []), ...auto],
     form: o.form ?? ((_S, box) => row([atom("gq", o.lead ?? "\\text{gradient}"), op("gqe", "="), box])),
-    above: o.above, walk: o.walk, then: o.then, wait: o.wait,
+    above: o.above, walk: o.walk, wait: o.wait,
+    then: S => { dropLines(S, "mine"); o.then?.(S) },
+    draw: (S, typed) => drawMine(S, typed, m, o.at),
   })
 }

@@ -2,14 +2,16 @@
  * Regions and inequalities (the graphs part of 2.6), on the number board's
  * coordinate plane.
  *
- * A line splits the plane in two. The student drags a point about and sees
- * which side fits x > 2, then y > x + 1: the sign is the side. On the line
- * itself the two sides are equal, so a solid line is included (≤, ≥) and a
- * broken one is not (<, >), like filled and open circles on a number line.
- * Which side: test a point, (0, 0) when the line misses it. Several
- * inequalities make one region (the points that fit all of them); exams
- * shade the side not wanted and leave the region clear. Finding a region's
- * inequalities: each edge in turn, its equation, then its sign.
+ * A line splits the plane in two. The student taps points where x = 2 and sees
+ * the line they make, then drags a point to the side where x > 2, and to
+ * where y > x + 1. On the line itself the two sides are equal, so a solid
+ * line is included (≤, ≥) and a broken one is not (<, >). Which side: test a
+ * point, (0, 0) when the line misses it. Several inequalities make one region
+ * (the points that fit all of them); exams shade the side not wanted and
+ * leave the region clear. Finding a region's inequalities: the first exam
+ * question an edge at a time, together; the others on the open board
+ * (openregion.ts), where the student writes them and an edge turns green once
+ * it is right. A check of five at the end.
  *
  * Exam questions (read from the printed papers, marks from the mark
  * schemes): w22_11 Q16(b) x ≥ 1, y ≤ 5, y ≥ 2x + 1 [3] (B1 each, the third
@@ -27,11 +29,13 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
 import { type Vec } from "../geometry"
-import { type Scene, BLUE, YELLOW, GREEN, algValue } from "./scene"
+import { type Scene, BLUE, YELLOW, GREEN, CHALK, algValue } from "./scene"
 import { type Beat, look, watch, askAlg, pickBeat, tapGraph, dragPt, inQuestion, qIntro, withSay, stack } from "./kit"
-import { X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, lineAB, lineMC, lineX, seg, region, type Area, type Line } from "./coord-kit"
+import { asked, checkUp, lookBack, pictured, practise } from "./open-kit"
+import { speak } from "./openboard"
+import { regionKind } from "./openregion"
+import { X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, lineAB, lineMC, lineX, seg, region, type Area, type Line, type Pt } from "./coord-kit"
 
-const C = (t: string | number) => `{\\color{${YELLOW}}${t}}`
 const typedAt = (t: string, x: number) => algValue(t, { x })
 const show = (f: () => ENode) => (S: Scene) => { S.eqFn = () => f(); look(S, ["eq"]) }
 const ok = `\\;{\\color{${GREEN}}\\checkmark}`
@@ -84,10 +88,21 @@ const lightSide = (S: Scene, f: number) => {
   for (const a of A) a.op = Math.abs(f) < 1e-9 ? 0 : (a.id === "a") === f > 0 ? 0.14 : 0
 }
 
+const onY1: Pt = dot("Q", -2, 1, { tex: coord(-2, 1), side: "n", col: YELLOW, ring: YELLOW })
+/** A point the student tapped on the line x = 2. */
+const on2 = (at: string): Pt => { const [x, y] = at.split(",").map(Number); return dot(`v${y}`, x, y, { tex: coord(x, y), side: "e", col: YELLOW, at: 0 }) }
+
 const ONE: Beat[] = [
-  watch("r-line", "Here is the line $x = 2$. Every point on it has $x = 2$.", S => { open(S); R1({ lines: [x2({ at: 0.2 })], pts: [-3, 1, 4].map((y, i) => dot(`v${i}`, 2, y, { tex: coord(2, y), side: "e", col: YELLOW, at: 0.8 + i * 0.4 })) })(S) }, 5),
-  dragPt("r-drag", "Drag $P$ about, and watch its $x$.", S => {
-    keys(S); sideBoard([4, 2], { line: x2(), cuts: [RIGHT, LEFT] })(S); lightSide(S, 2)
+  tapGraph("r-line", "Tap three points where $x = 2$.", S => { open(S); R1({ tap: "grid", want: ["2,-2", "2,1", "2,3"] })(S) }, {
+    need: 3, key: h => `${h.x},${h.y}`,
+    check: (_S, h) => (h.x === 2 ? true : `There, $x$ is $${nm(h.x ?? 0)}$. $x$ is how far across it is.`),
+    each: (S, found) => { S.saved.on2 = found; R1({ pts: found.map(f => on2(f)), tap: "grid", want: ["2,-2", "2,1", "2,3"] })(S) },
+    then: S => { R1({ pts: (S.saved.on2 as string[]).map(f => on2(f)), lines: [x2({ at: 0.2 })] })(S); speak(S, "They are all on one upright line. It is the line $x = 2$.") },
+    walk: [{ say: "$x$ is how far across. Go $2$ across first." }, { say: "Then go up or down as far as you like." }],
+    wait: 4200,
+  }),
+  dragPt("r-drag", "Drag $P$ to where $x > 2$.", S => {
+    keys(S); sideBoard([-2, 2], { line: x2(), cuts: [RIGHT, LEFT], want: "4,2" })(S); lightSide(S, -4)
     S.eqFn = S2 => {
       const p = S2.graph?.pts.find(q => q.id === "P")
       if (!p || S2.drag) return row([atom("xl", X("x")), op("xe", "?"), atom("xv", "2")])
@@ -96,11 +111,15 @@ const ONE: Beat[] = [
     look(S, ["eq"])
   }, {
     live: (S, _id, x, y) => { const q = S.graph?.pts.find(p => p.id === "P"); if (q) q.tex = coord(x, y); lightSide(S, x - 2) },
-    free: true, minPlay: 6,
+    check: (_S, x, _y, done) => (!done ? null : x > 2 ? true : x === 2 ? "On the line, $x$ is exactly $2$. It has to be more." : `There, $x$ is $${nm(x)}$, and that is less than $2$.`),
+    then: S => {
+      const p = S.graph!.pts.find(q => q.id === "P")!
+      R1({ pts: [grab("P", p.x, p.y, lattice(-4, 5, -4, 5), { tex: coord(p.x, p.y), side: "ne" })], lines: [x2()], areas: [lit("a", [RIGHT], { op: 0.16 }), lit("aw", [RIGHT], { op: 0, tex: "x > 2", labAt: [3.6, p.y > 1 ? -2.5 : 3.5], at: 0.2 })] })(S)
+      speak(S, "Everywhere on this side, $x > 2$. The whole side is called a *region*.")
+    },
+    walk: [{ say: "Bigger $x$ values are further to the right." }],
+    wait: 4600,
   }),
-  watch("r-right", "Every point to the right of the line has $x > 2$. That whole side is the region $x > 2$.", S => {
-    open(S); R1({ lines: [x2()], areas: [lit("a", [RIGHT], { op: 0.16, tex: "x > 2", labAt: [3.5, 3.5] })], pts: [[3, -2], [4, 1], [5, 4]].map((q, i) => dot(`r${i}`, q[0], q[1], { col: YELLOW, at: 0.4 + i * 0.3 })) })(S)
-  }, 5.4),
   tapGraph("r-left", "Tap the region $x < 2$.", S => { open(S); R1({ lines: [x2()], areas: [side("R", [RIGHT]), side("L", [LEFT])], tap: "area", want: ["L"] })(S) }, {
     check: (_S, h) => (h.area === "L" ? true : "On that side, $x$ is more than $2$."),
     then: S => R1({ lines: [x2()], areas: [lit("L", [LEFT], { op: 0.16, tex: "x < 2", labAt: [-1.5, 3.5] })] })(S),
@@ -111,14 +130,22 @@ const ONE: Beat[] = [
     then: S => R1({ lines: [y1()], areas: [lit("U", [UP], { op: 0.16, tex: "y > 1", labAt: [3.3, 3.5] })] })(S),
     walk: [{ say: "Bigger $y$ is higher up." }],
   }),
-  watch("r-solid", "Is the line itself in the region? For $y \\ge 1$ it is, so the line is drawn solid.", S => {
-    keys(S); R1({ lines: [y1()], areas: [lit("U", [UP], { op: 0.16, tex: "y \\ge 1", labAt: [3.3, 3.5] })], pts: [dot("Q", -2, 1, { tex: coord(-2, 1), side: "n", col: YELLOW, ring: YELLOW })] })(S)
-    show(() => row([atom("a", Y(1)), op("e", "\\ge"), atom("b", "1"), atom("c", ok)]))(S)
-  }, 5.4),
-  watch("r-dash", "For $y > 1$ the line is left out, like an open circle on a number line. So it is drawn broken.", S => {
-    keys(S); R1({ lines: [y1({ dash: true })], areas: [lit("U", [UP], { op: 0.16, tex: "y > 1", labAt: [3.3, 3.5] })], pts: [dot("Q", -2, 1, { tex: coord(-2, 1), side: "n", col: YELLOW, ring: YELLOW })] })(S)
-    show(() => row([atom("a", Y(1)), op("e", ">"), atom("b", "1"), atom("c", no)]))(S)
-  }, 6),
+  pickBeat("r-solid", "$(-2, 1)$ is on the line. Is it in the region $y \\ge 1$?", S => {
+    pickRoom(S); R1({ lines: [y1()], pts: [onY1] })(S)
+    show(() => row([atom("a", Y(1)), op("e", "\\ge"), atom("b", "1"), atom("c", "\\;?")]))(S)
+  }, {
+    options: ["Yes", "No"], answer: 0, notes: { 1: "$\\ge$ means more than or equal to, and $1$ is equal to $1$." },
+    then: S => { R1({ lines: [y1()], areas: [lit("U", [UP], { op: 0.16, tex: "y \\ge 1", labAt: [3.3, 3.5] })], pts: [onY1] })(S); show(() => row([atom("a", Y(1)), op("e", "\\ge"), atom("b", "1"), atom("c", ok)]))(S) },
+    rightNote: "So the line is part of this region. It is drawn *solid*.", after: 4600,
+  }),
+  pickBeat("r-dash", "Is the same point in the region $y > 1$?", S => {
+    pickRoom(S); R1({ lines: [y1()], pts: [onY1] })(S)
+    show(() => row([atom("a", Y(1)), op("e", ">"), atom("b", "1"), atom("c", "\\;?")]))(S)
+  }, {
+    options: ["Yes", "No"], answer: 1, notes: { 0: "$1$ is not more than $1$." },
+    then: S => { R1({ lines: [y1({ dash: true })], areas: [lit("U", [UP], { op: 0.16, tex: "y > 1", labAt: [3.3, 3.5] })], pts: [onY1] })(S); show(() => row([atom("a", Y(1)), op("e", ">"), atom("b", "1"), atom("c", no)]))(S) },
+    rightNote: "So the line is left out of this region. It is drawn *broken*.", after: 4600,
+  }),
   pickBeat("r-which", "Which inequality gives this region?", S => { pickRoom(S); R1({ lines: [lineAB("l", [0, -1], [1, -1], { at: 0.2, dash: true })], areas: [lit("D", [[0, -1, -1]], { op: 0.16 })] })(S) }, {
     options: ["$y < -1$", "$y \\le -1$", "$y > -1$"], answer: 0,
     notes: { 1: "The line is broken, so points on it are left out.", 2: "The region is below the line, where $y$ is less than $-1$." },
@@ -140,12 +167,17 @@ const y2x3 = (o: { dash?: boolean; at?: number } = {}) => lineMC("l", 2, -3, { a
 // x + y ≤ 4 holds (0, 0)
 const S4: Cut = [-1, -1, 4], S4o: Cut = [1, 1, -4]
 
+const Y2X: Cut = [-2, 1, 0], Y2Xo: Cut = [2, -1, 0]
+const y2x = (o: { at?: number } = {}) => lineMC("l", 2, 0, { at: o.at ?? -9, name: "$y = 2x$" })
+/** the point the student chose to test, and what it comes to in y ≥ 2x */
+const testPt = (x: number, y: number) => dot("T", x, y, { tex: coord(x, y), side: x >= 0 ? "se" : "nw", col: YELLOW, ring: YELLOW, at: 0 })
+const testRow = (x: number, y: number) => show(() => row([atom("a", Y(nm(y))), op("e", "\\ge"), atom("b", `2 \\times ${X(x < 0 ? `(${nm(x)})` : nm(x))}`), atom("c", y >= 2 * x ? ok : no)]))
+
 const SLOPE: Beat[] = [
-  watch("s-line", "Here is the line $y = x + 1$.", S => { open(S); R2({ lines: [yx1({ at: 0.2 })] })(S) }, 3.4),
-  dragPt("s-drag", "Drag $P$ above and below the line. Compare its $y$ with $x + 1$.", S => {
+  dragPt("s-drag", "Drag $P$ to where its $y$ is more than $x + 1$.", S => {
     keys(S)
-    R2({ pts: [grab("P", 1, 4, lattice(-4, 5, -4, 6), { tex: coord(1, 4), side: "ne" })], lines: [yx1()], areas: [lit("a", [ABOVE], { op: 0 }), lit("b", [BELOW], { op: 0 })] })(S)
-    lightSide(S, 2)
+    R2({ pts: [grab("P", 2, -1, lattice(-4, 5, -4, 6), { tex: coord(2, -1), side: "ne" })], lines: [yx1({ at: 0.2 })], areas: [lit("a", [ABOVE], { op: 0 }), lit("b", [BELOW], { op: 0 })], dragWant: { P: "1,4" } })(S)
+    lightSide(S, -4)
     S.eqFn = S2 => {
       const p = S2.graph?.pts.find(q => q.id === "P")
       if (!p || S2.drag) return row([atom("yl", Y("y")), op("ye", "?"), atom("yr", `${X("x")} + 1`)])
@@ -154,23 +186,30 @@ const SLOPE: Beat[] = [
     look(S, ["eq"])
   }, {
     live: (S, _id, x, y) => { const q = S.graph?.pts.find(p => p.id === "P"); if (q) q.tex = coord(x, y); lightSide(S, y - x - 1) },
-    free: true, minPlay: 6,
+    check: (_S, x, y, done) => (!done ? null : y > x + 1 ? true : y === x + 1 ? "On the line, $y$ is equal to $x + 1$. It has to be more." : `There, $y$ is $${nm(y)}$ and $x + 1$ is $${nm(x + 1)}$. $y$ is less.`),
+    then: S => {
+      const p = S.graph!.pts.find(q => q.id === "P")!
+      R2({ pts: [grab("P", p.x, p.y, lattice(-4, 5, -4, 6), { tex: coord(p.x, p.y), side: "ne" })], lines: [yx1()], areas: [lit("a", [ABOVE], { op: 0.16 }), lit("aw", [ABOVE], { op: 0, tex: "y > x + 1", labAt: p.x < 0 ? [1.2, 5.2] : [-2.2, 4.2], at: 0.2 })] })(S)
+      speak(S, "Everywhere above this line, $y > x + 1$.")
+    },
+    walk: [{ say: "A bigger $y$ is higher up. Drag $P$ up past the line." }],
+    wait: 4200,
   }),
-  watch("s-above", "Above the line, $y$ is more than $x + 1$. That region is $y > x + 1$.", S => { open(S); R2({ lines: [yx1()], areas: [lit("a", [ABOVE], { op: 0.16, tex: "y > x + 1", labAt: [-2, 4] })] })(S) }, 5),
-  watch("s-below", "Below it, $y < x + 1$.", S => { open(S); R2({ lines: [yx1()], areas: [lit("b", [BELOW], { op: 0.16, tex: "y < x + 1", labAt: [3, -2] })] })(S) }, 3.6),
-  watch("s-test", "To tell which side is which, test a point. $(0, 0)$ is the easiest to put in.", S => {
-    keys(S); R2({ lines: [y2x3({ at: 0.2 })], pts: [dot("O", 0, 0, { col: YELLOW, ring: YELLOW, at: 0.8 })] })(S)
-    show(() => row([atom("q", "y < 2x - 3"), atom("s", "\\;?")]))(S)
-  }, 5),
-  pickBeat("s-put", `Put $${coord(0, 0)}$ into $y < 2x - 3$. Is $${Y(0)} < 2 \\times ${X(0)} - 3$ true?`, S => {
-    pickRoom(S); R2({ lines: [y2x3()], pts: [dot("O", 0, 0, { col: YELLOW, ring: YELLOW })] })(S)
-    show(() => row([atom("a", Y(0)), op("e", "<"), atom("b", `2 \\times ${X(0)} - 3`)]))(S)
+  tapGraph("s-below", "Now tap the region $y < x + 1$.", S => { open(S); R2({ lines: [yx1()], areas: [side("a", [ABOVE]), side("b", [BELOW])], tap: "area", want: ["b"] })(S) }, {
+    check: (_S, h) => (h.area === "b" ? true : "Above the line, $y$ is more than $x + 1$."),
+    then: S => R2({ lines: [yx1()], areas: [lit("b", [BELOW], { op: 0.16, tex: "y < x + 1", labAt: [3, -2] })] })(S),
+    walk: [{ say: "Less $y$ is lower down." }],
+  }),
+  pickBeat("s-put", "Which side is $y < 2x - 3$? Test $(0, 0)$ in it. Is it true?", S => {
+    pickRoom(S); R2({ lines: [y2x3({ at: 0.2 })], pts: [dot("O", 0, 0, { col: YELLOW, ring: YELLOW })] })(S)
+    show(() => row([atom("a", Y(0)), op("e", "<"), atom("b", `2 \\times ${X(0)} - 3`), atom("c", "\\;?")]))(S)
   }, {
-    options: ["Yes", "No"], answer: 1,
+    options: ["True", "Not true"], answer: 1,
     notes: { 0: "$2 \\times 0 - 3 = -3$, and $0$ is not less than $-3$." },
     then: S => show(() => row([atom("a", Y(0)), op("e", "<"), atom("b", "-3"), atom("c", no)]))(S),
+    rightNote: "It isn't true, so $(0, 0)$ is on the *other* side of the line.",
   }),
-  tapGraph("s-tap", "So $(0, 0)$ is not in the region. Tap the region $y < 2x - 3$.", S => {
+  tapGraph("s-tap", "Now tap the region $y < 2x - 3$.", S => {
     keys(S); R2({ lines: [y2x3()], pts: [dot("O", 0, 0, { col: YELLOW })], areas: [side("N", [L2]), side("O2", [L2o])], tap: "area", want: ["N"] })(S)
     show(() => row([atom("a", Y(0)), op("e", "<"), atom("b", "-3"), atom("c", no)]))(S)
   }, {
@@ -189,10 +228,30 @@ const SLOPE: Beat[] = [
     },
     walk: [{ say: "$0 + 0 = 0$, and $0 \\le 4$ is true.", show: glowEq("a") }, { say: "So the region is the side with $(0, 0)$ in it." }],
   }),
-  watch("s-origin", "A line through $(0, 0)$ cannot use it as a test. Test another point, like $(1, 0)$.", S => {
-    keys(S); R2({ lines: [lineMC("l", 2, 0, { at: 0.2, name: "$y = 2x$" })], pts: [dot("T", 1, 0, { tex: coord(1, 0), side: "se", col: YELLOW, ring: YELLOW, at: 0.6 })] })(S)
-    show(() => row([atom("a", "y \\ge 2x"), atom("s", "\\quad"), atom("b", `${Y(0)} \\ge 2 \\times ${X(1)}`), atom("c", no)]))(S)
-  }, 6),
+  tapGraph("s-origin", "This line goes through $(0, 0)$. Tap another point to test.", S => {
+    keys(S); R2({ lines: [y2x({ at: 0.2 })], pts: [dot("O", 0, 0, { col: CHALK })], tap: "grid", want: ["2,0"] })(S)
+  }, {
+    check: (_S, h) => (h.y !== 2 * (h.x ?? 0) ? true : "That point is on the line too. Pick one that is off it."),
+    then: (S, h) => {
+      const x = h.x ?? 2, y = h.y ?? 0
+      S.saved.test = [x, y]
+      R2({ lines: [y2x()], pts: [testPt(x, y)] })(S); testRow(x, y)(S)
+      speak(S, y >= 2 * x ? "Your point fits $y \\ge 2x$, so it is in the region." : "Your point doesn't fit $y \\ge 2x$, so it isn't in the region.")
+    },
+    walk: [{ say: "Any point that isn't on the line will do." }],
+    wait: 4600,
+  }),
+  tapGraph("s-origin2", "So tap the region $y \\ge 2x$.", S => {
+    const [x, y] = (S.saved.test as Vec | undefined) ?? [2, 0]
+    keys(S); R2({ lines: [y2x()], pts: [testPt(x, y)], areas: [side("U", [Y2X]), side("D", [Y2Xo])], tap: "area", want: ["U"] })(S); testRow(x, y)(S)
+  }, {
+    check: (S, h) => {
+      const [x, y] = (S.saved.test as Vec | undefined) ?? [2, 0]
+      return h.area === "U" ? true : y >= 2 * x ? "Your point fits, and it is on the other side." : "Your point is on that side, and it didn't fit."
+    },
+    then: S => R2({ lines: [y2x()], pts: S.graph!.pts.map(p => ({ ...p })), areas: [lit("U", [Y2X], { op: 0.16, tex: "y \\ge 2x", labAt: [-2.2, 3.5] })] })(S),
+    walk: [{ say: "Look at the line under the graph. Does your point fit?" }],
+  }),
 ]
 
 // ── 3. Shading a region ──────────────────────────────────────────────────
@@ -231,20 +290,19 @@ const shadeSide = (id: string, i: number, text: string, keep: Cut, drop: Cut, wr
   walk: [{ say: "Shade the side whose points do not fit." }],
 })
 
+/** what is left clear, with its name */
+const clearR = lit("R", [XLin, YUin, DIAGin], { op: 0.14, tex: "R", labAt: [1.5, 1.4] })
+
 const SHADE: Beat[] = [
   watch("h-many", "A region can have several inequalities. Its points fit all of them.", S => { keys(S); R3({ lines: hLines(0) })(S); hList(0)(S) }, 4.6),
-  watch("h-grey", "Exams usually shade the side you do not want. The region you want is left clear.", S => { keys(S); R3({ lines: hLines(1), areas: [grey("ga", [XL], 0.4)] })(S); hList(0, 0)(S) }, 5.4),
-  lineKind("h-a1", 0, "Draw $x \\ge 1$. Is its line solid or broken?", true),
-  shadeSide("h-a2", 0, "Tap the side to shade, the side that does not fit $x \\ge 1$.", XLin, XL, "Those points fit $x \\ge 1$, so they stay clear."),
+  lineKind("h-a1", 0, "Start with $x \\ge 1$. Is its line solid or broken?", true),
+  shadeSide("h-a2", 0, "Exams shade the side that is *not* wanted. Tap that side.", XLin, XL, "Those points fit $x \\ge 1$, so they stay clear."),
   lineKind("h-b1", 1, "Now $y < 4$. Solid or broken?", false),
   shadeSide("h-b2", 1, "Tap the side that does not fit $y < 4$.", YUin, YU, "Those points have $y$ less than $4$, so they fit."),
   lineKind("h-c1", 2, "Last, $y \\ge x - 1$. Solid or broken?", true),
   shadeSide("h-c2", 2, "Test $(0, 0)$ in $y \\ge x - 1$, then tap the side that does not fit.", DIAGin, DIAG, "That side has $(0, 0)$, and $0 \\ge 0 - 1$ is true. It fits."),
-  watch("h-R", "The clear part is the region. Its points fit all three inequalities, and it is often called $R$.", S => {
-    keys(S); R3({ lines: hLines(3), areas: [...hShade(3), lit("R", [XLin, YUin, DIAGin], { op: 0.18, tex: "R", labAt: [2.2, 3] })] })(S); hList(3)(S)
-  }, 5.6),
-  tapGraph("h-in", "Tap a point with whole-number coordinates inside $R$.", S => {
-    keys(S); R3({ lines: hLines(3), areas: hShade(3), tap: "grid", want: ["2,3"] })(S); hList(3)(S)
+  tapGraph("h-in", "The clear part is called $R$. Tap a point inside it.", S => {
+    keys(S); R3({ lines: hLines(3), areas: [...hShade(3), clearR], tap: "grid", want: ["2,3"] })(S); hList(3)(S)
   }, {
     check: (S, h) => {
       const x = h.x ?? 99, y = h.y ?? 99
@@ -254,9 +312,10 @@ const SHADE: Beat[] = [
     },
     then: S => {
       const p = (S.saved.rin as Vec | undefined) ?? [2, 3]
-      R3({ lines: hLines(3), areas: hShade(3), pts: [dot("T", p[0], p[1], { tex: coord(p[0], p[1]), side: "nw", col: GREEN })] })(S)
+      R3({ lines: hLines(3), areas: [...hShade(3), clearR], pts: [dot("T", p[0], p[1], { tex: coord(p[0], p[1]), side: "nw", col: GREEN })] })(S)
+      speak(S, "Your point fits all three inequalities.")
     },
-    walk: [{ say: "Inside $R$ is the clear part." }, { say: "For example, $(2, 3)$." }],
+    walk: [{ say: "Look for a corner of the grid that isn't shaded." }, { say: "Keep off the broken line." }],
   }),
 ]
 
@@ -270,7 +329,7 @@ const q16 = (o: { lit?: string; name?: boolean } = {}) => Q16({
 })
 const Q16B = "(b) The shaded region on the diagram is defined by three inequalities.\nWrite down these three inequalities."
 // w24_12 Q17: A (0, 1), B (4, 5), C (4, −5); AC is y = −3x/2 + 1, the shaded triangle ABC
-const W24 = plane(0, 5, -5, 5)
+const W24 = plane(-1, 5, -5, 5)
 const w24 = (o: { lit?: string } = {}) => W24({
   pts: [dot("A", 0, 1, { tex: "A", side: "nw", col: "#e8e6e0" }), dot("B", 4, 5, { tex: "B", side: "ne", col: "#e8e6e0" }), dot("Cc", 4, -5, { tex: "C", side: "se", col: "#e8e6e0" })],
   lines: [seg("ab", [0, 1], [4, 5], { at: -9, glow: o.lit === "ab" }), seg("bc", [4, 5], [4, -5], { at: -9, glow: o.lit === "bc" }), seg("ca", [4, -5], [0, 1], { at: -9 })],
@@ -307,12 +366,16 @@ const lineNotes = (m: number, c: number) => (t: string): string | undefined => {
   return undefined
 }
 
+const other = (c: Cut): Cut => [-c[0], -c[1], -c[2]]
+/** A region left clear, with the rest shaded a piece at a time (no part is shaded twice). */
+const unshaded = (P: ReturnType<typeof plane>, lines: Line[], cuts: Cut[], labAt: Vec) => P({ lines, areas: [...cuts.map((c, i) => grey(`g${i}`, [other(c), ...cuts.slice(0, i)], -9)), region("R", cuts, { op: 0, tex: "R", labAt, at: -9 })] })
+/** A region shaded on its own, as some papers print it. */
+const shaded = (P: ReturnType<typeof plane>, lines: Line[], cuts: Cut[]) => P({ lines, areas: [region("R", cuts, { at: -9, op: 0.3 })] })
+
 const FIND: Beat[] = [
-  watch("f-how", "To write a region's inequalities, take each edge in turn. Find its equation, then the side the region is on, then whether the line is solid or broken.", S => { open(S); q16()(S) }, 7),
   ...inQuestion(Q16B, [
     qIntro("x1-intro", S => { open(S); q16()(S) }),
-    watch("x1-shaded", "Here the shaded part is the region.", S => { open(S); q16()(S) }, 3.4),
-    pickBeat("x1-x", "Start with the upright edge, $x = 1$. Which inequality?", S => { pickRoom(S); q16({ lit: "x1" })(S) }, {
+    pickBeat("x1-x", "The *shaded* part is the region here. Which goes with $x = 1$?", S => { pickRoom(S); q16({ lit: "x1" })(S) }, {
       options: signs("x", "1"), answer: 0, notes: signNotes(0, true),
     }),
     pickBeat("x1-y", "Next, the flat edge, $y = 5$. Which inequality?", S => { pickRoom(S); q16({ lit: "y5" })(S); show(() => row([atom("a", `x \\ge 1${ok}`)]))(S) }, {
@@ -331,71 +394,66 @@ const FIND: Beat[] = [
       keys(S); q16()(S); show(() => stack("p", row([atom("a", "x \\ge 1,\\;\\; y \\le 5")]), row([atom("c", "y \\ge 2x + 1")])))(S)
     }, 6.4),
   ]),
+  ...asked({
+    id: "x2", read: "This one on your own. Read it first.", say: "Write the other two inequalities.", ask: "Start with either edge.", card: W24A, scene: S => w24()(S),
+    short: "(a) One inequality is $y \\ge -\\frac{3}{2}x + 1$. Find the other two that define the shaded region.",
+    kind: regionKind({
+      at: [3, 1], region: "the triangle", given: "y≥−3x÷2+1", end: "Yes. Those two and the one given make the triangle.",
+      edges: [
+        { v: "x≤4", line: "bc", parts: [{ say: "Look at $BC$. What is its equation?", right: "$x = 4$", wrong: [{ t: "$y = 4$", say: "It stands upright, so it is $x$ that stays the same." }], yes: "Yes, every point on it has $x = 4$." }] },
+        { v: "y≤x+1", line: "ab", parts: [
+          { say: "Where does $AB$ cross the $y$-axis?", right: "At $1$", wrong: [{ t: "At $5$", say: "That is how high $B$ is. Look at $A$." }], yes: "Yes, so $c = 1$." },
+          { say: "$B$ is $4$ across and $4$ up from $A$. What's the gradient?", right: "$1$", wrong: [{ t: "$4$", say: "That's the rise. Divide it by the run." }], yes: "Yes, so $AB$ is $y = x + 1$." },
+        ] },
+      ],
+    }),
+  }),
   ...inQuestion(W24A, [
-    qIntro("x2-intro", S => { open(S); w24()(S) }),
-    pickBeat("x2-bc", "The edge $BC$ is the line $x = 4$. Which inequality?", S => { pickRoom(S); w24({ lit: "bc" })(S) }, {
-      options: signs("x", "4"), answer: 1, notes: signNotes(1, true),
-    }),
-    askAlg("x2-ab", "What is the equation of the line through $A$ and $B$?", S => { keys(S); w24({ lit: "ab" })(S) }, {
-      target: "x+1", vars: ["x"], form: "any", lead: "y",
-      above: () => row([atom("a", `x \\le 4${ok}`)]),
-      notes: lineNotes(1, 1),
-      walk: [{ say: `$AB$ crosses the $y$-axis at $A$, so $c = ${C(1)}$.` }, { say: `From $A$ to $B$ is $${X(4)}$ across and $${Y(4)}$ up, so the gradient is $1$.` }],
-    }),
-    pickBeat("x2-abs", "So which inequality goes with $AB$?", S => { pickRoom(S); w24({ lit: "ab" })(S); show(() => row([atom("a", `x \\le 4${ok}`)]))(S) }, {
-      options: signs("y", "x + 1"), answer: 1, notes: signNotes(1, true),
-    }),
     watch("x2-mark", "One mark each. If both signs go wrong, the two lines $x = 4$ and $y = x + 1$ still earn one.", S => { keys(S); w24()(S); show(() => stack("p", row([atom("a", "x \\le 4")]), row([atom("b", "y \\le x + 1")])))(S) }, 5.6),
-  ]),
+  ], { seen: true }),
+  ...practise({
+    id: "x3", read: "Here $R$ is the *unshaded* part. Read the question first.", say: "Write the three inequalities.", ask: "Start with any edge.", card: S25Q, scene: S => s25()(S),
+    kind: regionKind({
+      at: [2, 1.5], region: "$R$", end: "Yes, those three define $R$.",
+      edges: [
+        { v: "y<2", line: "y2", parts: [{ say: "One line is flat. What is its equation?", right: "$y = 2$", wrong: [{ t: "$x = 2$", say: "It is flat, so it is $y$ that stays the same." }], yes: "Yes, every point on it has $y = 2$." }] },
+        { v: "y≥2−x", line: "d", parts: [
+          { say: "Where does the line going down cross the $y$-axis?", right: "At $2$", wrong: [{ t: "At $0$", say: "That's the other sloping line. Follow the one going down." }], yes: "Yes, so $c = 2$." },
+          { say: "It goes $1$ down for each $1$ across. What's the gradient?", right: "$-1$", wrong: [{ t: "$1$", say: "It goes down, so its gradient is negative." }], yes: "Yes, so its equation is $y = 2 - x$." },
+        ] },
+        { v: "y≥x÷2", line: "h", parts: [{ say: "One line goes through $(0, 0)$. What's its gradient?", right: "$\\frac{1}{2}$", wrong: [{ t: "$2$", say: "That's the run over the rise. The rise goes on top." }], yes: "Yes, so its equation is $y = \\frac{1}{2}x$." }] },
+      ],
+    }),
+  }, {
+    id: "x3-like", say: "Now try one like it.", ask: "Start with any edge.", card: S25Q, scene: unshaded(plane(-4, 5, -3, 6), [lineAB("f", [0, -1], [1, -1], { at: -9 }), lineMC("d", 1, 1, { at: -9, dash: true }), lineX("u", 3, { at: -9 })], [[0, 1, 1], [1, -1, 1], [-1, 0, 3]], [1.6, 0.6]),
+    kind: regionKind({
+      at: [2, 1], region: "$R$", end: "Yes, those three define $R$.",
+      edges: [
+        { v: "y≥−1", line: "f", parts: [{ say: "One line is flat. What is its equation?", right: "$y = -1$", wrong: [{ t: "$x = -1$", say: "It is flat, so it is $y$ that stays the same." }], yes: "Yes, every point on it has $y = -1$." }] },
+        { v: "x≤3", line: "u", parts: [{ say: "One line stands upright. What is its equation?", right: "$x = 3$", wrong: [{ t: "$y = 3$", say: "It stands upright, so it is $x$ that stays the same." }], yes: "Yes, every point on it has $x = 3$." }] },
+        { v: "y<x+1", line: "d", parts: [{ say: "What's the gradient of the sloping line?", right: "$1$", wrong: [{ t: "$-1$", say: "It goes up, so its gradient is positive." }], yes: "Yes, so its equation is $y = x + 1$." }] },
+      ],
+    }),
+  }),
   ...inQuestion(S25Q, [
-    qIntro("x3-intro", S => { open(S); s25()(S) }),
-    watch("x3-clear", "Here the shaded parts are not wanted, and $R$ is the clear part.", S => { open(S); s25()(S) }, 4.4),
-    pickBeat("x3-y2", "Start with the broken line, $y = 2$. Which inequality?", S => { pickRoom(S); s25({ lit: "y2" })(S) }, {
-      options: signs("y", "2"), answer: 3, notes: signNotes(3, false),
-    }),
-    askAlg("x3-d", "What is the equation of the line going down?", S => { keys(S); s25({ lit: "d" })(S) }, {
-      target: "2−x", vars: ["x"], form: "any", lead: "y",
-      above: () => row([atom("a", `y < 2${ok}`)]),
-      notes: lineNotes(-1, 2),
-      walk: [{ say: `It crosses the $y$-axis at $${C(2)}$.` }, { say: `For each $${X(1)}$ across it goes $${Y(1)}$ down, so the gradient is $-1$.` }],
-    }),
-    pickBeat("x3-ds", "Which inequality goes with $y = 2 - x$?", S => { pickRoom(S); s25({ lit: "d" })(S); show(() => row([atom("a", `y < 2${ok}`)]))(S) }, {
-      options: signs("y", "2 - x"), answer: 0, notes: signNotes(0, true),
-    }),
-    askAlg("x3-h", "And the equation of the line through $(0, 0)$?", S => { keys(S); s25({ lit: "h" })(S) }, {
-      target: "0.5x", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
-      above: () => stack("p", row([atom("a", `y < 2${ok}`)]), row([atom("b", `y \\ge 2 - x${ok}`)])),
-      notes: lineNotes(0.5, 0),
-      walk: [{ say: `It goes through $(0, 0)$, so $c = ${C(0)}$.` }, { say: `It goes $${X(2)}$ across for $${Y(1)}$ up, so the gradient is $\\frac{1}{2}$.` }],
-    }),
-    pickBeat("x3-hs", "It goes through $(0, 0)$, so test a point inside $R$, like $(2, 1.5)$. Which inequality?", S => {
-      pickRoom(S); s25({ lit: "h", test: true })(S)
-      show(() => stack("p", row([atom("a", `y < 2${ok}`)]), row([atom("b", `y \\ge 2 - x${ok}`)])))(S)
-    }, {
-      options: signs("y", "\\frac{1}{2}x"), answer: 0, notes: signNotes(0, true),
-    }),
     watch("x3-mark", "$y < 2$ and $y \\ge \\frac{1}{2}x$ earn a mark each, and $y \\ge 2 - x$ two. Its line, $y = 2 - x$, earns one of those on its own.", S => {
       keys(S); s25()(S); show(() => stack("p", row([atom("a", "y < 2,\\;\\; y \\ge \\frac{1}{2}x")]), row([atom("c", "y \\ge 2 - x")])))(S)
     }, 7),
-  ]),
-  ...inQuestion(W20A, [
-    qIntro("x4-intro", S => { open(S); w20()(S) }),
-    watch("x4-strict", "The inequality they give uses $<$, so the lines are left out. The other two use $<$ or $>$ as well.", S => { keys(S); w20()(S); show(() => row([atom("a", "2x + 3y < 32")]))(S) }, 5.6),
-    pickBeat("x4-ab", "(a) The edge $AB$ is the line $y = 2$. Which inequality?", S => { pickRoom(S); w20({ lit: "ab" })(S); show(() => row([atom("a", "2x + 3y < 32")]))(S) }, {
-      options: [`$y > 2$`, `$y \\ge 2$`, `$y < 2$`], answer: 0,
-      notes: { 1: "Inside the triangle, so the line is left out. Use $>$.", 2: "The region is above $AB$, where $y$ is more than $2$." },
+  ], { seen: true }),
+  ...asked({
+    id: "x4", read: "One more on your own. Read it first.", say: "Write the other two inequalities.", ask: "Start with either edge.", card: W20A, scene: S => w20()(S),
+    short: "(a) The region inside triangle $ABC$ has $2x + 3y < 32$. Write the other two inequalities.",
+    kind: regionKind({
+      at: [5, 4], region: "the triangle", given: "2x+3y<32", strict: "The one given uses $<$, so points on these edges don't count.", end: "Yes, those two are right.",
+      edges: [
+        { v: "y>2", line: "ab", parts: [{ say: "$A$ and $B$ both have $y = 2$. What is the line $AB$?", right: "$y = 2$", wrong: [{ t: "$x = 2$", say: "It is flat, so it is $y$ that stays the same." }], yes: "Yes, $AB$ is $y = 2$." }] },
+        { v: "y<2x", line: "ca", parts: [
+          { say: "$C$ is $3$ across and $6$ up from $A$. What's the gradient?", right: "$2$", wrong: [{ t: "$\\frac{1}{2}$", say: "That's the run over the rise. The rise goes on top." }], yes: "Yes, so $y = 2x + c$." },
+          { say: "Put in $A$, so $2 = 2 \\times 1 + c$. What is $c$?", right: "$0$", wrong: [{ t: "$2$", say: "$2 \\times 1$ is $2$ already." }], yes: "Yes, so $AC$ is $y = 2x$." },
+        ] },
+      ],
     }),
-    askAlg("x4-ca", "What is the equation of the line through $A$ and $C$?", S => { keys(S); w20({ lit: "ca" })(S) }, {
-      target: "2x", vars: ["x"], form: "any", lead: "y",
-      above: () => row([atom("a", `y > 2${ok}`)]),
-      notes: lineNotes(2, 0),
-      walk: [{ say: `From $A$ to $C$ is $${X(3)}$ across and $${Y(6)}$ up, so the gradient is $2$.` }, { say: `Put in $A$. $${Y(2)} = 2 \\times ${X(1)} + c$, so $c = 0$.` }],
-    }),
-    pickBeat("x4-cas", "So which inequality goes with $AC$?", S => { pickRoom(S); w20({ lit: "ca" })(S); show(() => row([atom("a", `y > 2${ok}`)]))(S) }, {
-      options: [`$y < 2x$`, `$y > 2x$`, `$y \\le 2x$`], answer: 0,
-      notes: { 1: "Test a point inside, like $(4, 4)$. $4 > 8$ is not true.", 2: "Inside the triangle, so the line is left out. Use $<$." },
-    }),
-  ]),
+  }),
   ...inQuestion(W20B, [
     tapGraph("x4-k", "(b) Tap each point $(k, 7)$, with $k$ a whole number, inside the triangle.", S => { open(S); w20({ tap: true })(S); if (S.h >= 700) show(() => stack("p", row([atom("a", "y > 2,\\; y < 2x")]), row([atom("b", "2x + 3y < 32")])))(S) }, {
       need: 2, key: h => `${h.x},${h.y}`,
@@ -416,6 +474,73 @@ const FIND: Beat[] = [
   ]),
 ]
 
+// ── the check ────────────────────────────────────────────────────────────
+
+const K = plane(-4, 5, -4, 5)
+/** Which inequality is this region? */
+const whichOne = (id: string, line: Line, cut: Cut, lhs: string, rhs: string, right: number, solid: boolean): Beat =>
+  pickBeat(id, "Which inequality is it?", S => { pickRoom(S); shaded(K, [line], [cut])(S) }, { options: signs(lhs, rhs), answer: right, notes: signNotes(right, solid) })
+/** Tap one side of a line: the one that fits, or the one to shade. */
+const oneSide = (id: string, text: string, line: Line, fits: Cut, o: { shade?: boolean; note: string }): Beat => {
+  const want = o.shade ? other(fits) : fits
+  return tapGraph(id, text, S => { open(S); K({ lines: [line], areas: [side("w", [want]), side("n", [other(want)])], tap: "area", want: ["w"] })(S) }, {
+    check: (_S, h) => (h.area === "w" ? true : o.note),
+    then: S => K({ lines: [{ ...line, at: -9 }], areas: [o.shade ? grey("w", [want]) : lit("w", [want], { op: 0.18 })] })(S),
+    walk: [{ say: "Test $(0, 0)$. Does it fit?" }],
+  })
+}
+/** Tap a point that fits two inequalities, with only their lines drawn. */
+const inBoth = (id: string, lines: Line[], cuts: Cut[], want: string): Beat =>
+  tapGraph(id, "Tap a whole-number point in the region.", S => { open(S); K({ lines, tap: "grid", want: [want] })(S) }, {
+    check: (S, h) => {
+      const v = cuts.map(c => c[0] * (h.x ?? 99) + c[1] * (h.y ?? 99) + c[2])
+      if (v.every(t => t > 0)) { S.saved[id] = [h.x, h.y]; return true }
+      return v.every(t => t >= 0) ? "That point is on a broken line, so it is left out." : `Put $(${nm(h.x ?? 0)}, ${nm(h.y ?? 0)})$ into both. It has to fit each one.`
+    },
+    then: S => { const [x, y] = S.saved[id] as Vec; K({ lines, areas: [lit("w", cuts, { op: 0.18 })], pts: [dot("T", x, y, { tex: coord(x, y), side: "ne", col: GREEN })] })(S) },
+    walk: [{ say: "Find the side of each line that fits. The region is where they overlap." }],
+  })
+const THREE = "The shaded region on the diagram is defined by three inequalities.\nWrite down these three inequalities."
+
+const CHECK = checkUp("c", [
+  pictured("solid and broken lines",
+    ["The shaded part is a region.", whichOne("c1", lineAB("l", [0, 3], [1, 3], { at: 0.2 }), [0, -1, 3], "y", "3", 1, true)],
+    ["The shaded part is a region.", whichOne("c1-like", lineX("l", -1, { at: 0.2, dash: true }), [1, 0, 1], "x", "-1", 2, false)]),
+  pictured("which side of a line",
+    ["The diagram shows the line $2x + y = 4$.", oneSide("c2", "Tap the region $2x + y \\ge 4$.", lineMC("l", -2, 4, { at: 0.2 }), [2, 1, -4], { note: "Test $(0, 0)$. $2 \\times 0 + 0$ is not $4$ or more." })],
+    ["The diagram shows the line $y = x - 2$.", oneSide("c2-like", "Tap the region $y > x - 2$.", lineMC("l", 1, -2, { at: 0.2, dash: true }), [-1, 1, 2], { note: "Test $(0, 0)$. $0$ is more than $0 - 2$, so it fits." })]),
+  pictured("shading the side not wanted",
+    ["A region has $y \\le 2x + 1$.\nThe side that is not wanted is shaded.", oneSide("c3", "Tap the side to shade.", lineMC("l", 2, 1, { at: 0.2 }), [2, -1, 1], { shade: true, note: "Points on that side fit $y \\le 2x + 1$. Test $(0, 0)$." })],
+    ["A region has $x + y \\ge 3$.\nThe side that is not wanted is shaded.", oneSide("c3-like", "Tap the side to shade.", lineMC("l", -1, 3, { at: 0.2 }), [1, 1, -3], { shade: true, note: "Points on that side fit $x + y \\ge 3$. Test $(0, 0)$." })]),
+  {
+    id: "c4", what: "the inequalities of a region", say: "", made: true, card: THREE,
+    scene: shaded(plane(-3, 5, -3, 8), [lineX("u", 3, { at: -9 }), lineAB("f", [0, -1], [1, -1], { at: -9, dash: true }), lineMC("d", 2, 1, { at: -9 })], [[-1, 0, 3], [0, 1, 1], [2, -1, 1]]),
+    kind: regionKind({
+      at: [2, 1], region: "the region", end: "Yes, those three define the region.",
+      edges: [
+        { v: "x≤3", line: "u", parts: [{ say: "One line stands upright. What is its equation?", right: "$x = 3$", wrong: [{ t: "$y = 3$", say: "It stands upright, so it is $x$ that stays the same." }], yes: "Yes, every point on it has $x = 3$." }] },
+        { v: "y>−1", line: "f", parts: [{ say: "One line is flat. What is its equation?", right: "$y = -1$", wrong: [{ t: "$x = -1$", say: "It is flat, so it is $y$ that stays the same." }], yes: "Yes, every point on it has $y = -1$." }] },
+        { v: "y≤2x+1", line: "d", parts: [{ say: "What's the gradient of the sloping line?", right: "$2$", wrong: [{ t: "$3$", say: "That's how high $(1, 3)$ is. How far up is it from $(0, 1)$?" }], yes: "Yes, so its equation is $y = 2x + 1$." }] },
+      ],
+    }),
+    like: {
+      id: "c4-like", say: "One more like it.", card: THREE,
+      scene: shaded(plane(-4, 4, -3, 5), [lineX("u", -2, { at: -9 }), lineAB("f", [0, 3], [1, 3], { at: -9 }), lineMC("d", 1, 1, { at: -9, dash: true })], [[1, 0, 2], [0, -1, 3], [-1, 1, -1]]),
+      kind: regionKind({
+        at: [-1, 2], region: "the region", end: "Yes, those three define the region.",
+        edges: [
+          { v: "x≥−2", line: "u", parts: [{ say: "One line stands upright. What is its equation?", right: "$x = -2$", wrong: [{ t: "$y = -2$", say: "It stands upright, so it is $x$ that stays the same." }], yes: "Yes, every point on it has $x = -2$." }] },
+          { v: "y≤3", line: "f", parts: [{ say: "One line is flat. What is its equation?", right: "$y = 3$", wrong: [{ t: "$x = 3$", say: "It is flat, so it is $y$ that stays the same." }], yes: "Yes, every point on it has $y = 3$." }] },
+          { v: "y>x+1", line: "d", parts: [{ say: "What's the gradient of the sloping line?", right: "$1$", wrong: [{ t: "$-1$", say: "It goes up, so its gradient is positive." }], yes: "Yes, so its equation is $y = x + 1$." }] },
+        ],
+      }),
+    },
+  },
+  pictured("a point that fits them all",
+    ["A region has $x > 1$ and $y < 3 - x$.", inBoth("c5", [lineX("a", 1, { at: 0.2, dash: true }), lineMC("b", -1, 3, { at: 0.4, dash: true })], [[1, 0, -1], [-1, -1, 3]], "2,0")],
+    ["A region has $y > -2$ and $y < x$.", inBoth("c5-like", [lineAB("a", [0, -2], [1, -2], { at: 0.2, dash: true }), lineMC("b", 1, 0, { at: 0.4, dash: true })], [[0, 1, 2], [1, -1, 0]], "3,0")]),
+])
+
 // ── the end ──────────────────────────────────────────────────────────────
 
 const END: Beat[] = [
@@ -433,6 +558,7 @@ const END: Beat[] = [
           "Exams usually shade the part not wanted and leave the region clear.",
           "For each edge of a region, write its equation, then its sign.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -440,13 +566,14 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...ONE, ...SLOPE, ...SHADE, ...FIND, ...END]
+const BEATS_LIST: Beat[] = [...ONE, ...SLOPE, ...SHADE, ...FIND, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["r-line", "One side of a line"],
-  ["s-line", "Sloping lines"],
+  ["s-drag", "Sloping lines"],
   ["h-many", "Shading a region"],
-  ["f-how", "Finding the inequalities"],
+  ["x1-intro", "Finding the inequalities"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

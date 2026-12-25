@@ -762,6 +762,9 @@ export interface NumInput {
   accept?: (v: number) => boolean
   onRight?: (S: Scene) => void
   onWrong?: (S: Scene, as: string) => void
+  /** draws what a wrong answer would make, and says what it shows (said the first time nothing else explains the answer) */
+  draw?: (S: Scene, as: string) => string | null
+  drawSaid?: boolean
 }
 export interface Edit extends Spot { of: string; cur: number | undefined }
 /** A wrong answer the question expects, and what to say; `tol`: how near a typed decimal has to be to count as it; `div`: only when it was typed as a division. */
@@ -4498,11 +4501,17 @@ const roomOf = (inp: NumInput) => (inp.line ? 42 : inp.kind === "alg" ? 32 : inp
 /** Does a checked answer stay to be mended? A line of algebra or a long calculation does; a short number starts again, as on a calculator. */
 const mends = (inp: NumInput) => inp.kind === "alg" || (inp.kind === "num" && !!inp.calc && inp.value.length > 6 && /[×÷+−^∛√(]/.test(inp.value))
 
+/** Both brackets on one key: it closes one that is open, once something is in it, and opens one otherwise. */
+const bracketFor = (inp: NumInput | null | undefined) => {
+  const before = (inp?.value ?? "").slice(0, inp?.caret), open = before.split("(").length - before.split(")").length
+  return open > 0 && /[\da-zA-Z²)}]$/.test(before) ? ")" : "("
+}
 export function typeKey(S: Scene, key: string) {
   // the question opened over the board goes back to its line as soon as the student types
   if (S.question) S.question.open = false
   if (S.hintLit) { if (S.eqLit === S.hintLit) S.eqLit = []; S.hintLit = undefined }
   const inp = S.input
+  if (key === "( )") key = bracketFor(inp)
   if (inp?.line && inp.onKey?.(S, key)) return
   if (!inp || inp.state === "right" || inp.state === "guessed") return
   // (the line makes room for what is typed at once, however slowly it came in)
@@ -5176,19 +5185,21 @@ function wrong(S: Scene, inp: NumInput, as: string, note?: string, ok?: number[]
     inp.focus = Math.max(0, inp.okBox.indexOf(false))
   }
   const slip = inp.slips?.find(s => (!s.div || inp.value.includes("÷")) && sameAnswer(inp, s.v, as, s.tol))
+  const drawn = inp.draw?.(S, as) ?? null
   if (slip) say(S, slip.say, "wrong", 4.6)
   else if (note ?? inp.other) say(S, (note ?? inp.other)!, "wrong", 4.6)
   else if (S.fullPad && S.hints?.length) {
     // nothing says what went wrong: a slipped decimal point, or else the question's next hint, with what it points at lit
     const v = Number(as.replace(/−/g, "-")), k = inp.kind === "num" && v ? Math.log10(Math.abs(v / inp.answer)) : 0
     if (Number.isFinite(k) && Math.abs(k) > 0.5 && Math.abs(k - Math.round(k)) < 1e-9 && String(inp.answer).replace(/[-.0]/g, "").length > 1) say(S, "The digits are right. Check the size of the number.", "wrong", 4.6)
+    else if (drawn && !inp.drawSaid) { inp.drawSaid = true; say(S, drawn, "wrong", 7) }
     else {
       inp.told = (inp.told ?? 0) + 1
       const h = S.hints[Math.min(inp.told, S.hints.length) - 1], ids = (h.show as { ids?: string[] } | undefined)?.ids
       say(S, h.say, "wrong", 7)
       if (ids) S.eqLit = S.hintLit = ids
       // on a graph the hint draws what it talks about (the answer's own line stays as it is)
-      else if (S.graph && typeof h.show === "function") { const eq = S.eqFn; (h.show as (S: Scene) => void)(S); S.eqFn = eq }
+      else if (S.graph && typeof h.show === "function") { const eq = S.eqFn; (h.show as (S: Scene) => void)(S); S.eqFn = eq; inp.draw?.(S, as) }
     }
   }
   inp.onWrong?.(S, as)

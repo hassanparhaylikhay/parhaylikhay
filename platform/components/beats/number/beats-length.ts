@@ -25,7 +25,10 @@ import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
 import type { Vec } from "../geometry"
 import { type Scene, type Verdict, BLUE, YELLOW, PINK } from "./scene"
-import { type Beat, type Walk, look, watch, ask, askBoxes, tapGraph, dragPt, inQuestion, qIntro, withSay, stack, pw } from "./kit"
+import { type Beat, type Walk, look, watch, ask, askBoxes, tapGraph, dragPt, inQuestion, qIntro, pickBeat, withSay, pw } from "./kit"
+import { asked, checkUp, lookBack, pictured } from "./open-kit"
+import { speak } from "./openboard"
+import { lengthKind } from "./openlen"
 import { X, Y, nm, br, coord, named, plane, keys, open, thru, glowEq, dot, grab, lattice, along, seg, stepPts, stepAB, askCoord, coordForm, typedNum, type Pt, type Line, type Tri } from "./coord-kit"
 
 const W = (t: string) => `\\text{${t}}`
@@ -46,18 +49,23 @@ const pyth = (run: string | number, rise: string | number, more?: ENode[]): ENod
 const lenRule = (): ENode => row([atom("ll", W("length")), op("le", "="), atom("lv", `\\sqrt{${X("\\text{run}")}^2 + ${Y("\\text{rise}")}^2}`)])
 
 const LEN: Beat[] = [
-  watch("l-intro", "How long is the line from $A$ to $B$?", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab({ at: 0.4 })] })(S) }, 3.8),
-  ask("l-guess", "Make a guess. How long is $AB$?", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab()] })(S) }, {
+  ask("l-guess", "How long is the line $AB$? Make a guess.", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab({ at: 0.4 })] })(S) }, {
     answer: 5, guess: true, dec: true, typed: "6",
     form: (_S, box) => row([atom("gl", "AB"), op("ge", "\\approx"), box]),
     walk: [{ say: "Any guess is fine. Each square is $1$ across." }, { say: "Compare $AB$ with the grid squares." }],
   }),
-  watch("l-step", "Under $AB$ is the step from $A$ to $B$.", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ at: 0.3 })] })(S) }, 4.4),
-  watch("l-right", "The run and the rise meet at a right angle.", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S) }, 4),
-  watch("l-hyp", "So $AB$ is the longest side of a right-angled triangle.", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab({ glow: true })], tris: [st({ square: true })] })(S) }, 4.4),
-  watch("l-pyth", "Pythagoras' theorem gives its square.", S => {
-    keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S); show(() => pyth(4, 3))(S)
-  }, 4.4),
+  tapGraph("l-step", "Go across from $A$ until you are under $B$. Tap that place.", S => { open(S); L({ pts: [A11(), B54()], lines: [ab()], tap: "grid", want: ["5,1"] })(S) }, {
+    check: (_S, h) => (h.x === 5 && h.y === 1 ? true : h.x === 5 ? "That is under $B$, but it isn't level with $A$." : h.y === 1 ? "You are level with $A$. Go on until $B$ is straight above." : "Start at $A$ and go straight across."),
+    then: S => { L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ at: 0.1, square: true })] })(S); speak(S, "There is a right angle here. So $AB$ is the *longest* side of a right-angled triangle.") },
+    walk: [{ say: "$A$ is at height $1$, so stay at height $1$." }, { say: "$B$ is $5$ across, so stop at $5$." }],
+    wait: 5200,
+  }),
+  pickBeat("l-pyth", "Which of these gives $AB^2$?", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab({ glow: true })], tris: [st({ square: true })] })(S) }, {
+    options: ["$4^2 + 3^2$", "$(4 + 3)^2$", "$4 + 3$"], answer: 0,
+    notes: { 1: "Square each side on its own, then add.", 2: "That is the way round by the corner. $AB$ is shorter." },
+    then: S => { L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S); show(() => pyth(4, 3))(S) },
+    rightNote: "Yes, by *Pythagoras*. The longest side squared is the other two squared and added.", after: 4800,
+  }),
   ask("l-ab2", "So what is $AB^2$?", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S) }, {
     answer: 25, calc: true,
     above: () => pyth(4, 3),
@@ -72,10 +80,7 @@ const LEN: Beat[] = [
     slips: [{ v: "25", say: "That is $AB^2$. Take its square root." }, { v: "12.5", say: "Halving is not the square root. Which number times itself makes $25$?" }],
     walk: [{ say: "$AB$ is the square root of $25$.", show: glowEq("v2") }, { say: "Which number times itself makes $25$?" }],
   }),
-  watch("l-rule", "So the length is the square root of run squared plus rise squared.", S => {
-    keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S); show(lenRule)(S)
-  }, 5),
-  dragPt("l-drag", "Now drag $B$ to a new place.", S => {
+  dragPt("l-drag", "This works for any line. Drag $B$ to a new place.", S => {
     keys(S); L({ pts: [A11(), grab("B", 5, 4, lattice(-1, 9, -1, 7, [[1, 1]]), { tex: "B", side: "nw" })], lines: [thru("ab", "A", "B", { ext: false, at: -9, w: 3.4 })], tris: [st({ square: true })], dragWant: { B: "7,3" } })(S); show(lenRule)(S)
   }, {
     check: (S, x, y, done) => {
@@ -119,10 +124,21 @@ const abn = (glow = false): Line => seg("ab", [-2, 3], [4, -5], { at: -9, glow, 
 const stn = (o: Partial<Tri> = {}): Tri => stepPts("t", "A", "B", { auto: true, at: -9, square: true, ...o })
 
 const NEG: Beat[] = [
-  watch("n-down", "This step goes down, so its rise is negative.", S => { keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn({ at: 0.3, lit: "rise" })] })(S) }, 4.6),
-  watch("n-sq", `Squaring makes it positive. $(${Y(-8)})^2 = ${Y(-8)} \\times ${Y(-8)} = 64$.`, S => {
-    keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn({ lit: "rise" })] })(S); show(() => pyth(6, "(-8)"))(S)
-  }, 5.4),
+  ask("n-down", "This line goes down. What is its rise?", S => { keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn({ at: 0.3, lit: "rise", auto: false })] })(S) }, {
+    answer: -8, neg: true, calc: true,
+    form: (_S, box) => row([atom("ru", Y("\\text{rise}")), op("re", "="), box]),
+    slips: [{ v: "8", say: "It goes down, so the rise is negative." }, { v: "−2", say: "$A$ is at $3$ and $B$ is at $-5$. How far down is that?" }, { v: "−5", say: "That is where $B$ is. How far down is it from $A$?" }],
+    walk: [{ say: `Start at $A$, at height $${Y(3)}$.` }, { say: `Count down to $B$, at height $${Y(-5)}$.` }],
+    then: S => N({ pts: [An(), Bn()], lines: [abn()], tris: [stn({ lit: "rise" })] })(S),
+  }),
+  ask("n-sq", "What is $(-8)^2$?", S => { keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn({ lit: "rise" })] })(S) }, {
+    answer: 64, neg: true, calc: true,
+    above: () => pyth(6, "(-8)"),
+    form: (_S, box) => row([atom("sq", `(${Y(-8)})^2`), op("se", "="), box]),
+    slips: [{ v: "−64", say: "It is $-8 \\times -8$. Two negatives multiply to a positive." }, { v: "16", say: "That is $8 \\times 2$. Squaring is $-8 \\times -8$." }, { v: "−16", say: "That is $-8 \\times 2$. Squaring is $-8 \\times -8$." }],
+    walk: [{ say: `It means $${Y(-8)} \\times ${Y(-8)}$.` }],
+    then: S => speak(S, "A negative step still has a *positive* square."), wait: 3600,
+  }),
   ask("n-ab2", "So what is $AB^2$?", S => { keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn()] })(S) }, {
     answer: 100, calc: true, neg: true,
     above: () => pyth(6, "(-8)"),
@@ -169,7 +185,7 @@ const sqStep = (pts: () => Pt[], plane0: (x: { pts?: Pt[]; lines?: Line[]; tris?
 const LEN_Q: Beat[] = [
   ...inQuestion(Q16B, [
     qIntro("x1-intro", S => { keys(S); p16()(S) }),
-    ask("x1-n", "So what is $N$?", S => { keys(S); p16({ tris: [stepPts("t", "P", "Q", { auto: true, at: 0.3, square: true })] })(S) }, {
+    ask("x1-n", "The step is drawn for you. What is $N$?", S => { keys(S); p16({ tris: [stepPts("t", "P", "Q", { auto: true, at: 0.3, square: true })] })(S) }, {
       answer: 164, calc: true,
       form: (_S, box) => row([atom("nl", "N"), op("ne", "="), box]),
       slips: [{ v: "36", say: "Square each one first, then add them. That is $10^2 + 8^2$." }, { v: "12.8", say: "That is the length. $N$ is the number under the square root." }, { v: "18", say: "Square each one first, then add the squares." }],
@@ -185,8 +201,8 @@ const LEN_Q: Beat[] = [
     }, 5),
   ]),
   ...inQuestion(S23B, [
-    qIntro("x2-intro", S => { keys(S); s23()(S) }),
-    ask("x2-t", "Work out the value of $t$.", S => { keys(S); s23({ tris: [stepPts("t", "A", "B", { auto: true, at: 0.3, square: true })] })(S) }, {
+    qIntro("x2-intro", S => { keys(S); s23()(S) }, { say: "This one on your own. Read it first." }),
+    ask("x2-t", "Work out the value of $t$.", S => { keys(S); s23()(S) }, {
       answer: 13, calc: true,
       form: (_S, box) => row([atom("tl", "t"), op("te", "="), box]),
       slips: [{ v: "5", say: "Square each one first, then add them." }, { v: "3.61", say: "That is the length. $t$ is the number under the square root." }, { v: "−5", say: "Square each one first. A negative squared is positive." }],
@@ -198,16 +214,17 @@ const LEN_Q: Beat[] = [
   ]),
   ...inQuestion(W19C, [
     qIntro("x3-intro", S => { keys(S); w19()(S) }),
-    ask("x3-sq", "First work out $PQ^2$.", S => { keys(S); w19({ tris: [stepPts("t", "P", "Q", { auto: true, at: 0.3, square: true })] })(S) }, {
+    ask("x3-sq", "First work out $PQ^2$.", S => { keys(S); w19()(S) }, {
       answer: 52, calc: true,
       form: (_S, box) => row([pw("pq", "PQ", 2), op("e", "="), box]),
       slips: [{ v: "20", say: "$(-4)^2$ is $16$, not $-16$." }, { v: "10", say: "Square each one first, then add them." }],
       walk: [{ say: `The run is $${X(6)}$ and the rise is $${Y(-4)}$.`, show: sqStep(w19Pts, W19, seg("pq", [-1, 3], [5, -1], { at: -9 }), "P", "Q", "both") }, { say: "Square each one and add them.", tex: `PQ^2 = ${X(6)}^2 + (${Y(-4)})^2` }],
     }),
-    watch("x3-split", "So $PQ = \\sqrt{52}$. $52$ is $4 \\times 13$, and $4$ is a square.", S => {
-      keys(S); w19({ tris: [stepPts("t", "P", "Q", { auto: true, at: -9, square: true })] })(S)
-      show(() => stack("w", row([atom("a", "PQ"), op("e", "="), atom("b", "\\sqrt{52}")]), row([op("e2", "="), atom("c", "\\sqrt{4 \\times 13}"), op("e3", "="), atom("d", "\\sqrt{4} \\times \\sqrt{13}")])))(S)
-    }, 5.6),
+    pickBeat("x3-split", "So $PQ = \\sqrt{52}$. Which way of splitting $52$ has a square number in it?", S => { keys(S); w19()(S); show(() => row([atom("a", "PQ"), op("e", "="), atom("b", "\\sqrt{52}")]))(S) }, {
+      options: ["$4 \\times 13$", "$2 \\times 26$"], answer: 0, notes: { 1: "Neither $2$ nor $26$ is a square number." },
+      then: S => show(() => row([atom("a", "PQ"), op("e2", "="), atom("c", "\\sqrt{4 \\times 13}"), op("e3", "="), atom("d", "\\sqrt{4} \\times \\sqrt{13}")]))(S),
+      rightNote: "Yes, $4$ is a square, so its root comes out as a whole number.", after: 4200,
+    }),
     ask("x3-n", "So $PQ = 2\\sqrt{n}$. What is $n$?", S => { keys(S); w19({ tris: [stepPts("t", "P", "Q", { auto: true, at: -9, square: true })] })(S) }, {
       answer: 13, calc: true,
       above: () => row([atom("a", "PQ"), op("e", "="), atom("b", "\\sqrt{4} \\times \\sqrt{13}"), op("e2", "="), atom("c", "2\\sqrt{13}")]),
@@ -217,18 +234,10 @@ const LEN_Q: Beat[] = [
     }),
     watch("x3-mark", "$\\sqrt{52}$ on its own earns one mark. $n = 13$ earns both.", S => { keys(S); w19({ tris: [stepPts("t", "P", "Q", { auto: true, at: -9, square: true })] })(S); show(() => row([atom("a", "PQ"), op("e", "="), atom("b", "\\sqrt{52}"), op("e2", "="), atom("c", "2\\sqrt{13}")]))(S) }, 4.6),
   ]),
-  ...inQuestion(S22A, [
-    qIntro("x4-intro", S => { keys(S); s22()(S) }),
-    ask("x4-len", "Calculate the length of $PQ$. Give it to $3$ significant figures.", S => { keys(S); s22({ tris: [stepPts("t", "P", "Q", { auto: true, at: 0.3, square: true })] })(S) }, {
-      answer: Math.sqrt(68), calc: true, sq: true, dec: true, typed: "√68",
-      check: (_S, v): Verdict => (Math.abs(v - Math.sqrt(68)) < 0.0051 ? { v: "right" } : Math.abs(v - 68) < 1e-6 ? { v: "wrong", say: "That is $PQ^2$. Take its square root." } : Math.abs(v - 8.2) < 1e-6 ? { v: "notyet", say: "Nearly. Give it to $3$ significant figures." } : { v: "wrong" }),
-      form: (_S, box) => row([atom("pl", "PQ"), op("pe", "="), box]),
-      walk: [
-        { say: `The run is $${X(-2)}$ and the rise is $${Y(8)}$.`, show: sqStep(s22Pts, S22, seg("pq", [3, -3], [1, 5], { at: -9 }), "P", "Q", "both") },
-        { say: "Square each, add them, then take the square root.", tex: `PQ = \\sqrt{(${X(-2)})^2 + ${Y(8)}^2}` },
-      ],
-    }),
-  ]),
+  ...asked({
+    id: "x4", read: "This one on your own. Read it first.", say: "Write your working.", ask: "Give it to $3$ significant figures.", card: S22A, scene: S => s22()(S),
+    kind: lengthKind({ a: ["P", [3, -3]], b: ["Q", [1, 5]] }),
+  }),
 ]
 
 // ── 3. The midpoint ──────────────────────────────────────────────────────
@@ -242,33 +251,36 @@ const mid = (id: string, a: string, b: string, v: string, col: string) => row([a
 const c2 = (col: string, t: string) => (col === BLUE ? X(t) : Y(t))
 
 const MID: Beat[] = [
-  watch("m-name", "The *midpoint* of a line is the point exactly halfway along it.", S => { keys(S); M({ pts: [Am(), Bm()], lines: [abm(true)] })(S) }, 4.4),
-  dragPt("m-drag", "Drag $M$ to the middle of $AB$.", S => {
+  dragPt("m-drag", "The *midpoint* of $AB$ is halfway along it. Drag $M$ there.", S => {
     keys(S); M({ pts: [Am(), Bm(), grab("M", 2.5, 2, along([1, 1], [0.75, 0.5], 0, 8), { tex: "M", side: "nw" })], lines: [abm()], dragWant: { M: "4,3" } })(S)
   }, {
     check: (_S, x, _y, done) => (x === 4 ? true : !done ? null : x < 4 ? "That is nearer to $A$. Slide it a little towards $B$." : "That is nearer to $B$. Slide it a little towards $A$."),
     walk: [{ say: "Look for the place with the same length on each side." }],
   }),
-  watch("m-full", `The step from $A$ to $B$ is $${X(6)}$ across and $${Y(4)}$ up.`, S => { keys(S); M({ pts: [Am(), Bm(), Mpt()], lines: [abm()], tris: [stepPts("t", "A", "B", { auto: true, at: 0.3 })] })(S) }, 4.6),
-  watch("m-half", `Half of it is $${X(3)}$ across and $${Y(2)}$ up. That lands on $M$.`, S => { keys(S); M({ pts: [Am(), Bm(), Mpt({ ring: YELLOW })], lines: [abm()], tris: [stepPts("h", "A", "M", { auto: true, at: 0.3 })] })(S) }, 5),
-  watch("m-x", `So $M$ is at $x = ${X(4)}$, halfway between $${X(1)}$ and $${X(7)}$.`, S => {
-    keys(S); M({ pts: [Am(), Bm(), Mpt()], lines: [abm(), seg("dm", [4, 3], [4, 0], { col: BLUE, dash: true, at: 0.3, w: 2 })], tris: [stepPts("h", "A", "M", { auto: true, at: -9 })] })(S)
-  }, 4.6),
-  watch("m-mean", "Halfway between two numbers, add them and halve.", S => {
-    keys(S); M({ pts: [Am(), Bm(), Mpt()], lines: [abm(), seg("dm", [4, 3], [4, 0], { col: BLUE, dash: true, at: -9, w: 2 })] })(S); show(() => row([atom("xl", "x"), op("xe", "="), mid("mx", "1", "7", "4", BLUE)]))(S)
-  }, 5),
+  ask("m-x", "What number is halfway between $1$ and $7$?", S => {
+    keys(S); M({ pts: [Am(), Bm(), Mpt()], lines: [abm(), seg("dm", [4, 3], [4, 0], { col: BLUE, dash: true, at: 0.3, w: 2 })] })(S)
+  }, {
+    answer: 4, calc: true,
+    form: (_S, box) => row([atom("xl", "x"), op("xe", "="), box]),
+    slips: [{ v: "3", say: "It is $3$ from each of them. Start at $1$ and add that on." }, { v: "8", say: "That is the total. Now halve it." }, { v: "3.5", say: "That is half of $7$. Halfway starts from $1$, not from $0$." }],
+    walk: [{ say: "Look where the dashed line from $M$ meets the $x$-axis." }],
+    then: S => { show(() => row([atom("xl", "x"), op("xe", "="), mid("mx", "1", "7", "4", BLUE)]))(S); speak(S, "To get halfway, *add* the two numbers and *halve*.") },
+    wait: 4600,
+  }),
   ask("m-y", "Now its $y$. What is halfway between $1$ and $5$?", S => { keys(S); M({ pts: [Am(), Bm(), Mpt()], lines: [abm(), seg("dy", [4, 3], [0, 3], { col: PINK, dash: true, at: 0.3, w: 2 })] })(S) }, {
     answer: 3, calc: true,
     above: () => row([atom("xl", "x"), op("xe", "="), mid("mx", "1", "7", "4", BLUE)]),
     form: (_S, box) => row([atom("yl", "y"), op("ye", "="), atom("ya", Y("\\dfrac{1 + 5}{2}")), op("ye2", "="), box]),
     slips: [{ v: "2", say: "That is half the gap, $(5 - 1) \\div 2$. Add the two, then halve." }, { v: "6", say: "That is the total. Now halve it." }],
     walk: [{ say: "Add $1$ and $5$.", show: glowEq("ya") }, { say: "Then halve it." }],
+    then: S => {
+      M({ pts: [Am(), Bm(), Mpt({ tex: named("M", 4, 3) })], lines: [abm()] })(S)
+      show(() => row([atom("ml", "M"), op("me", "="), atom("mv", `\\left(${X("\\dfrac{1 + 7}{2}")}, ${Y("\\dfrac{1 + 5}{2}")}\\right)`), op("me2", "="), atom("mr", coord(4, 3))]))(S)
+      speak(S, "So the midpoint is the middle $x$ and the middle $y$.")
+    },
+    wait: 4800,
   }),
-  watch("m-rule", "So the midpoint is the middle $x$ and the middle $y$.", S => {
-    keys(S); M({ pts: [Am(), Bm(), Mpt({ tex: named("M", 4, 3) })], lines: [abm()] })(S)
-    show(() => row([atom("ml", "M"), op("me", "="), atom("mv", `\\left(${X("\\dfrac{1 + 7}{2}")}, ${Y("\\dfrac{1 + 5}{2}")}\\right)`), op("me2", "="), atom("mr", coord(4, 3))]))(S)
-  }, 5.4),
-  dragPt("m-drag2", "Drag $B$ to a new place.", S => {
+  dragPt("m-drag2", "Now drag $B$ to a new place.", S => {
     keys(S); M({ pts: [Am(), grab("B", 7, 5, lattice(-1, 9, -1, 7, [[1, 1]]), { tex: "B", side: "nw" })], lines: [thru("ab", "A", "B", { ext: false, at: -9, w: 3.4 })], dragWant: { B: "6,6" } })(S)
   }, {
     check: (S, x, y, done) => {
@@ -322,11 +334,11 @@ const MID_Q: Beat[] = [
     askCoord("x5-m", "Find the midpoint of $AB$.", S => { keys(S); q11()(S) }, { x: 3.5, y: 1, dec: true, slip: halfGap(2, 5, 4, -2), walk: midWalk(2, 5, 4, -2, l => q11(l)) }),
   ]),
   ...inQuestion(Q16A, [
-    qIntro("x6-intro", S => { keys(S); q16()(S) }),
+    qIntro("x6-intro", S => { keys(S); q16()(S) }, { say: "Here is another. Read it first." }),
     askCoord("x6-m", "Find the coordinates of $M$.", S => { keys(S); q16()(S) }, { x: 2, y: 7, lead: "M", dec: true, slip: halfGap(-2, 6, 1, 13), walk: midWalk(-2, 6, 1, 13, l => q16(l)) }),
   ]),
   ...inQuestion(W11A, [
-    qIntro("x7-intro", S => { keys(S); w11()(S) }),
+    qIntro("x7-intro", S => { keys(S); w11()(S) }, { say: "One more. Watch the negatives." }),
     askCoord("x7-m", "Find the coordinates of the midpoint of $AB$.", S => { keys(S); w11()(S) }, { x: -1, y: -2, dec: true, slip: halfGap(-4, 2, 3, -7), walk: midWalk(-4, 2, 3, -7, l => w11(l)) }),
     watch("x7-mark", "Each coordinate earns one mark.", S => { keys(S); W11({ pts: [dot("A", -4, 3, { tex: named("A", -4, 3), side: "ne" }), dot("B", 2, -7, { tex: named("B", 2, -7), side: "e" }), dot("M", -1, -2, { tex: named("M", -1, -2), side: "e", col: YELLOW })], lines: [seg("ab", [-4, 3], [2, -7], { at: -9 })] })(S) }, 3.8),
   ]),
@@ -358,13 +370,12 @@ const endAsk = (id: string, text: string, board0: (S: Scene) => void, ends: [Vec
 })
 
 const END_Q: Beat[] = [
-  watch("b-intro", "Sometimes we know one end and the midpoint. Where is the other end?", S => { keys(S); W20({ pts: w20Pts([dot("Q", 3, -2, { tex: "?", col: PINK, ring: PINK })]), lines: [seg("pm", [-3, 10], [0, 4], { at: 0.3 })] })(S) }, 5),
   ...inQuestion(W20C, [
     qIntro("x8-intro", S => { keys(S); W20({ pts: w20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })] })(S) }),
-    watch("x8-step", `From $P$ to $M$ is $${X(3)}$ across and $${Y(6)}$ down.`, S => { keys(S); W20({ pts: w20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepPts("t", "P", "M", { auto: true, at: 0.3 })] })(S) }, 5),
-    tapGraph("x8-tap", "$M$ is halfway, so the same step again reaches $Q$. Tap where it lands.", S => { keys(S); W20({ pts: w20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepPts("t", "P", "M", { auto: true, at: -9 })], tap: "grid", want: ["3,-2"] })(S) }, {
-      check: (_S, h) => (h.x === 3 && h.y === -2 ? true : h.x === -6 && h.y === 16 ? "That goes back the other way. Carry on past $M$." : `From $M$, go $${X(3)}$ across and $${Y(6)}$ down.`),
-      then: S => { W20({ pts: w20Pts([dot("Q", 3, -2, { tex: "Q", side: "e", col: YELLOW })]), lines: [seg("pq", [-3, 10], [3, -2], { at: -9 })], tris: [stepPts("t", "P", "M", { auto: true, at: -9 }), stepPts("t2", "M", "Q", { auto: true, at: 0 })] })(S) },
+    tapGraph("x8-tap", "$M$ is halfway along $PQ$. Tap where $Q$ is.", S => { keys(S); W20({ pts: w20Pts(), lines: [seg("pm", [-3, 10], [0, 4], { at: -9 })], tris: [stepPts("t", "P", "M", { auto: true, at: 0.3 })], tap: "grid", want: ["3,-2"] })(S) }, {
+      check: (_S, h) => (h.x === 3 && h.y === -2 ? true : h.x === -6 && h.y === 16 ? "That goes back the other way. Carry on past $M$." : "$Q$ is as far from $M$ as $P$ is, on the other side."),
+      then: S => { W20({ pts: w20Pts([dot("Q", 3, -2, { tex: "Q", side: "e", col: YELLOW })]), lines: [seg("pq", [-3, 10], [3, -2], { at: -9 })], tris: [stepPts("t", "P", "M", { auto: true, at: -9 }), stepPts("t2", "M", "Q", { auto: true, at: 0 })] })(S); speak(S, "From $M$, the *same step* again reaches the other end.") },
+      wait: 4600,
       walk: [{ say: `From $M$, go $${X(3)}$ across.` }, { say: `Then $${Y(6)}$ down.` }],
     }),
     askCoord("x8-q", "So what are the coordinates of $Q$?", S => { keys(S); W20({ pts: w20Pts([dot("Q", 3, -2, { tex: "Q", side: "e", col: YELLOW, ring: YELLOW })]), lines: [seg("pq", [-3, 10], [3, -2], { at: -9 })], tris: [stepPts("t", "P", "M", { auto: true, at: -9 }), stepPts("t2", "M", "Q", { auto: true, at: -9 })] })(S) }, {
@@ -375,17 +386,22 @@ const END_Q: Beat[] = [
     watch("x8-mark", "One right coordinate earns one mark. Both earn two.", S => { keys(S); W20({ pts: w20Pts([dot("Q", 3, -2, { tex: named("Q", 3, -2), side: "e", col: YELLOW })]), lines: [seg("pq", [-3, 10], [3, -2], { at: -9 })] })(S) }, 3.8),
   ]),
   ...inQuestion(S23A, [
-    qIntro("x9-intro", S => { keys(S); s23()(S) }),
-    askCoord("x9-c", "Find the coordinates of $C$.", S => { keys(S); s23({ tris: [stepPts("t", "A", "B", { auto: true, at: 0.3 })] })(S) }, {
+    qIntro("x9-intro", S => { keys(S); s23()(S) }, { say: "This one on your own. Read it first." }),
+    askCoord("x9-c", "Find the coordinates of $C$.", S => { keys(S); s23()(S) }, {
       x: 4, y: 1, lead: "C",
       slip: (a, b) => (a === -0.5 && b === 4 ? "That is the midpoint of $AB$. Here $B$ is the midpoint, so $C$ is past $B$." : undefined),
-      walk: [{ say: `From $A$ to $B$ is $${X(3)}$ across and $${Y(2)}$ down.`, show: S => { s23({ tris: [stepPts("t", "A", "B", { auto: true, at: -9, lit: "both" })] })(S) } }, { say: "Do the same step again from $B$.", show: S => { s23({ tris: [stepPts("t", "A", "B", { auto: true, at: -9 }), stepAB("t2", [1, 3], [4, 1], { at: 0, lit: "both" })] })(S) } }],
+      walk: [{ say: `From $A$ to $B$ is $${X(3)}$ across and $${Y(2)}$ down.`, show: S => { s23({ tris: [stepPts("t", "A", "B", { auto: true, at: 0, lit: "both" })] })(S) } }, { say: "Do the same step again from $B$.", show: S => { s23({ tris: [stepPts("t", "A", "B", { auto: true, at: -9 }), stepAB("t2", [1, 3], [4, 1], { at: 0, lit: "both" })] })(S) } }],
       then: S => { s23({ pts: [dot("C", 4, 1, { tex: "C", side: "e", col: YELLOW })], lines: [seg("bc", [1, 3], [4, 1], { at: 0 })], tris: [stepPts("t", "A", "B", { auto: true, at: -9 })] })(S) },
     }),
   ]),
   ...inQuestion(S16A, [
     qIntro("x10-intro", S => { keys(S); S16({ pts: [m12()] })(S) }),
-    watch("x10-half", "The line is $10$ long, so each end is $5$ from $M$.", S => { keys(S); S16({ pts: [m12({ ring: YELLOW })], lines: [seg("h", [-4, 2], [6, 2], { at: 0.4, col: "#7a7875", dash: true })] })(S) }, 4.6),
+    ask("x10-half", "The line is $10$ long. How far is each end from $M$?", S => { keys(S); S16({ pts: [m12({ ring: YELLOW })] })(S) }, {
+      answer: 5, calc: true,
+      form: (_S, box) => row([atom("ma", "MA"), op("me", "="), box]),
+      slips: [{ v: "10", say: "That is the whole line. $M$ is halfway along it." }],
+      walk: [{ say: "$M$ is the midpoint, so it is halfway." }],
+    }),
     endAsk("x10-a", "A gradient of $0$ means flat. Find one end.", S => { keys(S); S16({ pts: [m12()], lines: [seg("h", [-4, 2], [6, 2], { at: -9, col: "#7a7875", dash: true })] })(S) }, [[-4, 2], [6, 2]], true,
       [{ say: "Flat means the $y$ stays at $2$." }, { say: "Go $5$ across from $M$, either way." }]),
     endAsk("x10-b", "And the other end?", S => { keys(S); S16({ pts: [m12()], lines: [seg("h", [-4, 2], [6, 2], { at: -9, col: "#7a7875", dash: true })] })(S) }, [[-4, 2], [6, 2]], false,
@@ -393,14 +409,18 @@ const END_Q: Beat[] = [
   ]),
   ...inQuestion(S16B, [
     qIntro("x11-intro", S => { keys(S); S16({ pts: [m12()] })(S) }),
-    watch("x11-mean", `A gradient of $\\frac{3}{4}$ is $${Y(3)}$ up for every $${X(4)}$ across.`, S => { keys(S); S16({ pts: [m12()], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: 0.3 })] })(S) }, 4.8),
-    ask("x11-len", "How long is a step of $4$ across and $3$ up?", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: 0.2, w: 3.2 })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: -9, square: true })] })(S) }, {
+    tapGraph("x11-mean", "Start at $M$ and go $4$ across. Where does a gradient of $\\frac{3}{4}$ take you?", S => { open(S); S16({ pts: [m12()], tap: "grid", want: ["5,5"] })(S) }, {
+      check: (_S, h) => (h.x === 5 && h.y === 5 ? true : h.x === 4 && h.y === 6 ? "That is $3$ across and $4$ up. The rise goes on top." : h.x === 5 ? `From $M$, go $${Y(3)}$ up for those $${X(4)}$ across.` : "Go $4$ across from $M$ first. It is at $x = 1$."),
+      then: S => S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: 0.6, w: 3.2 })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: 0.1 })] })(S),
+      walk: [{ say: "The gradient is the rise over the run." }, { say: `So it goes $${Y(3)}$ up for $${X(4)}$ across.` }],
+    }),
+    ask("x11-len", "How long is this step from $M$?", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2 })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: -9, square: true })] })(S) }, {
       answer: 5, calc: true, sq: true, dec: true,
       form: (_S, box) => row([atom("ll", W("length")), op("le", "="), box]),
       slips: [{ v: "25", say: "That is the length squared. Take its square root." }, { v: "7", say: "Square each one first, then add them." }],
       walk: [{ say: "Square the run and the rise, and add them.", tex: `${X(4)}^2 + ${Y(3)}^2 = 25` }, { say: "Then take the square root." }],
+      then: S => speak(S, "That is exactly $5$, so this step ends at one end of the line."), wait: 4200,
     }),
-    watch("x11-five", "That is exactly $5$, the distance from $M$ to each end.", S => { keys(S); S16({ pts: [m12({ ring: YELLOW })], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2, glow: true })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: -9 })] })(S) }, 4.6),
     endAsk("x11-a", "So find one end of the line.", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2 })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: -9 })] })(S) }, [[5, 5], [-3, -1]], true,
       [{ say: `From $M$, $${X(4)}$ across and $${Y(3)}$ up.` }, { say: "Add them to $M$'s coordinates." }]),
     endAsk("x11-b", "And the other end?", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2 }), seg("sl2", [1, 2], [-3, -1], { at: 0.2, w: 3.2, dash: true })] })(S) }, [[5, 5], [-3, -1]], false,
@@ -408,6 +428,66 @@ const END_Q: Beat[] = [
     watch("x11-done", "Both ends are $5$ from $M$, so $AB$ is $10$ long.", S => { keys(S); S16({ pts: [m12(), dot("A", -3, -1, { tex: named("A", -3, -1), side: "s" }), dot("B", 5, 5, { tex: named("B", 5, 5), side: "nw" })], lines: [seg("ab", [-3, -1], [5, 5], { at: 0.2, w: 3.2, glow: true })] })(S) }, 4.6),
   ]),
 ]
+
+// ── the check ────────────────────────────────────────────────────────────
+
+type End = [string, number, number]
+const ends2 = (P: ReturnType<typeof plane>, [a, ax, ay]: End, [b, bx, by]: End, tris: Tri[] = []) => P({
+  pts: [dot(a, ax, ay, { tex: named(a, ax, ay), side: ay > by ? "ne" : "nw" }), dot(b, bx, by, { tex: named(b, bx, by), side: "e" })], lines: [seg("l", [ax, ay], [bx, by], { at: 0.3 })], tris,
+})
+const words = ([a, ax, ay]: End, [b, bx, by]: End) => `$${a}$ is the point $(${ax}, ${ay})$ and $${b}$ is the point $(${bx}, ${by})$.`
+/** The number under the square root of a length. */
+const under = (id: string, P: ReturnType<typeof plane>, a: End, b: End): Beat => {
+  const w = b[1] - a[1], h = b[2] - a[2]
+  return ask(id, "What is $N$?", S => { keys(S); ends2(P, a, b)(S) }, {
+    answer: w * w + h * h, calc: true,
+    form: (_S, box) => row([atom("nl", "N"), op("ne", "="), box]),
+    slips: [{ v: String(Math.abs(w) + Math.abs(h)), say: "Square each one first, then add them." }, { v: Math.hypot(w, h).toFixed(2), say: "That is the length. $N$ is the number under the square root." }, { v: String(Math.abs(w * w - h * h)), say: "Add the two squares." }],
+    walk: [
+      { say: `The run is $${X(w)}$ and the rise is $${Y(h)}$.`, show: ends2(P, a, b, [stepPts("t", a[0], b[0], { auto: true, at: 0, square: true, lit: "both" })]) },
+      { say: "Square each one and add them.", tex: `${a[0]}${b[0]}^2 = ${X(br(w))}^2 + ${Y(br(h))}^2` },
+    ],
+  })
+}
+const midOf = (id: string, P: ReturnType<typeof plane>, a: End, b: End): Beat =>
+  askCoord(id, `Find the midpoint of $${a[0]}${b[0]}$.`, S => { keys(S); ends2(P, a, b)(S) }, {
+    x: (a[1] + b[1]) / 2, y: (a[2] + b[2]) / 2, dec: true, slip: halfGap(a[1], b[1], a[2], b[2]),
+    walk: [{ say: `Add the $x$ values, $${X(br(a[1]))} + ${X(br(b[1]))}$, and halve.` }, { say: `Then add the $y$ values, $${Y(br(a[2]))} + ${Y(br(b[2]))}$, and halve.` }],
+  })
+/** One end and the midpoint are given. */
+const endOf = (id: string, P: ReturnType<typeof plane>, a: End, m: End): Beat => {
+  const w = m[1] - a[1], h = m[2] - a[2]
+  return askCoord(id, "Find the coordinates of $B$.", S => { keys(S); ends2(P, a, m)(S) }, {
+    x: m[1] + w, y: m[2] + h, lead: "B", dec: true,
+    slip: (x, y) => (x === (a[1] + m[1]) / 2 && y === (a[2] + m[2]) / 2 ? "That is the middle of $AM$. $B$ is past $M$." : x === w && y === h ? "That is the step from $A$ to $M$. Add it on to $M$." : undefined),
+    walk: [
+      { say: `From $A$ to $M$ is $${X(w)}$ across and $${Y(Math.abs(h))}$ ${h < 0 ? "down" : "up"}.`, show: ends2(P, a, m, [stepPts("t", a[0], m[0], { auto: true, at: 0, lit: "both" })]) },
+      { say: "Do the same step again from $M$." },
+    ],
+  })
+}
+
+const CHECK = checkUp("c", [
+  {
+    id: "c1", what: "the length of a line", say: "", made: true, card: `${words(["A", -1, 2], ["B", 7, 8])}\nCalculate the length of $AB$.`, scene: ends2(plane(-2, 9, -1, 9), ["A", -1, 2], ["B", 7, 8]),
+    kind: lengthKind({ a: ["A", [-1, 2]], b: ["B", [7, 8]] }),
+    like: { id: "c1-like", say: "One more like it.", card: `${words(["A", -3, 6], ["B", 9, 1])}\nCalculate the length of $AB$.`, scene: ends2(plane(-4, 10, -1, 8), ["A", -3, 6], ["B", 9, 1]), kind: lengthKind({ a: ["A", [-3, 6]], b: ["B", [9, 1]] }) },
+  },
+  pictured("the number under the root",
+    [`${words(["P", 2, -1], ["Q", 5, 6])}\nThe length of $PQ$ is $\\sqrt{N}$.`, under("c2", plane(-1, 8, -2, 7), ["P", 2, -1], ["Q", 5, 6])],
+    [`${words(["P", -3, 4], ["Q", 1, -1])}\nThe length of $PQ$ is $\\sqrt{N}$.`, under("c2-like", plane(-4, 5, -2, 6), ["P", -3, 4], ["Q", 1, -1])]),
+  pictured("the midpoint",
+    [words(["A", -3, 8], ["B", 5, 2]), midOf("c3", plane(-4, 8, -1, 10), ["A", -3, 8], ["B", 5, 2])],
+    [words(["A", 4, -1], ["B", -2, -6]), midOf("c3-like", plane(-3, 8, -7, 1), ["A", 4, -1], ["B", -2, -6])]),
+  pictured("the other end of a line",
+    ["$A$ is the point $(1, 5)$.\n$M(4, 3)$ is the midpoint of $AB$.", endOf("c4", plane(-1, 9, -1, 7), ["A", 1, 5], ["M", 4, 3])],
+    ["$A$ is the point $(-2, -1)$.\n$M(1, 3)$ is the midpoint of $AB$.", endOf("c4-like", plane(-3, 6, -2, 8), ["A", -2, -1], ["M", 1, 3])]),
+  {
+    id: "c5", what: "a length to 3 significant figures", say: "", made: true, card: `${words(["P", 0, 3], ["Q", 6, -2])}\nCalculate the length of $PQ$.\nGive your answer to $3$ significant figures.`, scene: ends2(plane(-1, 8, -3, 5), ["P", 0, 3], ["Q", 6, -2]),
+    kind: lengthKind({ a: ["P", [0, 3]], b: ["Q", [6, -2]] }),
+    like: { id: "c5-like", say: "One more like it.", card: `${words(["P", -4, 1], ["Q", 3, 5])}\nCalculate the length of $PQ$.\nGive your answer to $3$ significant figures.`, scene: ends2(plane(-5, 5, -1, 7), ["P", -4, 1], ["Q", 3, 5]), kind: lengthKind({ a: ["P", [-4, 1]], b: ["Q", [3, 5]] }) },
+  },
+])
 
 // ── the end ──────────────────────────────────────────────────────────────
 
@@ -425,6 +505,7 @@ const END: Beat[] = [
           "The midpoint is the middle $x$ and the middle $y$. Add the two values and halve.",
           "From one end to the midpoint is half the line. The same step again reaches the other end.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -432,13 +513,14 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...LEN, ...NEG, ...LEN_Q, ...MID, ...MID_Q, ...END_Q, ...END]
+const BEATS_LIST: Beat[] = [...LEN, ...NEG, ...LEN_Q, ...MID, ...MID_Q, ...END_Q, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
-  ["l-intro", "The length of a line"],
+  ["l-guess", "The length of a line"],
   ["n-down", "Negative steps"],
-  ["m-name", "The midpoint"],
-  ["b-intro", "The other end"],
+  ["m-drag", "The midpoint"],
+  ["x8-intro", "The other end"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

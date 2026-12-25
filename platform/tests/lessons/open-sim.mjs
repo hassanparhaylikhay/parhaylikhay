@@ -130,7 +130,7 @@ for (const name of files) {
     if (b.open.card) for (const l of b.open.card.split("\n")) for (const m of l.matchAll(/\$([^$]*)\$/g)) { try { katex.renderToString(m[1], { throwOnError: true, strict: false }) } catch { note(where, `card cannot be drawn: ${m[1]}`) } }
 
     // ── the pad has every key the model needs (and a point, so that a pad never says what the answer is made of)
-    const pad = new Set(K.keys.flat())
+    const pad = new Set(K.keys.flat().flatMap(k => (k === "( )" ? ["(", ")"] : [k])))
     for (const k of new Set([".", ...model.flatMap(keysOf)])) { checks++; if (!pad.has(k)) note(where, `its pad has no ${k} key`) }
     // (beside a picture the pad has a column of its own: no row can be longer than eight keys, and the arrow is as wide as two)
     if (b.open.scene) for (const r of K.keys) { checks++; if (r.length + (r.includes("go") ? 1 : 0) > 8) note(where, `a row of its pad is too long: ${r.join(" ")}`) }

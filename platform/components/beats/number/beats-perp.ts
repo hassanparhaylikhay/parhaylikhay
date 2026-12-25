@@ -12,6 +12,10 @@
  * perpendicular lines' equations. Last, the perpendicular bisector: through
  * the midpoint, at a right angle.
  *
+ * The first exam question of each kind is done together. The next ones are
+ * written line by line on the open board, where a wrong line is drawn beside
+ * the right one. Five mixed questions at the end.
+ *
  * Exam questions (read from the printed papers, marks from the mark
  * schemes): s12_11 Q20(a) Lines 1 and 3 [1]; w25_22 Q18 (a) 1/5 [1],
  * (b)(i) show B is (0, −3) [3] (M1 their 1/5, M1 putting in (15, 0), A1),
@@ -34,7 +38,10 @@ import { atom, row, op, type ENode } from "../equation"
 import { type Vec } from "../geometry"
 import { type Scene, YELLOW, PINK, GREEN, algValue } from "./scene"
 import { type Beat, type Walk, look, watch, ask, askAlg, pickBeat, tapGraph, dragPt, inQuestion, qIntro, withSay, stack } from "./kit"
-import { X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, along, upDown, thru, lineAB, lineMC, seg, stepPts, stepAB, askCoord, askGrad, rightMark, type Pt, type Line } from "./coord-kit"
+import { X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, along, upDown, thru, lineAB, lineMC, seg, stepPts, stepAB, askCoord, askGrad, rightMark, drawLine, type Pt, type Line } from "./coord-kit"
+import { asked, checkUp, lookBack, pictured, practise } from "./open-kit"
+import { speak } from "./openboard"
+import { lineKind, perpPart, readPart, samePart, stepPart } from "./openlineq"
 
 const W = (t: string) => `\\text{${t}}`
 const C = (t: string | number) => `{\\color{${YELLOW}}${t}}`
@@ -66,6 +73,13 @@ const perpSlips = (m: number) => {
   const out = [{ v: String(1 / m), say: "Turned upside down, yes. Now change its sign too." }, { v: String(-m), say: "The sign has changed. Now turn it upside down too." }]
   if (m !== -m) out.push({ v: String(m), say: "That is the same gradient, which makes a parallel line." })
   return out
+}
+/** A wrong perpendicular gradient, drawn through the origin beside the line it should be square to. */
+const notSquare = (m: number) => (S: Scene, typed: string): string | null => {
+  const v = Number(typed.replace(/−/g, "-"))
+  if (!Number.isFinite(v) || Math.abs(v + 1 / m) < 0.02) return null
+  if (Math.abs(v - m) > 1e-6) drawLine(S, "mine", [0, 0], v)
+  return `A line with gradient $${nm(v)}$ goes like this. That isn't a right angle.`
 }
 const perpWalk = (top: number, bot: number): Walk => [
   { say: `Write the gradient as a fraction, $${fr(top, bot)}$.` },
@@ -149,11 +163,14 @@ const W18C = "The equation of line $L$ is $y = \\frac{x}{5} + 3$.\n(b) Line $M$ 
 
 const PARALLEL: Beat[] = [
   watch("pa-two", "These two lines never meet, however far they go. Lines like this are *parallel*.", S => { open(S); P1({ lines: [lineMC("a", 0.5, 3, { at: 0.3 }), lineMC("b", 0.5, -3, { at: 1.1 })] })(S) }, 5),
-  watch("pa-steps", `Each one takes the same step, $${X(2)}$ across and $${Y(1)}$ up.`, S => { open(S); two({ steps: true })(S) }, 5),
-  watch("pa-same", "So parallel lines have the same gradient.", S => {
-    keys(S); two({ steps: true, glow: true })(S)
-    show(() => row([atom("gl", W("gradient")), op("ge", "="), atom("gv", rr(1, 2)), atom("gs", "\\quad"), atom("gr", W("for both"))]))(S)
-  }, 4.6),
+  askGrad("pa-m1", "What is the gradient of the top line?", S => { keys(S); P1({ lines: [lineMC("a", 0.5, 3, { at: -9, glow: true }), lineMC("b", 0.5, -3, { at: -9 })], tris: [stepAB("s1", [-4, 1], [-2, 2], { runTex: "2", riseTex: "1", at: 0.3 })] })(S) }, {
+    rise: 1, run: 2, walk: [{ say: `Its step goes $${X(2)}$ across and $${Y(1)}$ up.` }, { say: "Divide the rise by the run." }],
+  }),
+  askGrad("pa-m2", "And the bottom line?", S => { keys(S); two({ steps: true })(S) }, {
+    rise: 1, run: 2, at: [2, -2], wait: 4400,
+    then: S => { two({ steps: true, glow: true })(S); speak(S, "Parallel lines have the *same gradient*.") },
+    walk: [{ say: `Its step goes $${X(2)}$ across and $${Y(1)}$ up too.` }, { say: "Divide the rise by the run." }],
+  }),
   dragPt("pa-drag", "Drag $Q$ so the yellow line is parallel to the white one.", S => { keys(S); pq([0, 1], { drag: true })(S) }, {
     check: (S, x, y, done) => {
       if (!done) return null
@@ -165,13 +182,9 @@ const PARALLEL: Beat[] = [
       if (m > 2) return "That is steeper than the white line. Make it rise less for each step across."
       return "That is less steep than the white line. Make it rise more for each step across."
     },
+    then: S => { pq((S.saved.pq as Vec | undefined) ?? [-2, 2], { steps: true })(S); speak(S, "Both lines have gradient $2$, so they are parallel.") }, wait: 4400,
     walk: [{ say: `The white line goes $${X(1)}$ across and $${Y(2)}$ up.` }, { say: `From $P$, go $${X(1)}$ across and $${Y(2)}$ up.` }],
   }),
-  watch("pa-dragok", `Both lines rise $${Y(2)}$ for every $${X(1)}$ across, so both have gradient $2$.`, S => {
-    const q = (S.saved.pq as Vec | undefined) ?? [-2, 2]
-    keys(S); pq(q, { steps: true })(S)
-    show(() => row([atom("gl", W("gradient")), op("ge", "="), atom("gv", "2")]))(S)
-  }, 5),
   tapGraph("pa-tap", "Tap the line that is parallel to $L$.", S => { open(S); P2({ lines: tapLines(), tap: "line", want: ["b:0"] })(S) }, {
     check: (_S, h) => (h.line === "b" ? true : h.line === "L" ? "That is $L$ itself. Tap another line." : h.line === "a" ? "That one goes down, and $L$ goes up." : "That one is less steep than $L$."),
     then: S => P2({ lines: tapLines({ lit: "b" }) })(S),
@@ -181,11 +194,8 @@ const PARALLEL: Beat[] = [
     options: ["$y = 5x + 2$", "$y = 2x - 3$", "$y = -2x + 5$"], answer: 1,
     notes: { 0: "Its gradient is $5$, the number in front of $x$.", 2: "Its gradient is $-2$, so it goes down." },
     then: S => P2({ lines: [lineMC("g", 2, 5, { at: -9 }), lineMC("h", 2, -3, { at: 0.1, col: YELLOW })] })(S),
+    rightNote: "The gradients are the same. Only $c$ is different.", after: 4400,
   }),
-  watch("pa-pickok", "Both have gradient $2$. Only $c$ is different, so they cross the $y$-axis at different places.", S => {
-    pickRoom(S); P2({ lines: [lineMC("g", 2, 5, { at: -9 }), lineMC("h", 2, -3, { at: -9, col: YELLOW })], pts: [dot("c1", 0, 5, { col: YELLOW, ring: YELLOW }), dot("c2", 0, -3, { col: YELLOW, ring: YELLOW })] })(S)
-    show(() => stack("w", yEq("2", 5, "a"), yEq("2", -3, "b")))(S)
-  }, 5.6),
   ask("pa-m", "A line is parallel to $y = 4x - 1$. What is its gradient?", S => { keys(S); P3({ lines: [lineMC("g", 4, -1, { at: 0.2 })] })(S) }, {
     answer: 4, neg: true,
     above: () => yEq("4", -1),
@@ -247,9 +257,9 @@ const PARALLEL: Beat[] = [
       above: () => row([atom("ly", "y"), op("le", "="), atom("lx", "\\frac{1}{5}x"), op("lp", "+"), atom("lc", C("c"))]),
       form: (_S, box) => row([atom("cl", C("c")), op("ce", "="), box]),
       slips: [{ v: "3", say: "$0 = 3 + c$, and moving the $3$ across takes it away." }, { v: "15", say: "Put in $x = 15$ and $y = 0$. $\\frac{1}{5} \\times 15 = 3$." }],
+      then: S => { w18({ ring: "B", bKnown: true })(S); speak(S, `So $M$ crosses the $y$-axis at $${coord(0, -3)}$, and that is $B$.`) }, wait: 5000,
       walk: [{ say: `At $A$, $${Y(0)} = \\frac{1}{5} \\times ${X(15)} + c$.`, show: glowEq("lx") }, { say: "$\\frac{1}{5} \\times 15 = 3$, so $0 = 3 + c$. Move the $3$ across." }],
     }),
-    watch("x2-show", `So $M$ crosses the $y$-axis at $${coord(0, -3)}$, and that is $B$.`, S => { keys(S); w18({ ring: "B", bKnown: true })(S); show(() => stack("w", row([atom("a", Y(0)), op("e", "="), atom("b", `\\frac{1}{5} \\times ${X(15)}`), op("p", "+"), atom("c", C("c"))]), row([atom("d", C("c")), op("f", "="), atom("g", "-3")])))(S) }, 5),
     watch("x2-mark", "The gradient $\\frac{1}{5}$ earns a mark, putting in $(15, 0)$ another, and working that reaches $(0, -3)$ the third.", S => { keys(S); w18({ bKnown: true })(S); show(() => yEq("\\frac{1}{5}", -3))(S) }, 5.6),
   ], { short: W18ABs }),
 ]
@@ -259,12 +269,14 @@ const PARALLEL: Beat[] = [
 const Q = plane(-4, 6, -4, 5)
 const qLines = (o: { second?: boolean; mark?: boolean; at?: number } = {}): Line[] => [lineMC("a", 0.5, 0, { at: -9 }), ...(o.second !== false ? [lineMC("b", -2, 0, { at: o.at ?? -9 })] : [])]
 const qMark = (at = -9) => rightMark("rm", [0, 0], [2, 1], [1, -2], { at })
-const turnBoard = (o: { turn?: boolean; after?: boolean; second?: boolean; at?: number; sizes?: boolean } = {}) => (S: Scene) => {
+const turnBoard = (o: { turn?: number; after?: Vec; second?: boolean; at?: number; sizes?: boolean; tap?: boolean } = {}) => (S: Scene) => {
   const tris = o.after
-    ? [stepAB("t2", [0, 0], [1, -2], { runTex: o.sizes === false ? undefined : "1", riseTex: o.sizes === false ? undefined : "-2", at: o.at ?? 0.2 })]
-    : [{ ...stepAB("t1", [0, 0], [2, 1], { runTex: "2", riseTex: "1", at: o.at ?? -9 }), ...(o.turn ? { turn: { t0: S.time + 0.9, dur: 1.8, deg: 90 } } : {}) }]
-  Q({ pts: [dot("O", 0, 0, { col: YELLOW })], lines: qLines({ second: o.second ?? true }), tris, areas: o.second === false ? [] : [qMark()] })(S)
+    ? [stepAB("t2", [0, 0], o.after, { runTex: o.sizes === false ? undefined : nm(o.after[0]), riseTex: o.sizes === false ? undefined : nm(o.after[1]), at: o.at ?? 0.2 })]
+    : [{ ...stepAB("t1", [0, 0], [2, 1], { runTex: "2", riseTex: "1", at: o.at ?? -9 }), ...(o.turn ? { turn: { t0: S.time + 0.3, dur: 1.8, deg: o.turn } } : {}) }]
+  Q({ pts: [dot("O", 0, 0, { col: YELLOW })], lines: qLines({ second: o.second ?? true }), tris, areas: o.second === false ? [] : [qMark()], tap: o.tap ? "grid" : undefined, want: o.tap ? ["1,-2"] : undefined })(S)
 }
+/** where the student's turned step ends: below on the right, or above on the left */
+const turned = (S: Scene): Vec => (S.saved.trn as Vec | undefined) ?? [1, -2]
 // turn the yellow line until it is square to the white one: both through P(1, 1); white gradient 2/3
 const Q2 = plane(-4, 5, -4, 5)
 const angleAt = (m1: number, dx: number, dy: number) => {
@@ -298,14 +310,32 @@ const w16 = () => W16({ pts: [dot("A", 3, -2, { tex: named("A", 3, -2), side: "e
 const PERP: Beat[] = [
   watch("pe-meet", "These two lines cross at a right angle. Lines like this are *perpendicular*.", S => { open(S); Q({ pts: [dot("O", 0, 0, { col: YELLOW })], lines: [lineMC("a", 0.5, 0, { at: 0.2 }), lineMC("b", -2, 0, { at: 1 })], areas: [qMark(2)] })(S) }, 5),
   watch("pe-step", `The first line's step is $${X(2)}$ across and $${Y(1)}$ up.`, S => { open(S); turnBoard({ second: false, at: 0.3 })(S) }, 4.4),
-  watch("pe-turn", "Turn the step a quarter turn.", S => { open(S); turnBoard({ turn: true })(S) }, 4.2),
-  watch("pe-new", `Now it goes $${X(1)}$ across and $${Y(2)}$ down. That is the step of the second line.`, S => { open(S); turnBoard({ after: true })(S) }, 5.2),
-  watch("pe-swap", `So the gradient $${rr(1, 2)}$ became $${rr(-2, 1)}$. The run and the rise swapped, and the rise now goes down.`, S => {
-    keys(S); turnBoard({ after: true, at: -9, sizes: false })(S)
-    show(() => row([atom("g1", rr(1, 2)), op("to", "\\to"), atom("g2", rr(-2, 1)), op("eq", "="), atom("g3", "-2")]))(S)
-  }, 6.4),
-  watch("pe-rule", "To get the gradient of a perpendicular line, turn the gradient upside down and change its sign.", S => {
-    keys(S); turnBoard({ after: true, at: -9, sizes: false })(S)
+  tapGraph("pe-tap", "Turn this step a quarter turn. Tap where it ends.", S => { open(S); turnBoard({ tap: true })(S) }, {
+    check: (S, h) => {
+      const x = h.x ?? 0, y = h.y ?? 0
+      if ((x === 1 && y === -2) || (x === -1 && y === 2)) { S.saved.trn = [x, y]; return true }
+      if (y === -2 * x) return "That is on the second line, but too far. The step keeps its size."
+      if (Math.abs(x) === 2 && Math.abs(y) === 1) return "That only flips it. Turn it, so that across becomes up or down."
+      if (Math.abs(x) === 1 && Math.abs(y) === 2) return "That isn't a right angle. It should end on the second line."
+      return "It should end on the second line, as far from the yellow point as before."
+    },
+    then: S => turnBoard({ turn: turned(S)[0] > 0 ? 90 : -90 })(S), wait: 4200,
+    walk: [{ say: `The step was $${X(2)}$ across and $${Y(1)}$ up. Turned, it is $1$ across and $2$ down.` }, { say: "It ends on the second line." }],
+  }),
+  {
+    id: "pe-grad", say: "What is the gradient of the turned step?",
+    enter: S => {
+      const [x, y] = turned(S)
+      askGrad("pe-grad", "", S2 => { keys(S2); turnBoard({ after: [x, y] })(S2) }, {
+        rise: y, run: x, walk: [], then: S2 => speak(S2, `$\\tfrac{1}{2}$ became $-2$, upside down with its sign changed.`),
+      }).enter(S)
+    },
+    done: S => S.input?.state === "right",
+    advanceAfter: 5000,
+    walk: [{ say: "Read the rise in pink and the run in blue." }, { say: "Divide the rise by the run. One of them is negative." }],
+  },
+  watch("pe-rule", "For a perpendicular gradient, turn it upside down and change its sign.", S => {
+    keys(S); turnBoard({ after: turned(S), at: -9, sizes: false })(S)
     show(() => stack("r", row([atom("g1", "\\frac{1}{2}"), op("to", "\\to"), atom("g2", "-\\frac{2}{1}")]), row([atom("h1", "\\text{upside down,}"), atom("h2", "\\text{ then change the sign}")])))(S)
   }, 5.6),
   dragPt("pe-drag", "Drag $Q$ so the yellow line is perpendicular to the white one.", S => { keys(S); sqBoard([4, 1], { drag: true })(S) }, {
@@ -320,17 +350,14 @@ const PERP: Beat[] = [
       if (Math.abs(m + 2 / 3) < 1e-9) return "Going down is right. Now swap the run and the rise too."
       return "Not square yet. Look at the angle where they cross."
     },
+    then: S => { sqBoard((S.saved.sq as Vec | undefined) ?? [3, -2], { done: true })(S); speak(S, "$\\tfrac{2}{3}$ became $-\\tfrac{3}{2}$, upside down with its sign changed.") }, wait: 5200,
     walk: [{ say: `The white line goes $${X(3)}$ across and $${Y(2)}$ up. Turn that step a quarter turn.` }, { say: `From $P$, go $${X(2)}$ across and $${Y(3)}$ down.` }],
   }),
-  watch("pe-dragok", `Your line goes $${X(2)}$ across and $${Y(3)}$ down, so its gradient is $-\\frac{3}{2}$, the white line's $\\frac{2}{3}$ turned upside down with its sign changed.`, S => {
-    const q = (S.saved.sq as Vec | undefined) ?? [3, -2]
-    keys(S); sqBoard(q, { done: true })(S)
-    show(() => row([atom("g1", rr(2, 3)), op("to", "\\to"), atom("g2", rr(-3, 2))]))(S)
-  }, 7),
   ask("pe-a", "A line has gradient $4$. What is the gradient of a line perpendicular to it?", S => { keys(S); Q({ lines: [lineMC("a", 4, 0, { at: -9 })] })(S) }, {
     answer: -0.25, calc: true, dec: true, neg: true, typed: "−1÷4",
     form: (_S, box) => row([atom("ql", W("perpendicular gradient")), op("qe", "="), box]),
     slips: perpSlips(4),
+    draw: notSquare(4),
     walk: perpWalk(4, 1),
     then: S => Q({ lines: [lineMC("a", 4, 0, { at: -9 }), lineMC("b", -0.25, 0, { at: 0, col: YELLOW })], areas: [rightMark("rm", [0, 0], [1, 4], [4, -1], { at: 0.8 })] })(S),
   }),
@@ -338,6 +365,7 @@ const PERP: Beat[] = [
     answer: 2.5, calc: true, dec: true, neg: true, typed: "5÷2",
     form: (_S, box) => row([atom("ql", W("perpendicular gradient")), op("qe", "="), box]),
     slips: perpSlips(-0.4),
+    draw: notSquare(-0.4),
     walk: perpWalk(-2, 5),
     then: S => Q({ lines: [lineMC("a", -0.4, 0, { at: -9 }), lineMC("b", 2.5, 0, { at: 0, col: YELLOW })], areas: [rightMark("rm", [0, 0], [5, -2], [2, 5], { at: 0.8 })] })(S),
   }),
@@ -345,6 +373,7 @@ const PERP: Beat[] = [
     answer: 1, calc: true, dec: true, neg: true,
     form: (_S, box) => row([atom("ql", W("perpendicular gradient")), op("qe", "="), box]),
     slips: [{ v: "-1", say: "That is the same gradient. Change its sign." }],
+    draw: notSquare(-1),
     walk: perpWalk(-1, 1),
     then: S => Q({ lines: [lineMC("a", -1, 0, { at: -9 }), lineMC("b", 1, 0, { at: 0, col: YELLOW })], areas: [rightMark("rm", [0, 0], [1, -1], [1, 1], { at: 0.8 })] })(S),
   }),
@@ -353,8 +382,7 @@ const PERP: Beat[] = [
     show(() => row([atom("a", "4"), op("x", "\\times"), atom("b", "\\left(-\\frac{1}{4}\\right)"), op("e", "="), atom("c", "-1")]))(S)
   }, 5),
   ...inQuestion(W16B, [
-    qIntro("x3-intro", S => { open(S); w16()(S) }),
-    watch("x3-a", "Part (a) found the equation of $AB$, $y = 3x - 11$.", S => { keys(S); w16()(S); show(() => yEq("3", -11))(S) }, 4.4),
+    qIntro("x3-intro", S => { open(S); w16()(S) }, { say: "Part (a) gave $y = 3x - 11$. We are on part (b)." }),
     ask("x3-b", "(b) What is the gradient of a line perpendicular to $AB$?", S => { keys(S); w16()(S) }, {
       answer: -1 / 3, calc: true, dec: true, neg: true, typed: "−1÷3",
       accept: v => Math.abs(v + 1 / 3) < 0.0051,
@@ -387,6 +415,17 @@ const fLive = (S: Scene, id: string, x: number, y: number) => {
   const a = S.graph?.areas.find(r => r.id === "rm")
   if (a) { const n = rightMark("rm", crossAt(y), [1, 2], [2, -1]); a.pts = n.pts }
 }
+
+/** A given line and the point the new one goes through (and the new line itself, once it is found). */
+const given = (P: ReturnType<typeof plane>, m: number, c: number, k: Vec, mine?: Vec) => (S: Scene) =>
+  P({ pts: [dot("K", k[0], k[1], { tex: coord(k[0], k[1]), side: k[1] > m * k[0] + c ? (m > 0 ? "nw" : "ne") : m > 0 ? "se" : "sw", col: PINK })], lines: [lineMC("L", m, c, { at: -9, name: "$L$" }), ...(mine ? [lineMC("p", mine[0], mine[1], { at: 0.2, col: YELLOW })] : [])] })(S)
+/** Two points and the piece of line between them (and its perpendicular bisector, once it is found). */
+const ends = (P: ReturnType<typeof plane>, a: Vec, b: Vec, mine?: Vec) => (S: Scene) =>
+  P({
+    pts: [dot("A", a[0], a[1], { tex: named("A", a[0], a[1]), side: "nw" }), dot("B", b[0], b[1], { tex: named("B", b[0], b[1]), side: "ne" })],
+    lines: [seg("ab", a, b, { at: -9 }), ...(mine ? [lineMC("p", mine[0], mine[1], { at: 0.2, col: YELLOW })] : [])],
+    areas: mine ? [rightMark("rm", [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [b[0] - a[0], b[1] - a[1]], [1, mine[0]], { at: 1.2 })] : [],
+  })(S)
 
 // s25_12 Q17: L is 5y + 3x = 10 (y = 2 − 3x/5); P perpendicular through (6, 7): y = 5x/3 − 3
 const S25 = plane(-2, 9, -4, 9)
@@ -478,63 +517,33 @@ const FINDP: Beat[] = [
     }),
     watch("x4-mark", "The gradient $\\frac{5}{3}$ earns a mark, putting in $(6, 7)$ another, and the equation the third.", S => { keys(S); s25({ p: true })(S); show(() => yEq("\\frac{5}{3}", -3))(S) }, 5.2),
   ]),
+  ...asked({
+    id: "x5", read: "This one on your own. Read it first.", say: "Write your working.", ask: "Start with the gradient.", card: S24C, scene: S => s24()(S), short: "(c) Find the equation of the line perpendicular to $AB$ that passes through $A$.",
+    kind: lineKind({
+      m: "3÷2", c: "8", at: ["−2", "5"], point: "A(-2, 5)", from: { m: "−2÷3", name: "AB", perp: true }, end: "Yes, that's the line. It crosses $AB$ at a right angle.",
+      parts: [stepPart("AB", "−2÷3", "$B$ is $3$ across and $2$ down from $A$."), perpPart("AB", "−2÷3", "3÷2")], drawn: S => s24({ perp: true })(S),
+    }),
+  }),
   ...inQuestion(S24C, [
-    qIntro("x5-intro", S => { open(S); s24()(S) }),
-    askGrad("x5-ab", "First, the gradient of $AB$.", S => { keys(S); s24({ tris: true })(S) }, {
-      rise: -2, run: 3,
-      walk: [{ say: `From $A$ to $B$ the rise is $${Y("3 - 5")}$.` }, { say: `The run is $${X("1 - (-2)")}$. Divide the rise by the run.` }],
-    }),
-    ask("x5-m", "So what is the gradient of the perpendicular line?", S => { keys(S); s24()(S) }, {
-      answer: 1.5, calc: true, dec: true, neg: true, typed: "3÷2",
-      above: () => row([atom("gl", `\\text{gradient of } AB`), op("ge", "="), atom("gv", "-\\frac{2}{3}")]),
-      form: (_S, box) => row([atom("ql", W("perpendicular gradient")), op("qe", "="), box]),
-      slips: perpSlips(-2 / 3),
-      walk: perpWalk(-2, 3),
-    }),
-    cAsk("x5-c", "It passes through $A$. What is $c$?", S => { keys(S); s24({ ring: true })(S) }, {
-      m: "\\frac{3}{2}", x: -2, y: 5, c: 8,
-      slips: [{ v: "2", say: "$\\frac{3}{2} \\times (-2) = -3$, so $5 = -3 + c$. Moving $-3$ across adds $3$." }, { v: "-8", say: "$5 + 3$ is positive." }],
-      step: "$\\frac{3}{2} \\times (-2) = -3$, so $5 = -3 + c$. Move the $-3$ across.",
-    }),
-    askAlg("x5-eq", "So what is the equation of the line?", S => { keys(S); s24()(S) }, {
-      then: S => s24({ perp: true })(S),
-      target: "1.5x+8", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
-      above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "\\frac{3}{2}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "8")]),
-      notes: notesFor(1.5, 8),
-      walk: [{ say: "The gradient is $\\frac{3}{2}$.", show: glowEq("gv") }, { say: `$c$ is $${C(8)}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],
-    }),
     watch("x5-mark", "There are four marks, one for each step. The gradient of $AB$, the perpendicular gradient, putting in $A$, and the answer.", S => { keys(S); s24({ perp: true })(S); show(() => yEq("\\frac{3}{2}", 8))(S) }, 5.6),
-  ]),
+  ], { seen: true }),
+  ...practise({
+    id: "x6", read: "One more on your own.", say: "Write your working.", ask: "Start with the gradient.", card: S13Q, scene: S => s13()(S),
+    kind: lineKind({
+      m: "−2÷5", c: "22÷5", at: ["1", "4"], from: { m: "5÷2", name: "L", perp: true }, end: "Yes, that's the line. It crosses $L$ at a right angle.",
+      parts: [readPart("L", "2y = 5x + 3", "5÷2", [{ t: "$5$", say: "Divide by $2$ first, so that $y$ is on its own." }, { t: "$\\frac{3}{2}$", say: "That's where it crosses the $y$-axis." }]), perpPart("L", "5÷2", "−2÷5")], drawn: S => s13({ perp: true })(S),
+    }),
+  }, {
+    id: "x6-like", say: "Now try one like it.", ask: "Start with the gradient.", card: "Line $L$ has equation $3y = 2x + 6$.\nFind the equation of the line perpendicular to $L$ which passes through the point $(4, 1)$.", scene: given(plane(-3, 7, -4, 6), 2 / 3, 2, [4, 1]),
+    kind: lineKind({
+      m: "−3÷2", c: "7", at: ["4", "1"], from: { m: "2÷3", name: "L", perp: true }, end: "Yes, that's the line. It crosses $L$ at a right angle.",
+      parts: [readPart("L", "3y = 2x + 6", "2÷3", [{ t: "$2$", say: "Divide by $3$ first, so that $y$ is on its own." }]), perpPart("L", "2÷3", "−3÷2")],
+      drawn: given(plane(-3, 7, -4, 6), 2 / 3, 2, [4, 1], [-1.5, 7]),
+    }),
+  }),
   ...inQuestion(S13Q, [
-    qIntro("x6-intro", S => { open(S); s13()(S) }),
-    ask("x6-l", "What is the gradient of $L$?", S => { keys(S); s13()(S) }, {
-      answer: 2.5, calc: true, dec: true, neg: true, typed: "5÷2",
-      above: () => row([atom("a", "2y"), op("e", "="), atom("b", "5x"), op("p", "+"), atom("c", "3")]),
-      form: (_S, box) => row([atom("ql", `\\text{gradient of } L`), op("qe", "="), box]),
-      slips: [{ v: "5", say: "Divide by $2$ first, so it reads $y = \\ldots$" }, { v: "1.5", say: "That is where $L$ crosses the $y$-axis. The gradient goes with $x$." }],
-      walk: [{ say: "Divide both sides by $2$ to get $y$ on its own.", show: glowEq("a") }, { say: "The gradient is then the number in front of $x$.", show: glowEq("b") }],
-    }),
-    ask("x6-m", "So what is the gradient of the perpendicular line?", S => { keys(S); s13()(S) }, {
-      answer: -0.4, calc: true, dec: true, neg: true, typed: "−2÷5",
-      above: () => row([atom("gl", `\\text{gradient of } L`), op("ge", "="), atom("gv", "\\frac{5}{2}")]),
-      form: (_S, box) => row([atom("ql", W("perpendicular gradient")), op("qe", "="), box]),
-      slips: perpSlips(2.5),
-      walk: perpWalk(5, 2),
-    }),
-    cAsk("x6-c", "It passes through $(1, 4)$. What is $c$?", S => { keys(S); s13()(S) }, {
-      m: "-\\frac{2}{5}", x: 1, y: 4, c: 4.4, dec: true,
-      slips: [{ v: "3.6", say: "$4 = -\\frac{2}{5} + c$. Moving $-\\frac{2}{5}$ across adds it, so it is $4 + \\frac{2}{5}$." }],
-      step: "$-\\frac{2}{5} \\times 1 = -\\frac{2}{5}$, so $4 = -\\frac{2}{5} + c$. Move the $-\\frac{2}{5}$ across.",
-    }),
-    askAlg("x6-eq", "So what is the equation of the line?", S => { keys(S); s13()(S) }, {
-      then: S => s13({ perp: true })(S),
-      target: "−0.4x+4.4", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
-      above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "-\\frac{2}{5}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "\\frac{22}{5}")]),
-      notes: notesFor(-0.4, 4.4),
-      walk: [{ say: "The gradient is $-\\frac{2}{5}$.", show: glowEq("gv") }, { say: `$c$ is $${C("\\frac{22}{5}")}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],
-    }),
     watch("x6-mark", "The paper also takes $5y + 2x = 22$. One mark each for $\\frac{5}{2}$, for $-\\frac{2}{5}$, for putting in $(1, 4)$, and for the answer.", S => { keys(S); s13({ perp: true })(S); show(() => yEq("-\\frac{2}{5}", "\\frac{22}{5}"))(S) }, 6),
-  ]),
+  ], { seen: true }),
 ]
 
 // ── 4. The perpendicular bisector ────────────────────────────────────────
@@ -620,27 +629,67 @@ const BISECT: Beat[] = [
       slip: (a, b) => (a === 15 && b === -3 ? "Add, then halve." : undefined),
       walk: [{ say: `Add the $x$ values and halve, $\\frac{${X(15)} + ${X(0)}}{2}$.` }, { say: `Then the $y$ values, $\\frac{${Y(0)} + ${Y(-3)}}{2}$.` }],
     }),
-    ask("x8-m", "$AB$ lies on $M$, so its gradient is $\\frac{1}{5}$. What is the gradient of $N$?", S => { keys(S); w18({ mid: true, bKnown: true })(S) }, {
-      answer: -5, calc: true, dec: true, neg: true,
-      form: (_S, box) => row([atom("ql", `\\text{gradient of } N`), op("qe", "="), box]),
-      slips: perpSlips(0.2),
-      walk: perpWalk(1, 5),
-    }),
-    cAsk("x8-c", "Put the midpoint in. What is $c$?", S => { keys(S); w18({ mid: true, ring: "Mi", bKnown: true })(S) }, {
-      m: "-5", x: 7.5, y: -1.5, c: 36, dec: true,
-      slips: [{ v: "-39", say: "Moving $-37.5$ across adds $37.5$, so it is $-1.5 + 37.5$." }, { v: "39", say: "It is $-1.5 + 37.5$." }],
-      step: "$-5 \\times 7.5 = -37.5$, so $-1.5 = -37.5 + c$. Move the $-37.5$ across.",
-    }),
-    ask("x8-x", `So $N$ is $y = -5x + 36$. $C$ is on the $x$-axis, where $${Y("y")} = 0$. What is $x$ at $C$?`, S => { keys(S); w18({ mid: true, n: true, bKnown: true })(S) }, {
-      answer: 7.2, calc: true, dec: true, neg: true,
-      above: () => row([atom("a", Y(0)), op("e", "="), atom("b", "-5x"), op("p", "+"), atom("c", "36")]),
-      form: (_S, box) => row([atom("ql", X("x")), op("qe", "="), box]),
-      slips: [{ v: "-7.2", say: "$5x = 36$, so $x$ is positive." }, { v: "180", say: "Divide $36$ by $5$, not multiply." }],
-      walk: [{ say: "Move the $-5x$ across.", show: glowEq("b") }, { say: "$5x = 36$, so divide $36$ by $5$." }],
-    }),
-    watch("x8-mark", `So $C$ is $${coord(7.2, 0)}$. The midpoint, the gradient $-5$, putting in the midpoint and $y = 0$ each earn a mark, then the answer.`, S => { keys(S); w18({ mid: true, n: true, cpt: true, bKnown: true })(S); show(() => yEq("-5", 36))(S) }, 7),
   ], { short: W18Cs }),
+  ...asked({
+    id: "x8", say: "Now find line $N$ on your own, then $C$.", ask: "Start with the gradient of $N$.", card: W18Cs, scene: S => w18({ mid: true, ring: "Mi", bKnown: true })(S),
+    kind: lineKind({
+      m: "−5", c: "36", at: ["7.5", "−1.5"], from: { m: "1÷5", name: "AB", perp: true }, finds: [{ u: "x", at: { y: "0" }, is: "7.2" }], more: ["0=−5x+36", "x=7.2"], end: "Yes, so $C$ is $(7.2, 0)$.",
+      parts: [readPart("L", "y = \\frac{x}{5} + 3", "1÷5", [{ t: "$5$", say: "$x$ is divided by $5$ here, not multiplied by it." }, { t: "$3$", say: "That's where it crosses the $y$-axis." }], "$AB$ is parallel to $L$. What is the gradient of $L$?"), perpPart("AB", "1÷5", "−5")],
+      drawn: S => w18({ mid: true, n: true, cpt: true, bKnown: true })(S),
+    }),
+  }),
+  ...inQuestion(W18C, [
+    watch("x8-mark", `So $C$ is $${coord(7.2, 0)}$. The midpoint, the gradient $-5$, putting in the midpoint and $y = 0$ each earn a mark, then the answer.`, S => { keys(S); w18({ mid: true, n: true, cpt: true, bKnown: true })(S); show(() => yEq("-5", 36))(S) }, 7),
+  ], { short: W18Cs, seen: true }),
 ]
+
+// ── check yourself ───────────────────────────────────────────────────────
+
+/** A perpendicular bisector goes through the midpoint: the check asks for it by name. */
+const MID = "\\text{the midpoint of }AB"
+const midPart = (ends: string, right: string, half: string) => ({
+  say: `What is the midpoint of ${ends}?`, right: `$${right}$`, yes: "Yes. The perpendicular bisector goes through it.",
+  wrong: [{ t: `$${half}$`, say: "That's half of the step. Add it on to $A$." }],
+})
+
+const gradLike = (id: string, text: string, P: ReturnType<typeof plane>, m: number, c: number, want: number, typed: string, slips: { v: string; say: string }[], walk: Walk): Beat =>
+  ask(id, text, S => { keys(S); P({ lines: [lineMC("L", m, c, { at: 0.2, name: "$L$" })] })(S) }, {
+    answer: want, calc: true, dec: true, neg: true, typed, accept: v => Math.abs(v - want) < 0.0051,
+    form: (_S, box) => row([atom("ql", W("gradient")), op("qe", "="), box]), slips, walk,
+  })
+const G0 = plane(-5, 6, -5, 6)
+const CHECK = checkUp("c", [
+  pictured("a parallel gradient",
+    ["Line $L$ has equation $2y = 6x - 1$.\nWrite down the gradient of a line parallel to $L$.", gradLike("c1", "What is the gradient of a parallel line?", G0, 3, -0.5, 3, "3", [{ v: "6", say: "Divide by $2$ first, so that $y$ is on its own." }, { v: "−1÷3", say: "That is for a perpendicular line." }], [{ say: "Get $y$ on its own first. Divide by $2$." }, { say: "Parallel lines have the same gradient." }])],
+    ["Line $L$ has equation $3y = 12x + 5$.\nWrite down the gradient of a line parallel to $L$.", gradLike("c1-like", "One more. What is a parallel line's gradient?", G0, 4, 5 / 3, 4, "4", [{ v: "12", say: "Divide by $3$ first, so that $y$ is on its own." }], [{ say: "Get $y$ on its own first. Divide by $3$." }, { say: "Parallel lines have the same gradient." }])]),
+  pictured("a perpendicular gradient",
+    ["Line $L$ has gradient $-\\frac{3}{4}$.\nWrite down the gradient of a line perpendicular to $L$.", gradLike("c2", "What is the gradient of a perpendicular line?", G0, -0.75, 1, 4 / 3, "4÷3", perpSlips(-0.75), perpWalk(-3, 4))],
+    ["Line $L$ has gradient $\\frac{5}{2}$.\nWrite down the gradient of a line perpendicular to $L$.", gradLike("c2-like", "One more. What is a perpendicular line's gradient?", G0, 2.5, -1, -0.4, "−2÷5", perpSlips(2.5), perpWalk(5, 2))]),
+  {
+    id: "c3", what: "a parallel line through a point", say: "", made: true, card: "Line $L$ has equation $y = 3x - 4$.\nFind the equation of the line parallel to $L$ that passes through the point $(2, 7)$.", scene: given(plane(-3, 6, -5, 8), 3, -4, [2, 7]),
+    kind: lineKind({ m: "3", c: "1", at: ["2", "7"], from: { m: "3", name: "L", perp: false }, end: "Yes, that's the line.", parts: [samePart("L", "3")], drawn: given(plane(-3, 6, -5, 8), 3, -4, [2, 7], [3, 1]) }),
+    like: {
+      id: "c3-like", say: "One more like it.", card: "Line $L$ has equation $y = -2x + 5$.\nFind the equation of the line parallel to $L$ that passes through the point $(3, 1)$.", scene: given(plane(-2, 6, -4, 8), -2, 5, [3, 1]),
+      kind: lineKind({ m: "−2", c: "7", at: ["3", "1"], from: { m: "−2", name: "L", perp: false }, end: "Yes, that's the line.", parts: [samePart("L", "−2")], drawn: given(plane(-2, 6, -4, 8), -2, 5, [3, 1], [-2, 7]) }),
+    },
+  },
+  {
+    id: "c4", what: "a perpendicular line through a point", say: "", made: true, card: "Line $L$ has equation $y = 2 - \\frac{1}{3}x$.\nFind the equation of the line perpendicular to $L$ that passes through the point $(2, 1)$.", scene: given(plane(-4, 7, -6, 6), -1 / 3, 2, [2, 1]),
+    kind: lineKind({ m: "3", c: "−5", at: ["2", "1"], from: { m: "−1÷3", name: "L", perp: true }, end: "Yes, that's the line.", parts: [perpPart("L", "−1÷3", "3")], drawn: given(plane(-4, 7, -6, 6), -1 / 3, 2, [2, 1], [3, -5]) }),
+    like: {
+      id: "c4-like", say: "One more like it.", card: "Line $L$ has equation $y = 4x + 1$.\nFind the equation of the line perpendicular to $L$ that passes through the point $(8, 3)$.", scene: given(plane(-2, 9, -2, 7), 4, 1, [8, 3]),
+      kind: lineKind({ m: "−1÷4", c: "5", at: ["8", "3"], from: { m: "4", name: "L", perp: true }, end: "Yes, that's the line.", parts: [perpPart("L", "4", "−1÷4")], drawn: given(plane(-2, 9, -2, 7), 4, 1, [8, 3], [-0.25, 5]) }),
+    },
+  },
+  {
+    id: "c5", what: "a perpendicular bisector", say: "", made: true, card: "$A$ is the point $(1, 2)$ and $B$ is the point $(5, 8)$.\nFind the equation of the perpendicular bisector of $AB$.", scene: ends(plane(-1, 8, -1, 9), [1, 2], [5, 8]),
+    kind: lineKind({ m: "−2÷3", c: "7", at: ["3", "5"], point: MID, mid: midPart("$(1, 2)$ and $(5, 8)$", "(3, 5)", "(2, 3)"), from: { m: "3÷2", name: "AB", perp: true }, end: "Yes, that's the perpendicular bisector.", parts: [stepPart("AB", "3÷2", "$B$ is $4$ across and $6$ up from $A$."), perpPart("AB", "3÷2", "−2÷3")], drawn: ends(plane(-1, 8, -1, 9), [1, 2], [5, 8], [-2 / 3, 7]) }),
+    like: {
+      id: "c5-like", say: "One more like it.", card: "$A$ is the point $(-2, 1)$ and $B$ is the point $(4, -1)$.\nFind the equation of the perpendicular bisector of $AB$.", scene: ends(plane(-4, 6, -5, 5), [-2, 1], [4, -1]),
+      kind: lineKind({ m: "3", c: "−3", at: ["1", "0"], point: MID, mid: midPart("$(-2, 1)$ and $(4, -1)$", "(1, 0)", "(3, -1)"), from: { m: "−1÷3", name: "AB", perp: true }, end: "Yes, that's the perpendicular bisector.", parts: [stepPart("AB", "−1÷3", "$B$ is $6$ across and $2$ down from $A$."), perpPart("AB", "−1÷3", "3")], drawn: ends(plane(-4, 6, -5, 5), [-2, 1], [4, -1], [3, -3]) }),
+    },
+  },
+])
 
 // ── the end ──────────────────────────────────────────────────────────────
 
@@ -659,6 +708,7 @@ const END: Beat[] = [
           `To find an equation, find the gradient, then put in a point to find $${C("c")}$.`,
           "The perpendicular bisector goes through the midpoint, at a right angle.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -666,13 +716,14 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...PARALLEL, ...PERP, ...FINDP, ...BISECT, ...END]
+const BEATS_LIST: Beat[] = [...PARALLEL, ...PERP, ...FINDP, ...BISECT, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["pa-two", "Parallel lines"],
   ["pe-meet", "Perpendicular lines"],
   ["pq-ask", "Finding a perpendicular line"],
   ["pb-name", "The perpendicular bisector"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

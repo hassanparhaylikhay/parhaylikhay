@@ -157,6 +157,8 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
   wait?: number
   /** after a wrong answer (after its slip note, if any) */
   onWrong?: (S: Scene, as: string) => void
+  /** draws what a wrong answer would make, and says what it shows */
+  draw?: (S: Scene, as: string) => string | null
   /** a decimal point may be typed */
   dec?: boolean
   /** a minus may be typed first */
@@ -187,7 +189,7 @@ export function ask(id: string, text: string, board0: (S: Scene) => void, o: {
     enter: S => {
       board0(S)
       const answer = typeof o.answer === "function" ? o.answer(S) : o.answer, slips = typeof o.slips === "function" ? o.slips(S) : o.slips, other = typeof o.other === "function" ? o.other(S) : o.other
-      startInput(S, { tol: o.tol, answer, slips, other, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
+      startInput(S, { tol: o.tol, answer, slips, other, accept: o.accept ?? (o.tol !== undefined ? (v: number) => Math.abs(v - answer) <= o.tol! + 1e-9 : undefined), guess: o.guess, typed: o.typed ?? String(answer), onRight: S2 => o.then?.(S2), onWrong: o.onWrong, draw: o.draw, dec: o.dec, neg: o.neg, calc: o.calc, ops: o.ops, pow: o.pow, root: o.root, br: o.br || o.sq, sq: o.sq, dp: o.dp, max: o.calc ? Math.max(o.max ?? 6, 22) : o.max, check: o.check ? (S2, inp) => o.check!(S2, numValue(inp)) : undefined })
       S.eqFn = S2 => {
         const line = o.form ? o.form(S2, boxNode(S2)) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), boxNode(S2), ...(o.after ? [atom("qa", o.after)] : [])])
         return o.above && !tightAbove(S2) ? stack("work", o.above(S2), line) : line
