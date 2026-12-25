@@ -59,7 +59,7 @@ export const open = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 /** Working shown in its column (no keypad up). */
 export const work = (f: (S: Scene) => ENode) => (S: Scene) => { S.eqFn = f; look(S, ["eq"]) }
 /** Light pieces of the working. */
-export const glowEq = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
+export const glowEq = (...ids: string[]) => Object.assign((S: Scene) => { S.eqLit = ids }, { ids })
 /** Bring the working back up (after a board helper hid it). */
 export const eqOn = (S: Scene) => { if (S.eqFn) showVis(S, ["eq"]) }
 

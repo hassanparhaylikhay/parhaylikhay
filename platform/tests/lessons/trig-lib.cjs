@@ -160,7 +160,7 @@ async function open(slug, name) {
     if (logs.length) console.log("logs:", logs.slice(0, 5))
     await close(browser)
   }
-  return { page, want, next, tap, tapSel, drag, path, shot, expect, fail, S, api, corner, sideMid, roleSide, tapSide, tapRole, turnTo, slideTo, dropLine, tapCard, atomAt, tapAtom, chipAt, dropChip, solveIt, type, finish, sleep, TOUCH }
+  return { page, want, next, tap, tapSel, drag, path, press, moveTo, release, shot, expect, fail, S, api, corner, sideMid, roleSide, tapSide, tapRole, turnTo, slideTo, dropLine, tapCard, atomAt, tapAtom, chipAt, dropChip, solveIt, type, finish, sleep, TOUCH }
 }
 
 module.exports = { open, sleep }

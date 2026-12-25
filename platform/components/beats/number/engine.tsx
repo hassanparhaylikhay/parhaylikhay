@@ -1,7 +1,7 @@
 "use client"
 
 import type { BeatEngine } from "../BeatRunner"
-import { graphPoint } from "./graph"
+import { graphPoint, moveAim } from "./graph"
 import { figDrag } from "./fig"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
@@ -175,6 +175,8 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     },
     /** a world point of the graph on the screen */
     graphAt: (S: Scene, x: number | string, y: number | string) => graphPoint(S, layout(S), Number(x), Number(y)),
+    /** where a test's finger should be now, on a road the student moves along */
+    moveAim: (S: Scene) => moveAim(S, layout(S)),
     /** a part of the figure to drag: where its middle is, and where it goes */
     figDrag: (S: Scene) => figDrag(S, layout(S)),
     /** the end of a tile to drag, and where to */

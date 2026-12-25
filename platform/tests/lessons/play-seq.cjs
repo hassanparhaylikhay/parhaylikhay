@@ -20,6 +20,7 @@ playNumber("sequences", "play-seq", {
   "x20-ask": async c => { await c.slip("3^{n}", /one step earlier/); await c.solve("x20-ask") },
   "x22-ask": async c => { await c.slip("2^{n+1}+3", /3 less/); await c.solve("x22-ask") },
   "x25-ask": async c => { await c.slip("4n²+1", /half the second difference/); await c.solve("x25-ask") },
-  "x27-ans": async c => { await c.slip("n²", /Add the 2n/); await c.solve("x27-ans") },
+  "x27-ans": async c => { await c.slip("n²", /2, 4, 6 more/); await c.slip("n²+3n", /Your rule gives 4, 10, 18/); await c.solve("x27-ans") },
+  "c1": async c => { await c.slip("30", /subtract 2/); await c.solve("c1") },
   "x28-ans": async c => { await c.slip("5n−2", /Add the square/); await c.solve("x28-ans") },
 })

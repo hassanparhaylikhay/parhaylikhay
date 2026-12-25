@@ -25,14 +25,14 @@ export type Walk = WalkStep<Scene>[]
 /** Show the board's layers; the working then moves slowly into its new place, so a step can be followed. */
 export const look = (S: Scene, more: VisKey[] = []) => { show(S, ["board", ...more]); eqSlow(S.eq, 1.6, 0.5) }
 /** A Show me how step's light: these pieces of the working breathe. */
-export const lit = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
+export const lit = (...ids: string[]) => Object.assign((S: Scene) => { S.eqLit = ids }, { ids })
 /**
  * A watching beat: the arrow comes after `after` seconds. It starts from a cleared board, so the keypad and the
  * working of the question before it hand their room to the picture.
  */
 export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { show(S, []); enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
 /** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
-export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? ""; S.sayPast = [] } }))
+export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? ""; S.sayPast = []; S.hints = b.walk } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
 export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number, side?: boolean) => { S.room = { keys, eq, ...(keyRows ? { keyRows } : {}), ...(side ? { side } : {}) } }
 /** The keypad's room kept on the right, with the working in that column over it (a wide screen); the picture takes the left at full height. */

@@ -886,6 +886,10 @@ export interface Scene {
   saved: Record<string, unknown>
   /** the beat's phrase, when the lesson tells the board (a long one pushes the board down so nothing sits under it) */
   sayNow?: string
+  /** this question's own hints (its Show me how), said one by one after wrong answers that nothing else explains */
+  hints?: { say: string; show?: unknown }[]
+  /** the pieces a hint lit, until the next key */
+  hintLit?: string[]
   /** what this beat has said already: the board keeps room for the longest, so a picture doesn't change its size each time the teacher says something */
   sayPast?: string[]
   /** Units 2 and 3: every number question gets the full pad, so its keys never give away a sign, a decimal or a division */
@@ -1656,7 +1660,7 @@ function pictureNeed(S: Scene): number {
 }
 
 /** Is the graph to be touched (tapped, dragged, traced)? Then it needs all its room. */
-const graphTouched = (S: Scene) => { const G = S.graph; return !!G && G.vis.t > 0.5 && (!!G.tap || !!G.trace || !!G.handle || !!G.ruler?.turn || G.pts.some(q => q.drag)) }
+const graphTouched = (S: Scene) => { const G = S.graph; return !!G && G.vis.t > 0.5 && (!!G.tap || !!G.pen?.open || !!G.move?.open || !!G.trace || !!G.handle || !!G.ruler?.turn || G.pts.some(q => q.drag)) }
 
 /** The height a square plane needs for its squares to be tapped with a finger: about 24 px each, as far as a phone allows. */
 const touchNeed = (S: Scene) => { const G = S.graph!; return G.square ? clamp(24 * ((G.y1 - G.y0) / G.ys + 1) + 56, 200, 300) : 220 }
@@ -4495,6 +4499,7 @@ const mends = (inp: NumInput) => inp.kind === "alg" || (inp.kind === "num" && !!
 export function typeKey(S: Scene, key: string) {
   // the question opened over the board goes back to its line as soon as the student types
   if (S.question) S.question.open = false
+  if (S.hintLit) { if (S.eqLit === S.hintLit) S.eqLit = []; S.hintLit = undefined }
   const inp = S.input
   if (inp?.line && inp.onKey?.(S, key)) return
   if (!inp || inp.state === "right" || inp.state === "guessed") return
@@ -5171,6 +5176,16 @@ function wrong(S: Scene, inp: NumInput, as: string, note?: string, ok?: number[]
   const slip = inp.slips?.find(s => (!s.div || inp.value.includes("÷")) && sameAnswer(inp, s.v, as, s.tol))
   if (slip) say(S, slip.say, "wrong", 4.6)
   else if (note ?? inp.other) say(S, (note ?? inp.other)!, "wrong", 4.6)
+  else if (S.fullPad && S.hints?.length) {
+    // nothing says what went wrong: a slipped decimal point, or else the question's next hint, with what it points at lit
+    const v = Number(as.replace(/−/g, "-")), k = inp.kind === "num" && v ? Math.log10(Math.abs(v / inp.answer)) : 0
+    if (Number.isFinite(k) && Math.abs(k) > 0.5 && Math.abs(k - Math.round(k)) < 1e-9 && String(inp.answer).replace(/[-.0]/g, "").length > 1) say(S, "The digits are right. Check the size of the number.", "wrong", 4.6)
+    else {
+      const h = S.hints[Math.min(inp.tries, S.hints.length) - 1], ids = (h.show as { ids?: string[] } | undefined)?.ids
+      say(S, h.say, "wrong", 7)
+      if (ids) S.eqLit = S.hintLit = ids
+    }
+  }
   inp.onWrong?.(S, as)
 }
 

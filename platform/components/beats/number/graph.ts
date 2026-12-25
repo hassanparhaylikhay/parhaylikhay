@@ -62,6 +62,28 @@ export interface GPt {
 export interface GTable { xs: string[]; ys: (string | null)[]; /** cells (by column) waiting for a value: they breathe */ lit?: number[]; /** cells that match: they glow green */ ok?: number[]; t0: number }
 /** A ruler the student turns about a point on a curve until it just touches (the tangent). */
 export interface GRuler { at: Vec; m: number; want: number; /** half its length along x */ len: number; f: (x: number) => number; turn: boolean; t0: number }
+/**
+ * The student moves the walker on the road (or sets the car's speed) while time runs, and the line `road.line` draws
+ * itself from what they do (mover.ts). `to`: where the finger is, 0 to 1; `now`: where the walker is, on its way there.
+ */
+export interface GMove { to: number; now: number; /** when time started to run (null: not yet) */ t0: number | null; dur: number; pts: Vec[]; over: boolean; /** it moves by itself, to show how */ auto: boolean; open: boolean; last: number; /** what a test's finger should follow (0 to 1 at each x) */ aim: (x: number) => number }
+/** The student's own pen: a curve drawn with a finger (sketchpad.ts reads it), each right stroke neatened into its piece of the true curve. */
+export interface GPen {
+  /** the pieces of the true curve, left to right */
+  runs: Vec[][]
+  /** the right strokes, each with the piece it is */
+  got: { raw: Vec[]; piece: number; t: number }[]
+  /** the stroke under the finger */
+  live: Vec[] | null
+  /** the last wrong stroke, fading */
+  bad: { pts: Vec[]; t: number } | null
+  /** the curve shown faintly, being drawn, since this time */
+  ghost: number | null
+  /** is there more to draw? */
+  open: boolean
+  /** pixels to a unit, across and up */
+  px: Vec
+}
 /** A point dragged up and down at a fixed x (the lesson redraws the curve from it). */
 export interface GHandle { x: number; y: number; lo: number; hi: number; snap: number; col: string }
 export interface GRead {
@@ -127,6 +149,8 @@ export interface Graph {
   trace: { line: string; u: number } | null
   ruler: GRuler | null
   handle: GHandle | null
+  pen: GPen | null
+  move: GMove | null
   tap: "grid" | "line" | "area" | null
   snap: Vec
   /** what a test should tap (world points, "line:seg", area ids) */
@@ -239,7 +263,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
     // a trace keeps how far it got while the same line is up
     trace: o.trace ? { line: o.trace, u: old?.trace?.line === o.trace ? old.trace.u : 0 } : null,
     ruler: o.ruler ? { ...o.ruler, turn: o.ruler.turn ?? true, m: old?.ruler?.turn && old.ruler.at[0] === o.ruler.at[0] && old.ruler.at[1] === o.ruler.at[1] && o.ruler.turn !== false ? old.ruler.m : o.ruler.m, t0: old?.ruler && old.ruler.at[0] === o.ruler.at[0] ? old.ruler.t0 : t(o.ruler.at0) } : null,
-    handle: o.handle ? { ...o.handle, col: o.handle.col ?? "#fff067" } : null,
+    handle: o.handle ? { ...o.handle, col: o.handle.col ?? "#fff067" } : null, pen: null, move: null,
     tap: o.tap ?? null, snap: o.snap ?? [o.xm || o.xs, o.ym || o.ys], want: o.want,
     square: !!o.square, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
     vis: old ? old.vis : spring(),
@@ -456,7 +480,8 @@ export function roadAt(S: Scene, G: Graph, g: GGeom): { u: number; now: number }
   if (!R || !l) return null
   const p = penOf(S, l, g)
   if (R.mode === "dist") return { u: clamp((p.at[1] - G.y0) / (G.y1 - G.y0), 0, 1), now: p.at[0] }
-  const whole = areaTo(l.pts, l.pts[l.pts.length - 1][0])
+  // (while the student drives, the road is as long as three quarters of the graph at full speed)
+  const whole = G.move ? 0.75 * (G.x1 - G.x0) * (G.y1 - G.y0) : areaTo(l.pts, l.pts[l.pts.length - 1][0])
   return { u: whole > 0 ? clamp(areaTo(l.pts, p.at[0]) / whole, 0, 1) : 0, now: p.at[0] }
 }
 
@@ -521,7 +546,9 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     // with axes through the middle, a number just under the x-axis would sit on its numbers: it gives way (not on a sketch, whose few values matter)
     if (G.mid && !G.sketch && G.y0 < 0 && t.v < 0 && Math.abs(g.P(G.x0, t.v)[1] - ay) < sz * 1.6) return
     const w = letters(t.tex)
-    out.push({ key: `gy-${t.v}`, tex: t.tex, col: tickCol, at: [yNumX(w) - (G.sketch ? sz * 0.35 : 0), g.P(G.x0, t.v)[1]], size: tickSz, op: op * 0.95 * ey, exact: true, fade: 0.4 })
+    // a sketch's flat dashed line (an asymptote) runs through its own number: the number sits on it
+    const lift = G.sketch && G.lines.some(l => l.dash && l.pts.length === 2 && l.pts.every(q => Math.abs(q[1] - t.v) < 1e-9)) ? sz * 0.8 : 0
+    out.push({ key: `gy-${t.v}`, tex: t.tex, col: tickCol, at: [yNumX(w) - (G.sketch ? sz * 0.35 : 0), g.P(G.x0, t.v)[1] - lift], size: tickSz, op: op * 0.95 * ey, exact: true, fade: 0.4 })
   })
   const oAt: Vec = [ax - sz * 0.7, ay + sz * 0.95]
   const nearO = out.some(l => (l.key.startsWith("gy-") || l.key.startsWith("gx-")) && Math.abs(l.at[0] - oAt[0]) < sz * 1.5 && Math.abs(l.at[1] - oAt[1]) < sz * 1.15)
@@ -625,7 +652,7 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     // a long label (a name with its coordinates) sits further out to the side, its near edge by the point
     const offs = (t: string): Record<string, Vec> => {
       // (so does the name of a point on a curve, or the curve would run through it)
-      const wide = G.square || p.on ? Math.max(0, plainLen(t) - 2) * sz * 0.3 : 0
+      const wide = G.square || p.on || G.sketch ? Math.max(0, plainLen(t) - 2) * sz * 0.3 : 0
       return { n: [0, -d], s: [0, p.on ? d * 1.3 : d], e: [d * 1.1 + wide, 0], w: [-d * 1.1 - wide, 0], ne: [d * 0.85 + wide, -d * 0.85], nw: [-d * 0.85 - wide, -d * 0.85], se: [d * 0.85 + wide, d * 0.85], sw: [-d * 0.85 - wide, d * 0.85] }
     }
     const want = p.side ?? "nw"
@@ -887,7 +914,7 @@ export function rulerCuts(R: GRuler, G: Graph): number[] {
 /** A ruler touches when its gradient is the tangent's (it clicks on within a few degrees on the screen). */
 export const rulerTouches = (R: GRuler) => Math.abs(R.m - R.want) < 1e-9
 
-export type GDrag = "trace" | "ruler" | "handle" | `pt:${string}`
+export type GDrag = "move" | "pen" | "trace" | "ruler" | "handle" | `pt:${string}`
 /** A finger down on something of the graph that can be dragged. */
 export function graphDown(S: Scene, p: Vec, L: Layout, touch: boolean): GDrag | null {
   const G = S.graph
@@ -917,6 +944,14 @@ export function graphDown(S: Scene, p: Vec, L: Layout, touch: boolean): GDrag | 
     const c = g.P(G.ruler.at[0], G.ruler.at[1])
     if (near(e0) || near(e1) || (segDist(p, e0, e1) < tol && Math.hypot(p[0] - c[0], p[1] - c[1]) > 30)) { rulerTo(S, G, g, p); return "ruler" }
   }
+  if (G.move?.open && G.road && g.road) {
+    const R = g.road, x = R.x0 + (R.x1 - R.x0) * G.move.now
+    // the walker on the road, or (for a speed) anywhere on the graph
+    if (G.road.mode === "dist" ? Math.abs(p[1] - R.y) < 46 && Math.abs(p[0] - x) < 60 : p[0] > g.X0 - 40 && p[0] < g.X1 + 30 && p[1] > g.Y0 - 30 && p[1] < g.Y1 + 40) { S.onGraphDrag?.(S, "move", 0, false); moveTo(G, g, p); return "move" }
+  }
+  if (G.pen?.open) {
+    if (p[0] > g.X0 - 30 && p[0] < g.X1 + 30 && p[1] > g.Y0 - 40 && p[1] < g.Y1 + 40) { G.pen.live = []; G.pen.px = [g.ux, g.uy]; penTo(S, G, g, p); return "pen" }
+  }
   if (G.trace) {
     if (p[0] > g.X0 - 30 && p[0] < g.X1 + 30 && p[1] > g.Y0 - 40 && p[1] < g.Y1 + 40) { traceTo(S, G, g, p); return "trace" }
   }
@@ -927,6 +962,8 @@ export function graphMove(S: Scene, p: Vec, L: Layout, what: GDrag) {
   if (!G) return
   const g = graphGeom(S, G, drawnBox(S, L, "graph"))
   if (what.startsWith("pt:")) ptTo(S, G, g, p, what.slice(3))
+  else if (what === "pen") penTo(S, G, g, p)
+  else if (what === "move") moveTo(G, g, p)
   else if (what === "handle") handleTo(S, G, g, p)
   else if (what === "ruler") rulerTo(S, G, g, p)
   else traceTo(S, G, g, p)
@@ -945,9 +982,34 @@ export function graphUp(S: Scene, what: GDrag) {
   const G = S.graph
   if (!G) return
   if (what.startsWith("pt:")) { const q = G.pts.find(x => x.id === what.slice(3)); if (q) S.onPtDrag?.(S, q.id, q.x, q.y, true); return }
+  if (what === "pen" && G.pen) S.onGraphDrag?.(S, "pen", 0, true)
   if (what === "handle" && G.handle) S.onGraphDrag?.(S, "handle", G.handle.y, true)
   if (what === "ruler" && G.ruler) S.onGraphDrag?.(S, "ruler", G.ruler.m, true)
   if (what === "trace" && G.trace) S.onGraphDrag?.(S, "trace", G.trace.u, true)
+}
+/** The walker is on its way to the finger (its place along the road, or its height on the graph for a speed). */
+function moveTo(G: Graph, g: GGeom, p: Vec) {
+  const M = G.move, R = g.road
+  if (!M || !R || M.auto) return
+  M.to = G.road?.mode === "dist" ? clamp((p[0] - R.x0) / (R.x1 - R.x0), 0, 1) : clamp((g.at(p[0], p[1])[1] - G.y0) / (G.y1 - G.y0), 0, 1)
+}
+/** Where a test's finger should be just now. */
+export function moveAim(S: Scene, L: Layout): { p: Vec; over: boolean } | null {
+  const G = S.graph, M = G?.move
+  if (!G || !M || !M.open) return null
+  const g = graphGeom(S, G, drawnBox(S, L, "graph")), R = g.road
+  if (!R) return null
+  const x = M.t0 === null ? G.x0 : G.x0 + ((S.time + 0.12 - M.t0) / M.dur) * (G.x1 - G.x0), u = M.t0 === null ? 0 : clamp(M.aim(Math.min(x, G.x1)), 0, 1)
+  return { p: G.road?.mode === "dist" ? [R.x0 + (R.x1 - R.x0) * (M.t0 === null ? M.now : u), R.y] : [(g.X0 + g.X1) / 2, g.P(G.x0, G.y0 + u * (G.y1 - G.y0))[1]], over: M.over }
+}
+/** The pen follows the finger, a point every few pixels, and stops at the sketch's edge. */
+function penTo(S: Scene, G: Graph, g: GGeom, p: Vec) {
+  const L = G.pen?.live
+  if (!L) return
+  const [wx, wy] = g.at(p[0], p[1]), q: Vec = [clamp(wx, G.x0, G.x1), clamp(wy, G.y0, G.y1)], was = L[L.length - 1]
+  if (was && Math.hypot((q[0] - was[0]) * g.ux, (q[1] - was[1]) * g.uy) < 3) return
+  L.push(q)
+  S.onGraphDrag?.(S, "pen", L.length, false)
 }
 function handleTo(S: Scene, G: Graph, g: GGeom, p: Vec) {
   const H = G.handle!

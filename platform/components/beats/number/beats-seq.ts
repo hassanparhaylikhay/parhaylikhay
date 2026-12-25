@@ -43,6 +43,8 @@ import { type Scene, type SDot, type SRow, type SHop, type SDown, type SPat, typ
 import { type Beat, type Walk, look, lit, watch, room, ask, askAlg, askBoxes, askFrac, stack, inQuestion, qIntro, withSay, tapSeq, multiBox } from "./kit"
 import { type Mistake } from "./poly"
 import { solve, parseEq } from "./linear"
+import { asked, checkUp, lookBack, pictured } from "./open-kit"
+import { linearKind } from "./openlinear"
 import { numTex } from "./mono"
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -415,16 +417,8 @@ const FIND: Beat[] = [
     watch("x13-sum", "Their sum is $703$. Add the terms, not the positions.", S => {
       alone(S); show(() => row([A("a", "7k - 2"), op("p", "+"), A("b", "7k + 5"), op("e", "="), A("r", "703")]))(S)
     }, 5),
-    watch("x13-eq", "So $14k + 3 = 703$.", S => {
-      alone(S); show(() => lines("w", row([A("a", "7k - 2"), op("p", "+"), A("b", "7k + 5"), op("e", "="), A("r", "703")]), row([A("c", "14k + 3"), op("e2", "="), A("d", "703")])))(S)
-    }, 4.4),
-    ...solve("x13s", parseEq("14k+3=703", "k"), [
-      { k: "cross", id: "b", text: "Move the $+3$ across.", options: ["$-3$", "$+3$", "$\\div 3$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $3$ is added, not multiplying." } },
-      { k: "sum", side: "R", text: "Work out the right side." },
-      { k: "div", text: "What is multiplying $k$? Move it across.", options: ["$\\div 14$", "$\\times 14$", "$-14$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $14$ multiplies $k$." } },
-      { k: "final", text: "So what is $k$?" },
-    ]),
   ]),
+  ...asked({ id: "x13-solve", say: "So solve it, line by line. Collect the $k$s first.", card: "(iii) $T_k$ and $T_{k + 1}$ are consecutive terms of the sequence.\nThe sum of these two terms is $703$.\nFind the value of $k$.", kind: linearKind("7k−2+7k+5=703", ["14k+3=703", "14k=703−3", "14k=700", "k=50"], "k") }),
   ...inQuestion("Shani makes a sequence of patterns using counters.\n(b) Find an expression, in terms of $n$, for the number of counters in Pattern $n$.", [
     qIntro("x14-intro", S => { keys(S); B({ pats: SH("plain"), rows: SH_TABLE([5, 8, 11, 14, 17]), hops: hops("pc", 4, "+3"), cols: 5 })(S) }, { say: "Back to Shani's patterns. Here is part (b)." }),
     nthAsk("x14-b", "Find it the same way. What is the $n$th term?", S => { keys(S); B({ pats: SH("plain"), rows: SH_TABLE([5, 8, 11, 14, 17]), hops: hops("pc", 4, "+3"), cols: 5 })(S) }, {
@@ -446,14 +440,8 @@ const FIND: Beat[] = [
       form: (_S, box) => row([A("q", "100 - 62"), op("e", "="), box]),
       walk: [{ say: "She has $100$ and uses $62$.", show: lit("q") }, { say: "Take them away.", show: lit("e") }],
     }),
-    watch("x15-eq", "Pattern $k$ uses all $38$. So $3k + 2 = 38$.", S => { alone(S); show(() => row([A("a", "3k + 2"), op("e", "="), A("b", "38", PINK)]))(S) }, 4.4),
-    ...solve("x15s", parseEq("3k+2=38", "k"), [
-      { k: "cross", id: "b", text: "Move the $+2$ across.", options: ["$-2$", "$+2$", "$\\div 2$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $2$ is added, not multiplying." } },
-      { k: "sum", side: "R", text: "Work out the right side." },
-      { k: "div", text: "What is multiplying $k$? Move it across.", options: ["$\\div 3$", "$\\times 3$", "$-3$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $3$ multiplies $k$." } },
-      { k: "final", text: "So what is $k$?" },
-    ]),
   ]),
+  ...asked({ id: "x15-solve", say: "Pattern $k$ uses all $38$. So solve $3k + 2 = 38$.", card: "(c) Shani has 100 counters.\nShe uses some of the counters to make Pattern 20.\nShe uses all the remaining counters to make Pattern $k$.\nFind the value of $k$.", kind: linearKind("3k+2=38", ["3k=38−2", "3k=36", "k=12"], "k") }),
   ...inQuestion("Here are the first three patterns in a sequence made from counters.\n(ii) Find an expression, in terms of $n$, for the number of counters in Pattern $n$.", [
     qIntro("x16-intro", S => { keys(S); B({ pats: JM(), rows: [terms("pn", "Pattern", [1, 2, 3, 4, 5], { col: BLUE }), terms("pc", "Counters", [8, 12, 16, 20, 24])], cols: 5 })(S) }),
     nthAsk("x16-ii", "What is the $n$th term?", S => { keys(S); B({ pats: JM(), rows: [terms("pn", "Pattern", [1, 2, 3, 4, 5], { col: BLUE }), terms("pc", "Counters", [8, 12, 16, 20, 24])], hops: hops("pc", 4, "+4"), cols: 5 })(S) }, {
@@ -461,22 +449,15 @@ const FIND: Beat[] = [
       walk: [{ say: "It goes up by $4$, so it starts with $4n$.", show: S => { S.eqLit = ["nl"] } }, { say: "Compare $8$ with $4$.", show: S => { S.eqLit = ["ne"] } }],
     }),
   ]),
+  ...asked({ id: "x17-solve", say: "When is $4p + 4$ exactly $150$? Solve it.", card: "(iii) Jamal has 150 counters.\nHe uses these counters to make the largest pattern possible, Pattern $p$.\nFind the value of $p$.", kind: linearKind("4p+4=150", ["4p=150−4", "4p=146", "p=36.5"], "p") }),
   ...inQuestion("(iii) Jamal has 150 counters.\nHe uses these counters to make the largest pattern possible, Pattern $p$.\nFind the value of $p$.", [
-    qIntro("x17-intro", S => { keys(S); show(() => row([A("r", "4n + 4")]))(S) }, { say: "Here is part (iii)." }),
-    watch("x17-eq", "First find where $4p + 4$ is exactly $150$.", S => { alone(S); show(() => row([A("a", "4p + 4"), op("e", "="), A("b", "150")]))(S) }, 4.4),
-    ...solve("x17s", parseEq("4p+4=150", "p"), [
-      { k: "cross", id: "b", text: "Move the $+4$ across.", options: ["$-4$", "$+4$", "$\\div 4$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $4$ is added, not multiplying." } },
-      { k: "sum", side: "R", text: "Work out the right side." },
-      { k: "div", text: "What is multiplying $p$? Move it across.", options: ["$\\div 4$", "$\\times 4$", "$-4$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $4$ multiplies $p$." } },
-      { k: "final", text: "So $p$ is?" },
-    ]),
     ask("x17-whole", "A pattern number is a whole number. So what is the largest pattern he can make?", S => { keys(S); show(() => row([A("a", "p = 36.5")]))(S) }, {
       answer: 36,
       slips: [{ v: "37", say: "Pattern $37$ needs $4 \\times 37 + 4 = 152$ counters. He only has $150$." }],
       form: (_S, box) => lines("w", row([A("a", "p = 36.5")]), row([A("p", "p"), op("e", "="), box])),
       walk: [{ say: "Pattern $37$ would need $152$ counters.", show: lit("a") }, { say: "So round down.", show: lit("e") }],
     }),
-  ]),
+  ], { seen: true }),
   ...inQuestion("(a) The second term of a linear sequence is 28.\nThe fifth term of the sequence is 16.\nFind the first term, the third term and the fourth term of this sequence.", [
     qIntro("x18-intro", S => { keys(S); B(LN())(S) }),
     watch("x18-steps", "From the $2$nd term to the $5$th term is $3$ steps. In a linear sequence, every step is the same.", S => { alone(S); B(LN(true))(S) }, 6.4),
@@ -692,17 +673,15 @@ const QUADS: Beat[] = [
     }),
   ]),
   ...inQuestion("(b) Find an expression, in terms of $n$, for the number of counters in Pattern $n$.", [
-    qIntro("x27-intro", S => { keys(S); B(RB())(S) }, { say: "Here is part (b) of the same question." }),
-    watch("x27-d", "The differences are $5, 7, 9, 11$, and the second differences are all $2$. Half of $2$ is $1$, so it starts with $n^2$.", S => { alone(S); B(RB({ d: true }))(S) }, 7.4),
-    watch("x27-take", "Take $n^2$ from each term. What is left is $2, 4, 6, 8, 10$.", S => { alone(S); B(RB({ d: true, sq: true }))(S) }, 6),
-    nthAsk("x27-lin", "What is the $n$th term of $2, 4, 6, 8, 10$?", S => { keys(S); B(RB({ d: true, sq: true }))(S) }, {
-      target: "2n", ts: [2, 4, 6, 8, 10], under: "l", mistakes: nthMistakes(2, 0),
-      walk: [{ say: "It goes up by $2$.", show: S => { S.eqLit = ["nl"] } }, { say: "Compare it with the $2$ times table.", show: S => { S.eqLit = ["ne"] } }],
-    }),
-    nthAsk("x27-ans", "So what is the $n$th term of $3, 8, 15, 24, 35$?", S => { keys(S); B(RB({ d: true, sq: true }))(S) }, {
+    nthAsk("x27-ans", "This one on your own. What is the $n$th term?", S => { keys(S); B(RB())(S) }, {
       target: "n²+2n", ts: R21, under: "pc", ops: ["x²"], form: "any",
-      slips: [{ v: "n²", say: "$n^2$ gives $1, 4, 9$. Add the $2n$ that was left." }, { v: "2n", say: "Add the $n^2$ as well." }],
-      walk: [{ say: "It starts with $n^2$.", show: S => { S.eqLit = ["nl"] } }, { say: "Then add what was left, $2n$.", show: S => { S.eqLit = ["ne"] } }],
+      slips: [{ v: "n²", say: "$n^2$ gives $1, 4, 9$. The terms are $2, 4, 6$ more, so add their $n$th term." }, { v: "2n", say: "Add the $n^2$ as well." }, { v: "2n²+n", say: "Half the second difference is $1$, so it starts with $n^2$." }, { v: "n²+2", say: "That fits Pattern $1$ only. What is left goes $2, 4, 6$." }],
+      walk: [
+        { say: "Find the differences, $5, 7, 9, 11$. They go up by $2$.", show: S => B(RB({ d: true }))(S) },
+        { say: "Half of $2$ is $1$, so it starts with $n^2$." },
+        { say: "Take $n^2$ from each term. That leaves $2, 4, 6, 8, 10$.", show: S => B(RB({ d: true, sq: true }))(S) },
+        { say: "Find the $n$th term of what is left, and add it on." },
+      ],
     }),
     watch("x27-pic", "The patterns show it too. Pattern $n$ is $n$ rows of $n + 2$. That is $n(n + 2)$, which is $n^2 + 2n$.", S => {
       resetBeat(S); room(S, false, 1.4); B(RB({ parts: true }))(S)
@@ -736,6 +715,32 @@ function TB(split = false): Board {
   }
 }
 
+// ── check yourself ───────────────────────────────────────────────────────
+
+const N = (say: string, end: string) => [{ say, show: lit("nl") }, { say: end, show: lit("ne") }]
+/** One number of the check, with its sequence (or its rule) over it. */
+const one = (id: string, say: string, b: Board | null, lead: string, o: { answer: number; slips?: { v: string; say: string }[]; walk: Walk }): Beat => ask(id, say, S => { keys(S); if (b) B(b)(S) }, {
+  answer: o.answer, calc: true, neg: true, slips: o.slips, form: (_S, box) => row([A("nl", lead), op("ne", "="), box]), walk: o.walk,
+})
+const row1 = (ts: (number | string)[]): Board => ({ rows: [terms("t", undefined, ts, { cellCols: ts.map(v => (v === "?" ? PINK : undefined)) })] })
+const rowN = (ts: number[]): Board => ({ rows: [posRow(ts.length), terms("t", "term", ts)] })
+const CHECK = checkUp("c", [
+  pictured("using a term-to-term rule",
+    ["This is the term-to-term rule for a sequence.\nMultiply by 3 and subtract 2\nThe first three terms are 2, 4 and 10.\nWrite down the next term.", one("c1", "What is the next term?", row1([2, 4, 10, "?"]), "\\text{next}", { answer: 28, slips: [{ v: "30", say: "That's $10 \\times 3$. Now subtract $2$." }, { v: "16", say: "Use the rule on $10$. Multiply by $3$, then subtract $2$." }, { v: "24", say: "Multiply first, then subtract. $10 \\times 3 - 2$." }], walk: N("Multiply $10$ by $3$.", "Then subtract $2$.") })],
+    ["This is the term-to-term rule for a sequence.\nMultiply by 2 and subtract 3\nThe first three terms are 5, 7 and 11.\nWrite down the next term.", one("c1-like", "One more. What is the next term?", row1([5, 7, 11, "?"]), "\\text{next}", { answer: 19, slips: [{ v: "22", say: "That's $11 \\times 2$. Now subtract $3$." }, { v: "16", say: "Multiply first, then subtract. $11 \\times 2 - 3$." }], walk: N("Multiply $11$ by $2$.", "Then subtract $3$.") })]),
+  pictured("a term from the $n$th term",
+    ["The $n$th term of a sequence is $7n - 3$.\nFind the 20th term.", one("c2", "What is the $20$th term?", null, "\\text{20th term}", { answer: 137, slips: [{ v: "119", say: "Multiply first, then subtract. $7 \\times 20 - 3$." }, { v: "140", say: "That's $7 \\times 20$. Now subtract $3$." }], walk: N("Put $20$ in for $n$.", "Multiply, then subtract $3$.") })],
+    ["The $n$th term of a sequence is $4n + 5$.\nFind the 15th term.", one("c2-like", "One more. What is the $15$th term?", null, "\\text{15th term}", { answer: 65, slips: [{ v: "80", say: "Multiply first, then add. $4 \\times 15 + 5$." }, { v: "60", say: "That's $4 \\times 15$. Now add $5$." }], walk: N("Put $15$ in for $n$.", "Multiply, then add $5$.") })]),
+  pictured("a linear $n$th term",
+    ["These are the first four terms of a sequence.\n$4 \\quad 9 \\quad 14 \\quad 19$\nFind an expression for the $n$th term.", nthAsk("c3", "What is the $n$th term?", S => { keys(S); B(rowN([4, 9, 14, 19]))(S) }, { target: "5n−1", ts: [4, 9, 14, 19], under: "t", mistakes: nthMistakes(5, -1), walk: N("It goes up by $5$, so it starts with $5n$.", "Compare $4$ with $5$.") })],
+    ["These are the first four terms of a sequence.\n$20 \\quad 17 \\quad 14 \\quad 11$\nFind an expression for the $n$th term.", nthAsk("c3-like", "One more. What is the $n$th term?", S => { keys(S); B(rowN([20, 17, 14, 11]))(S) }, { target: "23−3n", ts: [20, 17, 14, 11], under: "t", mistakes: nthMistakes(-3, 23), walk: N("It goes down by $3$, so it starts with $-3n$.", "Compare $20$ with $-3$.") })]),
+  { what: "finding which term it is", id: "c4", say: "Write your working.", made: true, card: "Pattern $n$ uses $4n + 3$ counters.\nPattern $k$ uses $63$ counters.\nFind the value of $k$.", kind: linearKind("4k+3=63", ["4k=63−3", "4k=60", "k=15"], "k"),
+    like: { id: "c4-like", say: "One more like it.", card: "Pattern $n$ uses $3n + 5$ counters.\nPattern $k$ uses $62$ counters.\nFind the value of $k$.", kind: linearKind("3k+5=62", ["3k=62−5", "3k=57", "k=19"], "k") } },
+  pictured("a quadratic $n$th term",
+    ["These are the first five terms of a sequence.\n$0 \\quad 3 \\quad 8 \\quad 15 \\quad 24$\nFind an expression for the $n$th term.", nthAsk("c5", "What is the $n$th term?", S => { keys(S); B(rowN([0, 3, 8, 15, 24]))(S) }, { target: "n²−1", ts: [0, 3, 8, 15, 24], under: "t", ops: ["x²"], slips: [{ v: "n²+1", say: "$n^2$ gives $1, 4, 9$. Each term is $1$ less." }, { v: "n²", say: "$n^2$ gives $1, 4, 9$. Compare each term with it." }], walk: N("The differences are $3, 5, 7, 9$, so it has $n^2$ in it.", "Compare the terms with $1, 4, 9, 16, 25$.") })],
+    ["These are the first five terms of a sequence.\n$3 \\quad 6 \\quad 11 \\quad 18 \\quad 27$\nFind an expression for the $n$th term.", nthAsk("c5-like", "One more. What is the $n$th term?", S => { keys(S); B(rowN([3, 6, 11, 18, 27]))(S) }, { target: "n²+2", ts: [3, 6, 11, 18, 27], under: "t", ops: ["x²"], slips: [{ v: "n²−2", say: "$n^2$ gives $1, 4, 9$. Each term is $2$ more." }, { v: "n²", say: "$n^2$ gives $1, 4, 9$. Compare each term with it." }], walk: N("The differences are $3, 5, 7, 9$, so it has $n^2$ in it.", "Compare the terms with $1, 4, 9, 16, 25$.") })]),
+])
+
 // ── the end ──────────────────────────────────────────────────────────────
 
 const END: Beat[] = [
@@ -752,6 +757,7 @@ const END: Beat[] = [
           "Squares, cubes and powers make $n^2$, $n^3$ and $2^n$. Compare a sequence with them to see what is added.",
           "If the second differences are the same, half of one is the number of $n^2$. Take that away, and what is left is linear.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -759,7 +765,7 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...RULES, ...NTH, ...FIND, ...POWERS, ...QUADS, ...END]
+const BEATS_LIST: Beat[] = [...RULES, ...NTH, ...FIND, ...POWERS, ...QUADS, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["tr-pats", "Terms and rules"],
@@ -767,6 +773,7 @@ const PARTS: [string, string][] = [
   ["x9-intro", "Finding the nth term"],
   ["pw-sq", "Powers in sequences"],
   ["x25-intro", "Quadratic sequences"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

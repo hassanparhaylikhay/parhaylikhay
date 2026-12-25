@@ -449,7 +449,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "sequences": {
     title: "Sequences",
-    description: "Counter patterns, the term-to-term rule and the nth term: finding it for linear sequences, powers, two sequences joined, and quadratic sequences by second differences, with past paper questions.",
+    description: "Counter patterns, the term-to-term rule and the nth term: finding it for linear sequences, powers, two sequences joined, and quadratic sequences by second differences, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/02/07",
     Lesson: SeqLesson,
   },
@@ -479,7 +479,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "sketching-curves": {
     title: "Sketching curves",
-    description: "The shape of a graph from its equation, where it crosses the axes, the turning point from the completed square, asymptotes, and finding an equation from a sketch, with past paper questions.",
+    description: "Draw each graph yourself: its shape, where it crosses the axes, the turning point from the completed square, and asymptotes. Then find an equation from a sketch. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/11",
     Lesson: SketchLesson,
   },

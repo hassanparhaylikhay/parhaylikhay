@@ -17,7 +17,7 @@ const smallestFactor = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) 
 
 async function playNumber(slug, name, special = {}) {
   const T = await open(slug, name)
-  const { page, next, tap, expect, fail, TOUCH, tapSel, api, drag, path } = T
+  const { page, next, tap, expect, fail, TOUCH, tapSel, api, drag, path, press, moveTo, release } = T
 
   const beats = await page.evaluate(() => window.__beatApi.beats.map(b => ({ id: b.id, cta: b.cta, done: b.done, skip: b.skip, open: b.open })))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
@@ -97,6 +97,13 @@ async function playNumber(slug, name, special = {}) {
   /** What the teacher says where the phrase is (a by-hand beat, the open board). */
   const voiceLike = async (re, what) => { const v = await page.evaluate(() => { const S = window.__beatScene; return S.voice ? S.voice.text : "" }); await expect(re.test(v), `${what}: does not say ${re} (${v})`) }
   const tapGraphAt = async (x, y) => { const p = await api("graphAt", x, y); if (!p) return fail(`no graph point ${x},${y}`); await tap(p[0], p[1]); await sleep(700) }
+  /** One stroke with the finger through these points of the graph: a curve the student draws, right or wrong. */
+  const stroke = async (f, x0, x1, n = 30) => {
+    const pts = []
+    for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, p = await api("graphAt", x, f(x)); if (p) pts.push(p) }
+    if (pts.length < 2) return fail("nothing to draw on")
+    await path(pts); await sleep(900)
+  }
   const tapSeqCell = async key => { const p = await api("seqAt", key); if (!p) return fail("no cell " + key); await tap(p[0], p[1]); await sleep(600) }
   const tapAtom = async id => { const p = await api("atomAt", id); if (!p) return fail("no piece " + id); await tap(p[0], p[1]); await sleep(700) }
   const tapCell = async v => { const p = await api("cellAt", v); if (!p) return fail("no cell " + v); await tap(p[0], p[1]); await sleep(500) }
@@ -198,6 +205,7 @@ async function playNumber(slug, name, special = {}) {
       fm: S.fmach && S.fmach.tap && S.onFmTap && S.fmach.want && S.fmach.want.length ? S.fmach.want[0] : null,
       // a graph drag, as world points to move the finger through: a trace along its line, the ruler's end
       // turned onto the tangent, a handle pulled to S.vals.handleWant
+      mover: S.graph && S.graph.move && S.graph.move.open && !S.graph.move.auto ? true : null,
       gdrag: (() => {
         const G = S.graph
         if (!G || !S.onGraphDrag || S.got.has("dragged")) return null
@@ -207,6 +215,11 @@ async function playNumber(slug, name, special = {}) {
           const n = 40, out = []
           for (let i = 0; i <= n; i++) { const k = Math.min(l.pts.length - 1, Math.round((i / n) * (l.pts.length - 1))); out.push(l.pts[k]) }
           return out
+        }
+        // the student's own pen: the first piece of the curve that isn't drawn yet
+        if (G.pen && G.pen.open) {
+          const l = G.pen.runs.find((_, i) => !G.pen.got.some(g => g.piece === i)), n = 36
+          return l ? Array.from({ length: n + 1 }, (_, i) => l[Math.round((i / n) * (l.length - 1))]) : null
         }
         if (G.ruler && G.ruler.turn && G.ruler.m !== G.ruler.want) {
           const R = G.ruler, out = []
@@ -319,6 +332,14 @@ async function playNumber(slug, name, special = {}) {
     }
     if (L.fdrag) { await drag(L.fdrag.from, L.fdrag.to, 24); await sleep(1100); return true }
     if (L.pull) { await drag(L.pull.from, L.pull.to, 24); await sleep(900); return true }
+    if (L.mover) {
+      // a hand that follows the line to match, in time with the clock
+      let a = await api("moveAim")
+      if (!a || a.over) { await sleep(400); return true }
+      await press(a.p[0], a.p[1])
+      for (const t0 = now(); now() - t0 < 20000 && a && !a.over; a = await api("moveAim")) { await moveTo(a.p[0], a.p[1]); await sleep(40) }
+      await release(); await sleep(900); return true
+    }
     if (L.gdrag) {
       const pts = []
       for (const q of L.gdrag) { const p = await api("graphAt", q[0], q[1]); if (p) pts.push(p) }
@@ -360,7 +381,7 @@ async function playNumber(slug, name, special = {}) {
     }
   })
   /** The line with one thing changed that makes it wrong. */
-  const spoilt = v => { const i = v.search(/[+−](?=[^+−]*$)/); return i > 0 && /[\da-zA-Z)²]/.test(v[i - 1]) ? v.slice(0, i) + (v[i] === "+" ? "−" : "+") + v.slice(i + 1) : v.replace(/\d(?=\D*$)/, d => String((Number(d) + 1) % 10)) }
+  const spoilt = v => { const i = v.search(/[+−](?=[^+−]*$)/); return i > 0 && /[\da-zA-Z)²]/.test(v[i - 1]) ? v.slice(0, i) + (v[i] === "+" ? "−" : "+") + v.slice(i + 1) : (/\d/.test(v) ? v.replace(/\d(?=\D*$)/, d => String((Number(d) + 1) % 10)) : /k/.test(v) ? v.replace(/k[÷×]?/, "") : `${v}+1`) }
   /** A question on the open board, from its first line to its arrow. */
   const playOpen = async (id, ms = 150000) => {
     const t0 = now(), slips = !!process.env.SLIPS
@@ -423,7 +444,7 @@ async function playNumber(slug, name, special = {}) {
     return false
   }
 
-  const ctx = { ...T, at, moved, st, type, slip, tapGraphAt, notYet, noteLike, voiceLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
+  const ctx = { ...T, at, moved, stroke, st, type, slip, tapGraphAt, notYet, noteLike, voiceLike, tapStrip, tapXCell, tapBlock, tapYear, setDrop, tapRegion, tapSetItem, tapScalePt, dragLevel, tapDRow, sweep, nestDrop, tapAtom, tapSeqCell, tapCell, tapLine, tapList, tapPart, tapNode, pcell, rows, pick, vennDrop, solve, act, look, sleep }
   const FROM = +(process.env.FROM || 1)
   for (const b of beats.slice(FROM - 1)) {
     // (a question only for a student who slipped)

@@ -68,7 +68,7 @@ const PICKS = {
   "travel-graphs": "cv-across",
   "speed-time-graphs": "ar-total",
   "graphs-of-functions": "x3-cmark",
-  "sketching-curves": "x4-mark",
+  "sketching-curves": "a-x",
   functions: "i-undo",
   "coordinates-and-gradient": "s-step",
   "length-and-midpoint": "m-rule",

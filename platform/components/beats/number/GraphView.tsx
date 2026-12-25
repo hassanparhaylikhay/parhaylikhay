@@ -1,7 +1,7 @@
 "use client"
 
 import type { Vec } from "../geometry"
-import { type Scene, type Layout, GRID, YELLOW, PINK, GREEN, clamp, smooth, drawnBox } from "./scene"
+import { type Scene, type Layout, GRID, BLUE, YELLOW, PINK, GREEN, clamp, smooth, drawnBox } from "./scene"
 import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaPts, GONE } from "./graph"
 
 const AXIS = "#888780"
@@ -32,6 +32,31 @@ function tableLines(S: Scene, G: Graph, g: GGeom, out: React.ReactNode[]) {
   for (let i = 0; i <= n; i++) { const x = tg.x0 + tg.labW + tg.colW * i; out.push(<line key={`tbc${i}`} x1={x} y1={tg.y0} x2={x} y2={tg.y0 + tg.rowH * 2} stroke="#7a7875" strokeWidth={i === 0 ? 2.2 : 1.1} opacity={e} />) }
   for (const i of T.lit ?? []) out.push(<rect key={`tbl${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={PINK} fillOpacity={0.1} stroke={PINK} strokeWidth={1.8}>{breathe(0.35, 1, "1.5s")}</rect>)
   for (const i of T.ok ?? []) out.push(<rect key={`tbk${i}`} x={tg.x0 + tg.labW + tg.colW * i + 3} y={tg.y0 + tg.rowH + 3} width={tg.colW - 6} height={tg.rowH - 6} rx={5} fill={GREEN} fillOpacity={0.1} stroke={GREEN} strokeWidth={1.6} />)
+}
+
+const along = (ps: Vec[], n: number): Vec[] => { const L = lenOf(ps); return Array.from({ length: n + 1 }, (_, i) => { const c = cut(ps, (L * i) / n); return c[c.length - 1] }) }
+/** The student's own strokes: the one under the finger, the right ones settling onto the true curve, a wrong one fading, and the curve shown faintly. */
+function penLines(S: Scene, G: Graph, g: GGeom, out: React.ReactNode[]) {
+  const N = G.pen
+  if (!N) return
+  const scr = (ps: Vec[]) => ps.map(q => g.P(q[0], q[1])), ink = { stroke: BLUE, strokeWidth: 3, fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const
+  const ps: React.ReactNode[] = []
+  if (N.ghost !== null) {
+    // drawn slowly, one piece after another, then it stays a while and goes
+    const t = S.time - N.ghost, all = N.runs.map(scr), tot = all.reduce((s, r) => s + lenOf(r), 0)
+    let left = smooth(clamp(t / 2.6, 0, 1)) * tot
+    const op = 0.75 * (1 - clamp((t - 6) / 0.8, 0, 1))
+    all.forEach((r, i) => { const l = lenOf(r), part = cut(r, Math.min(l, left)); left = Math.max(0, left - l); if (op > 0 && part.length > 1) ps.push(<path key={`gh${i}`} d={pathOf(part)} stroke="#7a7875" strokeWidth={2.4} strokeDasharray="4 7" strokeLinecap="round" fill="none" opacity={op} />) })
+  }
+  if (N.bad) { const op = 1 - clamp((S.time - N.bad.t) / 1.1, 0, 1); if (op > 0) ps.push(<path key="pbad" d={pathOf(scr(N.bad.pts))} {...ink} stroke="#a8a59c" opacity={op} />) }
+  N.got.forEach((s, i) => {
+    const u = smooth(clamp((S.time - s.t) / 1.1, 0, 1)), to = scr(N.runs[s.piece])
+    if (u >= 1) { ps.push(<path key={`pg${i}`} d={pathOf(to)} {...ink} />); return }
+    const from = scr(s.raw), a = along(from[0][0] <= from[from.length - 1][0] ? from : [...from].reverse(), 70), b = along(to, 70)
+    ps.push(<path key={`pg${i}`} d={pathOf(a.map((q, k) => [q[0] + (b[k][0] - q[0]) * u, q[1] + (b[k][1] - q[1]) * u] as Vec))} {...ink} />)
+  })
+  if (N.live && N.live.length > 1) { const L = scr(N.live), tip = L[L.length - 1]; ps.push(<path key="pl" d={pathOf(L)} {...ink} />, <circle key="plt" cx={tip[0]} cy={tip[1]} r={5} fill={BLUE} />) }
+  out.push(<g key="pen" clipPath="url(#pl-gclip)">{ps}</g>)
 }
 
 /** The graph: graph paper (or a sketch), the axes, areas, lines drawn like a pen, triangles, readings, points and the road. */
@@ -262,6 +287,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<g key={`going${b.t}-${i}`} opacity={f}>{gone}</g>)
   })
   under(G, out)
+  penLines(S, G, g, out)
   // the ruler: turned about its point; pink rings where it still cuts the curve, yellow once it just touches
   if (G.ruler) {
     const R = G.ruler
@@ -299,8 +325,16 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     out.push(<path key="road" d={`M ${R.x0} ${R.y} L ${R.x1} ${R.y} M ${R.x0} ${R.y - 6} L ${R.x0} ${R.y + 6} M ${R.x1} ${R.y - 6} L ${R.x1} ${R.y + 6}`} stroke={AXIS} strokeWidth={2} strokeLinecap="round" fill="none" />)
     if (w && line) {
       const x = R.x0 + (R.x1 - R.x0) * w.u
-      out.push(<circle key="walker" cx={x} cy={R.y} r={8} fill={line.col} />)
-      const drawing = S.time > line.t0 && S.time < line.t0 + line.dur
+      const M = G.move
+      if (M && G.road.mode === "dist") out.push(<circle key="walkh" cx={x} cy={R.y} r={16 + (M.t0 === null || M.over ? 3 * Math.sin(S.time * 4) : 0)} fill={YELLOW} fillOpacity={0.18} />)
+      out.push(<circle key="walker" cx={x} cy={R.y} r={M ? 9.5 : 8} fill={M && G.road.mode === "dist" ? YELLOW : line.col} />)
+      if (M && G.road.mode === "speed") {
+        // the speed now, held by the finger, at the end of the line
+        const [hx, hy] = P(w.now, G.y0 + M.now * (G.y1 - G.y0))
+        out.push(<circle key="spdh" cx={hx} cy={hy} r={16 + (M.t0 === null || M.over ? 3 * Math.sin(S.time * 4) : 0)} fill={YELLOW} fillOpacity={0.18} />)
+        out.push(<circle key="spd" cx={hx} cy={hy} r={9.5} fill={YELLOW} />)
+      }
+      const drawing = M ? M.t0 !== null && !M.over : S.time > line.t0 && S.time < line.t0 + line.dur
       if (drawing) { const nx = P(w.now, 0)[0]; out.push(<line key="now" x1={nx} y1={g.Y0} x2={nx} y2={g.Y1} stroke={line.col} strokeOpacity={0.3} strokeWidth={1.5} />) }
     }
   }

@@ -185,7 +185,7 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     await press("Enter"); await says("Write your next line first."); await button("Give me a hint")
     await says("Which side do you want the $x$ terms on?"); await tap("o0R")
     await says("Good. Which $x$ term has to cross over?")
-    await tap("o0L0"); await says("That's a number. Look for an $x$ term.")
+    await tap("o0L0"); await says("That's a number. Look for the $x$ terms.")
     await tap("o0R0"); await says("The $2x$ is already on that side.")
     await tap("o0L1"); await says("What does $-5x$ become when it crosses?")
     await pick("-5x"); await says("It changes its sign when it crosses the $=$.")

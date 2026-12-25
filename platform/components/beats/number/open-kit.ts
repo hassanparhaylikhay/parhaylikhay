@@ -4,7 +4,7 @@
  * the check at the end of the lesson.
  */
 
-import { type Beat, look, room, setQuestion, watch } from "./kit"
+import { type Beat, inQuestion, look, room, setQuestion, watch } from "./kit"
 import { type Scene, resetBeat } from "./scene"
 import type { Kind } from "./openkind"
 import { keepResult, lessonHere } from "../place"
@@ -119,6 +119,16 @@ export function asCheck(b: Beat, what: string): Beat {
     },
   }
 }
+/** Said with its number in the check: the question's card makes room for the whole of it. */
+const counted = (b: Beat, say: string): Beat => ({ ...b, say, enter: S => { b.enter(S); if (S.question) { S.question.say = say; if (S.question.own) S.question.own = [say, ...S.question.own.slice(1)] } } })
+/** Steps on a picture of a question of ours, on its card. */
+export const ownQ = (text: string, ...beats: Beat[]): Beat[] => inQuestion(text, beats).map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); if (S.question) S.question.made = true } }))
+/** How those steps went is kept, as it is for a question on the open board. */
+export const tracked = (what: string, beats: Beat[]): Beat[] => beats.map(b => asCheck(b, what))
+/** Beats only for a student who slipped on one of the steps `ids`, or needed help with it. */
+export const onlyAfter = (ids: string[], beats: Beat[]): Beat[] => beats.map(b => ({ ...b, skip: (S: Scene) => !ids.some(id => recOf(S, id)?.first === false) }))
+/** A question of the check done on a picture, on a card of our own. */
+export const pictured = (what: string, a: [string, Beat], b: [string, Beat]): CheckPic => ({ what, beat: ownQ(a[0], a[1])[0], like: ownQ(b[0], b[1])[0] })
 const isPic = (q: CheckQ | CheckPic): q is CheckPic => "beat" in q
 const partsOf = (q: CheckQ | CheckPic) => (isPic(q) ? [q.beat.id] : [q.id, ...(q.then ? [q.then.id] : [])])
 const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).flatMap(x => ("kind" in x ? asked(ours(x), { skip }) : [{ ...x, skip }]))
@@ -132,7 +142,7 @@ const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Be
 export function checkUp(id: string, qs: (CheckQ | CheckPic)[]): Beat[] {
   const of = qs.length, firsts = (S: Scene) => qs.map(q => partsOf(q).every(p => recOf(S, p)?.first === true))
   const count = (i: number, say: string) => `Question $${i + 1}$ of $${of}$. ${say}`.trim()
-  const asks: Beat[] = qs.flatMap((q, i): Beat[] => (isPic(q) ? [{ ...asCheck(q.beat, q.what), say: count(i, q.beat.say) }] : [...(q.read ? [{ ...readFirst(q), say: count(i, q.read) }] : []), {
+  const asks: Beat[] = qs.flatMap((q, i): Beat[] => (isPic(q) ? [counted(asCheck(q.beat, q.what), count(i, q.beat.say))] : [...(q.read ? [{ ...readFirst(q), say: count(i, q.read) }] : []), {
     ...solve(q),
     enter: S => {
       resetBeat(S)
