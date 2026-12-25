@@ -461,19 +461,19 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "travel-graphs": {
     title: "Travel and conversion graphs",
-    description: "Read and draw conversion graphs, see a journey drawn as a distance-time graph, find speeds and average speeds from it, and complete journeys, with past paper questions.",
+    description: "Read and draw conversion graphs, see a journey drawn as a distance-time graph, make one yourself by moving someone along a road, find speeds and average speeds from it, and complete journeys, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/02/09",
     Lesson: TravelLesson,
   },
   "speed-time-graphs": {
     title: "Speed-time graphs",
-    description: "What a speed-time graph shows, acceleration and deceleration from its gradient, distance as the area under it, finding an unknown speed or time, and drawing one, with past paper questions.",
+    description: "Drive a car and watch its graph draw itself. Then acceleration from the gradient, distance as the area under the line, finding an unknown speed or time, and drawing one, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/02/09",
     Lesson: SpeedLesson,
   },
   "graphs-of-functions": {
     title: "Graphs of functions",
-    description: "Work out a table of values, plot the points and join them with one smooth curve, then use the graph: a minimum point, solving equations where the curve meets a line, and the gradient from a tangent, with past paper questions.",
+    description: "Work out a table of values, plot the points and draw the curve yourself. Then use the graph: a minimum point, solving equations where the curve meets a line, the gradient from a tangent, and rules with x underneath, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/02/10",
     Lesson: GraphsLesson,
   },

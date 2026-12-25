@@ -12,7 +12,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, GONE, atilesGeom, tileSize, tileShow, tileNum, pullEnd, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, GONE, atilesGeom, tileSize, tileShow, tileNum, pullEnd, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay, plainOf,
 } from "./scene"
 import { piecesBox } from "./openboard"
 
@@ -1408,6 +1408,7 @@ function YearsView({ S, L }: { S: Scene; L: Layout }) {
 }
 
 /** When each scene's card last changed what it shows (its text fades in again). */
+const coverOf = new WeakMap<Scene, { v: number; t: number }>()
 const cardText = new WeakMap<Scene, { text: string; t: number }>()
 function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   const Q = S.question, b = L.question
@@ -1426,6 +1427,10 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   const words = (t: string) => t.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)
   // on the smallest phones a folded card goes, and its name comes up beside the close button
   const up = S.dl.qup ?? (b.up ? 1 : 0)
+  // a folded card gives way to a note of two lines or more over it, and comes back after
+  const over = b.bar && !!S.note && plainOf(S.note.text).length * 8.2 > Math.min(520, S.w - 64), c0 = coverOf.get(S) ?? { v: 0, t: S.time }
+  const cover = clamp(c0.v + (over ? 1 : -1) * Math.max(0, S.time - c0.t) / 0.25, 0, 1)
+  coverOf.set(S, { v: cover, t: S.time })
   const box = { position: "absolute", left: b.x0, top: b.y0, width: b.x1 - b.x0, boxSizing: "border-box", padding: pad, borderRadius: 12, border: "1px solid rgba(232,230,224,0.16)", color: CHALK, fontSize: b.size, lineHeight: 1.5, pointerEvents: "none" } as const
   return (
     <>
@@ -1435,7 +1440,7 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
           <ChevronDown size={15} strokeWidth={1.8} style={{ transform: `rotate(${Q.open ? 180 : 0}deg)`, transition: "transform 200ms" }} />
         </div>
       )}
-      {up < 0.99 && <div data-qcard={up > 0.5 ? undefined : ""} data-folded={b.bar ? "" : undefined} className={styles.qcard} style={{ ...box, height: hgt, overflow: "hidden", background: "rgba(232,230,224,0.035)", opacity: ee * (1 - up) * S.vis.board.v, transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)` }}>
+      {up < 0.99 && <div data-qcard={up > 0.5 ? undefined : ""} data-folded={b.bar ? "" : undefined} className={styles.qcard} style={{ ...box, height: hgt, overflow: "hidden", background: "rgba(232,230,224,0.035)", opacity: ee * (1 - up) * S.vis.board.v * (1 - cover), transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)` }}>
         {name}
         <div style={{ opacity: b.bar ? 1 - tf : tf }}>{words(b.text)}</div>
         {b.bar && <ChevronDown size={15} strokeWidth={1.8} color={QUIET} style={{ position: "absolute", right: 12, top: 9, opacity: tf }} />}

@@ -14,6 +14,10 @@ playNumber("speed-time-graphs", "play-speed", {
   "x6-s": async c => { await c.slip("20", /top speed/); await c.solve("x6-s") },
   "x7-a": async c => { await c.slip("160", /Half of/); await c.solve("x7-a") },
   "x10-w": async c => { await c.slip("60", /5 times width/); await c.solve("x10-w") },
-  "x12-exp": async c => { await c.slip("-40", /6T = 240/); await c.solve("x12-exp") },
+  "x5-tot": async c => { await c.slip("4100", /Halve it/); await c.slip("2100", /triangle on top/); await c.solve("x5-tot") },
+  "x12-tri": async c => { await c.slip("12T", /halve 12T/); await c.solve("x12-tri") },
+  "x12-wide": async c => { await c.slip("T-140", /take T away from 140/); await c.solve("x12-wide") },
+  "c1": async c => { await c.pick(0); await c.noteLike(/only when the speed is 0/, "stopped"); await c.pick(1); await c.moved("c1") },
+  "c4": async c => { await c.slip("40", /first part is a triangle/); await c.solve("c4") },
   "x13-flat": async c => { await c.tapGraphAt(60, 10); await c.noteLike(/until 80 seconds/, "too short"); await c.solve("x13-flat") },
 })

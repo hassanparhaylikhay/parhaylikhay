@@ -71,10 +71,10 @@ const E1 = {
   s1: () => row([A("ft", "x"), op("eq", "="), A("r", "7"), op("m", "\\times"), A("fb", "3", YELLOW)]),
 }
 const E2 = {
-  s0: () => row([F("f", "m", "2"), op("s4", "-"), A("n4", "4"), op("eq", "="), A("r", "5")]),
-  s1: () => row([F("f", "m", "2"), op("eq", "="), A("r", "5"), op("s4", "+"), A("n4", "4")]),
-  s2: () => row([F("f", "m", "2"), op("eq", "="), A("r9", "9")]),
-  s3: () => row([A("ft", "m"), op("eq", "="), A("r9", "9"), op("m", "\\times"), A("fb", "2", YELLOW)]),
+  s0: () => row([F("h", "m", "2"), op("s4", "-"), A("n4", "4"), op("eq", "="), A("r", "5")]),
+  s1: () => row([F("h", "m", "2"), op("eq", "="), A("r", "5"), op("s4", "+"), A("n4", "4")]),
+  s2: () => row([F("h", "m", "2"), op("eq", "="), A("r9", "9")]),
+  s3: () => row([A("ht", "m"), op("eq", "="), A("r9", "9"), op("m", "\\times"), A("hb", "2", YELLOW)]),
 }
 const NUMBOT: Beat[] = [
   partsBeat("nb-parts", "This bar is $x$, cut into $3$ equal parts. One part is $4$. How big is $x$?", { n: 3, one: 4, end: "The $3$ divides $x$. On the other side it multiplies." }),
@@ -103,12 +103,12 @@ const NUMBOT: Beat[] = [
       walk: [{ say: "The right side is $5 + 4$.", show: lit("r", "n4") }, { say: "Add them.", show: lit("e2") }],
     }),
     crossBeat("x2-b", "Now what is dividing $m$? Drag it across.", at(E2.s2), {
-      ids: ["fb"], label: "2", options: ["$\\times 2$", "$\\div 2$", "$-2$"], answer: 0, notes: { 1: "The $2$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = E2.s3 },
+      ids: ["hb"], label: "2", options: ["$\\times 2$", "$\\div 2$", "$-2$"], answer: 0, notes: { 1: "The $2$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = E2.s3 },
     }),
     ask("x2-ans", "So what is $m$?", at(E2.s3), {
       answer: 18, calc: true, slips: [{ v: "4.5", say: "The $2$ moved across as a times. It is $9 \\times 2$." }, { v: "11", say: "It is $9 \\times 2$, not $9 + 2$." }],
       form: (_S, box) => stack("w", E2.s3(), row([A("mm", "m"), op("e2", "="), box])),
-      walk: [{ say: "The $2$ now multiplies the $9$.", show: lit("fb", "r9") }, { say: "Work out $9 \\times 2$.", show: lit("e2") }],
+      walk: [{ say: "The $2$ now multiplies the $9$.", show: lit("hb", "r9") }, { say: "Work out $9 \\times 2$.", show: lit("e2") }],
     }),
   ]),
   pickBeat("nb-whole", "Here the top has two terms. What does the $4$ divide?", S => {

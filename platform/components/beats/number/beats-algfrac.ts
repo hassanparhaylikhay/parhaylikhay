@@ -191,7 +191,7 @@ const MULDIV: Beat[] = [
         { v: "n²÷6", say: "Only one $m$ cancels. One is left on the top." },
         { v: "6mn²", say: "$15$ goes into $90$ six times, so the $6$ is on the bottom." },
       ],
-      form2: (_S, box) => lines("w", Q4(), row([op("e", "="), F("m", "15m^2n^2", "90m"), op("e2", "="), box])),
+      form2: (_S, box) => lines("w", Q4(), row([op("e", "="), frac("mr", atom("mt", "15m^2n^2"), atom("mb", "90m")), op("e2", "="), box])),
       walk: [{ say: "$15$ goes into $15$ and $90$.", show: lit("mt", "mb") }, { say: "And one $m$ is in both.", show: lit("mt", "mb") }],
     }),
   ]),

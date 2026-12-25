@@ -708,6 +708,8 @@ export interface NumInput {
   answer: number
   state: "idle" | "wrong" | "right" | "guessed"
   tries: number
+  /** how many of the question's own hints a wrong answer has brought */
+  told?: number
   wrongAt: number
   /** a calm "not yet" sent it back */
   fresh?: boolean
@@ -5139,7 +5141,7 @@ function check(S: Scene, inp: NumInput) {
 }
 
 /** Letters all positive (for answers with a square root). */
-export const POS_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.21 + k * 0.67 + i * 0.137).toFixed(4))])))
+export const POS_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((ch, i) => [ch, Number((1.21 + k * 0.67 + i * 0.137).toFixed(4))])))
 /** Is a typed answer the same as a slip's? By value: any order of terms, 4 and 4.0 alike. */
 function sameAnswer(inp: NumInput, slip: string, as: string, tol = 1e-9): boolean {
   const a = slip.replace(/-/g, "−"), b = as.replace(/-/g, "−")
@@ -5181,9 +5183,12 @@ function wrong(S: Scene, inp: NumInput, as: string, note?: string, ok?: number[]
     const v = Number(as.replace(/−/g, "-")), k = inp.kind === "num" && v ? Math.log10(Math.abs(v / inp.answer)) : 0
     if (Number.isFinite(k) && Math.abs(k) > 0.5 && Math.abs(k - Math.round(k)) < 1e-9 && String(inp.answer).replace(/[-.0]/g, "").length > 1) say(S, "The digits are right. Check the size of the number.", "wrong", 4.6)
     else {
-      const h = S.hints[Math.min(inp.tries, S.hints.length) - 1], ids = (h.show as { ids?: string[] } | undefined)?.ids
+      inp.told = (inp.told ?? 0) + 1
+      const h = S.hints[Math.min(inp.told, S.hints.length) - 1], ids = (h.show as { ids?: string[] } | undefined)?.ids
       say(S, h.say, "wrong", 7)
       if (ids) S.eqLit = S.hintLit = ids
+      // on a graph the hint draws what it talks about (the answer's own line stays as it is)
+      else if (S.graph && typeof h.show === "function") { const eq = S.eqFn; (h.show as (S: Scene) => void)(S); S.eqFn = eq }
     }
   }
   inp.onWrong?.(S, as)
@@ -5244,7 +5249,7 @@ export const FULL_KEYS: string[][] = [
   ["6", "7", "8", "9", "0", "×", "÷", "go"],
 ]
 /** Values the letters take when an algebra answer is checked (any equivalent answer agrees at all of them). */
-export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((ch, i) => [ch, Number((1.37 + k * 0.91 + i * 0.173 * (k % 2 ? -1 : 1)).toFixed(4))])))
+export const ALG_ENV: Record<string, number>[] = [0, 1, 2].map(k => Object.fromEntries("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((ch, i) => [ch, Number((1.37 + k * 0.91 + i * 0.173 * (k % 2 ? -1 : 1)).toFixed(4))])))
 /** The keys of an algebra answer: digits, its letters and brackets, + and −, the square. */
 export const algKeys = (vars: string[], ops: string[] = ["x²"]): string[][] => {
   if (!ops.includes("xⁿ")) return algKeys0(vars, ops)

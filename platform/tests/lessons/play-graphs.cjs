@@ -15,9 +15,17 @@ playNumber("graphs-of-functions", "play-graphs", {
   // a guess: the wrong one is calm, then the lesson shows
   "r-join": async c => { await c.pick(0); await c.moved("r-join") },
   "r-trace": async c => {
-    const pts = []; for (let x = -3; x <= -1.5; x += 0.1) pts.push([x, x * x])
-    await dragWorld(c, pts); await c.noteLike(/Keep going/, "trace let go early"); await c.solve("r-trace")
+    // it stops too early, then point to point with a ruler
+    await c.stroke(x => x * x, -3, -0.5); await c.noteLike(/first cross to the last/, "half the curve")
+    // (on a phone's small graph a ruled line is the curve to within a finger's width)
+    if (!(+process.env.W < 700)) {
+      const pts = []; for (let k = -3; k < 3; k++) for (let u = 0; u < 1; u += 0.1) pts.push([k + u, k * k + (2 * k + 1) * u])
+      pts.push([3, 9])
+      await dragWorld(c, pts); await c.noteLike(/straight lines|misses/, "ruled lines")
+    }
+    await c.solve("r-trace")
   },
+  "x2-draw": async c => { await c.stroke(x => (x ** 3 - 5 * x + 4) * 0.4, -3, 3); await c.noteLike(/misses the cross|first cross/, "a flat curve"); await c.solve("x2-draw") },
   "t-n2a": async c => { await c.slip("8", /Three negatives/); await c.solve("t-n2a") },
   "x1-a": async c => { await c.slip("46", /-27/); await c.solve("x1-a") },
   "x3-a": async c => { await c.slip("20", /Divide 3\^3 by 2/); await c.solve("x3-a") },
@@ -28,5 +36,11 @@ playNumber("graphs-of-functions", "play-graphs", {
     const pts = []; for (let i = 0; i <= 10; i++) { const m = 1.5 + (0.5 * i) / 10; pts.push([3.1, 4 + m * 1.1]) }
     await dragWorld(c, pts); await c.noteLike(/cuts through/, "ruler not the tangent"); await c.solve("g-turn")
   },
+  "u-half": async c => { await c.slip("1", /How many halves/); await c.solve("u-half") },
+  "u-zero": async c => { await c.pick(0); await c.noteLike(/Nothing times 0/, "2 divided by 0"); await c.pick(2); await c.moved("u-zero") },
+  "x6-a": async c => { await c.slip("1.75", /add 2/); await c.solve("x6-a") },
+  "x6-grad": async c => { await c.slip("1.75", /negative/); await c.solve("x6-grad") },
+  "x6-line": async c => { await c.tapGraphAt(2, 1); await c.noteLike(/makes 4/, "a point off the line"); await c.solve("x6-line") },
+  "c4": async c => { await c.slip("-3", /not -3/); await c.solve("c4") },
   "x5-a": async c => { await c.slip("0", /power 0 is 1/); await c.solve("x5-a") },
 })

@@ -29,8 +29,11 @@ import { applyParts } from "../chapter"
 import { atom, row, op, frac, type ENode } from "../equation"
 import type { Vec } from "../geometry"
 import { type Scene, BLUE, YELLOW, PINK, GREEN, CHALK, ORANGE, resetBeat, c } from "./scene"
-import { type Beat, type Walk, look, lit, watch, room, ask, pickBeat, tapGraph, inQuestion, qIntro, withSay, stack } from "./kit"
+import { type Beat, type Walk, look, lit, watch, room, ask, pickBeat, tapGraph, inQuestion, qIntro, withSay, askAlg } from "./kit"
 import { graph, type GraphSpec, type GLine, type GPt, type GRead, type GTri, type GArea, type GSpan, type GTick } from "./graph"
+import { asked, checkUp, lookBack, pictured } from "./open-kit"
+import { linearKind } from "./openlinear"
+import { moveIt, offTarget } from "./mover"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -39,7 +42,6 @@ const keys = (S: Scene, eq = 2.4) => { resetBeat(S); room(S, true, eq, undefined
 const pic = (S: Scene, eq = 0) => { resetBeat(S); room(S, false, eq) }
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 const show = (f: () => ENode) => (S: Scene) => { S.eqFn = () => f(); look(S, ["eq"]) }
-const lines = (id: string, ...rs: ENode[]): ENode => rs.slice(1).reduce((acc, r, i) => stack(`${id}${i}`, acc, r), rs[0])
 const words = (t: string) => `\\text{${t}}`
 const T = (t: string | number) => c(BLUE, String(t))
 const V = (t: string | number) => c(PINK, String(t))
@@ -85,6 +87,30 @@ const NEWG: Beat[] = [
     walk: [{ say: "Slowing down means the speed is going down." }, { say: "Find the part where the line goes down." }],
   }),
   watch("ng-stop", "It stops when the speed reaches $0$, at $60$ seconds.", S => { pic(S); still([2])({ pts: [{ id: "s", x: 60, y: 0, col: YELLOW, pulse: true }] })(S) }, 5),
+]
+
+/** What the student did with the car, said back to them. */
+function carDid(pts: Vec[]): string {
+  const at = (x: number) => pts.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a))[1], top = Math.max(...pts.map(p => p[1])), end = at(60)
+  let steady = 0
+  for (let x = 0; x + 8 <= 60; x += 2) if (at(x) > 1.5 && Math.abs(at(x + 8) - at(x)) < 0.5) steady++
+  const slower = top - end > 2.5
+  return steady > 1 && slower ? "You drew that line. Where it's flat the car kept moving, and where it comes down it slowed."
+    : steady > 1 ? "You drew that line. Where it's flat, the car kept moving at a steady speed."
+    : slower ? "You drew that line. Up is speeding up, and down is slowing down."
+    : "You drew that line. The higher it goes, the faster the car moves."
+}
+const MINE = { x0: 0, x1: 60, y0: 0, y1: 15, xs: 10, ys: 5, xm: 2, ym: 1, xName: "Time (seconds)", yName: "Speed (m/s)" }
+const DRIVE: Vec[] = [[0, 0], [18, 12], [42, 12], [60, 0]]
+const YOU: Beat[] = [
+  moveIt("ng-you", "Now you drive. Drag up to go faster.", pic, { board: MINE, mode: "speed", names: ["start", ""], dur: 11, judge: pts => ({ ok: true, say: carDid(pts) }) }),
+  moveIt("ng-match", "Now drive so that your line follows the grey one.", pic, {
+    board: MINE, mode: "speed", names: ["start", ""], dur: 12, target: DRIVE,
+    judge: pts => {
+      const say = offTarget(pts, DRIVE, 15, { still: "The grey line is flat there, so keep the speed the same.", more: "The grey line goes up at the start, so speed up.", less: "That was too fast. Stop speeding up when the grey line goes flat.", back: "The grey line comes down at the end, so slow down." })
+      return say ? { ok: false, say } : { ok: true, say: "That's it. You sped up, kept a steady speed, then slowed to a stop." }
+    },
+  }),
 ]
 
 // ── 2. Acceleration ──────────────────────────────────────────────────────
@@ -227,23 +253,25 @@ const AREA: Beat[] = [
   // s23_12 Q16
   ...inQuestion("16 The diagram shows the speed–time graph for part of a car's journey.\nCalculate the distance travelled by the car in the $150$ seconds.", [
     qIntro("x5-intro", S => { pic(S); s23()(S) }),
-    ask("x5-tr", "The first shape is a trapezium. What is its area?", S => { keys(S); s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE, undefined, { lit: true }), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW)] })(S) }, {
-      answer: 1700, calc: true,
-      form: (_S, box) => row([atom("ql", words("trapezium")), op("qe", "="), box]),
-      slips: [{ v: "3400", say: "Half of $20 + 14$, then times $100$." }, { v: "1400", say: "Its sides are $20$ and $14$. It is not a rectangle." }],
-      walk: [{ say: "Its two sides are $20$ and $14$, and it is $100$ wide." }, { say: "Half the two sides added, times the width." }],
-    }),
-    ask("x5-rect", "And the rectangle?", S => { keys(S); s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE, G(1700), { at: 0 }), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW, undefined, { at: 0, lit: true })] })(S) }, {
-      answer: 700, calc: true,
-      form: (_S, box) => row([atom("ql", words("rectangle")), op("qe", "="), box]),
-      slips: [{ v: "2100", say: "The rectangle is from $100$ to $150$, so $50$ wide." }],
-      walk: [{ say: "It is $50$ wide, from $100$ to $150$." }, { say: "It is $14$ tall." }],
-    }),
-    ask("x5-tot", "So how far does the car travel?", S => { keys(S); s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE, G(1700), { at: 0 }), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW, G(700), { at: 0 })] })(S) }, {
+    ask("x5-tot", "This one on your own. How far does the car travel?", S => { keys(S); s23()(S) }, {
       answer: 2400, calc: true,
-      form: (_S, box) => row([box, atom("qu", words(" m"))]),
-      slips: [{ v: "1000", say: "Add the two areas." }],
-      walk: [{ say: "The distance is the whole area under the line." }, { say: "Add the two areas, $1700$ and $700$." }],
+      form: (_S, box) => row([atom("ql", words("distance")), op("qe", "="), box, atom("qu", words(" m"))]),
+      slips: [
+        { v: "1700", say: "That is the first $100$ seconds. Add the rest of the area." },
+        { v: "700", say: "That is the last $50$ seconds. Add the area before it." },
+        { v: "4100", say: "A trapezium is half the two sides added, times the width. Halve it." },
+        { v: "3000", say: "The speed is not $20$ all the way. It falls to $14$." },
+        { v: "2100", say: "That is the part under $14$. There is a triangle on top of it too." },
+        { v: "2550", say: "The line bends at $100$ seconds, so split the area there." },
+        { v: "300", say: "That is the triangle on top. Add the area under it." },
+      ],
+      walk: [
+        { say: "The distance is the whole area under the line. Split it where the line bends.", show: S => { s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW, undefined, { at: 0.8 })] })(S) } },
+        { say: "The first shape is a trapezium, with sides $20$ and $14$ and width $100$.", show: S => { s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE, undefined, { at: 0, lit: true }), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW, undefined, { at: 0 })] })(S) } },
+        { say: "The second is a rectangle, $50$ wide and $14$ tall. Then add the two.", show: S => { s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE, undefined, { at: 0 }), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW, undefined, { at: 0, lit: true })] })(S) } },
+      ],
+      then: S => { s23({ areas: [area("a", [[0, 0], [100, 0], [100, 14], [0, 20]], BLUE, G(1700), { at: 0 }), area("b", [[100, 0], [150, 0], [150, 14], [100, 14]], YELLOW, G(700), { at: 0.6 })] })(S) },
+      wait: 3400,
     }),
   ]),
   // w22_11 Q17(b)
@@ -269,19 +297,19 @@ const AREA: Beat[] = [
   // w23_12 Q18
   ...inQuestion("18 The diagram shows the speed–time graph of part of a journey for two cyclists, $A$ and $B$.\n(b) Find which cyclist travelled further in the first $20$ seconds and by how many metres.", [
     qIntro("x7-intro", S => { pic(S); w23()(S) }),
-    ask("x7-b", "Cyclist $B$ goes at a steady $5$ m/s. How far does $B$ go in $20$ seconds?", S => { keys(S); w23({ areas: [area("b", [[0, 0], [20, 0], [20, 5], [0, 5]], ORANGE, undefined, { lit: true })] })(S) }, {
+    ask("x7-b", "On your own again. How far does $B$ go in the $20$ seconds?", S => { keys(S); w23()(S) }, {
       answer: 100, calc: true,
       form: (_S, box) => row([atom("ql", words("B")), op("qe", "="), box, atom("qu", words(" m"))]),
-      slips: [{ v: "25", say: "$5$ m every second for $20$ seconds. Multiply." }],
-      walk: [{ say: "The area under $B$'s line is a rectangle." }, { say: "$20$ wide and $5$ tall." }],
+      slips: [{ v: "25", say: "$5$ m every second for $20$ seconds. Multiply." }, { v: "80", say: "That is how far $A$ goes. $B$ is the flat line." }, { v: "4", say: "$5$ m every second for $20$ seconds. Multiply." }],
+      walk: [{ say: "The area under $B$'s line is a rectangle.", show: S => { w23({ areas: [area("b", [[0, 0], [20, 0], [20, 5], [0, 5]], ORANGE, undefined, { lit: true })] })(S) } }, { say: "It is $20$ wide and $5$ tall." }],
     }),
-    ask("x7-a", "Cyclist $A$'s area is a trapezium. How far does $A$ go?", S => { keys(S); w23({ areas: [area("a", [[0, 0], [20, 0], [20, 7], [0, 1]], BLUE, undefined, { lit: true })] })(S) }, {
+    ask("x7-a", "And how far does $A$ go?", S => { keys(S); w23()(S) }, {
       answer: 80, calc: true,
       form: (_S, box) => row([atom("ql", words("A")), op("qe", "="), box, atom("qu", words(" m"))]),
-      slips: [{ v: "160", say: "Half of $1 + 7$, then times $20$." }, { v: "140", say: "The sides are $1$ and $7$. It is a trapezium, not a rectangle." }],
-      walk: [{ say: "Its two sides are $1$ and $7$, and it is $20$ wide." }, { say: "Half the two sides added, times the width." }],
+      slips: [{ v: "160", say: "Half of $1 + 7$, then times $20$." }, { v: "140", say: "The sides are $1$ and $7$. It is a trapezium, not a rectangle." }, { v: "60", say: "That is a triangle. $A$ starts at $1$ m/s, not at $0$." }, { v: "70", say: "$A$ starts at $1$ m/s, not at $0$, so it is a trapezium." }],
+      walk: [{ say: "The area under $A$'s line is a trapezium, with sides $1$ and $7$.", show: S => { w23({ areas: [area("a", [[0, 0], [20, 0], [20, 7], [0, 1]], BLUE, undefined, { lit: true })] })(S) } }, { say: "Half the two sides added, times the width." }],
     }),
-    ask("x7-diff", "So $B$ goes further. By how many metres?", S => { keys(S) }, {
+    ask("x7-diff", "So one of them goes further. By how many metres?", S => { keys(S) }, {
       answer: 20, calc: true,
       above: () => row([atom("a", `${words("B")} = 100, \\; ${words("A")} = 80`)]),
       form: (_S, box) => row([box, atom("qu", words(" m"))]),
@@ -381,35 +409,37 @@ const UNKNOWN: Beat[] = [
     }),
   ]),
   ...inQuestion("(b) The car travels a total of $1800$ m in the $200$ seconds.\nFind the value of $T$.", [
-    watch("x12-shapes", "Write each area with $T$ in it. The triangle is $\\frac{1}{2} \\times T \\times 12 = 6T$.", S => {
-      pic(S, 2.4); s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"))] }, { v: "12" })(S); show(() => row([atom("a", `\\tfrac{1}{2} \\times T \\times 12`), op("e", "="), atom("b", G("6T"))]))(S)
-    }, 6.4),
-    watch("x12-rect", "The rectangle is $140 - T$ wide, so its area is $12(140 - T)$.", S => {
-      pic(S, 2.4); s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"), { at: 0 }), area("b", [[40, 0], [140, 0], [140, 12], [40, 12]], YELLOW, G("12(140 - T)"))], spans: [{ id: "w", x0: 40, x1: 140, y: 0, col: BLUE, tex: T("140 - T"), below: true }] }, { v: "12" })(S)
-    }, 6),
+    askAlg("x12-tri", "The first triangle is $T$ wide and $12$ tall. What is its area?", S => { keys(S); s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, undefined, { lit: true })] }, { v: "12" })(S) }, {
+      target: "6T", vars: ["T"], form: "simplified", lead: words("area"),
+      notes: t => (/^12T$/.test(t) ? "A triangle is half of the rectangle, so halve $12T$." : /^\d+$/.test(t) ? "The width is $T$, so the area has a $T$ in it." : undefined),
+      walk: [{ say: "A triangle is half the width times the height." }, { say: "Half of $T \\times 12$." }],
+      then: S => { s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"), { at: 0 })] }, { v: "12" })(S) },
+    }),
+    askAlg("x12-wide", "The rectangle goes from $T$ to $140$. How wide is it?", S => {
+      keys(S); s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"), { at: 0 }), area("b", [[40, 0], [140, 0], [140, 12], [40, 12]], YELLOW, undefined, { lit: true })], spans: [{ id: "w", x0: 40, x1: 140, y: 0, col: BLUE, tex: T("?"), below: true }] }, { v: "12" })(S)
+    }, {
+      target: "140−T", vars: ["T"], form: "simplified", lead: words("width"),
+      notes: t => (/^T[-−]140$/.test(t) ? "$140$ is the bigger one, so take $T$ away from $140$." : /^140$/.test(t) ? "It starts at $T$, not at $0$. How far is it from $T$ to $140$?" : /^(140\+T|T\+140)$/.test(t) ? "It goes from $T$ to $140$, so take away." : undefined),
+      walk: [{ say: "If $T$ were $30$, it would go from $30$ to $140$. That is $140 - 30$." }, { say: "So take $T$ away from $140$." }],
+      then: S => { s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"), { at: 0 }), area("b", [[40, 0], [140, 0], [140, 12], [40, 12]], YELLOW, G("12(140 - T)"), { at: 0 })], spans: [{ id: "w", x0: 40, x1: 140, y: 0, col: BLUE, tex: T("140 - T"), below: true }] }, { v: "12" })(S) },
+      wait: 3400,
+    }),
     ask("x12-last", "The last triangle is $60$ wide and $12$ tall. What is its area?", S => { keys(S); s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"), { at: 0 }), area("b", [[40, 0], [140, 0], [140, 12], [40, 12]], YELLOW, G("12(140 - T)"), { at: 0 }), area("c", [[140, 0], [200, 0], [140, 12]], BLUE, undefined, { lit: true })] }, { v: "12" })(S) }, {
       answer: 360, calc: true,
       form: (_S, box) => row([atom("ql", words("area")), op("qe", "="), box]),
       slips: [{ v: "720", say: "Half of $60 \\times 12$." }],
       walk: [{ say: "It is $60$ wide and $12$ tall." }, { say: "Half of $60 \\times 12$." }],
     }),
-    watch("x12-eq", "All three make $1800$. So $6T + 12(140 - T) + 360 = 1800$.", S => {
-      alone(S); show(() => row([atom("a", `${G("6T")} + ${G("12(140 - T)")} + ${G(360)}`), op("e", "="), atom("b", "1800")]))(S)
+    watch("x12-eq", "The three areas make the whole $1800$ m, so they add up to $1800$.", S => {
+      pic(S, 2.4); s20({ areas: [area("a", [[0, 0], [40, 0], [40, 12]], PINK, G("6T"), { at: 0 }), area("b", [[40, 0], [140, 0], [140, 12], [40, 12]], YELLOW, G("12(140 - T)"), { at: 0 }), area("c", [[140, 0], [200, 0], [140, 12]], BLUE, G(360), { at: 0 })] }, { v: "12" })(S)
+      show(() => row([atom("a", `${G("6T")} + ${G("12(140 - T)")} + ${G(360)}`), op("e", "="), atom("b", "1800")]))(S)
     }, 5.6),
-    watch("x12-br", "Multiply out the bracket. $12 \\times 140 = 1680$, and $12 \\times T = 12T$.", S => {
-      alone(S); show(() => lines("w", row([atom("a", "6T + 12(140 - T) + 360"), op("e", "="), atom("b", "1800")]), row([atom("c", `6T + ${c(YELLOW, "1680 - 12T")} + 360`), op("e2", "="), atom("d", "1800")])))(S)
-    }, 6),
-    watch("x12-tidy", "Put like terms together. $1680 + 360 = 2040$, and $6T - 12T = -6T$.", S => {
-      alone(S); show(() => lines("w", row([atom("c", "6T + 1680 - 12T + 360"), op("e2", "="), atom("d", "1800")]), row([atom("f", c(YELLOW, "2040 - 6T")), op("e3", "="), atom("g", "1800")])))(S)
-    }, 6),
-    ask("x12-exp", "Now solve it. What is $T$?", S => { keys(S) }, {
-      answer: 40, calc: true, neg: true,
-      above: () => row([atom("c", "2040 - 6T"), op("e2", "="), atom("d", "1800")]),
-      form: (_S, box) => row([atom("ql", "T"), op("qe", "="), box]),
-      slips: [{ v: "−40", say: "$2040 - 1800 = 6T$, so $6T = 240$." }, { v: "640", say: "Move $6T$ across, so $2040 - 1800 = 6T$." }],
-      walk: [{ say: "Move $6T$ across, so $2040 = 1800 + 6T$." }, { say: "So $6T = 240$." }],
-    }),
   ]),
+  ...asked({
+    id: "x12-solve", say: "Now solve it for $T$, line by line.",
+    card: "(b) The car travels a total of $1800$ m in the $200$ seconds.\nFind the value of $T$.",
+    kind: linearKind("6T+12(140−T)+360=1800", ["6T+1680−12T+360=1800", "2040−6T=1800", "2040−1800=6T", "240=6T", "T=40"], "T"),
+  }),
 ]
 
 // ── 5. Drawing a speed-time graph ────────────────────────────────────────
@@ -451,6 +481,79 @@ const DRAW: Beat[] = [
   ]),
 ]
 
+// ── check yourself ───────────────────────────────────────────────────────
+
+const lead = (l: string, unit: string) => (_S: Scene, box: ENode) => row([atom("ql", words(l)), op("qe", "="), box, atom("qu", unit)])
+/** A small graph of our own: a journey's corners, read off the squares. */
+const own = (pts: Vec[], x1: number, y1: number, ys: number, o: { xs?: number; xm?: number; ym?: number } = {}) => (x: Extra = {}, lit?: number[]) => board({ x0: 0, x1, y0: 0, y1, xs: o.xs ?? 10, ys, xm: o.xm ?? 2, ym: o.ym ?? 1, xName: "Time (seconds)", yName: "Speed (m/s)", lines: [{ id: "o", pts, col: CHALK, dur: 1.4, lit }] })(x)
+const BUS = own([[0, 0], [12, 9], [30, 9], [40, 0]], 40, 12, 3), TRAM = own([[0, 0], [20, 14], [44, 14], [50, 0]], 50, 16, 4, { ym: 2 })
+const VAN = own([[0, 0], [10, 8], [40, 8], [50, 0]], 50, 10, 2), LORRY = own([[0, 0], [20, 12], [50, 12], [60, 0]], 60, 15, 3)
+const toT = (v: number, a: number, b: number, end: number, x: Extra = {}) => board({
+  x0: 0, x1: end + 8, y0: 0, y1: v * 1.25, xs: 10, ys: 5, sketch: true, xTicks: [tick(0), tick(a), tick(end, "T")], yTicks: [tick(0), tick(v)], xName: "Time (seconds)", yName: "Speed (m/s)",
+  lines: [dash("d1", [0, v], [a, v]), dash("d2", [a, v], [a, 0]), dash("d3", [end, v], [end, 0]), { id: "s", pts: [[0, 0], [a, v], [end, v]], col: CHALK, dur: 1.4 }],
+})(x)
+const slowTo = (v: number, at: number, end: number, k: 0 | 1, x: Extra = {}) => board({
+  x0: 0, x1: 70, y0: 0, y1: 20, xs: 10, ys: 5, xm: 5, ym: 1, xName: "Time (seconds)", yName: "Speed (m/s)", snap: [5, 1],
+  lines: [{ id: "f", pts: [[0, v], [at, v]], col: CHALK, dur: 1.2 }, ...(k ? [{ id: "d", pts: [[at, v], [end, 0]] as Vec[], col: ORANGE, dur: 1.4 }] : [])],
+})(x)
+const stopAt = (id: string, text: string, v: number, at: number, end: number, a: string): Beat => tapGraph(id, text, S => { pic(S); slowTo(v, at, end, 0, { tap: "grid", want: [`${end},0`] })(S) }, {
+  check: (_S, h) => (h.x === end && h.y === 0 ? true : h.y !== 0 ? "When it stops, its speed is $0$." : (h.x ?? 0) === end - at ? `That is how long it takes to stop. It starts slowing down at $${at}$ seconds.` : `It loses $${a}$ m/s each second. How many seconds to lose $${v}$ m/s?`),
+  then: S => { slowTo(v, at, end, 1)(S) },
+  walk: [{ say: `It loses $${a}$ m/s each second, so it takes $${v} \\div ${a}$ seconds to stop.` }, { say: `It starts slowing down at $${at}$ seconds.` }, { say: "When it stops, the speed is $0$." }],
+})
+const accel = (id: string, text: string, g: typeof BUS, v: number, t: number, slips: { v: string; say: string }[]): Beat => ask(id, text, S => { keys(S); g()(S) }, {
+  answer: v / t, calc: true, dec: true, form: lead("acceleration", MS2),
+  slips: [{ v: String(t / v), say: `Speed gained $\\div$ time, $${v} \\div ${t}$, not the other way.` }, { v: String(v * t), say: `Share the $${v}$ m/s over the $${t}$ seconds. Divide.` }, ...slips],
+  walk: [{ say: `It gains $${v}$ m/s in $${t}$ seconds.`, show: S => { g({ reads: [{ id: "r", x: t, y: v, col: YELLOW, from: "x" }] }, [0])(S) } }, { say: "Divide the speed gained by the time." }],
+})
+const far = (id: string, text: string, g: typeof BUS, [a, b, e, v]: [number, number, number, number]): Beat => ask(id, text, S => { keys(S); g()(S) }, {
+  answer: ((b - a + e) / 2) * v, calc: true, form: lead("distance", words(" m")),
+  slips: [
+    { v: String((b - a) * v), say: "That is the flat part only. Add the two triangles." },
+    { v: String(e * v), say: "It isn't at full speed all the way. The two ends are triangles." },
+    { v: String((b - a + e) * v), say: "A trapezium is half the two sides added, times the height. Halve it." },
+    { v: String(((a + e - b) / 2) * v), say: "Those are the two ends. Add the flat part too." },
+  ],
+  walk: [
+    { say: "The distance is the area under the line.", show: S => { g({ areas: [area("a", [[0, 0], [a, 0], [a, v]], PINK), area("b", [[a, 0], [b, 0], [b, v], [a, v]], YELLOW, undefined, { at: 0.6 }), area("c", [[b, 0], [e, 0], [b, v]], BLUE, undefined, { at: 1 })] })(S) } },
+    { say: "Find each shape: a triangle, a rectangle and a triangle." }, { say: "Then add the three." },
+  ],
+})
+const when = (id: string, text: string, v: number, a: number, end: number, D: number): Beat => ask(id, text, S => { keys(S); toT(v, a, end, end)(S) }, {
+  answer: end, calc: true, form: (_S, box) => row([atom("ql", "T"), op("qe", "="), box]),
+  slips: [
+    { v: String(end - a), say: `That is how long the flat part lasts. It starts at $${a}$ seconds.` },
+    { v: String(D / v), say: "It isn't at full speed from the start. The first part is a triangle." },
+    { v: String(D / v - a), say: "The first part is a triangle, so it is half of the rectangle." },
+  ],
+  walk: [
+    { say: `The triangle is half of $${a} \\times ${v}$.`, show: S => { toT(v, a, end, end, { areas: [area("a", [[0, 0], [a, 0], [a, v]], PINK, undefined, { lit: true })] })(S) } },
+    { say: `The rectangle is what is left of the $${D}$ m.`, show: S => { toT(v, a, end, end, { areas: [area("a", [[0, 0], [a, 0], [a, v]], PINK, G((a * v) / 2), { at: 0 }), area("b", [[a, 0], [end, 0], [end, v], [a, v]], YELLOW, undefined, { lit: true })] })(S) } },
+    { say: `It is $${v}$ tall. How wide is it? It starts at $${a}$ seconds.` },
+  ],
+})
+const flatIs = (id: string, text: string, g: typeof BUS, v: number, other: string): Beat => pickBeat(id, text, S => { pic(S); g({}, [1])(S) }, {
+  options: ["It has stopped", `It moves at a steady $${v}$ m/s`, other], answer: 1,
+  notes: { 0: "It has stopped only when the speed is $0$.", 2: "The speed isn't changing. The line is flat." },
+})
+const CHECK = checkUp("c", [
+  pictured("what a flat part means",
+    ["The graph shows a bus journey.\nDescribe the motion of the bus from $12$ to $30$ seconds.", flatIs("c1", "What is the bus doing there?", BUS, 9, "It is speeding up")],
+    ["The graph shows a tram journey.\nDescribe the motion of the tram from $20$ to $44$ seconds.", flatIs("c1-like", "One more. What is the tram doing?", TRAM, 14, "It is slowing down")]),
+  pictured("acceleration",
+    ["The graph shows a bus journey.\nFind the acceleration in the first $12$ seconds.", accel("c2", "What is the acceleration?", BUS, 9, 12, [])],
+    ["The graph shows a tram journey.\nFind the acceleration in the first $20$ seconds.", accel("c2-like", "One more. What is the acceleration?", TRAM, 14, 20, [])]),
+  pictured("distance as an area",
+    ["The graph shows a van's journey.\nCalculate the distance the van travels in the $50$ seconds.", far("c3", "How far does the van travel?", VAN, [10, 40, 50, 8])],
+    ["The graph shows a lorry's journey.\nCalculate the distance the lorry travels in the $60$ seconds.", far("c3-like", "One more. How far does the lorry travel?", LORRY, [20, 50, 60, 12])]),
+  pictured("finding an unknown time",
+    ["The car travels $400$ m in the first $T$ seconds.\nFind the value of $T$.", when("c4", "What is $T$?", 10, 20, 50, 400)],
+    ["The car travels $420$ m in the first $T$ seconds.\nFind the value of $T$.", when("c4-like", "One more. What is $T$?", 12, 10, 40, 420)]),
+  pictured("finishing a graph",
+    ["A car travels at $12$ m/s for $30$ seconds.\nIt then decelerates at $0.6\\text{ m/s}^2$ until it stops.\nComplete the graph.", stopAt("c5", "Tap where the car stops.", 12, 30, 50, "0.6")],
+    ["A car travels at $15$ m/s for $20$ seconds.\nIt then decelerates at $0.5\\text{ m/s}^2$ until it stops.\nComplete the graph.", stopAt("c5-like", "One more. Tap where the car stops.", 15, 20, 50, "0.5")]),
+])
+
 // ── the end ──────────────────────────────────────────────────────────────
 
 const END: Beat[] = [
@@ -467,6 +570,7 @@ const END: Beat[] = [
           "Distance is the area under the line. Split it into triangles, rectangles and trapeziums.",
           "Average speed is the total distance $\\div$ the total time.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -474,7 +578,7 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...NEWG, ...ACCEL, ...AREA, ...UNKNOWN, ...DRAW, ...END]
+const BEATS_LIST: Beat[] = [...NEWG, ...YOU, ...ACCEL, ...AREA, ...UNKNOWN, ...DRAW, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["ng-axes", "A new graph"],
@@ -482,6 +586,7 @@ const PARTS: [string, string][] = [
   ["ar-steady", "Distance is the area"],
   ["x8-intro", "Finding an unknown"],
   ["x13-intro", "Drawing a speed-time graph"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

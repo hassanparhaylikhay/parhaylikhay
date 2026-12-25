@@ -10,7 +10,7 @@ const { CHROME, HOST, ownClock, close } = require("./lib.cjs")
 const LESSON = process.env.LESSON, W = +(process.env.W || 1280), H = +(process.env.H || 800), TOUCH = W < 700
 const LIMIT = +(process.env.LIMIT || 1)
 /** Frames where a piece leaves its place on purpose: a fraction turning over, a whole number put over 1, a letter going back into its fraction. */
-const MEANT = { "multiplying-fractions": ["flip", "s20-over1"] }[LESSON] || []
+const MEANT = { "multiplying-fractions": ["flip", "s20-over1"], "algebraic-fractions": ["am-flip2"] }[LESSON] || []
 
 ;(async () => {
   const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })

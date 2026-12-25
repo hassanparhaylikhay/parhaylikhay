@@ -54,7 +54,7 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
   keypadArrow: S => S.input?.kind === "multi" || !!S.input?.line,
   // the arrow keys move the cursor in what is typed (or between boxes); with nothing typed they step through the lesson
   // (up and down go between the top and the bottom of a fraction)
-  keyOf: (key, S) => (key === "ArrowLeft" || key === "ArrowRight" ? (canMove(S) ? (key === "ArrowLeft" ? "left" : "right") : null) : key === "ArrowUp" || key === "ArrowDown" ? (canMove(S) && S.input!.kind === "alg" && S.input!.value.includes("÷") ? (key === "ArrowUp" ? "up" : "down") : null) : S.input?.line ? lineKeyOf(key, S.input) : key === "=" ? null : numKeyOf(key)),
+  keyOf: (key, S) => (key === "ArrowLeft" || key === "ArrowRight" ? (canMove(S) ? (key === "ArrowLeft" ? "left" : "right") : null) : key === "ArrowUp" || key === "ArrowDown" ? (canMove(S) && S.input!.kind === "alg" && S.input!.value.includes("÷") ? (key === "ArrowUp" ? "up" : "down") : null) : S.input?.line ? lineKeyOf(key, S.input) : key === "=" ? null : S.input?.kind === "alg" && S.input.vars?.some(v => v !== v.toLowerCase() && v.toLowerCase() === key.toLowerCase()) ? key.toUpperCase() : numKeyOf(key)),
   debug: {
     layout,
     /** the line as it is being typed, its fractions between their marks, with the cursor as | */

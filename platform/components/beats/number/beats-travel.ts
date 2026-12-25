@@ -31,6 +31,8 @@ import type { Vec } from "../geometry"
 import { type Scene, BLUE, YELLOW, PINK, GREEN, CHALK, ORANGE, resetBeat, c } from "./scene"
 import { type Beat, look, lit, watch, room, ask, askBoxes, tapGraph, inQuestion, qIntro, withSay, multiBox } from "./kit"
 import { graph, clockTex, type GraphSpec, type GLine, type GPt, type GRead, type GTri, type GSpan, type GHit } from "./graph"
+import { checkUp, lookBack, pictured } from "./open-kit"
+import { moveIt, offTarget } from "./mover"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -180,6 +182,32 @@ const JOURNEY: Beat[] = [
   }),
 ]
 
+/** What the student had Ali do, said back to them. */
+function aliDid(pts: Vec[]): string {
+  const at = (x: number) => pts.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a))[1], top = Math.max(...pts.map(p => p[1])), end = at(80)
+  let rest = 0
+  for (let x = 0; x + 8 <= 80; x += 2) if (at(x) > 0.8 && Math.abs(at(x + 8) - at(x)) < 0.25) rest++
+  const back = top - end > 1.2
+  return rest > 1 && back ? "You drew that line. It's flat where he stopped, and it comes down where he came back."
+    : rest > 1 ? "You drew that line. It goes up as he rides away, and it's flat where he stopped."
+    : back ? "You drew that line. It goes up as he rides away, and comes down as he comes back."
+    : "You drew that line. The faster you moved him, the steeper it is."
+}
+const MINE = { x0: 0, x1: 80, y0: 0, y1: 8, xs: 10, ys: 2, xm: 2, ym: 0.4, xName: "Time (minutes)", yName: "Distance from home (km)" }
+const MATCH: Vec[] = [[0, 0], [30, 6], [50, 6], [80, 0]]
+const YOU: Beat[] = [
+  moveIt("jg-you", "Now you move Ali. Drag him along the road.", pic, {
+    board: MINE, mode: "dist", names: ["home", "park"], dur: 11, judge: pts => ({ ok: true, say: aliDid(pts) }),
+  }),
+  moveIt("jg-match", "Now move him so that his line follows the grey one.", pic, {
+    board: MINE, mode: "dist", names: ["home", "park"], dur: 12, target: MATCH,
+    judge: pts => {
+      const say = offTarget(pts, MATCH, 8, { still: "The grey line is flat there, so keep him still.", more: "The grey line goes up at the start, so move him away from home.", less: "He went too far. Stop him when the grey line goes flat.", back: "The grey line comes down at the end, so bring him back home." })
+      return say ? { ok: false, say } : { ok: true, say: "That's it. Away for the first part, still for the flat part, then back home." }
+    },
+  }),
+]
+
 // ── 3. Speed from the graph ──────────────────────────────────────────────
 
 const tri1 = { id: "t1", a: [0, 0] as Vec, b: [20, 6] as Vec, runCol: BLUE, riseCol: PINK, runTex: T("20\\text{ min}"), riseTex: D("6\\text{ km}") }
@@ -264,27 +292,24 @@ const AVERAGE: Beat[] = [
       then: S => { race({ lit: [1] })()(S) },
       walk: [{ say: "Stage $BC$ goes from $B$ to $C$." }],
     }),
-    ask("x4-d", "How far is stage $BC$?", S => { keys(S); race({ lit: [1] })({ reads: [{ id: "b", x: hm(9, 0), y: 21, col: YELLOW, from: "x" }, { id: "c", x: hm(9, 30), y: 27, col: YELLOW, from: "x", at: 0.9 }] })(S) }, {
-      answer: 6, calc: true,
-      form: (_S, box) => row([atom("ql", words("distance")), op("qe", "="), box, atom("qu", words(" km"))]),
-      slips: [
-        { v: "27", say: "At $C$ the cyclist is $27$ km from the start, but stage $BC$ starts at $B$." },
-        { v: "48", say: "Stage $BC$ is from $21$ km to $27$ km. Take away." },
-      ],
-      walk: [{ say: "$B$ is at $21$ km, and $C$ is at $27$ km." }, { say: "Stage $BC$ is the distance between them." }],
-    }),
-    ask("x4-t", "How long does stage $BC$ take, in hours?", S => { keys(S); race({ lit: [1] })({ spans: [{ id: "t", x0: hm(9, 0), x1: hm(9, 30), y: 0, col: BLUE, tex: "", below: true }] })(S) }, {
-      answer: 0.5, calc: true, dec: true,
-      form: (_S, box) => row([atom("ql", words("time")), op("qe", "="), box, atom("qu", words(" hours"))]),
-      slips: [{ v: "30", say: "That is in minutes. $30$ minutes is what part of an hour?" }, { v: "0.3", say: "$30$ minutes is half an hour." }],
-      walk: [{ say: "$B$ is at $09\\,00$ and $C$ is at $09\\,30$." }, { say: "$30$ minutes is half an hour." }],
-    }),
-    ask("x4-s", "So what is the average speed for stage $BC$?", S => { keys(S) }, {
-      answer: 12, calc: true,
-      above: () => row([atom("a", words("speed")), op("e", "="), atom("b", `${D(6)} \\div ${T("0.5")}`)]),
+    ask("x4-s", "This one on your own. What is the average speed for $BC$?", S => { keys(S); race({ lit: [1] })()(S) }, {
+      answer: 12, calc: true, dec: true,
       form: (_S, box) => row([atom("ql", words("speed")), op("qe", "="), box, atom("qu", words(" km/h"))]),
-      slips: [{ v: "3", say: "Divide by $0.5$, don't multiply. In a whole hour it goes twice as far." }],
-      walk: [{ say: "Distance $\\div$ time.", show: lit("b") }, { say: "In a whole hour it goes twice as far as in half an hour." }],
+      slips: [
+        { v: "54", say: "At $C$ the cyclist is $27$ km from the start. How far is it from $B$ to $C$?" },
+        { v: "18", say: "That is the whole race. How far is it from $B$ to $C$, and how long?" },
+        { v: "21", say: "That is stage $AB$. Look at $B$ to $C$." },
+        { v: "3", say: "Divide by $0.5$, don't multiply. In a whole hour it goes twice as far." },
+        { v: "0.2", say: "That is the km in each minute. An hour has $60$ minutes." },
+        { v: "20", say: "$30$ minutes is $0.5$ of an hour, not $0.3$. $6 \\div 0.5$." },
+        { v: "6", say: "That is how far. It took only half an hour, so how far in a whole hour?" },
+        { v: "5", say: "Speed is the distance $\\div$ the time. Which one is the distance?" },
+      ],
+      walk: [
+        { say: "$B$ is at $21$ km and $C$ is at $27$ km. How far is that?", show: S => { race({ lit: [1] })({ reads: [{ id: "b", x: hm(9, 0), y: 21, col: YELLOW, from: "x" }, { id: "c", x: hm(9, 30), y: 27, col: YELLOW, from: "x", at: 0.9 }] })(S) } },
+        { say: "$B$ is at $09\\,00$ and $C$ is at $09\\,30$. What part of an hour is that?", show: S => { race({ lit: [1] })({ spans: [{ id: "t", x0: hm(9, 0), x1: hm(9, 30), y: 0, col: BLUE, tex: "", below: true }] })(S) } },
+        { say: "Then divide the distance by the time." },
+      ],
     }),
     watch("x4-mark", "Finding $6$ km or $30$ minutes earns one of the two marks.", S => { alone(S); show(() => row([atom("a", `${D(6)} \\div ${T("0.5")}`), op("e", "="), atom("b", `${G(12)}\\text{ km/h}`)]))(S) }, 5),
   ]),
@@ -410,6 +435,37 @@ const DRAWING: Beat[] = [
   ]),
 ]
 
+// ── check yourself ───────────────────────────────────────────────────────
+
+const kph = (id: string, lead: string, unit: string) => (_S: Scene, box: ENode) => row([atom(`${id}l`, words(lead)), op("qe", "="), box, atom("qu", words(` ${unit}`))])
+/** A short ride out, a rest, and back. */
+const trip = (pts: Vec[], x1 = 60) => board({ x0: 0, x1, y0: 0, y1: 6, xs: 10, ys: 1, xm: 5, ym: 0.5, xName: "Time (minutes)", yName: "Distance from home (km)", lines: [{ id: "k", pts, col: CHALK, dur: 1.4 }] })
+const OUT1: Vec[] = [[0, 0], [15, 5], [40, 5], [60, 0]], OUT2: Vec[] = [[0, 0], [20, 4], [50, 4], [60, 0]]
+const whole = (a: number, b: number, y1: number, ys: number, ym: number, pts: Vec[]) => board({ x0: a, x1: b, y0: 0, y1, xs: 30, ys, xm: 5, ym, clock: true, xName: "Time of day", yName: "Distance (km)", lines: [{ id: "w", pts, col: CHALK, dur: 1.4 }] })
+const home = (y: number, y1: number, k: 0 | 1, end: number) => board({ x0: hm(10, 0), x1: hm(14, 0), y0: 0, y1, xs: 60, ys: 5, xm: 10, ym: 1, clock: true, xName: "Time of day", yName: "Distance from home (km)", lines: [{ id: "h", pts: [[hm(10, 0), 0], [hm(11, 0), y]], col: CHALK, dur: 1.2 }, ...(k ? [{ id: "r", pts: [[hm(11, 0), y], [end, 0]] as Vec[], col: ORANGE, dur: 1.4 }] : [])], snap: [10, 1] })
+const goHome = (id: string, text: string, y: number, y1: number, end: number, hours: string, sum: string): Beat => tapGraph(id, text, S => { pic(S); home(y, y1, 0, end)({ tap: "grid", want: [`${end},0`] })(S) }, {
+  check: (_S, h) => (h.x === end && h.y === 0 ? true : h.y !== 0 ? "At home, the distance from home is $0$." : `That is $${clockTex(h.x ?? 0)}$. The ride home takes ${sum}, from $11\\,00$.`),
+  then: S => { home(y, y1, 1, end)()(S) },
+  walk: [{ say: `The time is the distance $\\div$ the speed, ${sum}.` }, { say: `That is ${hours}, starting at $11\\,00$.` }, { say: "At home, the distance is $0$." }],
+})
+const CHECK = checkUp("c", [
+  pictured("reading a conversion graph",
+    ["Use the graph to change 48 km to miles.", ask("c1", "How many miles?", S => { keys(S); KM()(S) }, { answer: 30, calc: true, tol: 1, form: kph("q", "48 km", "miles"), slips: [{ v: "77", say: "You went up from the wrong side. $48$ km is on the bottom." }, { v: "48", say: "Read the miles, up the side." }], walk: [{ say: "Find $48$ on the bottom. Each small square is $2$ km." }, { say: "Go up to the line, then across to the miles." }] })],
+    ["Use the graph to change 35 miles to km.", ask("c1-like", "One more. How many km?", S => { keys(S); KM()(S) }, { answer: 56, calc: true, tol: 1, form: kph("q", "35 miles", "km"), slips: [{ v: "22", say: "$35$ miles is up the side. Go across from there." }, { v: "35", say: "Read the km, along the bottom." }], walk: [{ say: "Find $35$ up the side." }, { say: "Go across to the line, then down to the km." }] })]),
+  pictured("reading when someone stops",
+    ["The graph shows Hina's ride from home to a shop and back.\nHow many minutes does she stay at the shop?", ask("c2", "How long does she stay?", S => { keys(S); trip(OUT1)()(S) }, { answer: 25, calc: true, form: kph("q", "stays for", "minutes"), slips: [{ v: "40", say: "$40$ minutes is when she leaves. When did she get there?" }, { v: "15", say: "$15$ minutes is when she gets there. When does she leave?" }, { v: "20", say: "That is the ride home. Look at the flat part." }], walk: [{ say: "At the shop her distance doesn't change, so look for the flat part." }, { say: "When does it start, and when does it end?" }] })],
+    ["The graph shows Omar's ride from home to a shop and back.\nHow many minutes does he stay at the shop?", ask("c2-like", "One more. How long does he stay?", S => { keys(S); trip(OUT2)()(S) }, { answer: 30, calc: true, form: kph("q", "stays for", "minutes"), slips: [{ v: "50", say: "$50$ minutes is when he leaves. When did he get there?" }, { v: "20", say: "$20$ minutes is when he gets there. When does he leave?" }, { v: "10", say: "That is the ride home. Look at the flat part." }], walk: [{ say: "At the shop his distance doesn't change, so look for the flat part." }, { say: "When does it start, and when does it end?" }] })]),
+  pictured("a speed in km/h",
+    ["The graph shows Hina's ride from home to a shop and back.\nFind her speed on the way to the shop, in km/h.", ask("c3", "What is her speed?", S => { keys(S); trip(OUT1)()(S) }, { answer: 20, calc: true, dec: true, tol: 0.05, form: kph("q", "speed", "km/h"), slips: [{ v: "0.333", tol: 0.004, say: "That is the km in each minute. An hour has $60$ minutes." }, { v: "3", say: "That is $15 \\div 5$. How far would she go in an hour?" }, { v: "75", say: "$5$ km in $15$ minutes. How many lots of $15$ minutes make an hour?" }, { v: "15", say: "That is how she rides home. Look at the way there." }], walk: [{ say: "She goes $5$ km in $15$ minutes." }, { say: "How many lots of $15$ minutes make an hour?" }] })],
+    ["The graph shows Omar's ride from home to a shop and back.\nFind his speed on the way to the shop, in km/h.", ask("c3-like", "One more. What is his speed?", S => { keys(S); trip(OUT2)()(S) }, { answer: 12, calc: true, dec: true, form: kph("q", "speed", "km/h"), slips: [{ v: "0.2", say: "That is the km in each minute. An hour has $60$ minutes." }, { v: "5", say: "That is $20 \\div 4$. How far would he go in an hour?" }, { v: "80", say: "$4$ km in $20$ minutes. How many lots of $20$ minutes make an hour?" }, { v: "24", say: "That is how he rides home. Look at the way there." }], walk: [{ say: "He goes $4$ km in $20$ minutes." }, { say: "How many lots of $20$ minutes make an hour?" }] })]),
+  pictured("average speed for a whole journey",
+    ["The graph shows a bus journey.\nCalculate its average speed for the whole journey, in km/h.", ask("c4", "What is its average speed?", S => { keys(S); whole(hm(9, 0), hm(10, 30), 30, 10, 2, [[hm(9, 0), 0], [hm(9, 30), 18], [hm(9, 45), 18], [hm(10, 15), 30]])()(S) }, { answer: 24, calc: true, dec: true, form: kph("q", "average speed", "km/h"), slips: [{ v: "26", tol: 0.2, say: "$1$ hour $15$ minutes is $1.25$ hours, not $1.15$." }, { v: "30", say: "Count the stop too. The whole journey takes $1$ hour $15$ minutes." }, { v: "36", say: "That is the first part only. Use the whole distance and the whole time." }, { v: "0.4", say: "That is the km in each minute. Use the time in hours." }], walk: [{ say: "The line ends at $30$ km." }, { say: "It takes from $09\\,00$ to $10\\,15$. How many hours is that?" }, { say: "Total distance $\\div$ total time." }] })],
+    ["The graph shows a bus journey.\nCalculate its average speed for the whole journey, in km/h.", ask("c4-like", "One more. What is its average speed?", S => { keys(S); whole(hm(14, 0), hm(15, 30), 30, 10, 1, [[hm(14, 0), 0], [hm(14, 30), 12], [hm(14, 45), 12], [hm(15, 30), 27]])()(S) }, { answer: 18, calc: true, dec: true, form: kph("q", "average speed", "km/h"), slips: [{ v: "20.8", tol: 0.1, say: "$1$ hour $30$ minutes is $1.5$ hours, not $1.3$." }, { v: "24", say: "That is the first part only. Use the whole distance and the whole time." }, { v: "21.6", say: "Count the stop too. The whole journey takes $1$ hour $30$ minutes." }, { v: "0.3", say: "That is the km in each minute. Use the time in hours." }], walk: [{ say: "The line ends at $27$ km." }, { say: "It takes from $14\\,00$ to $15\\,30$. How many hours is that?" }, { say: "Total distance $\\div$ total time." }] })]),
+  pictured("finishing a graph",
+    ["Bilal is 20 km from home at $11\\,00$.\nHe rides straight home at 10 km/h.\nComplete the graph.", goHome("c5", "Tap where he gets home.", 20, 25, hm(13, 0), "$2$ hours", "$20 \\div 10$ hours")],
+    ["Bilal is 24 km from home at $11\\,00$.\nHe rides straight home at 16 km/h.\nComplete the graph.", goHome("c5-like", "One more. Tap where he gets home.", 24, 25, hm(12, 30), "$1.5$ hours", "$24 \\div 16$ hours")]),
+])
+
 // ── the end ──────────────────────────────────────────────────────────────
 
 const END: Beat[] = [
@@ -426,6 +482,7 @@ const END: Beat[] = [
           "Average speed for a whole journey is the total distance $\\div$ the total time.",
           "On a conversion graph, go up to the line, then across. Or across, then down.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -433,7 +490,7 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...CONVERT, ...JOURNEY, ...SPEED, ...AVERAGE, ...DRAWING, ...END]
+const BEATS_LIST: Beat[] = [...CONVERT, ...JOURNEY, ...YOU, ...SPEED, ...AVERAGE, ...DRAWING, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["cv-intro", "Conversion graphs"],
@@ -441,6 +498,7 @@ const PARTS: [string, string][] = [
   ["sp-rule", "Speed from the graph"],
   ["av-rule", "Average speed"],
   ["x5-intro", "Drawing a journey"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

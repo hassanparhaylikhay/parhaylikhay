@@ -187,6 +187,8 @@ export interface DrawBeat extends Drawn {
   hints: string[]
   then?: (S: Scene) => void
   wait?: number
+  /** its own reader in place of `readStroke`: what is wrong and where, or null */
+  read?: (st: Vec[], px: Vec) => { say: string; at?: Vec } | null
 }
 /** The student draws the curve. */
 export function drawCurve(id: string, text: string, board0: (S: Scene) => void, o: DrawBeat): Beat {
@@ -204,14 +206,14 @@ export function drawCurve(id: string, text: string, board0: (S: Scene) => void, 
         if (!done || !P.live) { S2.note = null; return }
         const st = P.live
         P.live = null
-        const r = readStroke(o, st, P.got.map(g => g.piece), P.px)
+        const mine = o.read?.(st, P.px), r = o.read ? (mine ? { fault: "thru" as Fault, what: undefined, i: undefined } : { fault: null, piece: 0 }) : readStroke(o, st, P.got.map(g => g.piece), P.px)
         if (r.fault !== null) {
           P.bad = { pts: st, t: S2.time }
           wrong++
           S2.got.add("slipped")
-          const at = r.i !== undefined ? o.thru![r.i].p : null
+          const at = mine?.at ?? (r.i !== undefined ? o.thru![r.i].p : null)
           for (const q of S2.graph?.pts ?? []) q.ring = at && Math.abs(q.x - at[0]) < 1e-6 && Math.abs(q.y - at[1]) < 1e-6 ? YELLOW : undefined
-          say(S2, (o.notes?.[r.fault] ?? NOTE[r.fault]).replace("#", r.what ?? "that point"), "wrong", 6)
+          say(S2, mine?.say ?? (o.notes?.[r.fault] ?? NOTE[r.fault]).replace("#", r.what ?? "that point"), "wrong", 6)
           return
         }
         P.got.push({ raw: st, piece: r.piece, t: S2.time })
@@ -244,3 +246,39 @@ export function drawCurve(id: string, text: string, board0: (S: Scene) => void, 
     },
   }
 }
+
+const nearTo = (p: Vec, line: Vec[], px: Vec) => Math.min(...line.slice(1).map((b, k) => {
+  const a = line[k], ax = (a[0] - p[0]) * px[0], ay = (a[1] - p[1]) * px[1], dx = (b[0] - a[0]) * px[0], dy = (b[1] - a[1]) * px[1]
+  const u = clamp(-(ax * dx + ay * dy) / (dx * dx + dy * dy || 1), 0, 1)
+  return Math.hypot(ax + dx * u, ay + dy * u)
+}))
+/** What is wrong with a curve drawn through plotted crosses (at `xs`), or null: every cross on it, smooth between them, and never point to point with a ruler. */
+export function readJoin(f: (x: number) => number, win: Drawn["win"], xs: number[], st0: Vec[], px: Vec): { say: string; at?: Vec } | null {
+  const a = xs[0], z = xs[xs.length - 1], W = z - a, all = "Draw it in one go, from the first cross to the last."
+  if (st0.length < 4) return { say: all }
+  const st = st0[0][0] <= st0[st0.length - 1][0] ? st0 : [...st0].reverse()
+  let far = st[0][0], back = 0
+  const on: Vec[] = []
+  for (const p of st) { back = Math.max(back, far - p[0]); if (p[0] >= far) { far = p[0]; on.push(p) } }
+  if (back > 0.05 * W) return { say: NOTE.back }
+  if (on.length < 4 || on[on.length - 1][0] - on[0][0] < 0.6 * W) return { say: all }
+  const miss = xs.find(x => nearTo([x, f(x)], on, px) > 19)
+  if (miss !== undefined) return miss === a || miss === z ? { say: "Go all the way, from the first cross to the last.", at: [miss, f(miss)] } : { say: `Your curve misses the cross at $x = ${miss}$.`, at: [miss, f(miss)] }
+  const true1 = curveLines("j", f, { x0: a, x1: z, y0: win[2], y1: win[3], col: "" }).flatMap(l => l.pts)
+  let bends = 0, ruled = 0
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const p: Vec = [xs[i], f(xs[i])], q: Vec = [xs[i + 1], f(xs[i + 1])]
+    for (const u of [0.35, 0.5, 0.65]) {
+      const x = p[0] + (q[0] - p[0]) * u, k = on.findIndex(w => w[0] >= x)
+      if (k < 1) continue
+      const y = on[k - 1][1] + ((on[k][1] - on[k - 1][1]) * (x - on[k - 1][0])) / Math.max(1e-9, on[k][0] - on[k - 1][0])
+      const bow = nearTo([x, p[1] + (q[1] - p[1]) * u], true1, px), off = nearTo([x, y], true1, px)
+      if (off > 30 + bow * 0.5) return { say: "Between the crosses, go smoothly from one to the next." }
+      if (u === 0.5 && bow > 9) { bends++; if (nearTo([x, y], [p, q], px) < 0.3 * bow && off > 0.65 * bow) ruled++ }
+    }
+  }
+  return bends && ruled >= Math.max(1, Math.ceil(0.6 * bends)) ? { say: "Those are straight lines. A curve bends smoothly all the way." } : null
+}
+/** The student joins plotted crosses with one smooth curve. */
+export const joinUp = (id: string, text: string, board0: (S: Scene) => void, o: { f: (x: number) => number; win: Drawn["win"]; xs: number[]; yes?: string; wait?: number }): Beat =>
+  drawCurve(id, text, board0, { f: o.f, win: [o.xs[0], o.xs[o.xs.length - 1], o.win[2], o.win[3]], yes: o.yes, wait: o.wait, hints: ["Start at the first cross on the left.", "Go through every cross without lifting off, bending all the way."], read: (st, px) => readJoin(o.f, o.win, o.xs, st, px) })

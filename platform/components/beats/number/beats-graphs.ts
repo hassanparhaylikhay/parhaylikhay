@@ -16,7 +16,10 @@
  * −1.95 to −1.7, −0.8 to −0.5, 2.3 to 2.6 A2 (A1 two); w22_21 Q3 (a) 6.5
  * [1], (b) curve [3], (c) minimum of their curve [2], (d) readings at y = 0
  * [2] (B1 two); w23_22 Q6(a) (i) 0.1 [1], (ii) curve [3], (iii) reading at
- * y = 5 [1], (iv) tangent at (2, 1.6) B1, 1.7 to 2.5 B1.
+ * y = 5 [1], (iv) tangent at (2, 1.6) B1, 1.7 to 2.5 B1; w20_22 Q3 (done
+ * alone) (a) 2.04 [1], (b) curve [3], (c) tangent at (1, 2.25) B1, -2 to
+ * -1.1 B1, (d)(i) ruled line through (0, 3) and (6, 0) [2], (ii) readings
+ * [2], (iii) A = -12, B = 8 [3].
  *
  * Colours: x blue, y pink, the curve blue, crosses chalk (the one asked
  * yellow), lines y = k pink, crossings yellow, the tangent's triangle blue
@@ -26,9 +29,12 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
 import type { Vec } from "../geometry"
-import { type Scene, BLUE, YELLOW, PINK, GREEN, CHALK, resetBeat, c } from "./scene"
-import { type Beat, type Walk, look, lit, watch, room, ask, pickBeat, tapGraph, dragGraph, inQuestion, qIntro, withSay, stack } from "./kit"
+import { type Scene, type Verdict, BLUE, YELLOW, PINK, GREEN, CHALK, resetBeat, c } from "./scene"
+import { type Beat, type Walk, look, lit, watch, room, ask, pickBeat, tapGraph, dragGraph, inQuestion, qIntro, withSay, stack, askBoxes, multiBox } from "./kit"
 import { graph, curveLines, type GraphSpec, type GLine, type GPt, type GRead, type GTri, type GHit } from "./graph"
+import { asked, checkUp, lookBack, pictured } from "./open-kit"
+import { solveKind } from "./opensolve"
+import { joinUp } from "./sketchpad"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -127,9 +133,7 @@ const RULE: Beat[] = [
   watch("r-miss", "So the points are joined by one smooth curve, never by straight lines.", S => {
     keys(S); SQ({ ys: sqYs(ALL), pts: [...sqPts(ALL), ...HALF.map((x, k) => dot(`m${k}`, x, sqF(x), YELLOW, 0))], lines: sqCurve(0.6, 2.4) })(S)
   }, 5.6),
-  dragGraph("r-trace", "Now draw it yourself. Drag along the curve from left to right.", S => { keys(S); SQ({ ys: sqYs(ALL), pts: sqPts(ALL), lines: sqCurve(0), trace: "q" })(S) }, {
-    check: (_S, v, done) => (v >= 1 ? true : done ? "Keep going, all the way to the last point." : null),
-  }),
+  joinUp("r-trace", "Now you draw it, through all the crosses.", S => { keys(S); SQ({ ys: sqYs(ALL), pts: sqPts(ALL) })(S) }, { f: sqF, win: [-3, 3, 0, 10], xs: SQX }),
   watch("r-name", "This U shape is the graph of $y = x^2$. Every graph of a rule like this is one smooth curve.", S => { keys(S); sqBoard()(S) }, 5.4),
 ]
 
@@ -212,9 +216,7 @@ const TABLE: Beat[] = [
       walk: tapWalk("Go left to $-3$.", "Then down to $-8$, a little under the $-10$ line."),
     }),
     watch("x2-rest", "Here are the other six points.", S => { keys(S); CU({ ys: cuYs(true), pts: [cross("c0", -3, -8), ...cuPts([1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6])] })(S) }, 5.4),
-    dragGraph("x2-draw", "Join them with one smooth curve. Drag along it from left to right.", S => { keys(S); CU({ ys: cuYs(true), pts: cuPts(CUX.map((_, i) => i)), lines: cuCurve(0), trace: "cc" })(S) }, {
-      check: (_S, v, done) => (v >= 1 ? true : done ? "Keep going, all the way to the last point." : null),
-    }),
+    joinUp("x2-draw", "Join them with one smooth curve.", S => { keys(S); CU({ ys: cuYs(true), pts: cuPts(CUX.map((_, i) => i)) })(S) }, { f: cuF, win: [-3, 3, -20, 20], xs: CUX }),
     watch("x2-mark", "A smooth curve through all seven points earns the $4$ marks. Six points plotted right still earn $3$.", S => { keys(S); CU({ ys: cuYs(true), pts: cuPts(CUX.map((_, i) => i)), lines: cuCurve() })(S) }, 6),
   ]),
 ]
@@ -253,9 +255,7 @@ const READ: Beat[] = [
   ]),
   ...inQuestion("(b) On the grid, draw the graph of $y = \\dfrac{x^3}{2} - 3x + 2$ for $-3 \\leqslant x \\leqslant 3$.", [
     watch("x3-pts", "Each column of the table becomes a cross.", S => { keys(S); HB({ ys: hYs(true), pts: hPts(true) })(S) }, 5.4),
-    dragGraph("x3-draw", "Join them with one smooth curve.", S => { keys(S); HB({ ys: hYs(true), pts: hPts(false), lines: hCurve(0), trace: "hc" })(S) }, {
-      check: (_S, v, done) => (v >= 1 ? true : done ? "Keep going, all the way to the last point." : null),
-    }),
+    joinUp("x3-draw", "Join them with one smooth curve.", S => { keys(S); HB({ ys: hYs(true), pts: hPts(false) })(S) }, { f: hF, win: [-3, 3, -4, 8], xs: HX }),
   ]),
   ...inQuestion("(c) Write down the coordinates of the minimum point of your graph for $x > 0$.", [
     watch("x3-what", "A *minimum point* is the bottom of a dip, where the curve stops going down and turns up.", S => { keys(S); hFull()(S) }, 6),
@@ -441,9 +441,7 @@ const GRAD: Beat[] = [
   ]),
   ...inQuestion("(ii) Draw the graph of $y = \\dfrac{4^x}{10}$ for $0 \\leqslant x \\leqslant 3$.", [
     watch("x5-pts", "Each column becomes a cross.", S => { keys(S); EB({ ys: eYs(true), pts: ePts(true) })(S) }, 5.4),
-    dragGraph("x5-draw", "Join them with one smooth curve.", S => { keys(S); EB({ ys: eYs(true), pts: ePts(false), lines: eCurve(0), trace: "ec" })(S) }, {
-      check: (_S, v, done) => (v >= 1 ? true : done ? "Keep going, all the way to the last point." : null),
-    }),
+    joinUp("x5-draw", "Join them with one smooth curve.", S => { keys(S); EB({ ys: eYs(true), pts: ePts(false) })(S) }, { f: eF, win: [0, 3, 0, 7], xs: EX }),
   ]),
   ...inQuestion("(iii) Use your graph to solve the equation $\\dfrac{4^x}{10} = 5$.", [
     watch("x5-line", "The curve is $y = \\frac{4^x}{10}$, so this asks where $y = 5$. Draw the line $y = 5$.", S => { keys(S); eFull({ lines: [hline("k", 5, 0, 3, PINK, 0.4, 1.2)] })(S) }, 5.6),
@@ -479,6 +477,173 @@ const GRAD: Beat[] = [
 ]
 function words(t: string) { return `\\text{${t}}` }
 
+// ── 6. A rule with x underneath ──────────────────────────────────────────
+
+const TX = [0.5, 1, 2, 4], tF = (x: number) => 2 / x
+const TB = board({ x0: 0, x1: 4, y0: 0, y1: 6, xs: 1, ys: 1, xm: 0.5, ym: 0.5, xName: "x", yName: "y", mid: true, snap: [0.5, 0.5] }, TX)
+const tYs = (got: boolean) => TX.map((x, i) => (i === 0 && !got ? null : fmt(tF(x))))
+const tPts = (fly: boolean): Pt[] => TX.map((x, i) => cross(`t${i}`, x, tF(x), { from: fly ? i : undefined, at: fly ? 0.4 + i * 0.45 : 0 }))
+const UX = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7], uF = (x: number) => x / 4 + 2 / x
+const UB = board({ x0: 0, x1: 7, y0: 0, y1: 6, xs: 1, ys: 1, xm: 0.2, ym: 0.2, xName: "x", yName: "y", mid: true, snap: [0.1, 0.1] }, UX)
+const U0 = ["4.13", "2.25", "1.71", "1.5", "1.42", "1.5", "1.65", "1.83"]
+const uYs = (got: boolean): (string | null)[] => [...U0, got ? "2.04" : null]
+const uPts = (fly = false): Pt[] => UX.map((x, i) => cross(`u${i}`, x, uF(x), { from: fly ? i : undefined, at: fly ? 0.4 + i * 0.3 : 0 }))
+const uCurve = (): Line[] => curveLines("uc", uF, { x0: 0.5, x1: 7, y0: 0, y1: 6, col: BLUE, at: -99, dur: 0.01 })
+/** The curve drawn; its table has done its work, so the graph gets the room. */
+const uFull = (x: Extra = {}) => UB({ pts: uPts(), ...x, lines: [...uCurve(), ...(x.lines ?? [])] })
+const RULE_U = "y = \\dfrac{x}{4} + \\dfrac{2}{x}"
+const UA = 2 - Math.sqrt(48) / 6, UZ = 2 + Math.sqrt(48) / 6
+const uLine = (at = -99, dur = 0.01): Line => ({ id: "ln", pts: [[0, 3], [6, 0]], col: PINK, at, dur })
+const uRuler = { at: [1, 2.25] as Vec, m: -1.75, want: -1.75, len: 1, f: uF, turn: false }
+
+const UNDER: Beat[] = [
+  watch("u-rule", "Some rules have $x$ on the bottom, like $y = \\frac{2}{x}$.", S => { keys(S); TB({ ys: tYs(false) })(S) }, 4.6),
+  ask("u-half", "When $x = 0.5$, what is $y$?", S => { keys(S); TB({ ys: tYs(false), lit: [0] })(S) }, {
+    answer: 4, calc: true, dec: true,
+    form: (_S, box) => row([atom("ql", Y("y")), op("qe", "="), atom("qa", `2 \\div ${X("0.5")}`), op("qe2", "="), box]),
+    slips: [{ v: "1", say: "That is half of $2$. How many halves make $2$?" }, { v: "0.25", say: "That is $0.5 \\div 2$. It's the other way round." }, { v: "2.5", say: "$\\frac{2}{x}$ means $2 \\div x$, not $2 + x$." }],
+    then: S => { TB({ ys: tYs(true) })(S) },
+    walk: [{ say: "$\\frac{2}{x}$ means $2 \\div x$.", show: lit("qa") }, { say: "How many halves make $2$?" }],
+  }),
+  pickBeat("u-zero", "And when $x = 0$?", S => { keys(S); TB({ ys: tYs(true), pts: tPts(true) })(S) }, {
+    options: ["$y = 0$", "$y = 2$", "There is no $y$"], answer: 2,
+    notes: { 0: "$2 \\div 0$ isn't $0$. Nothing times $0$ makes $2$.", 1: "That is $2 \\div 1$, when $x$ is $1$." },
+  }),
+  watch("u-up", "You can't divide by $0$, so the curve never reaches $x = 0$.", S => {
+    keys(S); TB({ ys: tYs(true), pts: tPts(false), lines: curveLines("tc", tF, { x0: 0.05, x1: 4, y0: 0, y1: 6, col: BLUE, at: 0.4, dur: 2.4 }) })(S)
+  }, 6),
+  // w20_22 Q3, on their own
+  ...inQuestion(`3 (a) Complete the table for $${RULE_U}$.\nThe values of $y$ are given correct to $2$ decimal places where appropriate.`, [
+    qIntro("x6-intro", S => { keys(S); UB({ ys: uYs(false) })(S) }),
+    ask("x6-a", "This one on your own. What is $y$ when $x = 7$?", S => { keys(S); UB({ ys: uYs(false), lit: [8] })(S) }, {
+      answer: 2.04, calc: true, dec: true, accept: v => Math.abs(v - 2.04) < 1e-9 || (v >= 2.035 && v <= 2.0361),
+      form: (_S, box) => row([atom("ql", Y("y")), op("qe", "="), box]),
+      slips: [
+        { v: "1.75", say: "That is $7 \\div 4$. Now add $2 \\div 7$." }, { v: "0.29", tol: 0.006, say: "That is $2 \\div 7$. Add $7 \\div 4$ too." },
+        { v: "5.25", say: "$\\frac{2}{x}$ is $2 \\div 7$, not $7 \\div 2$." }, { v: "15.75", say: "$\\frac{2}{x}$ is $2 \\div 7$, not $2 \\times 7$." },
+        { v: "2.03", say: "It is $2.0357\\ldots$, so it rounds up to $2.04$." }, { v: "2", say: "Give it to $2$ decimal places, like the others." }, { v: "2.0", say: "Give it to $2$ decimal places, like the others." },
+      ],
+      then: S => { UB({ ys: uYs(true) })(S) },
+      walk: [{ say: "Put $7$ in place of each $x$." }, { say: "So work out $7 \\div 4 + 2 \\div 7$." }, { say: "Round it to $2$ decimal places." }],
+    }),
+  ]),
+  ...inQuestion(`(b) On the grid, draw the graph of $${RULE_U}$ for $0.5 \\leqslant x \\leqslant 7$.`, [
+    watch("x6-pts", "Each column becomes a cross.", S => { keys(S); UB({ ys: uYs(true), pts: uPts(true) })(S) }, 5),
+    joinUp("x6-draw", "Now draw the graph.", S => { keys(S); UB({ ys: uYs(true), pts: uPts() })(S) }, { f: uF, win: [0, 7, 0, 6], xs: UX }),
+  ]),
+  ...inQuestion(`(c) By drawing a tangent, estimate the gradient of $${RULE_U}$ when $x = 1$.`, [
+    dragGraph("x6-turn", "Turn the ruler into the tangent at $x = 1$.", S => { keys(S); uFull({ ruler: { at: [1, 2.25], m: -0.5, want: -1.75, len: 1, f: uF } })(S) }, {
+      check: (S, _v, done) => (S.graph?.ruler && S.graph.ruler.m === S.graph.ruler.want ? (done ? true : null) : done ? "It still cuts through the curve. Turn it until it only touches at the point." : null),
+      walk: [{ say: "Turn it so it runs along the curve at the point." }, { say: "Make it steeper, until the pink ring goes." }],
+    }),
+    ask("x6-grad", "What is the gradient of your tangent?", S => { keys(S); uFull({ ruler: uRuler })(S) }, {
+      answer: -1.75, neg: true, calc: true, dec: true, accept: v => v >= -2 && v <= -1.1, typed: "−3.5÷2",
+      form: (_S, box) => row([atom("ql", words("gradient")), op("qe", "="), box]),
+      slips: [{ v: "1.75", say: "It goes down from left to right, so its gradient is negative." }, { v: "−0.5714285714285714", tol: 0.03, say: "That is the run over the rise. The rise goes on top." }, { v: "−7", say: "Divide the rise by the run. Don't multiply." }],
+      walk: [
+        { say: "Pick two places on the ruler, like $(0, 4)$ and $(2, 0.5)$.", show: S => { uFull({ ruler: uRuler, pts: [...uPts(), dot("ga", 0, 4, YELLOW, 0), dot("gb", 2, 0.5, YELLOW, 0)] })(S) } },
+        { say: "It goes down $3.5$ while it goes along $2$.", show: S => { uFull({ ruler: uRuler, tris: [{ id: "t", a: [2, 0.5], b: [0, 4], runCol: BLUE, riseCol: PINK, runTex: X(2), riseTex: Y("-3.5") }] })(S) } },
+        { say: "Rise $\\div$ run, and down means negative." },
+      ],
+      then: S => { uFull({ ruler: uRuler, tris: [{ id: "t", a: [2, 0.5], b: [0, 4], runCol: BLUE, riseCol: PINK, runTex: X(2), riseTex: Y("-3.5") }] })(S) },
+    }),
+  ]),
+  ...inQuestion("(d) (i) On the grid, draw the graph of $2y + x = 6$.", [
+    tapGraph("x6-line", "Tap two points where $2y + x = 6$.", S => { keys(S); uFull({ tap: "grid", snap: [1, 0.5], want: ["0,3", "6,0"] })(S) }, {
+      need: 2, key: h => String(h.x),
+      check: (_S, h) => { const v = 2 * (h.y ?? 0) + (h.x ?? 0); return Math.abs(v - 6) < 1e-6 ? true : `At $(${h.x}, ${h.y})$, $2y + x$ makes $${fmt(v)}$. It has to make $6$.` },
+      each: (S, found) => { uFull({ pts: [...uPts(), ...found.map(k => dot(`l${k}`, Number(k), 3 - Number(k) / 2, YELLOW, 0))], tap: "grid", snap: [1, 0.5], want: ["0,3", "6,0"] })(S) },
+      then: S => { uFull({ pts: [...uPts(), ...(S.graph?.pts ?? []).filter(p => p.id.startsWith("l")).map(p => dot(p.id, p.x, p.y, YELLOW, 0))], lines: [uLine(0.3, 1.6)] })(S) },
+      walk: tapWalk("Put in $x = 0$. Then $2y = 6$.", "Put in $y = 0$. Then $x = 6$."),
+      wait: 3800,
+    }),
+  ]),
+  ...inQuestion(`(ii) Write down the $x$-coordinates of the points of intersection of the graphs of $2y + x = 6$ and $${RULE_U}$.`, [
+    tapGraph("x6-cross", "Tap both places where the graphs cross.", S => { keys(S); uFull({ lines: [uLine()], tap: "grid", want: [`${UA.toFixed(1)},2.6`, `${UZ.toFixed(1)},1.4`] })(S) }, {
+      need: 2, key: h => ((h.x ?? 0) < 2 ? "A" : "Z"),
+      check: (_S, h) => { const x = (h.x ?? 0) < 2 ? UA : UZ; return Math.abs((h.x ?? 0) - x) < 0.35 && Math.abs((h.y ?? 0) - (3 - x / 2)) < 0.5 ? true : "They don't cross there. Follow the pink line to the blue curve." },
+      each: (S, found) => { uFull({ lines: [uLine()], pts: [...uPts(), ...found.map(k => (k === "A" ? dot("ca", UA, 3 - UA / 2, YELLOW, 0) : dot("cz", UZ, 3 - UZ / 2, YELLOW, 0)))], tap: "grid", want: [`${UA.toFixed(1)},2.6`, `${UZ.toFixed(1)},1.4`] })(S) },
+      walk: tapWalk("Follow the pink line from the left.", "It meets the blue curve twice."),
+    }),
+    askBoxes("x6-xs", "Read both $x$-values, to $1$ decimal place.", S => { keys(S); uFull({ lines: [uLine()], pts: [...uPts(), dot("ca", UA, 3 - UA / 2, YELLOW, 0), dot("cz", UZ, 3 - UZ / 2, YELLOW, 0)] })(S) }, {
+      n: 2, shape: "split", typed: "0.8\n3.2", answer: 0.8, boxDec: [true, true],
+      check: (_S, [a, b]): Verdict => {
+        const A = (v: number) => Math.abs(v - UA) <= 0.11, Z = (v: number) => Math.abs(v - UZ) <= 0.11
+        if ((A(a) && Z(b)) || (Z(a) && A(b))) return { v: "right" }
+        if ((A(a) && A(b)) || (Z(a) && Z(b))) return { v: "wrong", say: "They cross in two different places." }
+        if ([a, b].some(v => Math.abs(v - 2.6) < 0.11 || Math.abs(v - 1.4) < 0.11)) return { v: "wrong", say: "That is how high they cross. Read along the $x$-axis." }
+        return { v: "wrong", say: "Go straight down from each yellow point, and read the $x$-axis." }
+      },
+      form: S => row([atom("ql", X("x")), op("qe", "="), multiBox(S, 0), atom("or", "\\;\\text{and}\\;"), multiBox(S, 1)]),
+      walk: [{ say: "Go straight down from each one to the $x$-axis.", show: S => { uFull({ lines: [uLine()], pts: [...uPts(), dot("ca", UA, 3 - UA / 2, YELLOW, 0, true), dot("cz", UZ, 3 - UZ / 2, YELLOW, 0, true)], reads: [{ id: "ra", x: UA, y: 3 - UA / 2, col: YELLOW, from: "y" }, { id: "rz", x: UZ, y: 3 - UZ / 2, col: YELLOW, from: "y", at: 0.8 }] })(S) } }, { say: "Each small square along is $0.2$." }],
+      then: S => { uFull({ lines: [uLine()], pts: [...uPts(), dot("ca", UA, 3 - UA / 2, GREEN, 0), dot("cz", UZ, 3 - UZ / 2, GREEN, 0)] })(S) },
+    }),
+  ]),
+  ...asked({
+    id: "x6-eq", say: "Put the curve's $y$ into $2y + x = 6$, then tidy it up.",
+    card: `(iii) These $x$-coordinates are the solutions of the equation $3x^2 + Ax + B = 0$.\nUse $2y + x = 6$ and $${RULE_U}$ to find the value of $A$ and the value of $B$.`,
+    kind: solveKind({ eq: "2(x÷4+2÷x)+x=6", u: "x", goal: "3x²−12x+8=0", ops: ["x²"], model: ["x÷2+4÷x+x=[6]", "x²+8+2x²=[12x]", "3x²−12x+8=0"] }),
+  }),
+  ...inQuestion("(iii) These $x$-coordinates are the solutions of the equation $3x^2 + Ax + B = 0$.", [
+    askBoxes("x6-ab", "So what are $A$ and $B$?", S => { resetBeat(S); room(S, true, 4.6, 3, true) }, {
+      n: 2, shape: undefined, typed: "−12\n8", answer: -12, boxNeg: [true, true],
+      check: (_S, [a, b]): Verdict => (a === -12 && b === 8 ? { v: "right" } : a === 8 && b === -12 ? { v: "wrong", say: "They're the other way round. $A$ is with the $x$." } : a === 12 ? { v: "wrong", say: "It is $-12x$, so $A$ takes the minus." } : { v: "wrong", say: "Compare the two equations, one under the other." }),
+      form: S => stack("w", stack("w0", atom("fm", "3x^2 + Ax + B = 0"), atom("mine", "3x^2 - 12x + 8 = 0")), row([atom("al", "A"), op("ae", "="), multiBox(S, 0), atom("gap", "\\quad"), atom("bl", "B"), op("be", "="), multiBox(S, 1)])),
+      walk: [{ say: "$A$ is the number with the $x$.", show: S => { S.eqLit = ["fm", "mine"] } }, { say: "$B$ is the number on its own.", show: S => { S.eqLit = ["mine"] } }],
+    }),
+  ]),
+]
+
+// ── check yourself ───────────────────────────────────────────────────────
+
+const small = (f: (x: number) => number, [x0, x1, y0, y1]: [number, number, number, number], ys = 1) => {
+  const b = board({ x0, x1, y0, y1, xs: 1, ys, xm: 0.2, ym: ys / 5, xName: "x", yName: "y", mid: true, snap: [0.1, 0.1] }, null)
+  return (x: Extra = {}) => b({ ...x, lines: [...curveLines("s", f, { x0, x1, y0, y1, col: BLUE, at: 0.3, dur: 1.6 }), ...(x.lines ?? [])] })
+}
+const put = (id: string, text: string, answer: number, l: string, slips: { v: string; say: string }[], walk: Walk): Beat => ask(id, text, S => { keys(S) }, {
+  answer, neg: true, calc: true, dec: !Number.isInteger(answer), typed: String(answer).replace("-", "−"), form: (_S, box) => row([atom("ql", Y(l)), op("qe", "="), box]), slips, walk,
+})
+const zeros = (id: string, text: string, g: ReturnType<typeof small>, [a, z]: [number, number]): Beat => askBoxes(id, text, S => { keys(S); g()(S) }, {
+  n: 2, shape: "split", typed: `${fmt(Math.round(a * 10) / 10).replace("-", "−")}\n${fmt(Math.round(z * 10) / 10)}`, answer: Math.round(a * 10) / 10, boxNeg: [true, true], boxDec: [true, true],
+  check: (_S, [p, q]): Verdict => {
+    const A = (v: number) => Math.abs(v - a) <= 0.11, Z = (v: number) => Math.abs(v - z) <= 0.11
+    if ((A(p) && Z(q)) || (Z(p) && A(q))) return { v: "right" }
+    if ([p, q].some(v => A(-v) && !Z(v))) return { v: "wrong", say: "One of them is left of $0$, so it is negative." }
+    return { v: "wrong", say: "$= 0$ means $y$ is $0$. Look where the curve crosses the $x$-axis." }
+  },
+  form: S => row([atom("ql", X("x")), op("qe", "="), multiBox(S, 0), atom("or", "\\;\\text{or}\\;"), multiBox(S, 1)]),
+  walk: [{ say: "$y$ is $0$ all along the $x$-axis.", show: S => { g({ pts: [dot("a", a, 0, YELLOW, 0, true), dot("z", z, 0, YELLOW, 0, true)] })(S) } }, { say: "Read each crossing. Each small square is $0.2$." }],
+})
+const which = (id: string, text: string, answer: number, slips: { v: string; say: string }[], plus: string): Beat => ask(id, text, S => { keys(S) }, {
+  answer, neg: true, typed: String(answer).replace("-", "−"), form: (_S, box) => row([atom("ql", Y("y")), op("qe", "="), box]), slips,
+  walk: [{ say: "Change the equation until its left side is the curve's rule." }, { say: `What do you add to both sides? ${plus}` }],
+})
+const touch = (id: string, text: string, f: (x: number) => number, win: [number, number, number, number], at: number, m: number, a: Vec, b: Vec): Beat => {
+  const ys = 1, g = small(f, win, ys), R = { at: [at, f(at)] as Vec, m, want: m, len: Math.max(at - a[0], b[0] - at), f, turn: false }
+  return ask(id, text, S => { keys(S); g({ ruler: R })(S) }, {
+    answer: m, neg: true, calc: true, dec: true, tol: 0.2, form: (_S, box) => row([atom("ql", words("gradient")), op("qe", "="), box]), typed: String(m).replace("-", "−"),
+    slips: [{ v: String(-m).replace("-", "−"), tol: 0.2, say: m < 0 ? "It goes down from left to right, so it is negative." : "It goes up from left to right, so it is positive." }, { v: String(Number((1 / m).toFixed(3))).replace("-", "−"), tol: 0.02, say: "That is the run over the rise. The rise goes on top." }],
+    walk: [{ say: "Pick two places on the ruler that are easy to read.", show: S => { g({ ruler: R, pts: [dot("a", a[0], a[1], YELLOW, 0), dot("b", b[0], b[1], YELLOW, 0)] })(S) } }, { say: "The gradient is the rise $\\div$ the run." }],
+  })
+}
+const CHECK = checkUp("c", [
+  pictured("a value for the table",
+    ["Complete the table for $y = x^3 - 2x + 1$.\nFind the value of $y$ when $x = -2$.", put("c1", "What is $y$?", -3, "y", [{ v: "13", say: "$(-2)^3$ is $-8$. Three negatives make a negative." }, { v: "−11", say: "$-2 \\times (-2)$ is $+4$, a negative times a negative." }, { v: "−4", say: "It is $+1$ at the end, so add the $1$." }, { v: "5", say: "$(-2)^3$ is $-8$, and $-2 \\times (-2)$ is $+4$." }], [{ say: "Put $-2$ in brackets in place of each $x$." }, { say: "$(-2)^3$ is $-8$, and $-2 \\times (-2)$ is $+4$." }])],
+    ["Complete the table for $y = x^3 - 4x + 2$.\nFind the value of $y$ when $x = -3$.", put("c1-like", "One more. What is $y$?", -13, "y", [{ v: "41", say: "$(-3)^3$ is $-27$. Three negatives make a negative." }, { v: "−37", say: "$-4 \\times (-3)$ is $+12$, a negative times a negative." }, { v: "−15", say: "It is $+2$ at the end, so add the $2$." }], [{ say: "Put $-3$ in brackets in place of each $x$." }, { say: "$(-3)^3$ is $-27$, and $-4 \\times (-3)$ is $+12$." }])]),
+  pictured("a value with $x$ underneath",
+    ["Complete the table for $y = x + \\dfrac{2}{x}$.\nFind the value of $y$ when $x = 0.5$.", put("c2", "What is $y$?", 4.5, "y", [{ v: "1.5", say: "$2 \\div 0.5$ is $4$, not $1$. How many halves make $2$?" }, { v: "4", say: "That is $2 \\div 0.5$. Add the $0.5$ too." }, { v: "2.5", say: "$\\frac{2}{x}$ means $2 \\div x$." }], [{ say: "Put $0.5$ in place of each $x$." }, { say: "$2 \\div 0.5$ asks how many halves make $2$." }])],
+    ["Complete the table for $y = 2x + \\dfrac{3}{x}$.\nFind the value of $y$ when $x = 0.5$.", put("c2-like", "One more. What is $y$?", 7, "y", [{ v: "2.5", say: "$3 \\div 0.5$ is $6$, not $1.5$. How many halves make $3$?" }, { v: "6", say: "That is $3 \\div 0.5$. Add $2 \\times 0.5$ too." }, { v: "6.5", say: "It is $2x$, so $2 \\times 0.5$ is $1$." }], [{ say: "Put $0.5$ in place of each $x$." }, { say: "$3 \\div 0.5$ asks how many halves make $3$." }])]),
+  pictured("solving from a graph",
+    ["The graph of $y = x^2 - 2x - 4$ is drawn.\nUse it to solve $x^2 - 2x - 4 = 0$.", zeros("c3", "Read both, to $1$ decimal place.", small(x => x * x - 2 * x - 4, [-3, 5, -6, 6]), [1 - Math.sqrt(5), 1 + Math.sqrt(5)])],
+    ["The graph of $y = x^2 + x - 3$ is drawn.\nUse it to solve $x^2 + x - 3 = 0$.", zeros("c3-like", "One more. Read both, to $1$ decimal place.", small(x => x * x + x - 3, [-4, 3, -4, 6]), [(-1 - Math.sqrt(13)) / 2, (-1 + Math.sqrt(13)) / 2])]),
+  pictured("the line to draw",
+    ["The graph of $y = x^2 - 3x + 1$ is drawn.\nBy drawing a suitable line, solve $x^2 - 3x - 2 = 0$.", which("c4", "Which line do you draw?", 3, [{ v: "−2", say: "Its $-2$ has to become the curve's $+1$. What do you add to both sides?" }, { v: "2", say: "Its $-2$ has to become the curve's $+1$. What do you add to both sides?" }, { v: "−3", say: "Add $3$ to both sides. Then the right side is $3$, not $-3$." }, { v: "0", say: "The curve ends in $+1$, but this equation ends in $-2$." }, { v: "1", say: "$-2 + 1$ is $-1$. You need to reach $+1$." }], "From $-2$ to $+1$.")],
+    ["The graph of $y = x^2 + 2x - 4$ is drawn.\nBy drawing a suitable line, solve $x^2 + 2x - 1 = 0$.", which("c4-like", "One more. Which line do you draw?", -3, [{ v: "3", say: "From $-1$ to $-4$ you take away $3$. So the right side is $-3$." }, { v: "−1", say: "Its $-1$ has to become the curve's $-4$." }, { v: "−4", say: "Its $-1$ has to become the curve's $-4$. How far is that?" }, { v: "0", say: "The curve ends in $-4$, but this equation ends in $-1$." }], "From $-1$ to $-4$.")]),
+  pictured("the gradient at a point",
+    ["The tangent to the curve at $x = 2$ is drawn.\nEstimate the gradient of the curve when $x = 2$.", touch("c5", "What is the gradient?", x => 6 / x, [0, 6, 0, 7], 2, -1.5, [0, 6], [4, 0])],
+    ["The tangent to the curve at $x = 2$ is drawn.\nEstimate the gradient of the curve when $x = 2$.", touch("c5-like", "One more. What is the gradient?", x => (x * x) / 2, [0, 4, -1, 6], 2, 2, [1, 0], [3, 4])]),
+])
+
 // ── the end ──────────────────────────────────────────────────────────────
 
 const END: Beat[] = [
@@ -495,6 +660,7 @@ const END: Beat[] = [
           "To solve with the graph, find where the curve meets a line. For $= 0$ it is the $x$-axis, and for $= k$ it is the line $y = k$.",
           "The gradient at a point is the gradient of the tangent there, rise $\\div$ run.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -502,7 +668,7 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...RULE, ...TABLE, ...READ, ...LINE, ...GRAD, ...END]
+const BEATS_LIST: Beat[] = [...RULE, ...TABLE, ...READ, ...LINE, ...GRAD, ...UNDER, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["r-rule", "A rule makes a curve"],
@@ -510,6 +676,8 @@ const PARTS: [string, string][] = [
   ["x3-intro", "Reading the graph"],
   ["l-ask", "Solving with a line"],
   ["g-steep", "The gradient of a curve"],
+  ["u-rule", "With $x$ underneath"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

@@ -1536,6 +1536,8 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
           if (!algSame(t, o.target, o.algOps ? POS_ENV : ALG_ENV) && !(o.also ?? []).some(x => algSame(t, x, o.algOps ? POS_ENV : ALG_ENV))) {
             o.onWrong?.(S2, t)
             const own = o.notes ?? (o.form === "index" ? (u: string) => monoNote(u, o.target, o.vars) : undefined)
+            // (the reader of mistakes only knows small letters: a capital T has its own notes)
+            if (/[A-Z]/.test(o.target)) return { v: "wrong", say: o.notes?.(t) }
             return { v: "wrong", say: divNote(t, o.target) ?? diagnose(t, o.target, o.mistakes, own) }
           }
           const left = algUnfinished(t, o.form ?? "simplified", o.target)
