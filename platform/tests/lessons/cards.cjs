@@ -33,21 +33,22 @@ const state = () => {
       expect(`${tag} ${slug} open: card "${a.card}" then phrase "${b.phrase}"`, !!a.card && !a.phrase && !b.card && !!b.phrase)
     }
   }
-  // forward into a new part (triangle: always -> tear), then tap to skip
+  // forward into a new part (polygons: names -> make-regular), then tap to skip
   await page.setViewport({ width: 1280, height: 800 })
-  await page.goto(`${BASE}/angles-in-a-triangle?debug&beat=1`, { waitUntil: "load" })
+  await page.goto(`${BASE}/angles-in-polygons?debug&beat=1`, { waitUntil: "load" })
   await page.waitForFunction(() => window.__beatApi)
-  const n = await page.evaluate(() => window.__beatApi.beats.findIndex(b => b.id === "tear"))
-  await page.goto(`${BASE}/angles-in-a-triangle?debug&beat=${n}`, { waitUntil: "load" })
+  const n = await page.evaluate(() => window.__beatApi.beats.findIndex(b => b.id === "make-regular"))
+  await page.goto(`${BASE}/angles-in-polygons?debug&beat=${n}`, { waitUntil: "load" })
   await sleep(600)
   const c0 = await page.evaluate(state)
   expect(`?beat=N opens with no title: card ${c0.card}`, !c0.card)
-  await sleep(1600)
+  await page.waitForFunction(() => document.querySelector('button[aria-label="Continue"]'), { timeout: 9000 }).catch(() => {})
+  await sleep(600)
   await page.keyboard.press("Enter")
   await sleep(500)
   const c1 = await page.evaluate(state)
   await page.screenshot({ path: `${OUT}/card-forward.png` })
-  expect(`forward shows "${c1.card}"`, c1.card && /180/.test(c1.card))
+  expect(`forward shows "${c1.card}"`, c1.card && /Regular/.test(c1.card))
   const t0 = Date.now()
   await page.mouse.click(640, 400)
   await sleep(150)
@@ -55,7 +56,7 @@ const state = () => {
   expect(`tap sends it away: leaving ${c2.leaving}`, c2.leaving === true || c2.card === null)
   await sleep(700)
   const c3 = await page.evaluate(state)
-  expect(`beat starts: phrase "${c3.phrase}"`, !c3.card && /tear/i.test(c3.phrase || ""))
+  expect(`beat starts: phrase "${c3.phrase}"`, !c3.card && /hexagon/i.test(c3.phrase || ""))
   // back arrow into a part's first beat: no title
   await page.keyboard.press("ArrowRight").catch(() => {})
   await page.keyboard.press("ArrowLeft")

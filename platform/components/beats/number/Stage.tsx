@@ -6,6 +6,7 @@ import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
 import GraphView from "./GraphView"
 import FigView from "./FigView"
+import GeoView from "./GeoView"
 import { eqCentre, eqSeen, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
@@ -66,6 +67,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <CurveView S={S} L={L} />
           <GraphView S={S} L={L} />
           <FigView S={S} L={L} />
+          <GeoView S={S} L={L} />
           <SeqView S={S} L={L} />
         </g>
       </svg>

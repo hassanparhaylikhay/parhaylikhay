@@ -9,12 +9,12 @@
  * Text only: nothing here knows about the screen.
  */
 
-import { type Spot, type Under, DONE, FC, FO, bracketed, comeOut, divide, holeAt, leaves, lowOf, openBr, partAt, powerOpen, rubMark, settled, stops, topOf } from "./fracline"
+import { type Spot, type Under, DONE, FC, FN, FO, bracketed, comeOut, divide, holeAt, leaves, lowOf, openBr, partAt, powerOpen, rubMark, settled, stops, topOf } from "./fracline"
 
 /** The pad a line is typed on, and what may go in the line. */
 export interface Pad {
   vars: string[]
-  /** its extra keys: "x²", "xⁿ", "÷", "×", "±", "∨" (or), "sqrt", "cbrt" */
+  /** its extra keys: "x²", "xⁿ", "÷", "×", "±", "∨" (or), "sqrt", "cbrt", "π", "sin", "cos", "tan", "sin⁻¹", "cos⁻¹", "tan⁻¹" */
   ops?: string[]
   /** a whole line of working: only the keys its pad has, and signs that join two sides (`rels`; `two` of them: −3 ≤ 3x − 2 < 7) */
   line?: boolean
@@ -37,7 +37,7 @@ const REL = /^[=<>≤≥]$/
 /** Where the last = or < or "or" is (−1: there is none). */
 const lastRel = (v: string) => v.search(/[=<>≤≥∨](?=[^=<>≤≥∨]*$)/)
 /** A digit cannot follow one of these. */
-const SHUT = /[a-zA-Z)²³}⟯]$/
+const SHUT = /[πa-zA-Z)²³}⟯]$/
 
 /** The part the cursor is in (a top, a bottom, or all of the line): what is before the cursor in it, and after it. */
 function around(s: Spot) {
@@ -65,7 +65,7 @@ export function keyIn(o: Pad, s0: Spot, key: string): Typed | null {
   const now = plain(o, head, key)
   if (now === null) return null
   // (in the middle of a line a power or a root comes closed: what is there already stays out of it)
-  const shut = !tail || now.length < head.length ? "" : now === `${head}^{` ? "}" : /^[√∛]\($/.test(now.slice(head.length)) ? ")" : ""
+  const shut = !tail || now.length < head.length ? "" : now === `${head}^{` ? "}" : /^[√∛ⓢⓒⓣⓈⒸⓉ]\($/.test(now.slice(head.length)) ? ")" : ""
   return { v: s.v.slice(0, from) + now + shut + s.v.slice(s.at), at: from + now.length }
 }
 
@@ -117,15 +117,16 @@ function plain(o: Pad, v: string, key: string): string | null {
   if (key === "xⁿ" && has("xⁿ")) return !powerOpen(v) && DONE.test(v) ? `${v}^{` : null
   if (powerOpen(v)) {
     const ex = v.slice(v.lastIndexOf("^{") + 2), le = ex.slice(-1)
-    if (/^\d$/.test(key)) return /[a-zA-Z]/.test(le) ? null : v + key
+    if (/^\d$/.test(key)) return /[πa-zA-Z]/.test(le) ? null : v + key
     if (o.vars.includes(key)) return le === "." ? null : v + key
-    if (key === "−") return ex === "" || /[\da-zA-Z]/.test(le) ? v + key : null
-    if (key === "+") return /[\da-zA-Z]/.test(le) ? v + key : null
-    if (key === "÷") return /[\da-zA-Z]/.test(le) && !ex.includes("÷") ? v + key : null
+    if (key === "−") return ex === "" || /[\dπa-zA-Z]/.test(le) ? v + key : null
+    if (key === "+") return /[\dπa-zA-Z]/.test(le) ? v + key : null
+    if (key === "÷") return /[\dπa-zA-Z]/.test(le) && !ex.includes("÷") ? v + key : null
     return key === "." && pointed(ex) ? `${v}.` : null
   }
   if (/^\d$/.test(key)) return SHUT.test(v) ? null : v + key
-  if (o.vars.includes(key)) return last === "." ? null : v + key
+  if (o.vars.includes(key) || (key === "π" && has("π"))) return last === "." ? null : v + key
+  if (FN[key]) return last === "." || !has(key) ? null : `${v}${FN[key]}(`
   if (key === "+" || key === "−") {
     if (DONE.test(v)) return v + key
     // a sign after a sign takes its place (to change + to −, type − after it); a + on a leading − takes the − away
@@ -137,7 +138,7 @@ function plain(o: Pad, v: string, key: string): string | null {
   }
   if (key === "(") return last === "." ? null : `${v}(`
   if (key === ")") return DONE.test(v) && openBr(o.line ? v.slice(lastRel(v) + 1) : v) > 0 ? `${v})` : null
-  if (key === "x²" || key === "xⁿ") return (o.line ? /[\da-zA-Z)]$/ : /[a-zA-Z)]$/).test(v) ? `${v}²` : null
+  if (key === "x²" || key === "xⁿ") return (o.line ? /[\dπa-zA-Z)]$/ : /[πa-zA-Z)]$/).test(v) ? `${v}²` : null
   if (key === "sqrt" || key === "√") return last === "." || !(has("sqrt") || (key === "sqrt" && !o.line)) ? null : `${v}√(`
   if (key === "cbrt" || key === "∛") return last === "." || !has("cbrt") ? null : `${v}∛(`
   return key === "." && pointed(v) ? `${v}.` : null
@@ -159,10 +160,10 @@ function rub(s: Spot): Typed | null {
   if (m) return { ...m, ...(m.v === s.v ? { stay: filled(m) } : {}) }
   const { head, tail } = around(s), cut = (n: number, after = 0): Spot => ({ v: s.v.slice(0, s.at - n) + s.v.slice(s.at + after), at: s.at - n })
   // at the end of a power or a root the cursor steps into it, and nothing goes
-  if (tail && (head.endsWith("}") || (head.endsWith(")") && /[√∛]/.test(head[openedAt(head) - 1] ?? "")))) return { v: s.v, at: s.at - 1 }
+  if (tail && (head.endsWith("}") || (head.endsWith(")") && /[√∛ⓢⓒⓣⓈⒸⓉ]/.test(head[openedAt(head) - 1] ?? "")))) return { v: s.v, at: s.at - 1 }
   // at the start of one: an empty one goes whole; a power with something in it is left as it is, and a root only loses its sign
   if (head.endsWith("^{")) return !tail ? cut(2) : tail.startsWith("}") ? cut(2, 1) : { v: s.v, at: s.at - 2 }
-  if (/[√∛]\($/.test(head)) {
+  if (/[√∛ⓢⓒⓣⓈⒸⓉ]\($/.test(head)) {
     let d = 1, end = -1
     for (let i = s.at; i < s.at + tail.length && end < 0; i++) if (s.v[i] === "(") d++; else if (s.v[i] === ")" && --d === 0) end = i
     return end < 0 ? cut(2) : { v: s.v.slice(0, s.at - 2) + s.v.slice(s.at, end) + s.v.slice(end + 1), at: s.at - 2 }
@@ -185,7 +186,7 @@ function move(s: Spot, key: "left" | "right" | "up" | "down"): Typed | null {
   if (key === "right" && !tail && DONE.test(head)) {
     if (powerOpen(head)) return put(s, "}")
     const depth = openBr(head)
-    if (depth) { let d = 0, i = head.length - 1; for (; i >= 0; i--) if (head[i] === ")") d++; else if (head[i] === "(" && d-- === 0) break; if (/[√∛]/.test(head[i - 1] ?? "")) return put(s, ")") }
+    if (depth) { let d = 0, i = head.length - 1; for (; i >= 0; i--) if (head[i] === ")") d++; else if (head[i] === "(" && d-- === 0) break; if (/[√∛ⓢⓒⓣⓈⒸⓉ]/.test(head[i - 1] ?? "")) return put(s, ")") }
   }
   const st = stops(s.v), i = st.findIndex(x => x >= s.at), to = st[(i < 0 ? st.length - 1 : i) + (key === "left" ? -1 : 1)]
   return to === undefined ? null : go(to)

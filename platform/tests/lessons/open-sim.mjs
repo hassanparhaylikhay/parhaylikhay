@@ -15,15 +15,18 @@
  *   SHOW=1 node tests/lessons/open-sim.mjs equations     what is said, to read through (SHOW=2: the wrong lines too)
  *   PHRASES=file.json node tests/lessons/open-sim.mjs     everything said, for phrases.cjs to measure on a phone
  */
-import { readdirSync, writeFileSync } from "node:fs"
-import { NUMBER, katex, numberFile } from "./lesson-loader.mjs"
+import { existsSync, readdirSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { NUMBER, katex, numberFile, fileAt } from "./lesson-loader.mjs"
 
 const { createScene, typeKey, pick } = await import(numberFile("scene"))
 const { modelLine } = await import(numberFile("openkind"))
 const { keysOf: keysFor } = await import(numberFile("fracline"))
 
 const only = process.argv.slice(2), SHOW = Number(process.env.SHOW ?? 0)
-const files = readdirSync(NUMBER).filter(f => /^beats-.*\.ts$/.test(f)).map(f => f.slice(6, -3)).filter(n => !only.length || only.includes(n))
+// (the older lessons on other boards keep their questions for the open board in a file beside their own)
+const BOARDS = path.dirname(NUMBER), PAGES = readdirSync(BOARDS).filter(d => existsSync(path.join(BOARDS, d, "more.ts")))
+const files = [...readdirSync(NUMBER).filter(f => /^beats-.*\.ts$/.test(f)).map(f => f.slice(6, -3)), ...PAGES].filter(n => !only.length || only.includes(n))
 
 let checks = 0
 const bad = []
@@ -71,7 +74,7 @@ const until = (S, ok, secs = 12) => { for (let t = 0; t < secs && !ok(); t += 0.
 const said = S => S.voice?.text ?? null
 
 /** The keys a line needs. */
-const keysOf = v => [...v.replace(/√\(/g, "√").replace(/∛\(/g, "∛").replace(/\^/g, "")].map(c => ({ "{": "xⁿ", "}": "xⁿ", "³": "xⁿ", "²": "x²", "√": "sqrt", "∛": "cbrt" }[c] ?? c))
+const keysOf = v => [...v.split("|").at(-1).replace(/√\(/g, "√").replace(/∛\(/g, "∛").replace(/\^/g, "")].map(c => ({ "{": "xⁿ", "}": "xⁿ", "³": "xⁿ", "²": "x²", "√": "sqrt", "∛": "cbrt" }[c] ?? c))
 /** A line on the keypad: x² and powers, a root opens its own bracket, ÷ again comes out from under a line. */
 function typeLine(S, line) {
   const inp = S.input, v = keysFor(line)
@@ -95,12 +98,35 @@ function open(b) {
   S.w = 1280
   S.h = 800
   b.enter(S)
-  until(S, () => !!S.input || S.page?.done)
+  until(S, () => !!S.input || !!S.geo?.onTap || S.page?.done)
   return S
 }
 const isMark = S => !!S.page?.mark
+/** An angle question: the angle is tapped, its size written, and its reason picked (the wrong ones first). */
+function tapped(S, line) {
+  const [id, , v] = line.split("|"), were = S.page.lines.length, heard = []
+  if (!until(S, () => S.geo?.onTap && !S.page.settle && !S.page.asking && !S.page.hinting, 8)) return { said: `${id} cannot be tapped`, state: "wrong", typed: line }
+  if (S.page.kind.aim !== id) S.geo.onTap(S, id)
+  if (!until(S, () => !!S.input && S.page.open, 4)) return { said: `a tap on ${id} opens no line: ${said(S)}`, state: "wrong", typed: line }
+  if (S.input.value) Object.assign(S.input, { value: "", caret: undefined, sel: undefined, state: "idle" })
+  typeLine(S, v)
+  enter(S)
+  const s = said(S), st = S.input?.state
+  until(S, () => S.choice?.state === "idle" || S.page.lines.length > were || S.page.done, 5)
+  if (S.choice?.state === "idle") {
+    const c = S.choice
+    c.options.forEach((o, k) => { words(line, o); if (k !== c.answer) { pick(S, k); heard.push(`${o}: ${said(S)}`); words(line, said(S)); tick(S, 0.3); c.state = "idle" } })
+    pick(S, c.answer)
+    heard.push(`${c.options[c.answer]}: ${said(S)}`)
+    words(line, said(S))
+  }
+  until(S, () => (S.page.lines.length > were && !S.page.settle && !S.page.asking) || S.page.done, 8)
+  return { said: `${s}  ${heard.join("  |  ")}`, state: st, typed: line, heard: s }
+}
 /** Types a model line and lets it settle: what was said about it. */
 function play(S, v) {
+  if (v.includes("|")) return tapped(S, v)
+  if (!S.input) return { said: said(S) }
   // (a line that was started is written over)
   if (S.input.value) Object.assign(S.input, { value: "", caret: undefined, sel: undefined, state: "idle" })
   typeLine(S, v)
@@ -113,7 +139,7 @@ function play(S, v) {
 
 for (const name of files) {
   let beats
-  try { beats = (await import(numberFile(`beats-${name}`))).BEATS } catch (e) { if (/BEATS|requested module/.test(String(e))) continue; throw e }
+  try { beats = PAGES.includes(name) ? (await import(fileAt(path.join(BOARDS, name, "more.ts")))).PAGE : (await import(numberFile(`beats-${name}`))).BEATS } catch (e) { if (/BEATS|requested module/.test(String(e))) continue; throw e }
   for (const b of beats ?? []) {
     if (!b.open) continue
     const K = b.open.kind, where = `${name}/${b.id}`, model = K.model.map(m => modelLine(m).full)
@@ -141,7 +167,7 @@ for (const name of files) {
       for (const [i, v] of model.entries()) {
         checks++
         const r = play(S, v)
-        words(where, r.said)
+        words(where, r.heard ?? r.said)
         const last = i === model.length - 1
         if (!mark) {
           print(`   ${r.typed ?? v}   ${r.said}`)
@@ -169,7 +195,7 @@ for (const name of files) {
       if (S.page.mark) S.page.mark = false
       if (!S.page.hinting) b.help.act(S)
       const heard = []
-      let first = !S.input.value, turns = 0
+      let first = !S.input?.value, turns = 0
       while (S.page.hinting && turns++ < 14) {
         const h = said(S)
         words(where, h)
@@ -205,15 +231,16 @@ for (const name of files) {
       words(where, end)
       print(`   hint on ${S.page.lines.at(-1) ?? "(the words)"}:  ${heard.join("  >>  ")}  >  ${end}`)
       // the second hint starts the line
-      if (first && !S.input.value) {
+      if (first && !S.input?.value) {
         b.help.act(S)
+        if (S.page.hinting) until(S, () => !S.page.hinting, 8)
         const v = S.input?.value, at = S.input?.caret ?? v?.length
         if (v) {
           words(where, said(S))
           print(`      started: ${v.slice(0, at)}▏${v.slice(at)}`)
           if (/(^|[^\d.])0(?=[a-z(])/.test(v)) note(where, `started with a 0 in front of a letter: ${v}`)
           // what was started has to be a part of a right line: the model's own next one, or a line the judge takes once it is filled in
-          const next = model[i], fits = next.startsWith(v.slice(0, at)) && next.endsWith(v.slice(at))
+          const next = model[i].split("|").at(-1), fits = next.startsWith(v.slice(0, at)) && next.endsWith(v.slice(at))
           if (!fits && SHOW) print(`      (the model goes on: ${next})`)
         } else print(`      nothing started: ${said(S)}`)
       }

@@ -828,6 +828,7 @@ export const BEATS: Beat[] = [
     triBoard(S, { colours: true, squares: true })
     setLegs(S, 2, 3)
     lengths(S)
+    delete S.segText.AB
     S.lineTex = `${c(BLUE, "2")}^2 + ${c(ORANGE, "3")}^2 = 13 \\neq 16 = ${c(PINK, "4")}^2`
     look(S, ["grid", "arcs", "areas", "lengths", "line"])
   }, 2.6),

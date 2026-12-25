@@ -83,7 +83,7 @@ function rat(n: N, u: string, env: Env): [P1, P1] | null {
       for (let i = 0; i < Math.abs(e); i++) out = [mult(out[0], b[0]), mult(out[1], b[1])]
       return e < 0 ? [out[1], out[0]] : out
     }
-    case "root": return letters(n.n).has(u) ? null : [[value(n, env)], [1]]
+    case "root": case "fn": return letters(n.n).has(u) ? null : [[value(n, env)], [1]]
   }
 }
 const bisect = (f: (x: number) => number, a: number, b: number) => { let fa = f(a); for (let i = 0; i < 80; i++) { const m = (a + b) / 2, fm = f(m); if (fa * fm <= 0) b = m; else { a = m; fa = fm } } return (a + b) / 2 }
@@ -160,7 +160,7 @@ function numbersIn(n: N, G: Env): N {
     case "mul": return { ...n, fs: n.fs.map(f => numbersIn(f, G)) }
     case "div": return { ...n, n: numbersIn(n.n, G), d: numbersIn(n.d, G) }
     case "pow": return { ...n, n: numbersIn(n.n, G), e: numbersIn(n.e, G) }
-    case "par": case "root": return { ...n, n: numbersIn(n.n, G) }
+    case "par": case "root": case "fn": return { ...n, n: numbersIn(n.n, G) }
   }
 }
 /** Numbers for the other letters of a formula. */

@@ -41,9 +41,8 @@ const BASE = HOST + "/learn/circle-theorems-1"
     await sleep(300)
     const r = await page.evaluate(() => { const S = window.__beatScene; return { locked: S.locked, bDeg: S.pts.B * 180 / Math.PI } })
     const onDiameter = Math.abs(((r.bDeg + 30) % 360 + 360) % 360) < 1e-6 || Math.abs(((r.bDeg + 30) % 360 + 360) % 360 - 360) < 1e-6
-    await sleep(3200)
-    const phrase = await page.evaluate(() => [...document.querySelectorAll("[class*=phrase]")].filter(e => !/phraseOut|phraseWrap/.test(e.className)).pop()?.textContent || "")
-    const movedOn = /straight line/.test(phrase)
+    // (what it means is said before the next beat)
+    const movedOn = await page.waitForFunction(k => window.__beatIdx > k, { timeout: 9000 }, n - 1).then(() => true, () => false)
     const ok = r.locked && onDiameter && movedOn
     if (!ok) bad++
     console.log(`${ok ? "ok " : "BAD"} ${c.name}: locked ${r.locked}, B at ${r.bDeg.toFixed(3)} deg, moved on ${movedOn}`)

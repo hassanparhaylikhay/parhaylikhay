@@ -115,6 +115,16 @@ export interface Kind {
   prove?: (S: Scene, end: (S: Scene) => void) => void
   /** one good way to do it, line by line (the tests play these) */
   model: string[]
+  /** how a line of the student's is drawn after its =, as KaTeX, where that is not as typed (a line kept with its reason) */
+  face?: (line: string) => string
+  /** the student writes a calculation and the board works it out: what stands after its = once it is right (and before it, where only a value was written), as KaTeX */
+  calc?: (line: string) => { l?: string; r: string }
+  /** a line opens only once something on the picture is chosen: this asks for it (openLine opens the line) */
+  wait?: (S: Scene) => void
+  /** what the line being written is about: the angle that was tapped */
+  aim?: string | null
+  /** asked about a right line before it takes its place (its reason); `go` puts it in, as it is kept */
+  why?: (S: Scene, v: string, go: (v: string) => void) => void
 }
 
 /** Where a line differs from the one it should have been: the cursor goes there, and a short wrong part is typed over. */

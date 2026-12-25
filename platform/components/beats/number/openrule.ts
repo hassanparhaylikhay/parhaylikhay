@@ -333,7 +333,7 @@ function renamed(q: Eq, l: string, u: string): Eq {
       case "mul": return { ...n, fs: n.fs.map(go) }
       case "div": return { ...n, n: go(n.n), d: go(n.d) }
       case "pow": return { ...n, n: go(n.n), e: go(n.e) }
-      case "par": case "root": return { ...n, n: go(n.n) }
+      case "par": case "root": case "fn": return { ...n, n: go(n.n) }
     }
   }
   return { ...q, l: go(q.l), r: go(q.r) }

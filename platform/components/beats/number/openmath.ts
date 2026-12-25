@@ -13,6 +13,8 @@
  * the very terms the student wrote. Nothing here draws anything.
  */
 
+import { FN_TEX } from "./fracline"
+
 export type Env = Record<string, number>
 export type N =
   | { k: "num"; v: number; a: number; b: number }
@@ -24,6 +26,8 @@ export type N =
   | { k: "pow"; n: N; e: N; a: number; b: number }
   | { k: "root"; n: N; i: 2 | 3; a: number; b: number }
   | { k: "par"; n: N; a: number; b: number }
+  /** sin, cos, tan or an inverse, in degrees (`f`: its character in a line, fracline.ts) */
+  | { k: "fn"; f: string; n: N; a: number; b: number }
 /** One term of a sum, its sign, and where that sign is written (null: none is). */
 export interface Item { sg: 1 | -1 | 0; n: N; s: number | null }
 
@@ -65,6 +69,12 @@ export function parse(v: string, from = 0, to = v.length): N | null {
       if (ch() === ".") return null
       return { k: "num", v: Number(m[0]), a, b: i }
     }
+    if (c && FN_TEX[c]) {
+      i++
+      const n = primary()
+      return n && { k: "fn", f: c, n, a, b: i }
+    }
+    if (c === "π") { i++; return { k: "num", v: Math.PI, a, b: i } }
     if (/[a-z]/i.test(c)) { i++; return { k: "var", n: c, a, b: i } }
     return null
   }
@@ -101,7 +111,7 @@ export function parse(v: string, from = 0, to = v.length): N | null {
       if (c === "÷") { i++; const d: N | null = signed(); if (!d) return null; n = { k: "div", n, d, a: n.a, b: i }; split = true; continue }
       const times = c === "×"
       if (times) i++
-      else if (!/[\da-zA-Z(√∛]/.test(c) || !c) break
+      else if (!/[\dπa-zA-Z(√∛ⓢⓒⓣⓈⒸⓉ]/.test(c) || !c) break
       const m: N | null = signed()
       if (!m) return null
       if (times && split) { before.push(n); n = m; split = false; continue }
@@ -130,6 +140,13 @@ export function parse(v: string, from = 0, to = v.length): N | null {
 
 // ── working out ──────────────────────────────────────────────────────────
 
+const RAD = Math.PI / 180
+/** (cos 90 and the like come to exactly 0, as on a calculator) */
+const neat = (x: number) => (Math.abs(x) < 1e-12 ? 0 : x)
+const FN_VALUE: Record<string, (x: number) => number> = {
+  "ⓢ": x => neat(Math.sin(x * RAD)), "ⓒ": x => neat(Math.cos(x * RAD)), "ⓣ": x => (Math.abs(x % 180) === 90 ? NaN : neat(Math.tan(x * RAD))),
+  "Ⓢ": x => Math.asin(x) / RAD, "Ⓒ": x => Math.acos(x) / RAD, "Ⓣ": x => Math.atan(x) / RAD,
+}
 /** What a tree comes to at these numbers (NaN where it has no value). `env["±"]` is 1 or −1. */
 export function value(n: N, env: Env): number {
   switch (n.k) {
@@ -141,6 +158,7 @@ export function value(n: N, env: Env): number {
     case "div": return value(n.n, env) / value(n.d, env)
     case "pow": { const b = value(n.n, env), e = value(n.e, env); return b < 0 && Math.abs(e * 3 - Math.round(e * 3)) < 1e-9 && !Number.isInteger(e) ? Math.pow(-Math.pow(-b, 1 / 3), Math.round(e * 3)) : Math.pow(b, e) }
     case "root": { const x = value(n.n, env); return n.i === 2 ? Math.sqrt(x) : Math.cbrt(x) }
+    case "fn": return FN_VALUE[n.f](value(n.n, env))
   }
 }
 
@@ -148,7 +166,7 @@ export function value(n: N, env: Env): number {
 export function letters(n: N, out = new Set<string>()): Set<string> {
   switch (n.k) {
     case "var": out.add(n.n); break
-    case "par": case "root": letters(n.n, out); break
+    case "par": case "root": case "fn": letters(n.n, out); break
     case "sum": n.ts.forEach(t => letters(t.n, out)); break
     case "mul": n.fs.forEach(f => letters(f, out)); break
     case "div": letters(n.n, out); letters(n.d, out); break
@@ -198,7 +216,7 @@ export function hasProduct(n: N): boolean {
     case "pow": return (isSum(n.n) && value(n.e, {}) !== 1) || hasProduct(n.n)
     case "div": return hasProduct(n.n) || hasProduct(n.d)
     case "sum": return n.ts.some(t => hasProduct(t.n) || (bare(t.n) !== t.n && isSum(t.n)))
-    case "par": case "root": return hasProduct(n.n)
+    case "par": case "root": case "fn": return hasProduct(n.n)
   }
 }
 
@@ -208,7 +226,7 @@ export function swap(root: N, at: N, by: N): N {
   switch (root.k) {
     case "num": case "var": return root
     case "par": { const n = swap(root.n, at, by); return n === root.n ? root : { ...root, n } }
-    case "root": { const n = swap(root.n, at, by); return n === root.n ? root : { ...root, n } }
+    case "root": case "fn": { const n = swap(root.n, at, by); return n === root.n ? root : { ...root, n } }
     case "sum": { const ts = root.ts.map(t => { const n = swap(t.n, at, by); return n === t.n ? t : { ...t, n } }); return ts.every((t, i) => t === root.ts[i]) ? root : { ...root, ts } }
     case "mul": { const fs = root.fs.map(f => swap(f, at, by)); return fs.every((f, i) => f === root.fs[i]) ? root : { ...root, fs } }
     case "div": { const n = swap(root.n, at, by), d = swap(root.d, at, by); return n === root.n && d === root.d ? root : { ...root, n, d } }
@@ -224,6 +242,7 @@ const tidy = (e: Record<string, number>) => Object.fromEntries(Object.entries(e)
 export function monoN(n: N): Mono | null {
   switch (n.k) {
     case "num": return { c: n.v, e: {} }
+    case "fn": { const v = letters(n).size ? NaN : value(n, {}); return Number.isFinite(v) ? { c: v, e: {} } : null }
     case "var": return { c: 1, e: { [n.n]: 1 } }
     case "par": return monoN(n.n)
     case "root": { const m = monoN(n.n); return m && (m.c >= 0 || n.i === 3) ? { c: n.i === 2 ? Math.sqrt(m.c) : Math.cbrt(m.c), e: tidy(Object.fromEntries(Object.entries(m.e).map(([l, p]) => [l, p / n.i]))) } : null }
@@ -285,7 +304,7 @@ export function polyN(n: N): Map<string, Mono> | null {
       for (let i = 0; i < p; i++) out = times(out, b)
       return out
     }
-    case "root": { const m = monoN(n); if (!m || Object.values(m.e).some(p => !Number.isInteger(p) || p < 0)) return null; const M = new Map<string, Mono>(); put(M, m); return M }
+    case "root": case "fn": { const m = monoN(n); if (!m || Object.values(m.e).some(p => !Number.isInteger(p) || p < 0)) return null; const M = new Map<string, Mono>(); put(M, m); return M }
   }
 }
 
@@ -301,7 +320,7 @@ export function numTex(n: number): string {
 /** A tree as KaTeX, as the board draws it. */
 export function tex(n: N): string {
   switch (n.k) {
-    case "num": return numTex(n.v)
+    case "num": return n.v === Math.PI ? "\\pi" : numTex(n.v)
     case "var": return n.n
     case "par": return `(${tex(n.n)})`
     case "sum": return n.ts.map((t, i) => (t.sg === 0 ? `${i ? " " : ""}\\pm ` : t.sg < 0 ? (i ? " - " : "-") : i ? " + " : "") + (t.n.k === "sum" ? `(${tex(t.n)})` : tex(t.n))).join("")
@@ -312,13 +331,14 @@ export function tex(n: N): string {
     case "div": return `\\frac{${tex(bare(n.n))}}{${tex(bare(n.d))}}`
     case "pow": { const b = n.n.k === "num" || n.n.k === "var" || n.n.k === "par" ? tex(n.n) : `(${tex(n.n)})`; return `{${b}}^{${tex(n.e)}}` }
     case "root": return n.i === 2 ? `\\sqrt{${tex(bare(n.n))}}` : `\\sqrt[3]{${tex(bare(n.n))}}`
+    case "fn": return `${FN_TEX[n.f]}(${tex(bare(n.n))})`
   }
 }
 /** A tree as it would be typed on the board: 3(2x−3)÷4, x², 5^{−2}. */
 export function typed(n: N): string {
-  const wrap = (m: N) => { const b = bare(m), t = typed(b); return b.k === "num" || b.k === "var" || b.k === "root" || (b.k === "pow" && !t.startsWith("(")) ? t : `(${t})` }
+  const wrap = (m: N) => { const b = bare(m), t = typed(b); return b.k === "num" || b.k === "var" || b.k === "root" || b.k === "fn" || (b.k === "pow" && !t.startsWith("(")) ? t : `(${t})` }
   switch (n.k) {
-    case "num": return String(near(n.v, Math.round(n.v)) ? Math.round(n.v) : Number(n.v.toFixed(6))).replace("-", "−")
+    case "num": return n.v === Math.PI ? "π" : String(near(n.v, Math.round(n.v)) ? Math.round(n.v) : Number(n.v.toFixed(6))).replace("-", "−")
     case "var": return n.n
     case "par": return `(${typed(n.n)})`
     case "sum": return n.ts.map((t, i) => { const u = t.n.k === "sum" ? `(${typed(t.n)})` : typed(t.n), neg = u.startsWith("−"); return t.sg === 0 ? `±${u}` : t.sg < 0 ? (neg ? (i ? "+" : "") + u.slice(1) : `−${u}`) : i && !neg ? `+${u}` : u }).join("")
@@ -330,6 +350,7 @@ export function typed(n: N): string {
     case "div": return `${wrap(n.n)}÷${wrap(n.d)}`
     case "pow": { const e = value(n.e, {}); return near(e, 1) ? wrap(n.n) : `${wrap(n.n)}${near(e, 2) ? "²" : `^{${typed(bare(n.e))}}`}` }
     case "root": return `${n.i === 2 ? "√" : "∛"}(${typed(bare(n.n))})`
+    case "fn": return `${n.f}(${typed(bare(n.n))})`
   }
 }
 /** Small fractions, for a phrase or a line of working. */

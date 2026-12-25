@@ -32,6 +32,7 @@ import {
 } from "./scene"
 import { FC, FO, tighten, underOf } from "./fracline"
 import { figLit } from "./fig"
+import { geoLit } from "./geo"
 import type { Begun, Hint, Judged, Kind, Link, Slip, Span } from "./openkind"
 import { numTex, raised } from "./openmath"
 
@@ -121,6 +122,10 @@ export interface Page {
   /** a question of the check: nothing is said until it is handed in; `marking` while the lines are marked one by one */
   mark: boolean
   marking: boolean
+  /** the reason for a right line is being asked for */
+  asking?: boolean
+  /** a question of the check that is answered on its picture: a hint only comes late */
+  late?: boolean
 }
 
 // ── what is kept ─────────────────────────────────────────────────────────
@@ -164,7 +169,8 @@ export function hush(S: Scene) {
   P.hinting = false
   S.boxes = []
   S.choice = null
-  if (P.open) show(S, ["board", "eq", "keypad", ...S.keepUp ?? []])
+  if (S.geo) geoLit(S)
+  if (P.open || P.kind.wait) show(S, ["board", "eq", ...(P.open ? ["keypad" as const] : []), ...S.keepUp ?? []])
 }
 
 // ── drawing a line ───────────────────────────────────────────────────────
@@ -297,6 +303,12 @@ function inLine(P: Page, k: number): ELine {
   const tex = K.tex?.[k]
   const look: Look = id => ({ pulse: P.lit.includes(id), ...(answer ? { col: GREEN } : {}) })
   if (tex) return { l: K.left && k === 0 ? atom("o0Lf", K.left) : null, eq: K.left && k === 0 ? op("o0=", "=") : atom(`o${k}=`, "\\phantom{=}"), r: atom(`o${k}Rq`, tex, { pulse: P.lit.includes(`o${k}Rq`) }), tick }
+  if (K.face && k >= P.own) { const id = `o${k}R0.t`; return { l: tag === null ? null : atom(`o${k}Lf`, tag, answer ? { col: GREEN } : {}), eq: op(`o${k}=`, "="), r: atom(id, K.face(P.lines[k]), look(id, 0, 1)), tick } }
+  if (K.calc && k >= P.own) {
+    const c = K.calc(P.lines[k]), green = answer ? { col: GREEN } : {}
+    return { l: c.l === undefined ? sideNode(P.lines[k], `o${k}L`, 0, plain, look, answer ? ch => ch : inkOf(K)) : c.l ? atom(`o${k}Lf`, c.l, green) : null, // (a value written by itself equals nothing: no = in front of it)
+      eq: c.l === "" ? atom(`o${k}=`, "\\phantom{=}") : op(`o${k}=`, "=", green), r: atom(`o${k}Rv`, c.r, look(`o${k}Rv`, 0, 0)), tick }
+  }
   const m = lineNode(K, P.lines[k], `o${k}`, plain, look, answer ? ch => ch : inkOf(K)), n = k < P.own ? { l: m.l && printed(m.l), eq: m.eq, r: m.r && printed(m.r) } : m
   // (the question's own expression is what every line after it equals: no = in front of it)
   if (K.lead && k < P.own) return { ...n, ...(K.left && k === 0 ? { l: atom("o0Lf", K.left) } : { eq: atom(`o${k}=`, "\\phantom{=}") }), tick }
@@ -409,7 +421,7 @@ export const drawnIds = (S: Scene, p: string) => piecesOf(S, p).map(([id]) => id
 /** A key, before it is typed. True when it is dealt with here. */
 function keyed(S: Scene, key: string): boolean {
   const P = S.page!, inp = S.input!
-  if (P.done || P.marking) return true
+  if (P.done || P.marking || P.asking) return true
   if (P.settle) {
     // a right line waits a moment with its tick; the student who types on goes straight to the next one
     if (key === "go" || P.settle.done) return true
@@ -475,7 +487,9 @@ function take(S: Scene, inp: NumInput, J: Extract<Judged, { k: "right" }>) {
   P.ticks[P.lines.length] = S.time + 0.15
   P.settle = { v: J.v, done: J.done }
   speak(S, J.say)
-  after(S, J.done ? 1.6 : 0.9, settle)
+  const why = P.kind.why
+  if (why) after(S, 0.7, S2 => { P.asking = true; why(S2, J.v, v => { P.asking = false; P.settle = { v, done: J.done }; settle(S2) }) })
+  else after(S, J.done ? 1.6 : 0.9, settle)
 }
 
 /** The line being written takes its place among the others. */
@@ -491,6 +505,7 @@ function push(S: Scene, v: string) {
   P.quiet = P.opened = S.time
   // (what a question lit on a picture was for this line)
   figLit(S, null)
+  if (S.geo) geoLit(S)
 }
 /** The right line takes its place among the others, and the outline goes down to the next one. */
 function settle(S: Scene) {
@@ -500,6 +515,7 @@ function settle(S: Scene) {
   recOf(S, P.key)!.lines.push(v)
   P.kind.kept?.(S, P.lines)
   if (done) finish(S)
+  else if (P.kind.wait) { P.open = false; S.input = null; show(S, ["board", "eq", ...S.keepUp ?? []]); eqSlow(S.eq, 0.55, 0.1, true); after(S, 0.6, P.kind.wait); if (P.guide) after(S, 1.8, together) }
   else { eqSlow(S.eq, 0.55, 0.1, true); if (P.guide) after(S, 1, together) }
 }
 /** A line of the check goes in as it is, with no word about it. */
@@ -591,7 +607,9 @@ function finish(S: Scene) {
 /** Is a hint worth offering now? Never in the middle of a line, and never over something being shown. */
 export function hintReady(S: Scene): boolean {
   const P = S.page, inp = S.input
-  if (!P || !inp || !P.open || P.done || P.settle || P.hinting || P.slip || P.marking) return false
+  if (!P || P.done || P.settle || P.hinting || P.slip || P.marking || P.asking) return false
+  if (P.kind.wait && !P.open) return S.time - P.quiet >= (P.late ? 40 : 14) && S.time >= P.from + 1
+  if (!inp || !P.open) return false
   if (P.mark) return !inp.value && P.lines.length === P.own && S.time - Math.max(P.quiet, S.typedAt ?? -1) >= 45
   if (inp.value && inp.value !== P.begun && inp.state !== "wrong") return false
   if (P.stuck) return true
@@ -618,8 +636,9 @@ const ringed = (parts: Span[]) => [...parts].sort((a, b) => a[0] - b[0]).reduce<
 
 /** The hint is over: the line is the student's again. What it drew stays while they write. */
 export function handBack(S: Scene, end: string) {
-  const P = S.page!, arrows = P.arrows
+  const P = S.page!, arrows = P.arrows, on = S.geo && { lit: S.geo.lit, trace: S.geo.trace }
   hush(S)
+  if (S.geo && on) Object.assign(S.geo, on)
   for (const a of arrows) a.out = undefined
   P.quiet = S.time
   speak(S, S.input?.value ? "Now put your line right." : end)
@@ -654,7 +673,7 @@ export function tell(S: Scene, text: string, end = "Now write your line.", secon
  * right after it), else about the last line. A second one does a part of the line for the student.
  */
 export function hint(S: Scene) {
-  const P = S.page!, inp = S.input!, was = P.sent && inp.value === P.sent.v ? P.sent : null, R = recOf(S, P.key)!
+  const P = S.page!, inp = S.input, was = P.sent && inp?.value === P.sent.v ? P.sent : null, R = recOf(S, P.key)!
   hush(S)
   // a question of the check that cannot be started: from here on it is done together
   if (P.mark) { P.mark = false; R.first = false }
@@ -663,9 +682,9 @@ export function hint(S: Scene) {
   P.misses = 0
   P.stuck = false
   P.quiet = S.time
-  if (P.asked > 1 && ((was && rubOut(S, was)) || begin(S))) return
+  if (P.kind.wait ? P.asked > 1 && P.kind.hint?.(S) : P.asked > 1 && ((was && rubOut(S, was)) || begin(S))) return
   // nothing smaller to ask: the line is started for them, or they are told to take it in smaller steps
-  if (!askAbout(S) && !begin(S)) tell(S, "Do one small thing to the last line.", "Now write your line.", 2.6)
+  if (!askAbout(S) && (P.kind.wait || !begin(S))) tell(S, "Do one small thing to the last line.", "Now write your line.", 2.6)
 }
 /** A smaller question about the last line, if there is one. */
 function askAbout(S: Scene): boolean {
@@ -680,7 +699,7 @@ function askAbout(S: Scene): boolean {
 /** A question done together: a line has opened, and the student is asked about it before they write it (not if they are writing already). */
 function together(S: Scene) {
   const P = S.page!
-  if (P.done || P.hinting || !S.input || S.input.value) return
+  if (P.done || P.hinting || P.asking || (P.kind.wait ? P.open : !S.input) || S.input?.value) return
   P.asked = 1
   askAbout(S)
 }
@@ -811,7 +830,7 @@ const ends = (P: Page) => { const { K } = lineAs(P, P.lines.length); return { le
  * had time to read the card, if it has one), then a line opens under it. A
  * student who comes back to it finds the lines they wrote.
  */
-export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean; /** said as the line opens (else what is said already stays up) */ ask?: string; /** a question of the check: marked when it is handed in */ mark?: boolean; /** done together, one question about each line */ guide?: boolean }) {
+export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean; /** said as the line opens (else what is said already stays up) */ ask?: string; /** a question of the check: marked when it is handed in */ mark?: boolean; /** done together, one question about each line */ guide?: boolean; late?: boolean }) {
   const R: Rec = recOf(S, o.key) ?? { lines: [], slips: [], hints: 0, done: false }, K = o.kind
   S.saved[SAVED + o.key] = R
   const mine = R.lines.length, marked = o.mark && R.first === undefined
@@ -819,7 +838,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   const P: Page = {
     key: o.key, kind: K, lines: [...K.first, ...R.lines], own: K.first.length, ticks: [...K.first.map(() => null), ...R.lines.map(() => (marked ? null : -9))], from, open: false, opened: 0, settle: null, slip: null, check: null, lit: [], arrows: [],
     taps: [], got: null, onTap: tapped, space: { h: Infinity, size: 28, w: S.w - 40 }, least: 0, held: 0, tall: 0, longest: K.longest, rows: K.rows ?? 3,
-    turn: 0, sent: null, misses: 0, asked: 0, hinting: false, chose: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false, guide: !!o.guide, mark: !!marked, marking: false,
+    turn: 0, sent: null, misses: 0, asked: 0, hinting: false, chose: null, stuck: false, begun: "", quiet: S.time, done: R.done, finished: false, guide: !!o.guide, late: o.late, mark: !!marked, marking: false,
   }
   S.page = P
   S.eqFn = pageNode
@@ -836,12 +855,18 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
     return
   }
   after(S, from - S.time + 1.1, S2 => {
-    P.open = true
-    P.quiet = P.opened = S2.time
-    startInput(S2, { kind: "alg", line: true, ...ends(P), two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, under: underOf([...K.first, ...K.model]), answer: 0, onGo: send, onKey: keyed, tell: speak })
-    show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
+    if (K.wait) { P.quiet = S2.time; K.wait(S2) } else openLine(S2)
     if (mine) speak(S2, "Carry on from your last line.")
     else if (o.ask) speak(S2, o.ask)
     if (o.guide) after(S2, mine ? 1.6 : o.ask ? 2.6 : 1.2, together)
   })
+}
+/** The next line opens for the student to write (`text`: started for them). */
+export function openLine(S: Scene, text = "") {
+  const P = S.page!, K = P.kind
+  P.open = true
+  P.quiet = P.opened = S.time
+  startInput(S, { kind: "alg", line: true, ...ends(P), two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, under: underOf([...K.first, ...K.model]), answer: 0, onGo: send, onKey: keyed, tell: speak })
+  if (text) { putText(S, text); P.begun = text }
+  show(S, ["board", "eq", "keypad", ...S.keepUp ?? []])
 }

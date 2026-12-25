@@ -122,6 +122,9 @@ const LESSONS = [
 /** The lessons whose exam questions are worked on the open board. */
 const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq", "factor2", "algfrac", "algind", "prop", "funcs", "sketch", "seq", "travel", "speed", "graphs", "perp", "regions", "length", "lineeq"]
 
+/** Lessons with a board of their own and the open board for their exam questions and check. */
+const TWO = ["angles", "triangle", "polygons", "circle-1", "circle-2", "circle-3", "pythagoras"]
+
 const noPageErrors = out => !/PAGEERROR/.test(out)
 const PASS = {
   cold: out => /problems: none/.test(out) && /errors: none/.test(out),
@@ -142,8 +145,12 @@ for (const [short, slug] of LESSONS) {
   if (OPEN.includes(short)) {
     JOBS.push({ name: `slips:${short}`, script: `play-${short}.cjs`, env: { FAST: "1", SLIPS: "1" }, pass: PASS.play })
     JOBS.push({ name: `slips-phone:${short}`, script: `play-${short}.cjs`, env: { FAST: "1", SLIPS: "1", TOUCH: "1", W: "390", H: "664" }, pass: PASS.play })
-    // every key of the open board's keypads is on the screen of a narrow phone
-    JOBS.push({ name: `pads:${short}`, script: "pads.cjs", env: { LESSON: slug }, pass: out => /[1-9]\d* keypads, 0 with a key off/.test(out) })
+    // every key of the open board's keypads is on the screen of a narrow phone (travel graphs are read and drawn: no question there has one)
+    if (short !== "travel") JOBS.push({ name: `pads:${short}`, script: "pads.cjs", env: { LESSON: slug }, pass: out => /[1-9]\d* keypads, 0 with a key off/.test(out) })
+  }
+  if (TWO.includes(short)) {
+    JOBS.push({ name: `slips:${short}`, script: `play-${short}.cjs`, env: { FAST: "1", SLIPS: "1" }, pass: PASS.play })
+    JOBS.push({ name: `slips-phone:${short}`, script: `play-${short}.cjs`, env: { FAST: "1", SLIPS: "1", TOUCH: "1", W: "390", H: "664" }, pass: PASS.play })
   }
   // the trig lessons share one fuzz script, told which lesson by LESSON
   // the 3D lessons share one too

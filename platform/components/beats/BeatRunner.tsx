@@ -3,7 +3,8 @@
 import "katex/dist/katex.min.css"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 import styles from "./beats.module.css"
-import Shell, { Keypad } from "./Shell"
+import Shell, { Choices, Keypad } from "./Shell"
+import { choicesHeight } from "./textsize"
 import type { BeatOf } from "./beat"
 import { offerShowMe, applyStep, endWalk, SHOW_ME_LABEL, TYPE_IT_IN, STEP_READ, type WalkScene } from "./walk"
 import { cardFor, cardView, CARD_HOLD, CARD_OUT, type Card } from "./chapter"
@@ -79,13 +80,15 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
 }) {
   const sceneRef = useRef<S | null>(null)
   if (sceneRef.current === null) sceneRef.current = engine.createScene()
-  const [view, setView] = useState<{ S: S; idx: number; frame: number; doneAt: number | null; walk: number; walkSince: number; card: ReturnType<typeof cardView>; fx: { p: Point; at: number; good: boolean; k: number }[]; furthest: number; walks: number } | null>(null)
+  const [view, setView] = useState<{ pick: Picked; S: S; idx: number; frame: number; doneAt: number | null; walk: number; walkSince: number; card: ReturnType<typeof cardView>; fx: { p: Point; at: number; good: boolean; k: number }[]; furthest: number; walks: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const idxRef = useRef(0)
   const doneFired = useRef(false)
   // When a playing beat's goal was first met (scene time), or null.
   const doneAt = useRef<number | null>(null)
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** what is said and shown a moment after a beat is done */
+  const laterRef = useRef<{ at: number; t: number; run: () => void } | null>(null)
   // "Show me how": -1 before it starts, then the step on screen, then the number of steps once done
   const walkAt = useRef(-1)
   const walkSince = useRef(0)
@@ -98,6 +101,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   const furthest = useRef(0)
   // how many times "Show me how" was opened (or a hint asked for) on each beat: after two, the student may step past a question they are stuck on
   const walks = useRef<Record<number, number>>({})
+  // the answer chosen on a beat that asks (beat.ts, pick)
+  const picked = useRef<Picked>(NOT_PICKED)
 
   const go = useCallback((n: number, titled = false) => {
     const S = sceneRef.current!
@@ -110,6 +115,8 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     doneFired.current = false
     doneAt.current = null
     walkAt.current = -1
+    picked.current = NOT_PICKED
+    laterRef.current = null
     // a new part of the lesson: its title first, and the beat starts as the title leaves
     card.current = titled ? cardFor(beats, next, S.time) : null
     S.voice = null
@@ -183,7 +190,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("debug")) {
       (window as unknown as { __beatScene?: S }).__beatScene = S;
       // what the test scripts need of each beat: an arrow beat (`cta`, no `done`) must show something (cold.cjs)
-      (window as unknown as { __beatApi?: unknown }).__beatApi = { ...engine.debug, go: (n: number) => go(n), beats: beats.map(b => ({ id: b.id, say: b.say, walk: b.walk?.length ?? 0, steps: (b.walk ?? []).map(w => ({ say: w.say, tex: w.tex ?? null, show: !!w.show })), cta: b.cta, done: !!b.done, skip: !!b.skip, open: !!b.open })) }
+      (window as unknown as { __beatApi?: unknown }).__beatApi = { ...engine.debug, go: (n: number) => go(n), beats: beats.map(b => ({ id: b.id, say: b.say, walk: b.walk?.length ?? 0, steps: (b.walk ?? []).map(w => ({ say: w.say, tex: w.tex ?? null, show: !!w.show })), cta: b.cta, pick: b.pick?.answer ?? null, after: !!b.after, slips: b.slips ?? null, done: !!b.done || !!b.pick, skip: !!b.skip, open: !!b.open })) }
     }
     let raf = 0
     let last = performance.now()
@@ -209,10 +216,13 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       if (c && c.leaving !== null && S.time - c.leaving >= CARD_OUT) card.current = null
       const waiting = !!card.current && card.current.leaving === null
       const b = beats[idxRef.current]
-      if (!waiting && b.done && !doneFired.current && b.done(S)) {
+      if (!waiting && !doneFired.current && (b.pick ? picked.current.state === "right" : b.done?.(S))) {
         doneFired.current = true
         doneAt.current = S.time
-        if (engine.onDone) engine.onDone(S)
+        // what the student has just found: it takes the place of the phrase, and stays long enough to read
+        const found = b.pick ? { say: b.pick.yes, show: b.pick.show } : b.after
+        if (found) { const at = idxRef.current; laterRef.current = { at, t: S.time + (b.pick ? 0.35 : 0.9), run: () => { S.note = null; found.show?.(S); S.voice = { text: found.say, key: `found-${b.id}` } } } }
+        if (b.pick) { /* its button turns green: that is enough */ } else if (engine.onDone) engine.onDone(S)
         else S.flashGood = Math.max(S.flashGood, 0.8)
         // A playing beat stays put: the student keeps going and taps on
         // when ready. Every other doing beat moves on by itself.
@@ -221,11 +231,13 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
           advanceTimer.current = setTimeout(() => {
             advanceTimer.current = null
             if (idxRef.current === from) { go(beside(from, 1), true); mark() }
-          }, b.advanceAfter ?? 1800)
+          }, b.advanceAfter ?? (found ? Math.min(6000, 2600 + 34 * plainLength(found.say)) + (b.pick ? 0 : 700) : 1800))
         }
       }
+      const due = laterRef.current
+      if (due && S.time >= due.t) { laterRef.current = null; if (due.at === idxRef.current) due.run() }
       frame = (frame + 1) % 1_000_000
-      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1), furthest: furthest.current, walks: walks.current[idxRef.current] ?? 0 })
+      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1), pick: picked.current, furthest: furthest.current, walks: walks.current[idxRef.current] ?? 0 })
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -274,6 +286,15 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     mark()
   }, [go, beside, mark, ctaNow, beats, closeHref])
 
+  const pickOne = useCallback((k: number) => {
+    const S = sceneRef.current!, P = beats[idxRef.current].pick, was = picked.current
+    if (!P || was.state === "right" || (card.current && card.current.leaving === null)) return
+    if (k === P.answer) { picked.current = { k, state: "right", at: S.time }; S.note = null; return }
+    picked.current = { k, state: "wrong", at: S.time }
+    const no = typeof P.no === "string" ? P.no : P.no[k]
+    if (no) S.note = { text: no, until: S.time + 6, tone: "wrong" }
+  }, [beats])
+
   // Back one beat; forward one beat, only over ground already covered (or past a question after two walkthroughs).
   const canForward = useCallback(() => {
     const i = idxRef.current
@@ -299,16 +320,18 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         if ((e.key === "Enter" || e.key === "ArrowRight" || e.key === " ") && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (card.current.place) carryOn(); else liftCard() }
         return
       }
+      const P = beats[idxRef.current]?.pick
+      if (P && /^[1-9]$/.test(e.key) && Number(e.key) <= P.options.length) { e.preventDefault(); pickOne(Number(e.key) - 1); return }
       const st = beats[idxRef.current]?.walk
       const stepping = !!st && walkAt.current >= 0 && walkAt.current < st.length
       if (S.input && S.vis.keypad.t > 0.5 && !stepping) {
         if (engine.keyOf) {
           const k = engine.keyOf(e.key, S)
-          if (k) { e.preventDefault(); typeWith(engine, S, k); return }
+          if (k) { e.preventDefault(); typeWith(engine, S, k, beats[idxRef.current].slips); return }
         } else {
           if (/^\d$/.test(e.key)) { typeWith(engine, S, e.key); return }
           if (e.key === "Backspace") { typeWith(engine, S, "back"); return }
-          if (e.key === "Enter") { typeWith(engine, S, "go"); return }
+          if (e.key === "Enter") { typeWith(engine, S, "go", beats[idxRef.current].slips); return }
         }
       }
       if (engine.onKey?.(S, e)) { S.typedAt = S.time; return }
@@ -318,7 +341,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [onCta, ctaReady, liftCard, carryOn, engine, beats, canForward, goForward, goBack])
+  }, [onCta, ctaReady, liftCard, carryOn, engine, beats, canForward, goForward, goBack, pickOne])
 
   const local = (e: React.PointerEvent): Point => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -398,17 +421,34 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         ))}
       </div>
       {S && L && S.input && S.vis.keypad.t > 0.5 && !(S.wait && (S.vis.keypad.v ?? 1) < 0.3) && (
-        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} faces={engine.keypadFaces?.(S)} still={walking && w < (steps?.length ?? 0)} arrow={engine.keypadArrow?.(S)} onKey={k => typeWith(engine, sceneRef.current!, k)} />
+        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} faces={engine.keypadFaces?.(S)} still={walking && w < (steps?.length ?? 0)} arrow={engine.keypadArrow?.(S)} onKey={k => typeWith(engine, sceneRef.current!, k, beat.slips)} />
       )}
       {S && L && engine.controls?.(S, L)}
+      {S && !waiting && beat.pick && S.time - S.beatStart > 0.7 && <PickRow key={beat.id} options={beat.pick.options} P={view!.pick} onPick={pickOne} />}
     </Shell>
   )
 }
 
-/** A key pressed on the keypad or the keyboard: typed in, and when it was kept (Show me how waits while the student types). */
-function typeWith<S extends RunnerScene>(engine: { typeKey: (S: S, key: string) => void }, S: S, key: string) {
+interface Picked { k: number | null; state: "idle" | "wrong" | "right"; at: number }
+const NOT_PICKED: Picked = { k: null, state: "idle", at: -9 }
+const plainLength = (t: string) => t.replace(/\$[^$]*\$/g, "xxxx").replace(/\*/g, "").length
+
+/** The answers to choose from, where the arrow would be. */
+function PickRow({ options, P, onPick }: { options: string[]; P: Picked; onPick: (k: number) => void }) {
+  const w = window.innerWidth, h = window.innerHeight
+  const top = h - (h < 700 || w < 560 ? 30 : 44) - Math.max(44, choicesHeight(options, w - 24) ?? 44)
+  return <Choices top={top} options={options} picked={P.k} state={P.state} wrongAt={P.at} onPick={onPick} />
+}
+
+/** A key pressed on the keypad or the keyboard: typed in, and when it was kept (Show me how waits while the student types). A wrong answer the beat knows gets its own words. */
+function typeWith<S extends RunnerScene>(engine: { typeKey: (S: S, key: string) => void }, S: S, key: string, slips?: { v: number | string; say: string }[]) {
   S.typedAt = S.time
   engine.typeKey(S, key)
+  const i = S.input
+  if (key !== "go" && slips && (S.note as { tone?: string } | null)?.tone === "wrong") S.note = null
+  if (key !== "go" || !slips || i?.state !== "wrong") return
+  const hit = slips.find(s => String(s.v) === i.value || Number(s.v) === Number(i.value))
+  if (hit) S.note = { text: hit.say, until: S.time + 6, tone: "wrong" }
 }
 
 /** What the button at the bottom does right now, if it is up. */

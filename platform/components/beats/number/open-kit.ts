@@ -148,9 +148,11 @@ export function checkUp(id: string, qs: (CheckQ | CheckPic)[]): Beat[] {
       resetBeat(S)
       q.scene?.(S)
       cardOf(S, q, !q.read)
-      openPage(S, { key: q.id, kind: q.kind, card: !!q.card && !q.read, mark: true })
+      openPage(S, { key: q.id, kind: q.kind, card: !!q.card && !q.read, mark: !q.kind.wait, late: !!q.kind.wait })
     },
-    say: q.read ? (i === 0 ? "Write your working, then I'll mark it." : "Now write your working.") : count(i, i === 0 ? "Write your working, then I'll mark it." : q.say),
+    // (one answered on its picture is not handed in: it was right first time if nothing went wrong on the way)
+    done: S => { const R = recOf(S, q.id); if (!S.page?.finished) return false; if (q.kind.wait && R) R.first ??= !R.slips.length && !R.hints; return true },
+    say: q.kind.wait ? (q.read ? q.say : count(i, q.say)) : q.read ? (i === 0 ? "Write your working, then I'll mark it." : "Now write your working.") : count(i, i === 0 ? "Write your working, then I'll mark it." : q.say),
     help: {
       label: S => (markReady(S) ? "Mark my working" : "Give me a hint"),
       when: S => markReady(S) || hintReady(S),

@@ -37,6 +37,9 @@ export function cardView(c: Card | null) {
 }
 
 /** Mark where each part of a lesson starts. A title on a beat that does not exist throws, so a typo never ships. */
+/** The same, for beats made in one go: the title comes before the first of them. */
+export const titled = <B extends { chapter?: string }>(title: string, beats: B[]): B[] => beats.map((b, i) => (i ? b : { ...b, chapter: title }))
+
 export function applyParts(beats: { id: string; chapter?: string }[], parts: [string, string][]) {
   for (const [id, title] of parts) {
     const b = beats.find(x => x.id === id)

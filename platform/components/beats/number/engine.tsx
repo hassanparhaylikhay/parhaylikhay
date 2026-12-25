@@ -3,6 +3,7 @@
 import type { BeatEngine } from "../BeatRunner"
 import { graphPoint, moveAim } from "./graph"
 import { figDrag } from "./fig"
+import { geoAt } from "./geo"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
 import { phraseHeight } from "../textsize"
@@ -34,13 +35,16 @@ const lineKeyOf = (key: string, i: NonNullable<Scene["input"]>): string | null =
   // (typed out as "or", its r is not a root)
   if (low === "r" && i.value.endsWith("∨")) return null
   if (low === "r" && ops.includes("sqrt")) return "sqrt"
+  // (s, c, t and p on a keyboard: sin, cos, tan and π)
+  const word = { s: "sin", c: "cos", t: "tan", p: "π" }[low]
+  if (word && ops.includes(word)) return word
   return /^[a-z]$/i.test(key) ? null : numKeyOf(key)
 }
 
 /** The number board (squares in rows, the number square, factor trees, the Venn diagram, number lines, fraction bars), for the shared runner. */
 export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
-  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.atiles?.pull && S.onPull) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) || S.page?.taps.length ? "pointer" : "default"),
+  cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.atiles?.pull && S.onPull) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) || (S.geo?.onTap && S.geo.tap.length) || S.page?.taps.length ? "pointer" : "default"),
   keypadKeys: S => (S.input?.line && S.page ? S.page.kind.keys : S.input?.full && !(S.input.sq || S.input.br || S.input.root || S.input.pow) ? (keyRowsOf(S) >= 3 ? CALC_DEC_KEYS : FULL_KEYS) : S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.sq ? CALC_SQ_KEYS : S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
   // in a power, or in a fraction, the key that comes out of it is lit
   keypadLit: S => { const w = whereTyping(S.input); return [...(S.keyHint ?? []), ...(w.power ? ["xⁿ"] : w.frac && w.frac !== "empty" ? ["÷"] : [])] },
@@ -179,6 +183,8 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     moveAim: (S: Scene) => moveAim(S, layout(S)),
     /** a part of the figure to drag: where its middle is, and where it goes */
     figDrag: (S: Scene) => figDrag(S, layout(S)),
+    /** where to tap for an angle, a line or a point of the geometry figure */
+    geoAt: (S: Scene, id: string) => geoAt(S, layout(S), id),
     /** the end of a tile to drag, and where to */
     pullTo: (S: Scene) => pullTo(S),
     curveAt: (S: Scene, x: string) => {

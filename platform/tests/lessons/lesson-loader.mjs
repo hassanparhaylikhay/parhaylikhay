@@ -31,3 +31,5 @@ registerHooks({
 export const NUMBER = path.join(ROOT, "components/beats/number")
 export const numberFile = name => pathToFileURL(path.join(NUMBER, `${name}.ts`)).href
 export const katex = need("katex")
+/** Any lesson file, by its path. */
+export const fileAt = f => pathToFileURL(f).href

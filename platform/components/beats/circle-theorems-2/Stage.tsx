@@ -527,7 +527,9 @@ function Labels({ S, L, list, shown, vis }: { S: Scene; L: Layout; list: AngleIn
     if (!t || (S.showSegs !== "all" && !S.showSegs.has(s.id))) continue
     const a = posOf(S, s.a), b = posOf(S, s.b), d = sub(b, a), l = Math.hypot(d[0], d[1]) || 1
     const n: Vec = [-d[1] / l, d[0] / l]
-    const m = add(lerpV(a, b, 0.5), mul(n, -16))
+    // (a length goes on the outside, clear of its line: further off the more it lies across it)
+    const live = !!S.segText[s.id], mid = lerpV(a, b, 0.5), out1 = live && S.OD && (mid[0] - S.OD[0]) * n[0] + (mid[1] - S.OD[1]) * n[1] > 0 ? 1 : -1
+    const m = add(mid, mul(n, out1 * (live ? Math.abs(n[0]) * L.labelSize * 1.45 + Math.abs(n[1]) * L.labelSize * 0.55 + 7 : 16)))
     out.push(
       <div key={`sl${s.id}`} className={styles.label} style={{ ...place(m), color: YELLOW, fontSize: L.labelSize + 1, opacity: vis("board") }}>
         <Tex tex={t} />

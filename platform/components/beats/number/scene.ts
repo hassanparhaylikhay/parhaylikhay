@@ -25,8 +25,9 @@ import { createBoard, eqSeen, eqSet, eqStep, eqHit, caretAt, extent, row, measur
 import { phraseHeight, noteHeight, cardTextHeight, choicesHeight } from "../textsize"
 import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
+import { type Geo, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
 import type { Page } from "./openboard"
-import { type Spot, type Under, FC, FO, canGrow, cutOut, holeAt, loosen, openBr, partAt, powerOpen, tighten } from "./fracline"
+import { type Spot, type Under, FC, FN_TEX, FO, canGrow, cutOut, holeAt, loosen, openBr, partAt, powerOpen, tighten } from "./fracline"
 import { type Pad, type Typed, closed, keyIn, placeAt } from "./typeline"
 
 export const CHALK = "#e8e6e0"
@@ -659,7 +660,7 @@ export function seq(S: Scene, o: { rows: Timed<SRow>[]; hops?: Timed<SHop>[]; do
   return Q
 }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "graph", "fig"] as const
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "graph", "fig", "geo"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -839,6 +840,7 @@ export interface Scene {
   /** a graph drawn as on the exam paper (graph.ts) */
   graph: Graph | null
   fig: Fig | null
+  geo: Geo | null
   onGraph: ((S: Scene, hit: GHit) => void) | null
   /** a graph's handle, ruler or trace moved (done: let go) */
   onGraphDrag: ((S: Scene, what: GDrag, v: number, done: boolean) => void) | null
@@ -987,7 +989,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, geo: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], marks: [], gone: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, dropOn: {}, onAtomDrop: null,
@@ -1622,6 +1624,7 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   seq: S => seqWeight(S.seq),
   graph: () => 1.7,
   fig: () => 1.4,
+  geo: () => 1.7,
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -1661,6 +1664,7 @@ function pictureNeed(S: Scene): number {
   if (G && G.vis.t > 0.5) return (G.table ? 48 : 0) + (G.square ? clamp(13 * ((G.y1 - G.y0) / G.ys + 1) + 56, 150, 216) : G.mid ? 190 : 170)
   if (S.curve && S.curve.vis.t > 0.5) return 170
   if (S.fig && S.fig.vis.t > 0.5) return 138
+  if (S.geo && S.geo.vis.t > 0.5) return geoNeed(S)
   return PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5) ? 96 : 0
 }
 
@@ -1726,7 +1730,13 @@ function pageLayout(S: Scene, from: number): Layout {
   let best = whole
   if (read > 0) {
     // (one the student has read on a frame of its own gives way to its picture from the start)
-    const pic = S.question && !S.question.first && isCompact(S) && S.time - S.beatStart >= FOLD_AFTER ? read : 0
+    // (so does one they are asked about already: the picture has to be read)
+    const pic = S.question && isCompact(S) && S.time - S.beatStart >= FOLD_AFTER && (!S.question.first || (!!S.geo && (on(S, "chips") || on(S, "keypad")))) ? read : 0
+    // while nothing is asked or typed the figure has the keypad's room as well, and is easy to tap; its question stays whole beside it
+    if (S.geo && whole.spare > 0 && !P.lines.length) {
+      const l = layoutAs(S, from, Math.min(whole.spare, Math.max(0, Math.min(S.w - 60, 300) - whole.picRoom)))
+      if (l.picRoom >= pic) return l
+    }
     if (!pageBegun(S) && !pic) return whole
     // (once their first line is in, all of their lines are worth more than the words it came from)
     const mine = P.lines.length > P.own ? P.tall : 0
@@ -1854,8 +1864,10 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     // with the card folded the lines have all the rest, and hang from the picture as they do from a card
     // (it is written smaller, down to the least it can be read at, for the lines they have written)
     const roomy = compact && form === 2, row0 = eqSize * 1.56, top = qCard ? (qTarget ?? qCard.top) + qCard.hq + (compact ? 10 : 16) : phraseBottom + 10
-    const read = pictureNeed(S), need = Math.max(roomy ? clamp(y - 16 - top - S.page!.tall, read * 0.8, easyNeed(S)) : read, 96)
-    const least = pageBegun(S) && S.page!.lines.length ? Math.min(2, S.page!.rows) : 1, free = y - 8 - top - need
+    // (a figure with nothing written under it yet has all of the room)
+    const idle = !!S.geo && spare > 0 && !S.page!.lines.length
+    const read = pictureNeed(S), need = idle ? Math.max(read, Math.min(w - 60, 300)) : Math.max(roomy ? clamp(y - 16 - top - S.page!.tall, read * 0.8, easyNeed(S)) : read, 96)
+    const least = idle ? 0 : pageBegun(S) && S.page!.lines.length ? Math.min(2, S.page!.rows) : 1, free = y - 8 - top - need
     const band = clamp(free, least * row0 + 8, roomy ? 9999 : Math.max(Math.max(least, S.page!.rows) * row0, S.page!.tall) + 8)
     over = Math.max(0, band - free)
     eqTop = eqY = y - band
@@ -3158,6 +3170,8 @@ export function step(S: Scene, dt: number) {
   S.graph = fade(S.graph)
   S.fig = fade(S.fig)
   figStep(S, ez)
+  S.geo = fade(S.geo)
+  geoStep(S, ez)
   // points that glide, or are dragged, ease into each place (a snap glides, never jumps)
   if (S.graph) {
     const held = S.drag?.kind === "graph" ? S.drag.what : ""
@@ -3761,6 +3775,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
   const g0 = out.length
   graphLabels(S, L, out)
   figLabels(S, L, out)
+  geoLabels(S, L, out)
   for (let i = g0; i < out.length; i++) out[i].ghost = true
   if (S.seq && S.seq.vis.v > 0.01) {
     const Q = S.seq
@@ -4305,6 +4320,10 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
   if (graphTap(S, p, L)) return
+  {
+    const id = geoTapped(S, p, L)
+    if (id) { S.geo!.onTap!(S, id); return }
+  }
   if (S.seq?.tap && S.onSeqTap && S.seq.vis.t > 0.5) {
     const Q = S.seq, row = Q.rows.find(r => r.id === Q.tap)
     const g = seqGeom(S, Q, drawnBox(S, L, "seq"), L)
@@ -4971,6 +4990,12 @@ export function algTex(v: string, tag: TypedMark = bare, big = false): string {
       const e = (i++, within(expr)), tall = hasFrac(e), o = tag(from, tall ? "\\bigl(" : "(")
       return v[i] === ")" ? { tex: `${o}${e}${tag(i++, tall ? "\\bigr)" : ")")}`, inner: e } : { tex: `${o}${e}`, inner: e }
     }
+    if (ch && FN_TEX[ch]) {
+      const f = tag(i++, FN_TEX[ch])
+      if (v[i] !== "(") return { tex: f }
+      const at = ++i, e = within(expr) || hole(at), tall = hasFrac(e), o = tag(at - 1, tall ? "\\bigl(" : "(")
+      return { tex: v[i] === ")" ? `${f}${o}${e}${tag(i++, tall ? "\\bigr)" : ")")}` : `${f}${o}${e}` }
+    }
     if (ch === "√" || ch === "∛") {
       const root = ch === "√" ? "\\sqrt" : "\\sqrt[3]"
       i++
@@ -4985,11 +5010,11 @@ export function algTex(v: string, tag: TypedMark = bare, big = false): string {
       const low = part()
       return { tex: whole(from, i - 1, frac(top, low)) }
     }
-    const m = /^(\d+\.?\d*|[a-zA-Z])/.exec(v.slice(i))
+    const m = /^(\d+\.?\d*|[πa-zA-Z])/.exec(v.slice(i))
     // (a power, a × or a ÷ with nothing before it any more: a box waits there)
     if (!m) return ends() || /[²³^÷×]/.test(ch) ? { tex: hole(i) } : { tex: tag(i++, ch) }
     i += m[0].length
-    return { tex: [...m[0]].map((c, k) => tag(from + k, c)).join("") }
+    return { tex: [...m[0]].map((c, k) => tag(from + k, c === "π" ? "\\pi" : c)).join("") }
   }
   const postfix = (): N => {
     let p = primary()
@@ -5021,7 +5046,7 @@ export function algTex(v: string, tag: TypedMark = bare, big = false): string {
         if (split) { before += `${cur.tex} ${o} `; cur = n; split = false } else cur = { tex: `${cur.tex} ${o} ${n.tex}` }
         continue
       }
-      if (i < v.length && /[\da-zA-Z(√∛⟮]/.test(v[i])) { const n = unary(); cur = { tex: `${cur.tex}${n.tex}` }; continue }
+      if (i < v.length && /[\dπa-zA-Z(√∛ⓢⓒⓣⓈⒸⓉ⟮]/.test(v[i])) { const n = unary(); cur = { tex: `${cur.tex}${n.tex}` }; continue }
       return before + cur.tex
     }
   }

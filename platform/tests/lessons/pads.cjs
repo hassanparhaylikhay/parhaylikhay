@@ -19,7 +19,7 @@ const SLUGS = process.env.LESSON ? [process.env.LESSON] : process.argv.slice(2)
     await page.setViewport({ width: w, height: h, isMobile: true, hasTouch: true })
     await ownClock(page)
     await page.goto(`${HOST}/learn/${slug}?debug`, { waitUntil: "load" })
-    await page.waitForFunction(() => window.__beatScene && window.__beatApi, { timeout: 20000, polling: 60 })
+    await page.waitForFunction(() => window.__beatApi, { timeout: 20000, polling: 60 })
     // (only the questions with keys of their own on the open board: the others share the number pads)
     const open = await page.evaluate(() => window.__beatApi.beats.map((q, k) => (q.open ? k : -1)).filter(k => k >= 0))
     for (const k of open) {

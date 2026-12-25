@@ -24,12 +24,22 @@ export const FC = "⟯"
 /** Between the top and the bottom. The cursor steps over it in one go. */
 const BAR = `${FC}÷${FO}`
 
+/** sin, cos, tan and their inverses are one character each in a line, and a bracket always follows: sin(40) is ⓢ(40). */
+export const FN: Record<string, string> = { sin: "ⓢ", cos: "ⓒ", tan: "ⓣ", "sin⁻¹": "Ⓢ", "cos⁻¹": "Ⓒ", "tan⁻¹": "Ⓣ" }
+/** How each of them is written. */
+export const FN_TEX: Record<string, string> = { "ⓢ": "\\sin", "ⓒ": "\\cos", "ⓣ": "\\tan", "Ⓢ": "\\sin^{-1}", "Ⓒ": "\\cos^{-1}", "Ⓣ": "\\tan^{-1}" }
+/** A line written with their names, as it is held: 12×sin⁻¹(…). */
+export const fnLine = (v: string) => v.replace(/(sin|cos|tan)(⁻¹)?(?=\()/g, m => FN[m])
+
+/** What a bracket belongs to, with no brackets of its own needed: a root, or a sin. */
+export const HEADS = "√∛ⓢⓒⓣⓈⒸⓉ"
+
 /** A line and the cursor in it (`at` is a place between two characters: 0 is the start). */
 export interface Spot { v: string; at: number }
 
 const REL = /[=<>≤≥∨]/
 /** A line can stop, or go on with a sign, after one of these. */
-export const DONE = /[\da-zA-Z)²³}⟯]$/
+export const DONE = /[\dπa-zA-Z)²³}⟯]$/
 
 /** Is a power still open (xⁿ pressed, not yet closed)? */
 export const powerOpen = (v: string) => (v.match(/\^\{/g) ?? []).length > (v.match(/\}/g) ?? []).length
@@ -67,7 +77,7 @@ export const topOf = (p: Part): Part => ({ from: p.a + 1, to: p.from - BAR.lengt
 export function stops(v: string): number[] {
   const out = [0]
   for (let i = 0; i < v.length;) {
-    i += v.startsWith(BAR, i) ? BAR.length : v.startsWith("^{", i) || v.startsWith("√(", i) || v.startsWith("∛(", i) ? 2 : 1
+    i += v.startsWith(BAR, i) ? BAR.length : v.startsWith("^{", i) || (HEADS.includes(v[i]) && v[i + 1] === "(") ? 2 : 1
     out.push(i)
   }
   return out
@@ -75,7 +85,7 @@ export function stops(v: string): number[] {
 
 /** The first place that still has to be filled: a top, a bottom, a power or a root with nothing in it (−1: there is none). */
 export function holeAt(v: string): number {
-  const m = /⟮⟯|\^\{\}|[√∛]\(\)/.exec(v)
+  const m = /⟮⟯|\^\{\}|[√∛ⓢⓒⓣⓈⒸⓉ]\(\)/.exec(v)
   return m ? m.index + (m[0] === FO + FC ? 1 : 2) : -1
 }
 
@@ -165,7 +175,7 @@ export function divide(s: Spot, all = false): Spot | null {
     return { v: v.slice(0, p.to) + add + v.slice(p.to), at: lowOf(p).to + add.length }
   }
   // (after an open bracket on the bottom, a number gets its own line: k over (1/3))
-  const own = p && /\([\da-zA-Z.]+$/.exec(v.slice(p.from, at))
+  const own = p && /\([\dπa-zA-Z.]+$/.exec(v.slice(p.from, at))
   if (p && !own) return p.to > p.from ? comeOut(s) : regrow(v, p)
   if (v[at - 1] === FC) return { v, at: at - 1 }
   if (v[at - 1] === ".") return null
@@ -188,7 +198,7 @@ export function canGrow(s: Spot): boolean {
   const p = partAt(s.v, s.at)
   if (p?.where !== "bottom" || p.to > p.from) return false
   const before = s.v.slice(regionFrom(s.v, p.a), p.a)
-  return /[\da-zA-Z)²³}][+−±]$/.test(before) && !before.includes(FC)
+  return /[\dπa-zA-Z)²³}][+−±]$/.test(before) && !before.includes(FC)
 }
 
 // ── the delete key ───────────────────────────────────────────────────────
@@ -206,7 +216,7 @@ export function rubMark(s: Spot): Spot | null {
   if (p.to > p.from) return { v, at: p.where === "top" ? p.a : up.to }
   const left = v.slice(up.from, up.to) + v.slice(low.from, low.to)
   // (a sum keeps to itself, in brackets, where it would run into what is beside it)
-  const own = isSum(left) && (/[−×\da-zA-Z)²³}⟯]/.test(v[p.a - 1] ?? "") || /[×\da-zA-Z(√∛²³^⟮]/.test(v[p.b] ?? "")) ? `(${left})` : left
+  const own = isSum(left) && (/[−×\dπa-zA-Z)²³}⟯]/.test(v[p.a - 1] ?? "") || /[×\dπa-zA-Z(√∛ⓢⓒⓣⓈⒸⓉ²³^⟮]/.test(v[p.b] ?? "")) ? `(${left})` : left
   return { v: v.slice(0, p.a) + own + v.slice(p.b), at: p.where === "top" ? p.a : p.a + own.length }
 }
 
@@ -235,7 +245,7 @@ export function loosen(v: string): Moved {
   let i = 0
   const primary = () => {
     const c = v[i] ?? ""
-    if (c === "√" || c === "∛") { i++; primary(); return }
+    if (c && HEADS.includes(c)) { i++; primary(); return }
     if (c === "(" || c === FO) {
       i++
       line(c === "(" ? ")" : FC)
@@ -244,7 +254,7 @@ export function loosen(v: string): Moved {
       return
     }
     if (/\d/.test(c)) { while (/[\d.]/.test(v[i] ?? "")) i++; return }
-    if (/[a-zA-Z]/.test(c)) i++
+    if (/[πa-zA-Z]/.test(c)) i++
   }
   const factor = () => {
     while (v[i] === "−") i++
@@ -262,7 +272,7 @@ export function loosen(v: string): Moved {
       const c = v[i] ?? ""
       if (c === "÷") { const k = i++; factor(); bars.push({ a, k, b: i }); split = true }
       else if (c === "×") { i++; if (split) { a = i; split = false } factor() }
-      else if (c && /[\da-zA-Z(√∛⟮]/.test(c)) factor()
+      else if (c && /[\dπa-zA-Z(√∛ⓢⓒⓣⓈⒸⓉ⟮]/.test(c)) factor()
       else return
     }
   }
@@ -298,11 +308,11 @@ export function loosen(v: string): Moved {
 /** One factor and nothing else (a number, a letter, a root or a bracket, with its power): under a line it needs no brackets. */
 function oneFactor(t: string): boolean {
   let i = 0
-  while (t[i] === "√" || t[i] === "∛") i++
+  while (t[i] && HEADS.includes(t[i])) i++
   if (t[i] === "(") {
     let d = 0
     for (; i < t.length; i++) if (t[i] === "(") d++; else if (t[i] === ")" && --d === 0) { i++; break }
-  } else if (/\d/.test(t[i] ?? "")) { while (/[\d.]/.test(t[i] ?? "")) i++ } else if (/[a-zA-Z]/.test(t[i] ?? "")) i++
+  } else if (/\d/.test(t[i] ?? "")) { while (/[\d.]/.test(t[i] ?? "")) i++ } else if (/[πa-zA-Z]/.test(t[i] ?? "")) i++
   else return false
   for (;;) {
     if (t[i] === "²" || t[i] === "³") i++

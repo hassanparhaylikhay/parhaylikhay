@@ -304,6 +304,10 @@ function layLines(n: ELines, size: number): Laid {
   const least = n.half * size * (n.lead ? 2 : 1)
   const mid = eqW + 2 * gap
   let lw = Math.max(n.lead ? 0 : least, ...ls.map(x => x.l.w)), rw = Math.max(least, ...ls.map(x => x.r.w))
+  // a side with more in it than its room takes some from the other side's empty room, before everything is made smaller
+  const lc = Math.max(0, ...ls.map(x => x.l.w)), rc = Math.max(0, ...ls.map(x => x.r.w)), all = n.maxW - mid - 2 * pad - tickW
+  if (lw + rw > all && lc > least) rw = Math.max(1.4 * size, rc, all - lw)
+  else if (!n.lead && lw + rw > all && rc > least) lw = Math.max(1.4 * size, lc, all - rw)
   // too wide with every = in one column (a formula under a long left side): a line that starts with its letter alone starts at the left edge
   const out0 = !n.lead && lw + rw + mid + 2 * pad + tickW > n.maxW && ls.some(x => x.q.loose)
   if (out0) {

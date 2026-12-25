@@ -434,7 +434,9 @@ function Labels({ S, L, shown, vis }: { S: Scene; L: Layout; shown: AngleInfo[];
     if (!fromO && Math.abs(side) < 3) { if (n[1] > 0) n = mul(n, -1) }
     else if (!fromO && (side > 0) !== inward) n = mul(n, -1)
     if (fromO && n[1] > 0.2) n = mul(n, -1)
-    let p = add(m, mul(n, fromO ? 22 : 20))
+    // (further off the more the length lies across its line)
+    const wide = t.replace(/\\text\{([^}]*)\}/g, "$1").replace(/[\\{}$^_]/g, "").length * L.labelSize * 0.23
+    let p = add(m, mul(n, Math.max(fromO ? 22 : 20, Math.abs(n[0]) * wide + Math.abs(n[1]) * L.labelSize * 0.5 + 7)))
     if (fromO && l < 50) {
       // a short line from the centre: its length goes just past its far end, clear of the letter O
       const far = s.a === "O" ? b : a
