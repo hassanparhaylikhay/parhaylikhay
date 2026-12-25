@@ -164,7 +164,9 @@ export function divide(s: Spot, all = false): Spot | null {
     const add = closers(v.slice(p.from, p.to))
     return { v: v.slice(0, p.to) + add + v.slice(p.to), at: lowOf(p).to + add.length }
   }
-  if (p) return p.to > p.from ? comeOut(s) : regrow(v, p)
+  // (after an open bracket on the bottom, a number gets its own line: k over (1/3))
+  const own = p && /\([\da-zA-Z.]+$/.exec(v.slice(p.from, at))
+  if (p && !own) return p.to > p.from ? comeOut(s) : regrow(v, p)
   if (v[at - 1] === FC) return { v, at: at - 1 }
   if (v[at - 1] === ".") return null
   const from = regionFrom(v, at), region = v.slice(from, at)
@@ -446,7 +448,13 @@ export function keysOf(line: string): string {
   for (let i = 0; i < v.length; i++) {
     if (v[i] !== FO && v[i] !== FC) { out += v[i]; continue }
     const p = v[i] === FO ? partAt(v, i + 1)! : partAt(v, i)!
-    if (p.where === "bottom") { if (v[i] === FC && i + 1 < v.length && !(v[i + 1] === FC && v[i + 2] === "÷")) out += "÷"; continue }
+    if (p.where === "bottom") {
+      // (a fraction on the bottom goes in brackets, and the closing one comes out of it)
+      const own = hasBar(v.slice(p.from, p.to)), deep = v[i + 1] === FC || v[i + 1] === ")"
+      if (own) out += v[i] === FO ? "(" : ")"
+      if (v[i] === FC && i + 1 < v.length && !deep) out += "÷"
+      continue
+    }
     // (a sum, or a fraction, goes in brackets, so that ÷ takes all of it)
     const top = v.slice(p.from, p.to)
     if (isSum(top) || hasBar(top) || (top[0] === "−" && out !== "")) out += v[i] === FO ? "(" : ")"

@@ -255,6 +255,11 @@ function sideNode(text: string, id: string, at0: number, tag: TypedMark, look: L
   run(pieces(text), i => `${id}${i}.`, at0, false)
   return row(out)
 }
+/** Line k as it is written: one with a name of its own on the left has only its right side typed. */
+function lineAs(P: Page, k: number): { K: Kind; tag: string | null } {
+  const tag = k < P.own ? null : P.kind.tag?.(P.lines.slice(0, k), P.lines[k]) ?? null
+  return { K: tag === null || P.kind.lead ? P.kind : { ...P.kind, lead: true, left: undefined }, tag }
+}
 /** Where a line's first = or < is (−1: it has none). */
 export const relAt = (v: string) => v.search(REL)
 function lineNode(K: Kind, v: string, k: string, tag: TypedMark, look: Look, ink: LetterTex, own?: LetterPiece, swapped = false): ELine {
@@ -273,7 +278,7 @@ export function idsAt(S: Scene, k: number, at: Span, signOnly = false): string[]
   const P = S.page!, v = k < P.lines.length ? P.lines[k] : S.input?.value ?? "", all: { id: string; from: number; to: number }[] = []
   // (a question drawn in its own way is one piece)
   if (k < P.lines.length && P.kind.tex?.[k]) return [`o${k}Rq`]
-  lineNode(P.kind, v, `o${k}`, plain, (id, from, to) => { all.push({ id, from, to }); return {} }, inkOf(P.kind))
+  lineNode(lineAs(P, k).K, v, `o${k}`, plain, (id, from, to) => { all.push({ id, from, to }); return {} }, inkOf(P.kind))
   const inside = all.filter(p => p.from >= at[0] && p.to <= at[1])
   if (signOnly) { const s = inside.find(p => /s$/.test(p.id) && p.from === at[0]); if (s) return [s.id] }
   return (inside.length ? inside : all.filter(p => p.from < at[1] && p.to > at[0])).map(p => p.id)
@@ -286,7 +291,7 @@ const printed = (n: ENode): ENode => (n.k === "a" ? { ...n, tex: n.tex.replace(/
 
 /** A line that is in: the question's own, or one of the student's with its tick. The answer is green. */
 function inLine(P: Page, k: number): ELine {
-  const K = P.kind, answer = P.done && (K.answers?.(P.lines) ?? [P.lines.length - 1]).includes(k), name = K.nameOf?.(P.lines, k)
+  const { K, tag } = lineAs(P, k), answer = P.done && (K.answers?.(P.lines) ?? [P.lines.length - 1]).includes(k), name = K.nameOf?.(P.lines, k)
   // (names stand in a column of their own, after the ticks)
   const tick = name ? row([tickAt(k, P.ticks[k]) ?? atom(`o${k}tk`, "\\phantom{0}"), atom(`o${k}name`, `\\text{${name}}`, { col: "#888780", scale: 0.72 })], 0.45) : tickAt(k, P.ticks[k])
   const tex = K.tex?.[k]
@@ -295,7 +300,7 @@ function inLine(P: Page, k: number): ELine {
   const m = lineNode(K, P.lines[k], `o${k}`, plain, look, answer ? ch => ch : inkOf(K)), n = k < P.own ? { l: m.l && printed(m.l), eq: m.eq, r: m.r && printed(m.r) } : m
   // (the question's own expression is what every line after it equals: no = in front of it)
   if (K.lead && k < P.own) return { ...n, ...(K.left && k === 0 ? { l: atom("o0Lf", K.left) } : { eq: atom(`o${k}=`, "\\phantom{=}") }), tick }
-  return { ...n, ...firstOf(K, P.own, k), tick }
+  return { ...n, ...(tag === null ? firstOf(K, P.own, k) : {}), ...(tag !== null ? { l: atom(`o${k}Lf`, tag, answer ? { col: GREEN } : {}) } : {}), tick }
 }
 /** What the student's own first line starts with, when the question has no line of its own: width =, or nothing at all. */
 const firstOf = (K: Kind, own: number, k: number, live?: { live: true; dim: number }): Partial<ELine> => (!K.lead || k || own ? {} : K.left ? { l: atom("o0Lf", K.left, live) } : { eq: atom("o0=", "\\phantom{=}") })
@@ -303,7 +308,7 @@ const firstOf = (K: Kind, own: number, k: number, live?: { live: true; dim: numb
 /** The line being written, in its outline, with the cursor where the next key goes. */
 function writing(P: Page, inp: NumInput, now: number): ELine {
   // (as it is being typed: each fraction between marks of its own)
-  const K = P.kind, k = P.lines.length, { v, at } = editing(inp), e = K.lead ? 0 : relAt(v)
+  const k = P.lines.length, { K, tag } = lineAs(P, k), { v, at } = editing(inp), e = K.lead ? 0 : relAt(v)
   const live = inp.state !== "right"
   const sway = inp.state === "wrong" ? inp.wrongAt : undefined
   // the part the next key takes the place of is a part of the line as it is written
@@ -328,7 +333,7 @@ function writing(P: Page, inp: NumInput, now: number): ELine {
   // the = waits, faint, until it is typed (an inequality's sign is the student's to choose, so its place is empty)
   if (K.lead) n.eq = op(`o${k}=`, "=", { live: true, dim: here })
   else if (e < 0) n.eq = op(`o${k}=`, K.rels && !K.rels.includes("=") ? "\\phantom{=}" : "=", { live: true, dim: 0.28 * here })
-  return { ...n, ...firstOf(K, P.own, k, { live: true, dim: here }), frame: { k: "box", id: "box", tex: "", state: inp.state, wrongAt: inp.wrongAt, keep: true, frame: true }, tick: live ? undefined : tickAt(k, P.ticks[k]) }
+  return { ...n, ...(tag === null ? firstOf(K, P.own, k, { live: true, dim: here }) : {}), ...(tag !== null ? { l: atom(`o${k}Lf`, tag, { live: true, dim: here }) } : {}), frame: { k: "box", id: "box", tex: "", state: inp.state, wrongAt: inp.wrongAt, keep: true, frame: true }, tick: live ? undefined : tickAt(k, P.ticks[k]) }
 }
 
 /**
@@ -478,7 +483,7 @@ function push(S: Scene, v: string) {
   const P = S.page!, inp = S.input!
   P.turn++
   P.lines.push(v)
-  Object.assign(inp, { value: "", caret: undefined, sel: undefined, state: "idle", keep: false, fresh: false })
+  Object.assign(inp, { value: "", caret: undefined, sel: undefined, state: "idle", keep: false, fresh: false, ...ends(S.page!) })
   P.misses = P.asked = 0
   P.chose = P.sent = null
   P.stuck = false
@@ -786,7 +791,7 @@ function tapped(S: Scene, p: Vec): boolean {
     P.got?.(S, best)
     return true
   }
-  if (P.kind.lead || !(P.kind.rels ?? "=").includes("=")) return false
+  if (lineAs(P, P.lines.length).K.lead || !(P.kind.rels ?? "=").includes("=")) return false
   const f = S.eq.atoms.box, e = S.eq.atoms[`o${P.lines.length}=`]
   if (!f || !e || !inp?.value || relAt(inp.value) >= 0 || inp.state !== "idle") return false
   if (p[0] < e.x - 6 || p[0] > f.x + f.w || p[1] < f.y - f.base || p[1] > f.y - f.base + f.h) return false
@@ -794,6 +799,9 @@ function tapped(S: Scene, p: Vec): boolean {
   typeKey(S, "=")
   return true
 }
+
+/** Which signs the next line may have in it. */
+const ends = (P: Page) => { const { K } = lineAs(P, P.lines.length); return { lead: K.lead, rels: K.lead ? "" : K.rels ?? "=" } }
 
 // ── opening a page ───────────────────────────────────────────────────────
 
@@ -828,7 +836,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   after(S, from - S.time + 1.1, S2 => {
     P.open = true
     P.quiet = P.opened = S2.time
-    startInput(S2, { kind: "alg", line: true, lead: K.lead, rels: K.lead ? "" : K.rels ?? "=", two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, under: underOf([...K.first, ...K.model]), answer: 0, onGo: send, onKey: keyed, tell: speak })
+    startInput(S2, { kind: "alg", line: true, ...ends(P), two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, under: underOf([...K.first, ...K.model]), answer: 0, onGo: send, onKey: keyed, tell: speak })
     show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
     if (mine) speak(S2, "Carry on from your last line.")
     else if (o.ask) speak(S2, o.ask)

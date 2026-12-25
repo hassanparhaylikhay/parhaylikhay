@@ -79,6 +79,8 @@ export interface Kind {
   lead?: boolean
   /** what stands left of the first = then: r, in r = 4p − 3t */
   left?: string
+  /** what stands left of the = on the next line, when only its right side is written: f^{-1}(x) (null: nothing does; `line`: what was written there) */
+  tag?: (lines: string[], line?: string) => string | null
   /** the signs that may join a line's two sides (default "=") */
   rels?: string
   /** a line may have two of them: −3 ≤ 3x − 2 < 7 */

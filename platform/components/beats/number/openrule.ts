@@ -46,6 +46,8 @@ export interface Rule {
   slips?: { v: string; say: string }[]
   /** said when it is done, instead of "Yes, y = 4.5." */
   end?: string
+  /** there is a table beside the pad: only the keys it needs */
+  beside?: boolean
   /** this question's own hints, by what the last line is: "general", "rule", "k" (found) */
   hints?: Record<string, Hint>
 }
@@ -129,19 +131,43 @@ export function ruleKind(W: Rule): Kind {
     const asRule = (X: Eq): Eq => { const f = W.finds.find(x => x.u === u), l = f && both.find(b => !(b in f.at)); return l && l !== u ? renamed(X, l, u) : X }
     for (const p of W0) {
       const at = pairAt(p, e), sw = swapFor(p)
-      for (const w of W.wrong ?? []) if (like(asRule(eqOf(w.rule)), at)) { const x = p[other]; if (w.put && x) return w.put.replace("#", small(tex(parse(x)!))); if (!lines.some(l => sortAt(l) === "general")) return w.say }
+      for (const w of W.wrong ?? []) if (like(asRule(eqOf(w.rule)), at)) { const x = p[other]; if (w.put && x) return w.put.replaceAll("#", small(tex(parse(x)!))); if (!lines.some(l => sortAt(l) === "general")) return w.say }
       if (sw && like(asRule(R), pairAt(sw, e))) return `They're the wrong way round. The question says ${pair$(p)}.`
     }
     if (consts.includes(u)) for (const p of W.pairs) for (const f of W.finds) if (f.at[other] && like(R, pairAt({ ...p, [other]: f.at[other] }, e))) return `${is$(lead, p[lead])} goes with ${is$(other, p[other])}.`
     if (!consts.includes(u)) for (const p of W.pairs) { const rest = without(p, u); if (like(asRule(R), pairAt(rest, e))) return `That's the pair you were given. Now it's ${pair$(W.finds.find(f => f.u === u)!.at)}.` }
     return null
   }
+  /** The right formula with one wrong number in it: which one. */
+  const numberOff = (q: Eq, u: string, lines: string[]): string | null => {
+    const p = consts.includes(u) ? W.pairs[0] : W.finds.find(f => f.u === u)?.at, seen: { x: number; n: Eq["l"] }[] = []
+    if (!p || alone(q, u)?.side.k === "num") return null
+    const e = pairAt(p, rests[0]), f = W.finds.find(x => x.u === u), gone = both.find(b => !(b in p)), X = f && gone && gone !== u ? renamed(R, gone, u) : R
+    const look = (n: Eq["l"]) => {
+      const x = value(n, {})
+      if (Number.isFinite(x) && n.k !== "par") seen.push({ x, n })
+      if (n.k === "sum") n.ts.forEach(t => { look(t.n); if (t.sg < 0) { const y = value(t.n, {}); if (Number.isFinite(y)) seen.push({ x: -y, n: { ...n, ts: [t] } }) } })
+      else if (n.k === "mul") n.fs.forEach(look)
+      else if (n.k === "div") { look(n.n); look(n.d) }
+      else if (n.k === "pow" || n.k === "par" || n.k === "root") look(n.n)
+    }
+    look(q.l); look(q.r)
+    for (const mine of sols(q, u, without(e, u))) for (const l of [...consts, ...both].filter(b => b !== u && b in e && lettersOf(X).includes(b) && !seen.some(y => near(y.x, e[b], 1e-6)))) {
+      const zs = sols(X, l, without({ ...e, [u]: mine }, l)), z = seen.find(y => zs.some(x => near(x, y.x, 1e-6)))
+      if (!z) continue
+      const it = `$${small(tex(z.n))}$`
+      return consts.includes(l) ? (isFound(lines, l) ? `You found ${is$(l, W.is[l])}, not ${it}.` : `That uses ${it} for $${l}$. Find $${l}$ from the pair you know first.`) : `The question says ${is$(l, p[l])}, not ${it}.`
+    }
+    return null
+  }
   /** A number on its own, put back into the line it came from: what that comes to. */
   const putBack = (q: Eq, u: string, run: string[]): string | null => {
     const a = alone(q, u), v = [...run].reverse().find(l => !alone(eqOf(l), u)), X = v ? eqOf(v) : null
+    if (a && !X && run.length) { const b = alone(eqOf(run[run.length - 1]), u); if (b && a.side.k === "div" && b.side.k === "div" && !letters(a.side).size && !letters(b.side).size) return `$${small(tex(a.side))}$ isn't the same as $${small(tex(b.side))}$.` }
     if (!a || !X || letters(a.side).size || letters(X.l).size + letters(X.r).size > 1) return null
     const [n, c] = letters(X.l).has(u) ? [X.l, X.r] : [X.r, X.l], x = value(a.side, {}), y = value(n, { [u]: x }), z = value(c, {})
-    return Number.isFinite(y) && Number.isFinite(z) ? `With $${u} = ${small(tex(a.side))}$, $${small(tex(n))}$ is $${numTex(Number(y.toFixed(3)))}$, not $${numTex(Number(z.toFixed(3)))}$.` : null
+    if (Number.isFinite(y) && Number.isFinite(z) && /frac/.test(tex(n))) return `With $${u} = ${small(tex(a.side))}$, it comes to $${numTex(Number(y.toFixed(3)))}$, not $${numTex(Number(z.toFixed(3)))}$.`
+    return Number.isFinite(y) && Number.isFinite(z) ? `With $${u} = ${small(tex(a.side))}$, $${small(tex(n)).replace(/^([a-z])(?=\{?\d)/, "$1 \\times ")}$ is $${numTex(Number(y.toFixed(3)))}$, not $${numTex(Number(z.toFixed(3)))}$.` : null
   }
   /** A number on its own, put back into the formula: what it makes. */
   const tryOut = (q: Eq, u: string): string | null => {
@@ -196,14 +222,20 @@ export function ruleKind(W: Rule): Kind {
     if (own) return slipOf(own.say, v)
     const put = badPut(q, u, lines), J = delegate(run.length ? run : [first(u)], u, v, run.length ? k : null)
     // (what the line it came from says is wrong with it comes first)
-    const exact = J?.k === "wrong" && !/^Write the line before|^That doesn't follow|Work it out again|\$2a\$/.test(J.slip.say) ? J : null
+    // (with no line of its own on the page, a note about "the line above" would point at nothing)
+    const exact = J?.k === "wrong" && !(!run.length && /line above|You had|question has/.test(J.slip.say)) && !/^Write the line before|^That doesn't follow|Work it out again|\$2a\$/.test(J.slip.say) ? J : null
+    // (an answer on its own is put back, when all there is to say about it is that a number has changed)
+    const back = exact && run.length && /Check that number|^Work out .* again|^The line above has \$[\d.]+\$, not \$[\d.]+\$/.test(exact.slip.say) ? (alone(q, u) ? putBack(q, u, run) : "That doesn't follow from the line above. Work it out again.") : null
+    if (back) return slipOf(back, v, undefined, consts.includes(u) ? `finding $${u}$` : "working out the numbers")
     if (exact && run.length) return exact
     if (put) return slipOf(put, v)
+    const off = run.length ? null : numberOff(q, u, lines)
+    if (off) return slipOf(off, v)
     if (exact && lines.some(l => sortAt(l) === "general")) return exact
     const t = putBack(q, u, run) ?? (run.length ? null : tryOut(q, u))
     if (t) return slipOf(t, v, undefined, consts.includes(u) ? `finding $${u}$` : "working out the numbers")
     if (J?.k === "wrong" && run.length && !/^Write the line before|^That doesn't follow|\$2a\$/.test(J.slip.say)) return J
-    return J?.k === "calm" ? J : { k: "wrong", slip: { kind: "other", say: alone(q, u) ? "Write the line with the numbers in it, and we'll find the slip." : `That doesn't fit the question. Check each number against the ${name}.`, ...(alone(q, u) ? { fresh: "line" as const } : {}) } }
+    return J?.k === "calm" ? J : { k: "wrong", slip: { kind: "other", say: alone(q, u) && finished(v, u) ? "Write the line with the numbers in it, and we'll find the slip." : `That doesn't fit. Check it against the ${name}.`, ...(alone(q, u) && finished(v, u) ? { fresh: "line" as const } : {}) } }
   }
 
   /** The judge of an equation or a sum, for these lines (`k`: where they start on the page; null: they aren't on it). */
@@ -262,8 +294,10 @@ export function ruleKind(W: Rule): Kind {
   const startOf = (m: { full: string; begun: Begun } | undefined): Begun | null => (!m ? null : m.begun.v ? m.begun : { v: m.full.slice(0, m.full.indexOf("=") + 1) })
   const vars = W.vars ?? [...new Set([lead, other, ...consts, ...names, ...[W.rule, ...W.model].flatMap(v => [...v].filter(c => /[a-zA-Z]/.test(c)))])]
   const ops = [...new Set(["÷", "×", ...(W.ops ?? [])])]
+  // (beside a table the pad has a column of its own, eight keys wide at most)
+  const beside = [["7", "8", "9", ...vars], ["4", "5", "6", "−", ...ops, "="], ["1", "2", "3", "0", ".", "back", "go"]]
   return {
-    first: [], vars, ops, keys: padFor(vars, ops), model: model.map(m => m.full),
+    first: [], vars, ops, keys: W.beside ? beside : padFor(vars, ops), model: model.map(m => m.full),
     cols: { [other]: "#00abfa", [lead]: "#ff4670", ...Object.fromEntries(consts.map(k => [k, "#fff067"])), ...W.cols },
     longest: ["That doesn't match the words. Read them again.", ...(W.wrong ?? []).map(w => w.say)],
     answers: lines => { const d = lines.map((_, k) => k).filter(k => W.finds.some(f => sortAt(lines[k]) === `one:${f.u}` && finished(lines[k], f.u))); return d.length ? d : [lines.length - 1] },

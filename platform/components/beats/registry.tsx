@@ -455,7 +455,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "proportion": {
     title: "Proportion",
-    description: "Directly and inversely proportional: y = kx and y = k/x, finding k from one pair and using it, squares, cubes and roots, writing the formula from the words, and past paper questions.",
+    description: "Directly and inversely proportional: y = kx and y = k/x, finding k from one pair and using it, squares, cubes and roots, and writing the formula from the words. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/08",
     Lesson: PropLesson,
   },

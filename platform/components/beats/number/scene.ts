@@ -1762,7 +1762,8 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   // a wide screen can have the keypad beside the working, so the picture keeps its height
   const sidePad = !!S.room.side && w >= 960 && (S.room.keys || on(S, "keypad"))
   // (a pad with nine keys a row is wider: it starts further to the left, and so does what is beside it)
-  const wideBy = S.page && S.page.kind.keys.some(r => r.length > 8) ? 52 : 0
+  // (the arrow, and a word on a key, are two keys wide)
+  const wideBy = S.page && S.page.kind.keys.some(r => (r.length > 7 ? r.reduce((n, k) => n + (k === "go" || k.length >= 6 ? 2 : 1), 0) : 0) > 8) ? 52 : 0
   const padX0 = w - side - 12 - (7 * 46 + 6 * 8) - wideBy
   let keypadCx: number | undefined
   if (sidePad) { const rows = keyRowsOf(S); keypadTop = y - (rows * 46 + (rows - 1) * 8) - 4; keypadCx = padX0 + (7 * 46 + 6 * 8 + wideBy) / 2 }
