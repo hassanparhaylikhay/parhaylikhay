@@ -44,7 +44,7 @@ const degree = (sig: string) => Object.values(lettersOf(sig)).reduce((s, n) => s
 
 /**
  * A typed answer read as a polynomial (null if it is not one: a letter in a
- * denominator, a root, or not finished). Accepts −, ², brackets, ÷ by a
+ * denominator, a root, or not finished). Accepts −, ², ³, brackets, ÷ by a
  * number, and a number or letter written next to a bracket.
  */
 export function parsePoly(v: string): Poly | null {
@@ -60,7 +60,7 @@ export function parsePoly(v: string): Poly | null {
     i++
     return {}
   }
-  const postfix = (): Poly => { let p = primary(); while (v[i] === "²") { i++; p = mul(p, p) } return p }
+  const postfix = (): Poly => { let p = primary(); while (v[i] === "²" || v[i] === "³") { p = v[i] === "²" ? mul(p, p) : mul(mul(p, p), p); i++ } return p }
   const unary = (): Poly => { if (v[i] === "−" || v[i] === "-") { i++; return neg(unary()) } return postfix() }
   const term = (): Poly => {
     let p = unary()
@@ -231,7 +231,7 @@ export function productParts(t: string): { mono: string; brackets: string[] } | 
   return { mono, brackets }
 }
 /** A typed piece as it is written: 2d + e. */
-const typedTex = (v: string) => v.replace(/²/g, "^{2}").replace(/\+/g, " + ").replace(/−/g, " - ").replace(/^ - /, "-")
+const typedTex = (v: string) => v.replace(/²/g, "^{2}").replace(/³/g, "^{3}").replace(/\+/g, " + ").replace(/−/g, " - ").replace(/^ - /, "-")
 const gcdN = (a: number, b: number): number => (b ? gcdN(b, a % b) : Math.abs(a))
 /** The biggest term that goes into every term of a polynomial (a positive number times the letters in all of them). */
 export function commonOf(p: Poly): Poly {

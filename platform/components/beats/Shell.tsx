@@ -138,10 +138,23 @@ export const DIGIT_KEYS: string[][] = [
 ]
 
 /** A calculator's function keys, as maths (sin⁻¹ reads as it does on paper). */
-const FN_KEY_TEX: Record<string, string> = { "π": "\\pi", sin: "\\sin", cos: "\\cos", tan: "\\tan", "sin⁻¹": "\\sin^{-1}", "cos⁻¹": "\\cos^{-1}", "tan⁻¹": "\\tan^{-1}", "x²": "x^{2}", "x³": "x^{3}", "xⁿ": "x^{n}", "√": "\\sqrt{\\phantom{x}}", sqrt: "\\sqrt{\\phantom{x}}", "∛": "\\sqrt[3]{\\phantom{x}}" }
+const FN_KEY_TEX: Record<string, string> = { "π": "\\pi", sin: "\\sin", cos: "\\cos", tan: "\\tan", "sin⁻¹": "\\sin^{-1}", "cos⁻¹": "\\cos^{-1}", "tan⁻¹": "\\tan^{-1}", "x²": "x^{2}", "x³": "x^{3}", "xⁿ": "x^{n}", "√": "\\sqrt{\\phantom{x}}", sqrt: "\\sqrt{\\phantom{x}}", "∛": "\\sqrt[3]{\\phantom{x}}", cbrt: "\\sqrt[3]{\\phantom{x}}" }
 
 /** The keypad: digits by default, or any rows of keys (a calculator: see calc.ts). Holding the delete key keeps deleting. */
-export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = false, arrow = false }: { top: number; cx?: number; onKey: (k: string) => void; rows?: string[][]; lit?: string[]; /** shown only to point at keys (a Show me how step): it takes no presses */ still?: boolean; /** the green key is an arrow even on a calculator's pad (it goes on to the next box) */ arrow?: boolean }) {
+/** The ÷ key while a fraction is being typed: where it takes the cursor, down under the line or out beside the fraction. */
+function FracKey({ to }: { to: "down" | "out" }) {
+  const box = (y: number) => <rect x={3.7} y={y} width={7.6} height={7.6} rx={1} fill="none" stroke="currentColor" strokeWidth={1.4} />
+  const cursor = (x: number, y: number, h: number) => <line x1={x} x2={x} y1={y} y2={y + h} stroke="#ff4670" strokeWidth={2.2} strokeLinecap="round" />
+  return (
+    <svg width={to === "out" ? 21 : 15} height={27} viewBox={`0 0 ${to === "out" ? 21 : 15} 27`} aria-hidden="true">
+      {box(1)}
+      <line x1={0.5} x2={14.5} y1={13} y2={13} stroke="currentColor" strokeWidth={1.6} />
+      {to === "down" ? cursor(7.5, 17, 8.5) : <>{box(17.4)}{cursor(19, 5.5, 15)}</>}
+    </svg>
+  )
+}
+
+export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], faces = {}, still = false, arrow = false }: { top: number; cx?: number; onKey: (k: string) => void; rows?: string[][]; lit?: string[]; /** the ÷ key shows where it takes the cursor in a fraction */ faces?: Record<string, "down" | "out">; /** shown only to point at keys (a Show me how step): it takes no presses */ still?: boolean; /** the green key is an arrow even on a calculator's pad (it goes on to the next box) */ arrow?: boolean }) {
   const held = useRef<ReturnType<typeof setTimeout> | null>(null)
   const letGo = () => { if (held.current) { clearTimeout(held.current); held.current = null } }
   useEffect(() => letGo, [])
@@ -167,7 +180,7 @@ export function Keypad({ top, cx, onKey, rows = DIGIT_KEYS, lit = [], still = fa
           onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo}
           tabIndex={still ? -1 : undefined}
           aria-label={still ? undefined : k === "go" ? "Check" : k === "back" ? "Delete" : k === "∨" ? "or" : k}>
-          {k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc && !arrow ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : algPad && k === "xⁿ" ? <Tex tex={"\\square^{n}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "sqrt", "∛", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/i.test(k) ? <Tex tex={k} /> : k === "∨" ? "or" : k}
+          {faces[k] ? <FracKey to={faces[k]} /> : k === "back" ? <Delete size={19} strokeWidth={1.7} /> : k === "go" ? (calc && !arrow ? "=" : <ArrowRight size={20} strokeWidth={2} />) : algPad && k === "x²" ? <Tex tex={"\\square^{2}"} /> : algPad && k === "xⁿ" ? <Tex tex={"\\square^{n}"} /> : (shiftPad || ["x²", "x³", "xⁿ", "√", "sqrt", "∛", "cbrt", "π"].includes(k)) && FN_KEY_TEX[k] ? <Tex tex={FN_KEY_TEX[k]} /> : /^[a-z]$/i.test(k) ? <Tex tex={k} /> : k === "∨" ? "or" : k}
         </button>
       ))}
     </div>

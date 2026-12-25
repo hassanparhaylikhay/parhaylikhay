@@ -28,11 +28,12 @@ import type { Rect, Vec } from "../geometry"
 import { type EAtom, type ELine, type ENode, atom, op, row, lines as block, extent, eqSlow } from "../equation"
 import {
   type Cursor, type NumInput, type Scene, type TypedMark, GREEN, YELLOW,
-  algTex, choose, cursorIn, isCompact, later, markWith, nextGap, pictured, show, startInput, typeKey,
+  algTex, choose, cursorIn, cutLine, editing, isCompact, later, markWith, nextGap, pictured, show, startInput, toHole, typeKey,
 } from "./scene"
+import { FC, FO, tighten, underOf } from "./fracline"
 import { figLit } from "./fig"
 import type { Begun, Hint, Judged, Kind, Link, Slip, Span } from "./openkind"
-import { numTex } from "./openmath"
+import { numTex, raised } from "./openmath"
 
 /** What a question showed about the student. */
 export interface Rec {
@@ -143,7 +144,7 @@ export const forget = (S: Scene, keys?: string[]) => { for (const k of Object.ke
 
 let said = 0
 /** The teacher says this now, where the phrase is. */
-export function speak(S: Scene, text: string) { S.voice = { text, key: String(++said) }; S.sayNow = text }
+export function speak(S: Scene, text: string) { S.voice = { text, key: String(++said) }; if (S.sayNow && !S.page) S.sayPast = [...(S.sayPast ?? []), S.sayNow]; S.sayNow = text }
 
 /** Something to happen in a while, unless what is being shown has been stopped by then. */
 export function after(S: Scene, seconds: number, fn: (S: Scene) => void) {
@@ -191,8 +192,8 @@ export function pieces(u: string): string[] {
   let depth = 0, cur = ""
   for (const ch of u) {
     if (REL.test(ch) || ch === "∨") { if (cur) out.push(cur); out.push(ch); cur = ""; depth = 0; continue }
-    if (ch === "(" || ch === "{") depth++
-    if (ch === ")" || ch === "}") depth--
+    if (ch === "(" || ch === "{" || ch === FO) depth++
+    if (ch === ")" || ch === "}" || ch === FC) depth--
     if (/[+−±]/.test(ch) && depth === 0 && /[^+−±÷×]$/.test(cur)) { out.push(cur); cur = ch; continue }
     cur += ch
   }
@@ -207,9 +208,15 @@ function sideNode(text: string, id: string, at0: number, tag: TypedMark, look: L
   const out: ENode[] = []
   const put = (pid: string, tex: string, from: number, to: number, more: Partial<EAtom>) => { out.push(atom(pid, tex, { ...more, ...look(pid, from, to) })) }
   const isLetter = (t: string) => /^[a-zA-Z]$/.test(t)
-  const chars = (t: string, from: number, first: boolean) => [...t].map((ch, i) => (ch === "²" || ch === "³" ? `^{${tag(from + i, ch === "²" ? "2" : "3")}}` : tag(from + i, isLetter(ch) ? ink(ch, i > 0, first && i === 0) : ch))).join("")
+  /** What is before a small 2 or 3, with it: one piece, so that the cursor stands after all of it. */
+  const raise = (base: string, at: number, ch: string) => tag(at, `${base}^{${ch === "²" ? "2" : "3"}}`, "close")
+  const chars = (t: string, from: number, first: boolean) => {
+    const cells: string[] = []
+    ;[...t].forEach((ch, i) => { if (ch === "²" || ch === "³") cells.push(raise(cells.pop() ?? tag(from + i, "\\square", "hole"), from + i, ch)); else cells.push(tag(from + i, isLetter(ch) ? ink(ch, i > 0, first && i === 0) : ch)) })
+    return cells.join("")
+  }
   const body = (t: string, from: number, first: boolean) => (SIMPLE.test(t) ? chars(t, from, first)
-    : algTex(t, (i, tex, whole) => tag(from + i, isLetter(tex) ? ink(tex, /[\d)]/.test(t[i - 1] ?? ""), false) : tex, whole)))
+    : algTex(t, (i, tex, kind) => tag(from + i, !kind && isLetter(tex) ? ink(tex, /[\d)]/.test(t[i - 1] ?? ""), false) : tex, kind)))
   const run = (ps: string[], name: (i: number) => string, from0: number, hug: boolean) => {
     let at = from0, n = 0, lead = true
     for (const t of ps) {
@@ -231,7 +238,7 @@ function sideNode(text: string, id: string, at0: number, tag: TypedMark, look: L
           const k = g ? String(g + 1) : "", o = p, c = o + 1 + m[1].length
           put(`${pid}o${k}`, tag(o, "("), o, o + 1, { glue: tight || !!br[1] || g > 0 })
           if (m[1]) run(pieces(m[1]), j => `${pid}i${k ? `${k}-` : ""}${j}`, o + 1, true)
-          if (m[2]) put(`${pid}c${k}`, tag(c, ")") + (m[3] ? `^{${tag(c + 1, m[3] === "²" ? "2" : "3")}}` : ""), c, c + 1 + m[3].length, { glue: true })
+          if (m[2]) put(`${pid}c${k}`, m[3] ? raise(tag(c, ")"), c + 1, m[3]) : tag(c, ")"), c, c + 1 + m[3].length, { glue: true })
           p += m[0].length
           g++
         }
@@ -293,19 +300,23 @@ const firstOf = (K: Kind, own: number, k: number, live?: { live: true; dim: numb
 
 /** The line being written, in its outline, with the cursor where the next key goes. */
 function writing(P: Page, inp: NumInput, now: number): ELine {
-  const K = P.kind, k = P.lines.length, v = inp.value, e = K.lead ? 0 : relAt(v), at = Math.min(inp.caret ?? v.length, v.length)
+  // (as it is being typed: each fraction between marks of its own)
+  const K = P.kind, k = P.lines.length, { v, at } = editing(inp), e = K.lead ? 0 : relAt(v)
   const live = inp.state !== "right"
   const sway = inp.state === "wrong" ? inp.wrongAt : undefined
-  const look: Look = (id, from, to) => ({ live: true, sway, pulse: P.lit.includes(id), dim: inp.sel && from >= inp.sel[0] && to <= inp.sel[1] ? 0.42 : undefined })
+  // the part the next key takes the place of is a part of the line as it is written
+  const sel = inp.sel, was = sel ? tighten(v).map : []
+  const look: Look = (id, from, to) => ({ live: true, sway, pulse: P.lit.includes(id), dim: sel && was[from] >= sel[0] && was[to] <= sel[1] ? 0.42 : undefined })
   const make = (t: TypedMark) => lineNode(K, v, `o${k}`, t, look, inkOf(K))
   let cur: Cursor | null = null, hole: "L" | "R" | null = null
   if (live) {
     if (!v) hole = K.lead ? "R" : "L"
     else if (!K.lead && e === 0 && at === 0) hole = "L"
-    else if (!K.lead && e >= 0 && at === e + 1) { if (at === v.length) hole = "R"; else cur = { i: at, cls: "pl-cl", whole: false } }
-    else cur = cursorIn(v, at, make)
+    // (right after the =: before what comes next, not beside the =, which stands in a column of its own)
+    else if (!K.lead && e >= 0 && at === e + 1) { if (at === v.length) hole = "R"; else cur = cursorIn(at, t => make((i, tex, kind) => (i >= at ? t(i, tex, kind) : tex))) }
+    else cur = cursorIn(at, make)
     // (a letter that waits for a number is marked itself)
-    if (cur && inp.gaps && inp.sel) cur = { ...cur, gap: inp.sel[0] }
+    if (cur && inp.gaps && sel) cur = { ...cur, gap: was.lastIndexOf(sel[0]) }
   }
   const n = make(live ? markWith(cur) : plain)
   // a side with nothing in it yet has only the cursor (not while the outline is still on its way down, over the line above)
@@ -398,7 +409,7 @@ function keyed(S: Scene, key: string): boolean {
     settle(S)
     return false
   }
-  if (key === "go" || key === "left" || key === "right") return false
+  if (/^(go|left|right|up|down)$/.test(key)) return false
   if (P.slip) {
     // they have seen enough of a wrong x put back: straight to what to mend
     const slip = P.slip
@@ -435,6 +446,11 @@ function send(S: Scene, inp: NumInput) {
     return
   }
   hush(S)
+  // a fraction with nothing under its line, an empty power: the cursor goes to it
+  if (toHole(inp)) { speak(S, "That line isn't finished yet."); return }
+  // (x² is x² whichever key it was typed with, and is drawn in the same pieces)
+  const v = raised(inp.value).replace(/^\+/, "")
+  if (v !== inp.value) Object.assign(inp, { value: v, caret: undefined, sel: undefined })
   if (P.sent?.v === inp.value) { sendBack(S, inp); point(S, P.sent.slip); return }
   const J = P.kind.judge(inp.value, P.lines)
   if (J.k === "calm") speak(S, J.say)
@@ -589,6 +605,9 @@ export const untap = (S: Scene) => { S.page!.taps = []; S.page!.got = null }
 export const ring = (S: Scene, ids: string[]) => rings(S, [ids])
 export const rings = (S: Scene, parts: string[][]) => { S.boxes = parts.filter(ids => ids.length).map((ids, i) => ({ ids, col: YELLOW, pad: 0.12, t0: S.time + i * 0.25 })) }
 
+/** The parts of a line to ring: parts that touch share a ring. */
+const ringed = (parts: Span[]) => [...parts].sort((a, b) => a[0] - b[0]).reduce<Span[][]>((all, p) => { const last = all[all.length - 1]; if (last && last[last.length - 1][1] >= p[0]) last.push(p); else all.push([p]); return all }, [])
+
 /** The hint is over: the line is the student's again. What it drew stays while they write. */
 export function handBack(S: Scene, end: string) {
   const P = S.page!, arrows = P.arrows
@@ -665,8 +684,8 @@ export function runHint(S: Scene, h: Hint, k = S.page!.lines.length - 1) {
   // (what it leaves in the line is the student's to finish)
   const start = h.start
   const begun = start ? (S2: Scene) => { handBack(S2, end); if (!S2.input?.value) { putText(S2, start); P.begun = start } } : undefined
-  if (h.k === "tell") { if (h.ring) ring(S, h.ring.flatMap(at)); draw(S); if (begun) { speak(S, h.say); after(S, 3.2, begun) } else tell(S, h.say, end); return }
-  if (h.k === "pick") { h.show?.(S); if (h.ring) ring(S, h.ring.flatMap(at)); askPick(S, h.say, h.right, h.wrong, h.yes, end, draw, more ?? begun); return }
+  if (h.k === "tell") { if (h.ring) rings(S, ringed(h.ring).map(g => g.flatMap(at))); draw(S); if (begun) { speak(S, h.say); after(S, 3.2, begun) } else tell(S, h.say, end); return }
+  if (h.k === "pick") { h.show?.(S); if (h.ring) rings(S, ringed(h.ring).map(g => g.flatMap(at))); askPick(S, h.say, h.right, h.wrong, h.yes, end, draw, more ?? begun); return }
   askTap(S, h.say, h.taps.map((t, i) => ({ key: String(i), ids: at(t.at) })), (S2, key) => {
     const t = h.taps[Number(key)], on = t.next ? (S3: Scene) => { S3.choice = null; S3.boxes = []; P.arrows = []; runHint(S3, t.next!, k) } : more
     if (t.say !== null) { speak(S2, t.say); return }
@@ -684,11 +703,8 @@ export const wrongNow = (S: Scene) => { const P = S.page!; return P.sent && S.in
 function rubOut(S: Scene, was: NonNullable<Page["sent"]>): boolean {
   const P = S.page!, inp = S.input!, bad = [...new Map((was.slip.links ?? []).flatMap(l => (l.to ? [[l.to.join(), l.to] as const] : []))).values()].sort((a, b) => b[0] - a[0])
   if (!bad.length) return false
-  let v = was.v
-  for (const [a, b] of bad) v = v.slice(0, a) + v.slice(b)
-  const at = bad[bad.length - 1][0]
-  Object.assign(inp, { value: v, caret: at < v.length ? at : undefined, sel: undefined, state: "idle", keep: false })
-  P.begun = v
+  cutLine(inp, bad)
+  P.begun = inp.value
   speak(S, "I've rubbed out the wrong part. Write it again.")
   return true
 }
@@ -810,7 +826,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   after(S, from - S.time + 1.1, S2 => {
     P.open = true
     P.quiet = P.opened = S2.time
-    startInput(S2, { kind: "alg", line: true, lead: K.lead, rels: K.lead ? "" : K.rels ?? "=", two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, answer: 0, onGo: send, onKey: keyed })
+    startInput(S2, { kind: "alg", line: true, lead: K.lead, rels: K.lead ? "" : K.rels ?? "=", two: K.two, vars: K.vars, algOps: K.ops, gaps: K.gaps, under: underOf([...K.first, ...K.model]), answer: 0, onGo: send, onKey: keyed, tell: speak })
     show(S2, ["board", "eq", "keypad", ...S2.keepUp ?? []])
     if (mine) speak(S2, "Carry on from your last line.")
     else if (o.ask) speak(S2, o.ask)

@@ -5,6 +5,7 @@
 //   PART=lines    a line of algebra stays after a mistake: the cursor by keys and by tap, a sign swapped, either order
 //   PART=boxes    several boxes: the ones that were right stay, the cursor goes to the first that was not
 //   PART=steps    Back then Forward, stepping past a question, a folded card opened and closed, a held delete key
+//   PART=bars     a fraction: what is typed after ÷ stays under the line, and the cursor is where it is typed
 //
 // W, H the screen (390 x 664 with TOUCH=1: an iPhone in Safari).
 const puppeteer = require("puppeteer-core")
@@ -216,6 +217,74 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
       const left = s.typed; await sleep(500); s = await state()
       ok(s.typed === left, `${where}: ⌫ let go goes on deleting (${left}, then ${s.typed})`)
     }
+  }
+
+  if (PART === "bars") {
+    const typing = () => page.evaluate(() => window.__beatApi.typing(window.__beatScene))
+    /** Where each character of the line is drawn (its middle), and where the cursor is. */
+    const drawn = () => page.evaluate(() => {
+      const at = e => { const r = e.getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, l: r.left, r: r.right, h: r.height } }
+      const last = s => [...document.querySelectorAll(s)].filter(e => e.getBoundingClientRect().width > 0)
+      const cs = {}
+      for (const e of last("[data-c]")) cs[e.getAttribute("data-c")] = at(e)
+      const cur = last(".pl-in, .pl-cl, .pl-cr")
+      return { cs, n: cur.length, cur: cur.length ? { ...at(cur[0]), box: cur[0].classList.contains("pl-in") } : null }
+    })
+    const is = async (want, what) => { const t = await typing(); ok(t === want, `${where}: ${what}: the line is ${t}, not ${want}`); const d = await drawn(); ok(d.n === 1, `${where}: ${what}: ${d.n} cursors are drawn`); return d }
+    const tapOn = async (sel, side) => {
+      const q = await page.evaluate((s, right) => { const e = [...document.querySelectorAll(s)].filter(x => x.getBoundingClientRect().width > 0).pop(); if (!e) return null; const r = e.getBoundingClientRect(); return [right ? r.right - 1 : r.left + 1, (r.top + r.bottom) / 2] }, sel, side === "right")
+      if (!q) return fail(`${where}: nothing drawn for ${sel}`)
+      await at(q[0], q[1])
+    }
+
+    // 10y² over 15y: the cursor goes into the bottom, and the y stays there
+    await open("algebraic-fractions", "as-a1")
+    await keys("1", "0", "y", "²"); let d = await is("10y²|", "10y² typed")
+    const line = d.cs["2"].y
+    await press("÷"); d = await is("⟮10y²⟯÷⟮|⟯", "÷ pressed")
+    ok(d.cur && d.cur.box && d.cur.y > d.cs["3"].y + 8, `${where}: the cursor should be under the line, not at ${JSON.stringify(d.cur)}`)
+    await keys("1", "5", "y"); d = await is("⟮10y²⟯÷⟮15y|⟯", "15y typed")
+    ok(Math.abs(d.cs["10"].y - d.cs["8"].y) < 6 && d.cs["10"].y > d.cs["3"].y + 8, `${where}: the y should be under the line, beside the 15`)
+    ok(Math.abs(d.cur.x - d.cs["10"].x) < 14 && d.cur.y > d.cs["3"].y + 8, `${where}: the cursor should be after the y under the line`)
+    ok((await state()).typed === "10y²÷(15y)", `${where}: it is read as ${(await state()).typed}`)
+    await press("Enter"); await sleep(260); let s = await state()
+    ok(s.state !== "right" && /goes into the top and the bottom/.test(s.note), `${where}: 10y²/15y should bring the note on what is left to cancel (${s.state}; ${s.note})`)
+    ok(line > 0, "")
+
+    // out of the bottom: ÷ again, the arrow, a tap beside the fraction; and in again
+    await open("algebraic-fractions", "as-a1")
+    await keys("2", "÷", "3", "÷"); await is("⟮2⟯÷⟮3⟯|", "÷ pressed again")
+    await press("y"); await is("⟮2⟯÷⟮3⟯y|", "y typed beside it"); ok((await state()).typed === "2÷3y", `${where}: it is read as ${(await state()).typed}`)
+    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right", `${where}: ⅔y is the same answer (${s.state}; ${s.note})`)
+    await open("algebraic-fractions", "as-a1")
+    await keys("2", "÷", "3", "y")
+    if (TOUCH) { await tapOn("[data-e]", "right"); await is("⟮2⟯÷⟮3y⟯|", "a tap beside the fraction") }
+    else { await press("ArrowRight"); await is("⟮2⟯÷⟮3y⟯|", "the right arrow"); await press("ArrowUp"); await is("⟮2|⟯÷⟮3y⟯", "the up arrow"); await press("ArrowDown"); await is("⟮2⟯÷⟮3y|⟯", "the down arrow") }
+    // the y goes from the bottom to the top
+    if (TOUCH) await tapOn('[data-c="6"]', "right")
+    await is("⟮2⟯÷⟮3y|⟯", "back in the bottom")
+    await press("Backspace"); await is("⟮2⟯÷⟮3|⟯", "⌫")
+    if (TOUCH) await tapOn('[data-c="1"]', "right"); else await press("ArrowUp")
+    await press("y"); d = await is("⟮2y|⟯÷⟮3⟯", "y typed on the top")
+    ok(d.cs["2"].y < d.cs["6"].y - 8, `${where}: the y should be on the top`)
+    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right" && s.typed === "2y÷3", `${where}: 2y/3 should be right (${s.typed}; ${s.state}; ${s.note})`)
+
+    // a fraction that is not finished says so, and the cursor goes to the empty place
+    await open("algebraic-fractions", "as-a1")
+    await keys("2", "y", "÷", "Enter"); await sleep(260); s = await state()
+    ok(s.state !== "wrong" && s.state !== "right" && /isn't finished/.test(s.note), `${where}: 2y over nothing isn't finished (${s.state}; ${s.note})`)
+    await is("⟮2y⟯÷⟮|⟯", "Enter on an empty bottom")
+    await press("Backspace"); await is("2y|", "⌫ in an empty bottom")
+
+    // a sum on the top: all of it where one fraction is asked for, and at a second ÷ elsewhere
+    await open("algebraic-fractions", "x1-ans")
+    await keys("2", "x", "−", "1", "÷", "2", "x"); await is("⟮2x−1⟯÷⟮2x|⟯", "2x − 1 ÷ 2x")
+    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right", `${where}: (2x − 1)/2x typed straight on should be right (${s.typed}; ${s.state}; ${s.note})`)
+    await open("functions", "i-type")
+    await keys("x", "−", "5", "÷"); await is("x−⟮5⟯÷⟮|⟯", "x − 5 ÷")
+    s = await state(); ok(!s.note, `${where}: nothing is said while the student types on (${s.note})`)
+    await sleep(1100); s = await state(); ok(/again/.test(s.note), `${where}: a word on ÷ again is due (${s.note})`)
+    await press("÷"); await is("⟮x−5⟯÷⟮|⟯", "÷ again"); s = await state(); ok(!s.note, `${where}: the word on ÷ should go at the next key (${s.note})`)
   }
 
   console.log(`typing ${PART} at ${W}x${H}: ${checks} checks, ${problems.length} problems`)

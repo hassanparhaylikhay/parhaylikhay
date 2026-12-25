@@ -8,9 +8,10 @@ import { eqCentre } from "../equation"
 import { phraseHeight } from "../textsize"
 import Stage from "./Stage"
 import { piecesBox, rewrite, written } from "./openboard"
+import { keysOf } from "./fracline"
 import {
   type Scene, type Layout, createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, pick,
-  powOpen, keyRowsOf, FULL_KEYS, DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, pullTo, ilineGeom, fmachGeom, curveGeom, seqGeom,
+  whereTyping, editing, keyRowsOf, FULL_KEYS, DIG_KEYS, PROD_KEYS, DEC_KEYS, CALC_KEYS, CALC_DEC_KEYS, CALC_POW_KEYS, CALC_ROOT_KEYS, CALC_NEG_KEYS, CALC_BR_KEYS, CALC_SQ_KEYS, algKeys, calcOneKeys, ROOT_KEYS, SF_KEYS, SURD_KEYS, numKeyOf, xgridGeom, mbarGeom, mrowDrawn, drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, listsGeom, ptableGeom, stripGeom, nestGeom, ladderGeom, squaresGeom, yearsGeom, yColDrawn, setsGeom, setItemPlaces, scaleGeom, dcolGeom, atilesGeom, tileSize, pullTo, ilineGeom, fmachGeom, curveGeom, seqGeom,
 } from "./scene"
 
 /** Is there something typed that the cursor can move in? */
@@ -41,13 +42,25 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
   createScene, layout, step, resize, pointerDown, pointerMove, pointerUp, typeKey, Stage,
   cursor: S => (S.drag && S.drag.kind !== "none" ? "grabbing" : S.tiles?.drag || S.venn?.drag || S.nest?.drag || (S.strip?.tap && S.onStripTap) || S.grid?.tap || S.trees?.tap || S.lists?.tap || S.onPCellTap || S.atomTaps || (S.xgrid?.tap && S.onXCellTap) || S.dragAtoms.length || S.hops?.lines.some(l => l.tap || l.probe?.drag) || S.bars?.bars.some(b => b.tap) || (S.mbar?.tap && S.onBlockTap) || (S.years?.tap && S.onYearTap) || S.sets?.drag || (S.sets?.tapRegions && S.onRegionTap) || (S.sets?.tapItems && S.onSetItemTap) || S.scale?.drag || (S.scale?.tap && S.onScalePt) || (S.dcol?.tap && S.onDRowTap) || (S.atiles?.tap && S.onTileTap) || (S.atiles?.pull && S.onPull) || (S.iline?.tap && S.onILineTap) || (S.fmach?.tap && S.onFmTap) || S.page?.taps.length ? "pointer" : "default"),
   keypadKeys: S => (S.input?.line && S.page ? S.page.kind.keys : S.input?.full && !(S.input.sq || S.input.br || S.input.root || S.input.pow) ? (keyRowsOf(S) >= 3 ? CALC_DEC_KEYS : FULL_KEYS) : S.input?.kind === "alg" ? algKeys(S.input.vars ?? ["x"], S.input.algOps) : S.input?.calc ? (S.input.sq ? CALC_SQ_KEYS : S.input.br ? CALC_BR_KEYS : S.input.root ? CALC_ROOT_KEYS : S.input.pow ? CALC_POW_KEYS : S.input.dec ? (S.input.ops ? calcOneKeys(S.input.ops) : CALC_DEC_KEYS) : S.input.neg ? CALC_NEG_KEYS : CALC_KEYS) : S.input?.kind === "product" ? PROD_KEYS : S.input?.kind === "expr" ? ROOT_KEYS : S.input?.kind === "surd" ? SURD_KEYS : S.input?.boxNeg?.some(Boolean) || S.input?.neg ? SF_KEYS : S.input?.dec || S.input?.boxDec?.some(Boolean) ? DEC_KEYS : DIG_KEYS),
-  keypadLit: S => [...(S.keyHint ?? []), ...(S.input?.kind === "alg" && powOpen(S.input.value) ? ["xⁿ"] : [])],
+  // in a power, or in a fraction, the key that comes out of it is lit
+  keypadLit: S => { const w = whereTyping(S.input); return [...(S.keyHint ?? []), ...(w.power ? ["xⁿ"] : w.frac && w.frac !== "empty" ? ["÷"] : [])] },
+  // and ÷ shows where it takes the cursor: down under the line, or out of the fraction
+  keypadFaces: S => {
+    const w = whereTyping(S.input), at = w.power || w.frac === "empty" ? null : w.frac, f: Record<string, "down" | "out"> = {}
+    if (at) f["÷"] = at === "top" ? "down" : "out"
+    return f
+  },
   // (on the open board the green key sends the line: it is never a calculator's =)
   keypadArrow: S => S.input?.kind === "multi" || !!S.input?.line,
   // the arrow keys move the cursor in what is typed (or between boxes); with nothing typed they step through the lesson
-  keyOf: (key, S) => (key === "ArrowLeft" || key === "ArrowRight" ? (canMove(S) ? (key === "ArrowLeft" ? "left" : "right") : null) : S.input?.line ? lineKeyOf(key, S.input) : key === "=" ? null : numKeyOf(key)),
+  // (up and down go between the top and the bottom of a fraction)
+  keyOf: (key, S) => (key === "ArrowLeft" || key === "ArrowRight" ? (canMove(S) ? (key === "ArrowLeft" ? "left" : "right") : null) : key === "ArrowUp" || key === "ArrowDown" ? (canMove(S) && S.input!.kind === "alg" && S.input!.value.includes("÷") ? (key === "ArrowUp" ? "up" : "down") : null) : S.input?.line ? lineKeyOf(key, S.input) : key === "=" ? null : numKeyOf(key)),
   debug: {
     layout,
+    /** the line as it is being typed, its fractions between their marks, with the cursor as | */
+    typing: (S: Scene) => { if (S.input?.kind !== "alg") return null; const { v, at } = editing(S.input); return `${v.slice(0, at)}|${v.slice(at)}` },
+    /** the keys that type a line */
+    keysOf: (_S: Scene, line: string) => keysOf(line),
     atomAt: (S: Scene, id: string) => eqCentre(S.eq, id),
     labAt: (S: Scene, key: string) => S.labD[key] ?? null,
     /** the open board: the middle of a piece (or pieces) of a line, by the start of its id ("o1R0.") */

@@ -12,7 +12,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, atilesGeom, tileSize, tileShow, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, GONE, atilesGeom, tileSize, tileShow, tileNum, pullEnd, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay,
 } from "./scene"
 import { piecesBox } from "./openboard"
 
@@ -1032,9 +1032,18 @@ function ATilesView({ S, L }: { S: Scene; L: Layout }) {
     // (on a balance the beam goes behind them)
     if (T.balance) out.push(<rect key={`tb${id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, u * 0.18)} fill={BG} opacity={e} />)
     out.push(<rect key={`tl${id}`} x={x + 1} y={y + 1} width={Math.max(1, w - 2)} height={hh - 2} rx={Math.min(5, u * 0.18)} fill={col} fillOpacity={fo} stroke={col} strokeWidth={t.neg ? 1.8 : 2} strokeDasharray={t.neg ? "5 4" : undefined} opacity={e} />)
-    if (t.fill !== undefined && t.k !== "1") for (let i = 1; i < Math.round(l); i++) {
-      out.push(<line key={`tc${id}${i}`} x1={x + i * u} y1={y + 3} x2={x + i * u} y2={y + hh - 3} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
-      if (t.k === "x2") out.push(<line key={`tr${id}${i}`} x1={x + 3} y1={y + i * u} x2={x + w - 3} y2={y + i * u} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />)
+    // (the lines that cut it into units leave room for the number in its middle)
+    if (t.fill !== undefined && t.k !== "1") {
+      const num = tileNum(S, t, u), long = String(t.k === "x2" ? t.fill * t.fill : t.fill).length * num * 0.27 + 3, tall = num * 0.5 + 2, cx = x + w / 2, cy = y + hh / 2
+      const cut = (key: string, a: Vec, b: Vec, c: number, r: number, across: boolean) => {
+        const k = across ? 0 : 1, parts: [number, number][] = r > 0 ? [[a[k], c - r], [c + r, b[k]]] : [[a[k], b[k]]]
+        parts.forEach(([p, q], j) => { if (q - p > 2) out.push(<line key={`${key}${j}`} x1={across ? p : a[0]} y1={across ? a[1] : p} x2={across ? q : b[0]} y2={across ? b[1] : q} stroke={CHALK} strokeOpacity={0.4 * e} strokeWidth={1.2} />) })
+      }
+      for (let i = 1; i < Math.round(l); i++) {
+        const px = x + i * u, py = y + i * u
+        cut(`tc${id}${i}-`, [px, y + 3], [px, y + hh - 3], cy, Math.abs(px - cx) < long ? tall : 0, false)
+        if (t.k === "x2") cut(`tr${id}${i}-`, [x + 3, py], [x + w - 3, py], cx, Math.abs(py - cy) < tall ? long : 0, true)
+      }
     }
   }
   for (const q of T.gone) { const e = 1 - smooth(Math.min(1, (S.time - q.t0) / TILE_OUT)); if (e > 0.01) tile(q.t, q.at[0], q.at[1], q.size, q.u, e * tileShow(S, q.t), `${q.t.id}~${q.t0}`) }
@@ -1048,9 +1057,11 @@ function ATilesView({ S, L }: { S: Scene; L: Layout }) {
     const col = t.k === "y" ? PINK : t.k === "1" ? YELLOW : BLUE
     tile(t, x, y, [l, h], g.u, e, t.id)
     if (T.tap && !t.meet && t.off === undefined) out.push(<rect key={`tt${t.id}`} x={x - 4} y={y - 4} width={w + 8} height={hh + 8} rx={7} fill="none" stroke={YELLOW} strokeWidth={1.4}>{breathe(0.1, 0.55, "2.2s")}</rect>)
-    if (T.pull?.id === t.id) out.push(handle([x + w, y + (t.k === "x2" ? hh : hh / 2)], S.drag?.kind === "atile", "atp"))
     if (t.lit) out.push(<rect key={`tg${t.id}`} x={x - 3} y={y - 3} width={w + 6} height={hh + 6} rx={7} fill="none" stroke={col} strokeWidth={2}>{breathe(0.15, 0.85, "1.5s")}</rect>)
   }
+  // the yellow dot to drag: a bar's end, a square's corner, or under the last row
+  const end = T.pull && T.tiles.some(t => t.id === T.pull!.id && tileShow(S, t) > 0.01) ? pullEnd(S) : null
+  if (end) out.push(handle(end, S.drag?.kind === "atile", "atp"))
   return <g opacity={T.vis.v}>{out}</g>
 }
 
@@ -1440,30 +1451,27 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   )
 }
 
-/** A box round pieces of the working (a pair, a three); a dashed one is still waiting for a partner. Each grows in from its middle. */
+/** What is over the working now, and what has just been taken off it, with how much of it still shows. */
+const marksOf = (S: Scene, kind: "ring" | "arrow") => [...S.marks.filter(m => m[kind]).map(m => ({ m, op: m.op, key: m.key })), ...S.gone.filter(m => m[kind]).map(m => ({ m, op: m.op * (1 - clamp((S.time - m.t) / GONE, 0, 1)), key: `${m.key}:${m.t}` }))]
+
+/** A box round pieces of the working (a pair, a three); a dashed one is still waiting for a partner. */
 function Boxes({ S }: { S: Scene }) {
-  if (!S.boxes.length || S.vis.eq.v < 0.01) return null
-  const out: React.ReactNode[] = []
-  for (const [i, bx] of S.boxes.entries()) {
-    const ds = bx.ids.map(id => S.eq.atoms[id]).filter(Boolean)
-    // (it comes in with its pieces, never before them)
-    const seen = Math.min(...ds.map(eqSeen))
-    if (!ds.length || seen < 0.01) continue
-    const x0 = Math.min(...ds.map(d => d.x)), x1 = Math.max(...ds.map(d => d.x + d.w))
-    const y0 = Math.min(...ds.map(d => d.y - d.base)), y1 = Math.max(...ds.map(d => d.y - d.base + d.h))
-    const e = clamp((S.time - bx.t0) / 0.7, 0, 1)
-    if (e <= 0) continue
-    const ee = 1 - (1 - e) * (1 - e)
-    const px = S.eq.drawn * (bx.pad ?? 0.22), py = S.eq.drawn * 0.08
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0 + px * 2) * (0.85 + 0.15 * ee), h = (y1 - y0 + py * 2) * (0.85 + 0.15 * ee)
-    out.push(<rect key={`bx${i}`} x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={S.eq.drawn * 0.28} fill={bx.col} fillOpacity={bx.dashed ? 0.02 : 0.06} stroke={bx.col} strokeWidth={2} strokeDasharray={bx.dashed ? "6 5" : undefined} opacity={ee * seen}>{bx.pulse && ee === 1 ? breathe(0.5, 1, "1.6s") : null}</rect>)
-  }
-  return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
+  const all = marksOf(S, "ring")
+  if (!all.length || S.vis.eq.v < 0.01) return null
+  return (
+    <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>
+      {all.map(({ m, op, key }) => {
+        const r = m.ring!
+        return <rect key={key} x={r.x - r.w / 2} y={r.y - r.h / 2} width={r.w} height={r.h} rx={r.r} fill={m.col} fillOpacity={r.dashed ? 0.02 : 0.06} stroke={m.col} strokeWidth={2} strokeDasharray={r.dashed ? "6 5" : undefined} opacity={op}>{r.pulse ? breathe(0.5, 1, "1.6s") : null}</rect>
+      })}
+    </svg>
+  )
 }
 
 /** Over the working: the dashed cut after a digit (rounding), and the point's hops over the digits, one a time. */
 function OverWorking({ S }: { S: Scene }) {
-  if ((!S.cut && !S.overArcs.length && !S.claws.length) || S.vis.eq.v < 0.01) return null
+  const claws = marksOf(S, "arrow")
+  if ((!S.cut && !S.overArcs.length && !claws.length) || S.vis.eq.v < 0.01) return null
   const out: React.ReactNode[] = []
   const sz = S.eq.drawn
   if (S.cut) {
@@ -1474,22 +1482,16 @@ function OverWorking({ S }: { S: Scene }) {
       out.push(<line key="cut" x1={x} y1={ym - half * e} x2={x} y2={ym + half * e} stroke={S.cut.col} strokeWidth={2.4} strokeDasharray="5 5" strokeLinecap="round" opacity={eqSeen(d)} />)
     }
   }
-  // claws: from the outside term over to each inside term
-  for (const [i, c] of S.claws.entries()) {
-    const a = S.eq.atoms[c.from], b = S.eq.atoms[c.to]
-    if (!a || !b) continue
-    const seen = Math.min(eqSeen(a), eqSeen(b))
-    const e = smooth(clamp((S.time - c.t0) / 0.7, 0, 1))
-    if (e <= 0) continue
-    const pa: Vec = [a.x + a.w / 2, a.y - a.base - sz * 0.08], pb: Vec = [b.x + b.w / 2, b.y - b.base - sz * 0.08]
-    const top = Math.min(pa[1], pb[1]) - sz * 0.45 - Math.abs(pb[0] - pa[0]) * 0.18
-    const at = (t: number): Vec => [(1 - t) * (1 - t) * pa[0] + 2 * (1 - t) * t * ((pa[0] + pb[0]) / 2) + t * t * pb[0], (1 - t) * (1 - t) * pa[1] + 2 * (1 - t) * t * top + t * t * pb[1]]
+  // arrows from the outside term over to each inside term
+  for (const { m, op, key } of claws) {
+    const { a: pa, b: pb, top, e, head } = m.arrow!
+    const at = (q: number): Vec => [(1 - q) * (1 - q) * pa[0] + 2 * (1 - q) * q * ((pa[0] + pb[0]) / 2) + q * q * pb[0], (1 - q) * (1 - q) * pa[1] + 2 * (1 - q) * q * top + q * q * pb[1]]
     const pts: string[] = []
     for (let k = 0; k <= 24; k++) { const q = at((e * k) / 24); pts.push(`${q[0].toFixed(1)},${q[1].toFixed(1)}`) }
-    out.push(<polyline key={`cw${i}`} points={pts.join(" ")} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" opacity={seen} />)
+    out.push(<polyline key={key} points={pts.join(" ")} fill="none" stroke={m.col} strokeWidth={2.2} strokeLinecap="round" opacity={op} />)
     if (e > 0.96) {
-      const tip = at(1), back = at(0.92), ang = Math.atan2(tip[1] - back[1], tip[0] - back[0]), hl = sz * 0.22
-      out.push(<path key={`cwh${i}`} d={`M ${tip[0] - hl * Math.cos(ang - 0.5)} ${tip[1] - hl * Math.sin(ang - 0.5)} L ${tip[0]} ${tip[1]} L ${tip[0] - hl * Math.cos(ang + 0.5)} ${tip[1] - hl * Math.sin(ang + 0.5)}`} fill="none" stroke={c.col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" opacity={seen} />)
+      const tip = at(1), back = at(0.92), ang = Math.atan2(tip[1] - back[1], tip[0] - back[0])
+      out.push(<path key={`${key}h`} d={`M ${tip[0] - head * Math.cos(ang - 0.5)} ${tip[1] - head * Math.sin(ang - 0.5)} L ${tip[0]} ${tip[1]} L ${tip[0] - head * Math.cos(ang + 0.5)} ${tip[1] - head * Math.sin(ang + 0.5)}`} fill="none" stroke={m.col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" opacity={op} />)
     }
   }
   for (const [i, a] of S.overArcs.entries()) {

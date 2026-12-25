@@ -10,7 +10,7 @@
 
 import {
   type Item, type Mono, type N,
-  bare, divOf, factorsOf, held, isSum, itemN, itemsOf, mulOf, monoN, monoTex, near, negOf, num, numTex, ofMono, powOf, ratio, same, sameLetters, small, spanOf, sumOf, swap, termTex, tex, upTex, value,
+  bare, divOf, factorsOf, held, isSum, itemN, itemsOf, mulOf, monoN, monoTex, near, negOf, num, numTex, ofMono, powOf, ratio, same, sameLetters, small, spanOf, sumOf, swap, termTex, tex, upTex, value, workTex,
 } from "./openmath"
 
 export type Kind = "sign" | "stay" | "lost" | "twice" | "bracket" | "unlike" | "copy" | "number" | "xterms" | "divide" | "oneside" | "square" | "pair" | "power" | "fraction" | "cancel" | "root" | "factor" | "other"
@@ -38,6 +38,14 @@ const both = (n: number) => (n === 2 ? "both terms" : "every term")
 const neg = (n: N) => { const m = monoN(n); return m ? m.c < 0 : n.k === "sum" && n.ts.length === 1 && n.ts[0].sg < 0 }
 /** The sign rule for a product, said about these two terms. */
 const signSay = (a: N | string, aNeg: boolean, b: N) => `$${typeof a === "string" ? a : termTex(a)} \\times ${held(termTex(b))}$ is ${aNeg === neg(b) ? "positive" : "negative"}, so check its sign.`
+
+/** A term that is negative by itself, with its sign read wrongly: 5 × (−2) as 10, −(−15) as −15. */
+export const negSay = (t: Item): string => {
+  const b = bare(t.n), m = monoN(t.n)
+  if (b.k !== "num" && b.k !== "sum") return `$${workTex(t)}$ is ${(m?.c ?? 0) * t.sg < 0 ? "negative" : "positive"}, so check its sign.`
+  const own = termTex(t.n)
+  return t.sg < 0 ? `Taking away $${own}$ is the same as adding $${own.replace("-", "")}$.` : `Adding $${own}$ is the same as taking away $${own.replace("-", "")}$.`
+}
 
 /** Every mistake of the usual kinds on this line. */
 export function slipsOf(root: N): Made[] {
@@ -87,7 +95,7 @@ export function slipsOf(root: N): Made[] {
       const kn = near(k.c, 1) && !Object.keys(k.e).length ? [] : [ofMono(k)]
       const give = (prods: N[], m: Omit<Made, "n" | "at">) => go(kn.length || others.length ? [mulOf(...kn, list(prods), ...others)] : prods, m)
       const prods = A.flatMap(a => B.map(b => ({ a, b, p: product(a, b) })))
-      if (A.length === 2 && B.length === 2) give([prods[0].p, prods[3].p], { kind: "pair", say: "Each term in the first bracket multiplies both terms in the second." })
+      if (A.length === 2 && B.length === 2) give([prods[0].p, prods[3].p], { kind: "pair", say: "Each term in one bracket multiplies both in the other." })
       for (const x of prods) give(prods.filter(y => y !== x).map(y => y.p), { kind: "pair", say: `You still need $${termTex(x.a)} \\times ${held(termTex(x.b))}$.` })
       for (const x of prods) give(prods.map(y => (y === x ? negOf(y.p) : y.p)), { kind: "pair", say: signSay(x.a, neg(x.a), x.b), piece: negOf(x.p), mend: "sign" })
       if (kn.length) go([mulOf(kn[0], list(prods.map(y => y.p)), kn[0], ...others)], { kind: "bracket", say: `The $${monoTex(k)}$ multiplies only once.` })
@@ -123,7 +131,7 @@ export function slipsOf(root: N): Made[] {
       const alike = ms.some((m, j) => j !== i && m && sameLetters(m, ms[i]!))
       if (i === 0 && t.s === null && !alike) return
       const size = termTex(t.n)
-      add(S, within(S, i, [negOf(itemN(t))]), { kind: "sign", at: spanOf(t), say: t.sg < 0 ? `The $${size}$ is taken away, not added.` : i === 0 && t.s === null ? `The $${size}$ is positive. Check its sign.` : `The $${size}$ is added, not taken away.`, piece: negOf(itemN(t)), mend: "sign", weak, term: true })
+      add(S, within(S, i, [negOf(itemN(t))]), { kind: "sign", at: spanOf(t), say: ms[i]!.c * t.sg < 0 ? negSay(t) : t.sg < 0 ? `The $${size}$ is taken away, not added.` : i === 0 && t.s === null ? `The $${size}$ is positive. Check its sign.` : `The $${size}$ is added, not taken away.`, piece: negOf(itemN(t)), mend: "sign", weak, term: true })
     })
     // 2x + 3x as 5x²
     pairs(S.ts.length).forEach(([i, j]) => {

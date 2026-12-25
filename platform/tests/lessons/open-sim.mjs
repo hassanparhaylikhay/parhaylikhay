@@ -20,6 +20,7 @@ import { NUMBER, katex, numberFile } from "./lesson-loader.mjs"
 
 const { createScene, typeKey, pick } = await import(numberFile("scene"))
 const { modelLine } = await import(numberFile("openkind"))
+const { keysOf: keysFor } = await import(numberFile("fracline"))
 
 const only = process.argv.slice(2), SHOW = Number(process.env.SHOW ?? 0)
 const files = readdirSync(NUMBER).filter(f => /^beats-.*\.ts$/.test(f)).map(f => f.slice(6, -3)).filter(n => !only.length || only.includes(n))
@@ -71,9 +72,9 @@ const said = S => S.voice?.text ?? null
 
 /** The keys a line needs. */
 const keysOf = v => [...v.replace(/√\(/g, "√").replace(/∛\(/g, "∛").replace(/\^/g, "")].map(c => ({ "{": "xⁿ", "}": "xⁿ", "³": "xⁿ", "²": "x²", "√": "sqrt", "∛": "cbrt" }[c] ?? c))
-/** A line on the keypad: x² and powers, a root opens its own bracket. */
-function typeLine(S, v) {
-  const inp = S.input
+/** A line on the keypad: x² and powers, a root opens its own bracket, ÷ again comes out from under a line. */
+function typeLine(S, line) {
+  const inp = S.input, v = keysFor(line)
   if (!inp) return
   for (let i = 0; i < v.length; i++) {
     const ch = v[i]

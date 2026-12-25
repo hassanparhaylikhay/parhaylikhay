@@ -38,6 +38,9 @@ export const rootOf = (n: N, i: 2 | 3 = 2): N => ({ k: "root", n, i, ...at0 })
 
 // ── reading ──────────────────────────────────────────────────────────────
 
+/** A square or a cube typed with the power key is the same as one typed with its own: x^{2} is x². */
+export const raised = (v: string) => v.replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³")
+
 /** Reads the part of a line from `from` to `to` (the whole of it if left out). Null while it is not finished. */
 export function parse(v: string, from = 0, to = v.length): N | null {
   let i = from
@@ -344,6 +347,17 @@ export const monoTex = (m: Mono): string => {
 }
 /** A term with its sign, worked out where it can be: −20, 6x, or as it is written. */
 export const termTex = (n: N): string => { const m = monoN(n); return small(m && Object.values(m.e).every(p => p > 0) ? monoTex(m) : tex(n)) }
+/** A term as its calculation, with the numbers in for its letters and its sign in front: −3 × (−5), (−4)². */
+export function workTex(t: Item, at: Env = {}): string {
+  const one = (f: N): string => {
+    const b = bare(f)
+    if (b.k === "var") return b.n in at ? numTex(at[b.n]) : b.n
+    if (b.k === "pow") return `${held(one(b.n))}^{${small(tex(b.e))}}`
+    return isSum(b) ? `(${small(tex(b))})` : small(tex(b))
+  }
+  const fs = factorsOf(bare(t.n)).map(one)
+  return (t.sg < 0 ? "-" : "") + fs.map((f, i) => (i > 0 || t.sg < 0 ? held(f) : f)).join(" \\times ")
+}
 /** Terms one after another, each with its sign: 6x − 2x, −9 + 10. */
 export const sumTex = (ms: Mono[]): string => ms.map((m, i) => { const t = monoTex(m); return i === 0 ? t : t.startsWith("-") ? ` - ${t.slice(1)}` : ` + ${t}` }).join("") || "0"
 /** A polynomial's terms, biggest power first (and in the letters' order): 9p² − 6pq + q². */

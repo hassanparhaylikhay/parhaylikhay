@@ -524,7 +524,7 @@ const FIND: Beat[] = [
       walk: [{ say: "Move the $-2$ across.", show: glowEq("b") }, { say: "It becomes $+2$, so it is $5 + 2$." }],
     }),
     askAlg("x11-eq", "So what is the equation of $AB$?", S => { keys(S); w23()(S) }, {
-      target: "−0.5x+7", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+      target: "−0.5x+7", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
       above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "-\\frac{1}{2}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "7")]),
       notes: lineNotes(-0.5, 7),
       walk: lineWalk("-\\frac{1}{2}", "7"),

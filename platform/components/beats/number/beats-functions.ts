@@ -213,7 +213,7 @@ const INVERSE: Beat[] = [
     slips: [
       { v: "x÷2−5", say: "Undo in reverse order. Take away $5$ first, then divide by $2$." },
       { v: "(x+5)÷2", say: "$+5$ is undone by taking $5$ away." },
-      { v: "x−5÷2", say: "Put $x - 5$ in brackets, so all of it is divided by $2$." },
+      { v: "x−5÷2", say: "All of $x - 5$ is divided by $2$, so it all goes on the top." },
       { v: "2x+5", say: "That is $f$ again. The inverse undoes it." },
     ],
     then: S => { machI(3)(S) },
@@ -238,7 +238,7 @@ const INVERSE: Beat[] = [
       slips: [
         { v: "x÷3+7", say: "Undo in reverse order. Add $7$ first, then divide by $3$." },
         { v: "(x−7)÷3", say: "$-7$ is undone by adding $7$." },
-        { v: "x+7÷3", say: "Put $x + 7$ in brackets, so all of it is divided by $3$." },
+        { v: "x+7÷3", say: "All of $x + 7$ is divided by $3$, so it all goes on the top." },
         { v: "3x−7", say: "That is $f$ again. The inverse undoes it." },
       ],
       walk: [{ say: "Undo $-7$ first. $y + 7 = 3x$.", show: lit("wa") }, { say: "Then divide by $3$, and write it with $x$." }],
@@ -254,7 +254,7 @@ const INVERSE: Beat[] = [
       slips: [
         { v: "x÷7−10", say: "Undo in reverse order. Take away $10$ first, then divide by $7$." },
         { v: "(x+10)÷7", say: "$+10$ is undone by taking $10$ away." },
-        { v: "x−10÷7", say: "Put $x - 10$ in brackets, so all of it is divided by $7$." },
+        { v: "x−10÷7", say: "All of $x - 10$ is divided by $7$, so it all goes on the top." },
       ],
       walk: [{ say: "$7x$ is multiplied by $7$, then $10$ is added.", show: lit("wa") }, { say: "So take away $10$ first, then divide by $7$." }],
     }),
@@ -273,7 +273,7 @@ const INVERSE: Beat[] = [
       target: "(5−x)÷4", vars: ["x"], form: "any", algOps: ["÷"],
       above: () => row([A("wa", `4${X("x")} = 5 - y`)]),
       form2: (_S, box) => row([A("ql", INV), op("qe", "="), box]),
-      slips: [{ v: "5−x÷4", say: "Put $5 - x$ in brackets, so all of it is divided by $4$." }, { v: "(x−5)÷4", say: "It is $5 - x$, not $x - 5$." }],
+      slips: [{ v: "5−x÷4", say: "All of $5 - x$ is divided by $4$, so it all goes on the top." }, { v: "(x−5)÷4", say: "It is $5 - x$, not $x - 5$." }],
       walk: [{ say: "Divide both sides by $4$.", show: lit("wa") }, { say: "Then write $x$ in place of $y$." }],
     }),
     watch("x8-mark", "The first step, $4x = 5 - y$, earns the method mark.", S => { keys(S); show(() => lines("w", row([A("b", `4${X("x")} = 5 - y`)]), row([A("c", `${INV} = ${G("\\tfrac{5 - x}{4}")}`)])))(S) }, 5),
@@ -325,7 +325,7 @@ const INVERSE: Beat[] = [
       target: "(5x−2)÷6", vars: ["x"], form: "any", algOps: ["÷"],
       above: () => row([A("wa", `6${X("x")} = 5y - 2`)]),
       form2: (_S, box) => row([A("ql", INV), op("qe", "="), box]),
-      slips: [{ v: "5x−2÷6", say: "Put $5x - 2$ in brackets, so all of it is divided by $6$." }, { v: "(5y−2)÷6", say: "Last, write it with $x$ in place of $y$." }],
+      slips: [{ v: "5x−2÷6", say: "All of $5x - 2$ is divided by $6$, so it all goes on the top." }, { v: "(5y−2)÷6", say: "Last, write it with $x$ in place of $y$." }],
       walk: [{ say: "Divide all of $5y - 2$ by $6$.", show: lit("wa") }, { say: "Then write $x$ in place of $y$." }],
     }),
     watch("x10-mark", "$5y = 6x + 2$ earns one mark. Getting $x$ on its own earns two. The answer earns all three.", S => { keys(S); show(() => lines("w", row([A("a", `5y = 6${X("x")} + 2`)]), row([A("b", `5y - 2 = 6${X("x")}`)]), row([A("c", `${INV} = ${G("\\tfrac{5x - 2}{6}")}`)])))(S) }, 6.4),
@@ -440,7 +440,7 @@ const COMPOSITE: Beat[] = [
       slips: [
         { v: "x÷a−3", say: "Undo in reverse order. Take away $3$ first, then divide by $a$." },
         { v: "(x+3)÷a", say: "$+3$ is undone by taking $3$ away." },
-        { v: "x−3÷a", say: "Put $x - 3$ in brackets, so all of it is divided by $a$." },
+        { v: "x−3÷a", say: "All of $x - 3$ is divided by $a$, so it all goes on the top." },
       ],
       walk: [{ say: "Take away $3$ first. $y - 3 = ax$.", show: lit("wa") }, { say: "Then divide by $a$, and write it with $x$." }],
     }),

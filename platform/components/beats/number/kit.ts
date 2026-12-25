@@ -11,6 +11,7 @@ import { TYPE_IT_IN, type WalkStep } from "../walk"
 import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
 import { diagnose, factorLeft, fracLeft, parsePoly, type Mistake } from "./poly"
 import { monoLeft, monoNote } from "./mono"
+import { type Under, underOf } from "./fracline"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
   show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inputTex, boxTex, boxVal, numValue, curveY,
@@ -30,7 +31,7 @@ export const lit = (...ids: string[]) => (S: Scene) => { S.eqLit = ids }
  */
 export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { show(S, []); enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
 /** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
-export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? "" } }))
+export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? ""; S.sayPast = [] } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
 export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number, side?: boolean) => { S.room = { keys, eq, ...(keyRows ? { keyRows } : {}), ...(side ? { side } : {}) } }
 /** The keypad's room kept on the right, with the working in that column over it (a wide screen); the picture takes the left at full height. */
@@ -1447,14 +1448,16 @@ export function algUnfinished(t: string, form: AlgForm, target: string): { say: 
   if (/(^|[^\d.])1[a-z]/.test(t)) return { say: "Write the letter on its own, without a $1$ in front.", carry: false }
   return null
 }
-/** A ÷ that is missing its brackets: the answer is right once the whole top and the whole bottom are bracketed. */
+/** A line drawn under (or over) only a part of what it should: the answer is right once all of it is there. */
 function divNote(t: string, target: string): string | undefined {
   let depth = 0, at = -1
   for (let i = 0; i < t.length; i++) { if (t[i] === "(") depth++; else if (t[i] === ")") depth--; else if (depth === 0 && t[i] === "÷") at = i }
   if (at <= 0) return undefined
   const L = t.slice(0, at), R = t.slice(at + 1)
-  const fixed = [`(${L})÷(${R})`, `(${L})÷${R}`, `${L}÷(${R})`].some(c => algSame(c, target, POS_ENV))
-  return fixed ? "Put brackets round the whole top and the whole bottom, so the line divides all of it." : undefined
+  const is = (c: string) => algSame(c, target, POS_ENV), m = (u: string) => `$${algTex(u)}$`
+  if (is(`(${L})÷${R}`)) return `The line has to go under all of ${m(L)}.`
+  if (is(`${L}÷(${R})`)) return `All of ${m(R)} goes under the line.`
+  return is(`(${L})÷(${R})`) ? `The line goes under all of ${m(L)}, and over all of ${m(R)}.` : undefined
 }
 /** A line the student typed, a piece per term (ids `${id}s${i}` sign, `${id}t${i}` term), to carry forward. */
 export function typedLine(t: string, id: string): ENode {
@@ -1463,7 +1466,7 @@ export function typedLine(t: string, id: string): ENode {
     const neg = term.startsWith("−")
     const body = term.replace(/^[+−]/, "")
     if (i > 0 || neg) items.push(op(`${id}s${i}`, neg ? "-" : "+"))
-    items.push(atom(`${id}t${i}`, algTex(body), { glue: i === 0 && neg }))
+    items.push(atom(`${id}t${i}`, algTex(body, undefined, true), { glue: i === 0 && neg }))
   })
   return row(items)
 }
@@ -1512,6 +1515,8 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
   also?: string[]
   /** after a wrong answer (a sequence writes out what the typed rule gives) */
   onWrong?: (S: Scene, typed: string) => void
+  /** what the bottoms of the fractions typed here hold (left out: read off the answer). `number`: y = −½x + 7, where anything but a digit comes after the fraction */
+  under?: Under
 }): Beat {
   return {
     id, say: text,
@@ -1519,6 +1524,7 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
       board0(S)
       startInput(S, {
         kind: "alg", vars: o.vars, answer: 0, typed: o.typed ?? o.target, slips: o.slips, algOps: o.algOps,
+        under: o.under ?? underOf([o.target, ...(o.also ?? [])]), onTop: o.form === "fraction",
         check: (S2, inp) => {
           const t = inp.value
           // wrong: the mistake it shows (a known one, else where it differs from the answer)

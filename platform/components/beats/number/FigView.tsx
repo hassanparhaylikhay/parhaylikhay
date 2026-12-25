@@ -5,7 +5,8 @@ import { type Scene, type Layout, BG, CHALK, YELLOW, clamp, smooth, drawnBox } f
 import { type FShape, type Fig, FIG_FILL, FIG_GONE, FIG_PEN, figGeom, figPts } from "./fig"
 
 const LENGTH = "#97958e"
-const closed = (ps: Vec[]) => `M ${ps.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L ")} Z`
+// (two points are a line: closing it would draw it twice, and fill the gaps between its dashes)
+const closed = (ps: Vec[]) => `M ${ps.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L ")}${ps.length > 2 ? " Z" : ""}`
 const around = (ps: Vec[]) => ps.reduce((s, p, i) => { const q = ps[(i + 1) % ps.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]) }, 0)
 /** A small filled head at p, pointing along the unit vector d. */
 const head = (p: Vec, d: Vec, k: string, col: string, r = 7) => (

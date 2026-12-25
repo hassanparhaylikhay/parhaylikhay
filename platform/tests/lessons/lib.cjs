@@ -44,6 +44,16 @@ const startOver = page => page.evaluate(() => {
 })
 
 /**
+ * The keys that type a line of algebra. The page knows them: what follows a ÷
+ * stays under the line, so ÷ is pressed again where more comes after it. Any
+ * other answer is typed as it stands.
+ */
+const keysFor = (page, str) => page.evaluate(v => {
+  const S = window.__beatScene, A = window.__beatApi
+  return S && S.input && S.input.kind === "alg" && v.includes("÷") && A && A.keysOf ? A.keysOf(S, v) : v
+}, str)
+
+/**
  * Drives the board's clock by hand: a sixtieth of a second a frame, however
  * long the frame takes, so two seconds of a lesson pass in a moment. Call it
  * before the page loads; then `await run(page, seconds)`.
@@ -75,4 +85,4 @@ const close = async browser => {
   await new Promise(done => setTimeout(done, 300))
 }
 
-module.exports = { startOver, ownClock, run, close, CHROME, HOST, outDir }
+module.exports = { startOver, keysFor, ownClock, run, close, CHROME, HOST, outDir }

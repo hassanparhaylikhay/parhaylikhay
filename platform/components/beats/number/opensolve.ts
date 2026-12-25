@@ -5,7 +5,7 @@
  * one is hinted at and started by openlinear.ts, in the words made for it.
  */
 
-import { type Env, itemN, itemsOf, letters, monoN, near, parse, tex, small, spanOf, value } from "./openmath"
+import { type Env, itemN, itemsOf, letters, monoN, near, parse, raised, tex, small, spanOf, value } from "./openmath"
 import { type Ask, type Line, type Truth, WHAT, abcOf, alone, asLinear, coefs, eqOf, foundOn, hintEq, judgeEq, readLine, sameLine, sols, truthOf } from "./openeq"
 import { type Begun, type Hint, type Kind, type Slip, type Span, modelLine, padFor } from "./openkind"
 import { linearBegin, linearHint, proveBy, showWrong } from "./openlinear"
@@ -41,7 +41,7 @@ export function solveKind(E: Solve): Kind {
   const lettersOf = (v: string) => [...v].filter(c => /[a-zA-Z]/.test(c) && c !== u)
   const vars = E.vars ?? [...new Set([u, ...letters(Q.l), ...letters(Q.r)])].sort((a, b) => Number(b === u) - Number(a === u) || a.localeCompare(b))
   const ops = [...new Set(["÷", ...(E.formula ? ["×"] : []), ...(E.ops ?? []), ...(E.formula ? ["x²", "±", "sqrt", "∨", "formula"] : [])])], F = E.formula ? formulaOf(u) : null
-  const plain = (v: string) => v.replace(/=\+/g, "=").replace(/^\+/, "").replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³")
+  const plain = (v: string) => raised(v).replace(/=\+/g, "=").replace(/^\+/, "")
   /** The place of the last line in the model (−1: the question itself; null: the student has a way of their own). */
   const placeOf = (lines: string[]) => { if (lines.length === 1) return -1; const v = plain(lines[lines.length - 1]), i = model.findIndex(m => plain(m.full) === v || swapped(m.full) === v); return i < 0 ? null : i }
   const rest = (lines: string[]): Line[] => model.slice((placeOf(lines) ?? -1) + 1).map(m => readLine(m.full) as Line)

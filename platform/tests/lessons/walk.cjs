@@ -4,7 +4,7 @@
 // One question also waits out the 30 seconds with no answer at all, and one
 // is got wrong twice more after its walkthrough, which must offer it again.
 const puppeteer = require("puppeteer-core")
-const { CHROME, HOST, outDir, startOver, close } = require("./lib.cjs")
+const { CHROME, HOST, outDir, startOver, keysFor, close } = require("./lib.cjs")
 const fs = require("fs")
 const BASE = process.env.BASE || `${HOST}/learn/${process.env.LESSON || "angles"}`
 const OUT = outDir("walk")
@@ -25,7 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
   // keypad signs typed on a keyboard: ÷ is /, × is *, √ is r, − is -, a square is ^
   // a power typed as ^{...}: ^ opens it, } closes it (the same key again), { is not a key
   const KB = { "÷": "/", "×": "*", "√": "r", "−": "-", "²": "^", "}": "^" }
-  const type = async str => { await startOver(page); for (const ch of str) { if (ch === "{") continue; await page.keyboard.press(KB[ch] || ch); await sleep(50) } await page.keyboard.press("Enter"); await sleep(500) }
+  const type = async line => { await startOver(page); for (const ch of await keysFor(page, line)) { if (ch === "{") continue; await page.keyboard.press(KB[ch] || ch); await sleep(50) } await page.keyboard.press("Enter"); await sleep(500) }
   const open = async n => {
     await page.goto(`${BASE}?debug&beat=${n}`, { waitUntil: "load" })
     await page.waitForFunction(() => window.__beatScene && window.__beatScene.w > 0 && window.__beatApi)

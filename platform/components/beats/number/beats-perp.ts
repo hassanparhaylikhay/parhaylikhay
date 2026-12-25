@@ -443,7 +443,7 @@ const FINDP: Beat[] = [
     step: "$-\\frac{1}{2} \\times 4 = -2$, so $1 = -2 + c$. Move the $-2$ across.",
   }),
   askAlg("pq-eq", "So what is the equation of the line?", S => { keys(S); fBoard(3, { done: true })(S) }, {
-    target: "−0.5x+3", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+    target: "−0.5x+3", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
     above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "-\\frac{1}{2}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "3")]),
     notes: notesFor(-0.5, 3),
     walk: [{ say: "The gradient is $-\\frac{1}{2}$.", show: glowEq("gv") }, { say: `$c$ is $${C(3)}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],
@@ -471,7 +471,7 @@ const FINDP: Beat[] = [
     }),
     askAlg("x4-eq", "So what is the equation of line $P$?", S => { keys(S); s25()(S) }, {
       then: S => s25({ p: true })(S),
-      target: "5x÷3−3", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+      target: "5x÷3−3", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
       above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "\\frac{5}{3}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "-3")]),
       notes: notesFor(5 / 3, -3),
       walk: [{ say: "The gradient is $\\frac{5}{3}$.", show: glowEq("gv") }, { say: `$c$ is $${C(-3)}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],
@@ -498,7 +498,7 @@ const FINDP: Beat[] = [
     }),
     askAlg("x5-eq", "So what is the equation of the line?", S => { keys(S); s24()(S) }, {
       then: S => s24({ perp: true })(S),
-      target: "1.5x+8", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+      target: "1.5x+8", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
       above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "\\frac{3}{2}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "8")]),
       notes: notesFor(1.5, 8),
       walk: [{ say: "The gradient is $\\frac{3}{2}$.", show: glowEq("gv") }, { say: `$c$ is $${C(8)}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],
@@ -528,7 +528,7 @@ const FINDP: Beat[] = [
     }),
     askAlg("x6-eq", "So what is the equation of the line?", S => { keys(S); s13()(S) }, {
       then: S => s13({ perp: true })(S),
-      target: "−0.4x+4.4", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+      target: "−0.4x+4.4", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
       above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "-\\frac{2}{5}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "\\frac{22}{5}")]),
       notes: notesFor(-0.4, 4.4),
       walk: [{ say: "The gradient is $-\\frac{2}{5}$.", show: glowEq("gv") }, { say: `$c$ is $${C("\\frac{22}{5}")}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],
@@ -606,7 +606,7 @@ const BISECT: Beat[] = [
     }),
     askAlg("x7-eq", "So what is the equation of the perpendicular bisector?", S => { keys(S); s22({ mid: true })(S) }, {
       then: S => s22({ mid: true, line: true })(S),
-      target: "0.25x+0.5", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+      target: "0.25x+0.5", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
       above: () => row([atom("gm", Y("m")), op("ge", "="), atom("gv", "\\frac{1}{4}"), atom("gs", "\\quad"), atom("hc", C("c")), op("he", "="), atom("hv", "\\frac{1}{2}")]),
       notes: notesFor(0.25, 0.5),
       walk: [{ say: "The gradient is $\\frac{1}{4}$.", show: glowEq("gv") }, { say: `$c$ is $${C("\\frac{1}{2}")}$.`, show: glowEq("hv") }, { say: `Write $y = ${Y("m")}x + ${C("c")}$ with those in.` }],

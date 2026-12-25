@@ -363,7 +363,7 @@ const FIND: Beat[] = [
       options: signs("y", "2 - x"), answer: 0, notes: signNotes(0, true),
     }),
     askAlg("x3-h", "And the equation of the line through $(0, 0)$?", S => { keys(S); s25({ lit: "h" })(S) }, {
-      target: "0.5x", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."],
+      target: "0.5x", vars: ["x"], form: "any", lead: "y", algOps: ["÷", "."], under: { number: true },
       above: () => stack("p", row([atom("a", `y < 2${ok}`)]), row([atom("b", `y \\ge 2 - x${ok}`)])),
       notes: lineNotes(0.5, 0),
       walk: [{ say: `It goes through $(0, 0)$, so $c = ${C(0)}$.` }, { say: `It goes $${X(2)}$ across for $${Y(1)}$ up, so the gradient is $\\frac{1}{2}$.` }],

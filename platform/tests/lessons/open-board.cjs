@@ -53,8 +53,10 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
         if (P && P.opened && card && S.time - P.opened > 0.6) { const y = Math.round(card.getBoundingClientRect().top); (window.__seen.card[P.key] ??= {})[y] = 1 }
         if (P && S.vis.eq.t > 0.5) for (const [k, d] of Object.entries(S.eq.atoms)) {
           if (stays(`out ${k}`, d.x < -2 || d.x + d.w > S.w + 2, S.time)) window.__seen.out ??= `${k} at ${Math.round(d.x)} to ${Math.round(d.x + d.w)} of ${S.w}, size ${Math.round(S.eq.size)}, writing ${S.input ? S.input.value : "nothing"} after ${P.lines.join(" | ")}`
-          const pad = document.querySelector("[class*=keypad]"), top = pad && S.vis.keypad.v > 0.9 ? pad.getBoundingClientRect().top : S.h
-          if (stays(`low ${k}`, d.y - d.base + d.h > top + 3, S.time)) window.__seen.low ??= `${k} runs into the keypad (${Math.round(d.y - d.base + d.h)} under ${Math.round(top)})`
+          const pad = document.querySelector("[class*=keypad]"), r = pad && S.vis.keypad.v > 0.9 ? pad.getBoundingClientRect() : { left: 0, top: S.h, bottom: S.h }
+          // (on a laptop the keypad stands beside the lines: they may go on down past its top, not into it)
+          const foot = d.y - d.base + d.h, into = d.x + d.w > r.left + 3 && foot > r.top + 3
+          if (stays(`low ${k}`, into || foot > r.bottom + 3, S.time)) window.__seen.low ??= `${k} runs into the keypad (${Math.round(d.y - d.base)} to ${Math.round(foot)}, under ${Math.round(r.top)}), writing ${S.input ? S.input.value : "nothing"} after ${P.lines.join(" | ")}`
         }
         requestAnimationFrame(look)
       }

@@ -127,13 +127,17 @@ export function ensureEqStyle() {
 .pl-eq-ring{border:2px solid #0fee89;border-radius:.3em;pointer-events:none;animation:plEqRing .9s cubic-bezier(.16,1,.3,1) both}
 @keyframes plEqRing{0%{scale:1;opacity:.9}100%{scale:1.35 1.8;opacity:0}}
 .pl-cl,.pl-cr{position:relative}
-.pl-cl::before,.pl-cr::after{content:"";position:absolute;top:-.08em;bottom:-.08em;width:2px;border-radius:1px;background:#ff4670;animation:plCaret 1s steps(1) infinite}
+.pl-cl::before,.pl-cr::after{content:"";position:absolute;top:.03em;bottom:.03em;width:2px;border-radius:1px;background:#ff4670;animation:plCaret 1s steps(1) infinite}
+.pl-eq-atom .sizing .pl-cl::before,.pl-eq-atom .sizing .pl-cr::after{top:.1em;bottom:.06em}
 .pl-cl::before{left:-2px}
 .pl-cr::after{right:-3px}
+.pl-in{position:relative;border-radius:2px;background:rgba(255,70,112,.16)}
+.pl-in::after{content:"";position:absolute;left:50%;margin-left:-1px;top:.16em;bottom:.16em;width:2px;border-radius:1px;background:#ff4670;animation:plCaret 1s steps(1) infinite}
 .pl-gap{border-radius:3px;background:rgba(255,70,112,.34);animation:plGap 1.4s ease-in-out infinite}
 @keyframes plGap{50%{background:rgba(255,70,112,.14)}}
 @keyframes plCaret{50%{opacity:0}}
-[data-typing="0"] .pl-cl::before,[data-typing="0"] .pl-cr::after{display:none}
+[data-typing="0"] .pl-cl::before,[data-typing="0"] .pl-cr::after,[data-typing="0"] .pl-in::after{display:none}
+[data-typing="0"] .pl-in{background:none}
 @media (prefers-reduced-motion:reduce){.pl-eq-bloom,.pl-eq-ring{animation-duration:1ms}}
 `
   document.head.appendChild(s)
@@ -206,9 +210,10 @@ const BOX_H = 1.55
 const inked = ({ w, base, h, up, down }: Metric): Metric => ({ w, base, h, up, down })
 
 function boxMetric(b: EBox, size: number): Metric & { asc: number } {
-  const inner = b.tex ? measure(b.tex, size).w : 0
-  const w = Math.max(2.6 * size, inner + 0.7 * size)
-  const h = BOX_H * size
+  const inner = b.tex ? measure(b.tex, size) : null
+  const w = Math.max(2.6 * size, (inner?.w ?? 0) + 0.7 * size)
+  // (a fraction stands taller than a line: the box grows round it)
+  const h = Math.max(BOX_H * size, inner ? inner.up + inner.down + 0.5 * size : 0)
   // the box sits on the maths axis, a quarter em above the baseline
   const asc = 0.25 * size + h / 2
   return { w, base: asc, h, up: asc, down: h - asc, asc }
@@ -580,9 +585,10 @@ export function eqStep(B: EqBoard, dt: number, seen = true) {
         d.x += by
         if (d.flight) d.flight.from = [d.flight.from[0] + by, d.flight.from[1]]
       }
-      // an answer box widens with what is typed in it, in step with the pieces it pushes along
-      const wide = a.node.k === "box" && !a.node.frame && d.node.k === "box" && !B.snap && Math.abs(a.w - d.w) > 0.3 ? d.w + (a.w - d.w) * k(0.17) : a.w
-      Object.assign(d, { node: a.node, ...inked(a), w: wide })
+      // an answer box widens (and grows round a fraction) with what is typed in it, in step with the pieces it pushes along
+      const grows = a.node.k === "box" && !a.node.frame && d.node.k === "box" && !B.snap
+      const ease = (from: number, to: number) => (grows && Math.abs(to - from) > 0.3 ? from + (to - from) * k(0.17) : to)
+      Object.assign(d, { node: a.node, ...inked(a), w: ease(d.w, a.w), h: ease(d.h, a.h), base: ease(d.base, a.base) })
       // the outline of a line being typed widens with it at once; only its way down to the next line is a glide
       if (a.node.k === "box" && a.node.frame) d.x = tx
       // given a new place while moves are slow: a timed glide there
@@ -716,6 +722,21 @@ export function caretAt(p: Vec): number | null {
       const d = Math.hypot(inside ? (at === i ? 60 : 0) : p[0] - x, dy * 1.5)
       if (d < bd) { bd = d; best = at }
     }
+  })
+  // an empty box: into it
+  document.querySelectorAll<HTMLElement>(`.${ATOM_CLASS} [data-h]`).forEach(el => {
+    const r = el.getBoundingClientRect(), dx = Math.max(r.left - p[0], 0, p[0] - r.right), dy = Math.max(r.top - p[1], 0, p[1] - r.bottom)
+    const d = Math.hypot(dx, dy * 1.5)
+    if (r.width && d < bd) { bd = d; best = Number(el.dataset.h) }
+  })
+  // beside a whole fraction, power or root: before or after all of it (close to its edge, what is at that height comes first)
+  document.querySelectorAll<HTMLElement>(`.${ATOM_CLASS} [data-b],.${ATOM_CLASS} [data-e]`).forEach(el => {
+    const r = el.getBoundingClientRect(), before = el.dataset.b !== undefined
+    if (!r.width) return
+    const out = before ? r.left - p[0] : p[0] - r.right, dy = Math.max(r.top - p[1], 0, p[1] - r.bottom)
+    if (out < -2) return
+    const d = out > 10 ? out * 0.6 : Math.hypot(out, dy * 1.5)
+    if (d < bd) { bd = d; best = before ? Number(el.dataset.b) : Number(el.dataset.e) + 1 }
   })
   return best
 }

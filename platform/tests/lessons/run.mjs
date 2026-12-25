@@ -173,12 +173,12 @@ for (const phone of [false, true]) JOBS.push({ name: phone ? "place-phone" : "pl
 for (const part of ["right", "slips", "hints", "wrong", "edit", "random"]) for (const phone of [false, true])
   JOBS.push({ name: `${phone ? "open-phone" : "open"}:${part}`, script: "open-board.cjs", env: { PART: part, ...(phone ? { TOUCH: "1" } : {}), ...(/edit|random/.test(part) ? {} : { FAST: "1" }) }, pass: PASS.fuzz })
 // an answer typed, got wrong and put right, in the algebra and graph lessons
-for (const part of ["numbers", "lines", "boxes", "steps"]) for (const phone of [false, true])
+for (const part of ["numbers", "lines", "boxes", "steps", "bars"]) for (const phone of [false, true])
   JOBS.push({ name: `${phone ? "edit-phone" : "edit"}:${part}`, script: "edit.cjs", env: { PART: part, ...(phone ? { TOUCH: "1" } : {}) }, pass: PASS.fuzz })
 JOBS.push({ name: "flash", script: "flash.cjs", env: {}, pass: out => /\d+ checks, 0 wrong/.test(out) })
 
 const SUITES = {
-  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps"].includes(j.name)),
+  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps", "edit:bars", "edit-phone:bars"].includes(j.name)),
   full: JOBS,
 }
 

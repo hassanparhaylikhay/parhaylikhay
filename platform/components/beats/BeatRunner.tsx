@@ -57,6 +57,8 @@ export interface BeatEngine<S extends RunnerScene, L extends { keypadTop: number
   keyOf?: (key: string, S: S) => string | null
   /** keys shown pressed down (SHIFT) */
   keypadLit?: (S: S) => string[]
+  /** keys that look different just now (KaTeX): ÷ in a fraction shows where it takes the cursor */
+  keypadFaces?: (S: S) => Record<string, "down" | "out">
   /** a lesson left halfway can be carried on with: what to keep of the board beside the beat, and how it is put back (left out: no place is kept) */
   place?: { keep: (S: S) => unknown; restore: (S: S, kept: unknown) => void }
 }
@@ -360,7 +362,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     <Shell
       progress={(view?.idx ?? 0) / (beats.length - 1)}
       phrase={phrase}
-      phraseKey={!S ? "-" : waiting ? `card-${view?.card?.key}` : `${beat.id}${walking && (w < steps.length || !S.voice) ? `~${w}` : S.voice ? `~${S.voice.key}` : ""}`}
+      phraseKey={!S ? "-" : waiting ? `card-${view?.card?.key}` : `${beat.id}${walking && (w < steps.length || !S.voice) ? `~${w}` : S.voice ? `~v${S.voice.key}` : ""}`}
       note={waiting ? null : S?.note?.text ?? null}
       noteKey={String(S?.note?.until ?? 0)}
       noteTone={S?.note?.tone ?? "wrong"}
@@ -396,7 +398,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
         ))}
       </div>
       {S && L && S.input && S.vis.keypad.t > 0.5 && !(S.wait && (S.vis.keypad.v ?? 1) < 0.3) && (
-        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} still={walking && w < (steps?.length ?? 0)} arrow={engine.keypadArrow?.(S)} onKey={k => typeWith(engine, sceneRef.current!, k)} />
+        <Keypad top={L.keypadTop} cx={(L as { keypadCx?: number }).keypadCx} rows={engine.keypadKeys?.(S)} lit={engine.keypadLit?.(S)} faces={engine.keypadFaces?.(S)} still={walking && w < (steps?.length ?? 0)} arrow={engine.keypadArrow?.(S)} onKey={k => typeWith(engine, sceneRef.current!, k)} />
       )}
       {S && L && engine.controls?.(S, L)}
     </Shell>
