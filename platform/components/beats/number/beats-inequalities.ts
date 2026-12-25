@@ -8,8 +8,9 @@
  * for an equation; two points multiplied by −1 change places, so the sign
  * turns round.
  *
- * Then exam questions on the open board, the first of each sort together, the
- * rest alone. Last, five questions to check themselves.
+ * Then solving: the first of each sort a step at a time (drag a term across,
+ * work out a side), the rest on the open board in the student's own lines.
+ * Last, five questions to check themselves.
  *
  * Exam questions (read from the printed papers): s19_22 Q3(a) −3 < x ≤ 2;
  * w22_12 Q12 (a) −4 ≤ x < 2 (b) 10 − n < 2n − 5; w20_21 Q6(a) 6x − 7 > 5 − 2x;
@@ -27,7 +28,8 @@
 import { applyParts } from "../chapter"
 import { atom, row, op } from "../equation"
 import { type Scene, YELLOW, PINK, iline, resetBeat } from "./scene"
-import { type Beat, look, watch, room, roomCol, ask, setQuestion, stack, inQuestion, withSay, pickBeat } from "./kit"
+import { type Beat, look, watch, room, roomCol, ask, askBoxes, multiBox, setQuestion, stack, inQuestion, qIntro, withSay, pickBeat } from "./kit"
+import { parseEq, solve as steps } from "./linear"
 import { type Stretch, NL, drawBeat, flipBeat, rayOf, tapEnds, tapFill, tapInts, tapSide, tint, tryBeat } from "./numline"
 import { tipBeat } from "./byhand"
 import { type Q, checkUp, lookBack, practise, solve } from "./open-kit"
@@ -36,6 +38,7 @@ import { ineqKind, readKind } from "./openineq"
 // ── helpers ──────────────────────────────────────────────────────────────
 
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
+const keys = (S: Scene) => { resetBeat(S); room(S, true, 3, 3, true) }
 const line = (tex: string, u = "x") => (S: Scene) => { S.eqFn = () => row([atom("l0", tint(tex, u))]); look(S, ["eq"]) }
 const LIKE = "Here's one like it, with new numbers."
 
@@ -108,7 +111,12 @@ const INTS: Beat[] = [
 
 const SOLVE: Beat[] = [
   tipBeat("so-tip", "$x + 3$ is heavier than $7$. Get $x$ alone. Tap a block to take it off.", { l: 3, r: 7, val: 4.5, end: "$x$ is heavier than $4$ blocks, so $x > 4$." }),
-  solve({ id: "i1", say: "Solve it like an equation, and keep the sign as it is.", guide: true, kind: ineqKind({ q: "2x+1<9", model: ["2x<9−1", "2x<8", "x<4"] }) }),
+  ...steps("i1", parseEq("2x+1<9"), [
+    { k: "cross", id: "b", text: "Solve $2x + 1 < 9$ like an equation. Drag the $+1$ across.", options: ["$-1$", "$+1$", "$\\div 1$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $1$ is added, so it is taken away." } },
+    { k: "sum", side: "R", text: "The sign stays as it is. Work out the right side." },
+    { k: "div", text: "The $2$ multiplies $x$. Drag it across.", options: ["$\\div 2$", "$-2$", "$\\times 2$"], answer: 0, notes: { 1: "The $2$ multiplies $x$. Multiplying becomes dividing.", 2: "Moving across does the opposite of multiplying." } },
+    { k: "final", text: "So $x$ is less than what?" },
+  ]),
   drawBeat("i1-line", "Now draw your answer, $x < 4$, on the line.", { R: { lo: null, hi: 4 }, tex: "x < 4" }),
   ...practise(
     { id: "x4", say: "Now a past paper question on your own.", ask: "Solve it line by line, as you would on paper.", card: "(a) Solve the inequality $6x - 7 > 5 - 2x$.", kind: ineqKind({ q: "6x−7>5−2x", model: ["6x+2x>5+7", "8x>12", "x>1.5"] }) },
@@ -126,7 +134,10 @@ const NEGS: Beat[] = [
     S.eqFn = () => stack("w", row([atom("u1", "2", { col: YELLOW }), op("u=", "<"), atom("u2", "5", { col: PINK })]), row([atom("m1", "-2", { col: YELLOW }), op("m=", ">", { pulse: true }), atom("m2", "-5", { col: PINK })]))
     look(S, ["eq"])
   }, 5.6),
-  solve({ id: "i2", say: "Let's use that here.", guide: true, kind: ineqKind({ q: "−3x≥12", model: ["x≤−4"] }) }),
+  ...steps("i2", parseEq("−3x≥12"), [
+    { k: "div", text: "In $-3x \\ge 12$, the $-3$ multiplies $x$. Drag it across.", options: ["$\\div (-3)$, and turn the sign round", "$\\div (-3)$", "$\\div 3$"], answer: 0, notes: { 1: "You're dividing by a negative number, so the sign turns round.", 2: "The minus goes with the $3$." } },
+    { k: "final", text: "So $x$ is less than or equal to what?", slips: [{ v: "4", say: "$12 \\div (-3)$ is negative." }] },
+  ]),
   ...practise(
     { id: "x5", say: "Now a past paper question.", ask: "Solve it line by line.", card: "Solve the inequality $x - 5 > 3x + 7$.", kind: ineqKind({ q: "x−5>3x+7", model: ["x−3x>7+5", "−2x>12", "x<−6"] }) },
     { id: "x5-like", say: LIKE, kind: ineqKind({ q: "x−4>5x+8", model: ["x−5x>8+4", "−4x>12", "x<−3"] }) },
@@ -142,14 +153,31 @@ const NEGS: Beat[] = [
 
 const wide: Stretch = { lo: 7 / 3, hi: 7, hiIn: true }
 const third = { id: "h", v: 7 / 3, tex: "\\tfrac{7}{3}", col: YELLOW, dot: false }
+const X8 = () => row([atom("qa", "-5"), op("q1", "\\le"), atom("qb", "3x"), op("q2", "\\le"), atom("qc", "6")])
 const THREE: Beat[] = [
-  solve({ id: "x8", say: "This one has three parts. Let's do it together.", guide: true, card: "(b) Find the integers that satisfy $-5 \\le 3x \\le 6$.", kind: ineqKind({ q: "−5≤3x≤6", model: ["−5÷3≤x≤[2]"] }) }),
   ...inQuestion("(b) Find the integers that satisfy $-5 \\le 3x \\le 6$.", [
+    qIntro("x8-intro", S => { keys(S); S.eqFn = () => X8(); look(S, ["eq"]) }, { say: "This one has three parts. Let's do it together." }),
+    askBoxes("x8-div", "Divide all three parts by $3$. Two decimal places is fine.", S => { keys(S) }, {
+      n: 2, shape: "split", typed: "−1.67\n2", answer: 2, boxNeg: [true, false], boxDec: [true, false],
+      check: (_S, v) => (Math.abs(v[0] + 5 / 3) < 0.011 && v[1] === 2 ? { v: "right" } : v[1] !== 2 ? { v: "wrong", say: "The right side is $6 \\div 3$." } : v[0] > 0 ? { v: "wrong", say: "$-5 \\div 3$ is negative." } : { v: "wrong", say: "The left side is $-5 \\div 3$, a bit less than $-1.5$." }),
+      form: S => stack("w", X8(), row([multiBox(S, 0), op("r1", "\\le"), atom("x", "x"), op("r2", "\\le"), multiBox(S, 1)])),
+      walk: [
+        { say: "On the left, $-5 \\div 3$.", tex: "-5 \\div 3", show: S => { S.eqLit = ["qa"] } },
+        { say: "On the right, $6 \\div 3$.", tex: "6 \\div 3", show: S => { S.eqLit = ["qc"] } },
+      ],
+    }),
     tapInts("x8-ints", "$-\\frac{5}{3}$ is about $-1.67$. Tap the integers that fit.", S => { alone(S); NL({ rays: [rayOf({ lo: -5 / 3, hi: 2, loIn: true, hiIn: true })], pts: [{ id: "h", v: -5 / 3, tex: "-\\tfrac{5}{3}", col: YELLOW, dot: false }] })(S) }, {
       R: { lo: -5 / 3, hi: 2, loIn: true, hiIn: true }, notes: v => (v === -2 ? "$-2$ is less than $-1.67$, so it is outside." : "That one is outside the line."),
       end: "So the integers are $-1$, $0$, $1$ and $2$.",
     }),
   ]),
+  // a number added in the middle, before a question needs it
+  askBoxes("n1", "Here $3$ is added in the middle. Take $3$ off all three parts.", S => { keys(S) }, {
+    n: 2, shape: "split", typed: "−2\n8", answer: 8, boxNeg: [true, false],
+    check: (_S, v) => (v[0] === -2 && v[1] === 8 ? { v: "right" } : v[0] === -2 && v[1] === 11 ? { v: "wrong", say: "Take $3$ off the right side too." } : v[0] === 1 && v[1] === 8 ? { v: "wrong", say: "Take $3$ off the left side too." } : v[0] === 4 || v[1] === 14 ? { v: "wrong", say: "The $3$ is added, so take it away." } : { v: "wrong", say: "It's $1 - 3$ on the left, and $11 - 3$ on the right." }),
+    form: S => stack("w", row([atom("ta", "1"), op("t1", "<"), atom("tb", "2x + 3"), op("t2", "\\le"), atom("tc", "11")]), row([multiBox(S, 0), op("r1", "<"), atom("x", "2x"), op("r2", "\\le"), multiBox(S, 1)])),
+    walk: [{ say: "On the left, $1 - 3$.", show: S => { S.eqLit = ["ta"] } }, { say: "On the right, $11 - 3$.", show: S => { S.eqLit = ["tc"] } }],
+  }),
   ...practise(
     { id: "x9", say: "Now one on your own.", ask: "Solve it line by line.", card: "(a) (i) Solve the inequality $10 < 3(x + 1) \\le 24$.", kind: ineqKind({ q: "10<3(x+1)≤24", model: ["10<[3x+3]≤24", "7<3x≤[21]", "7÷3<x≤[7]"] }) },
     { id: "x9-like", say: LIKE, kind: ineqKind({ q: "5<2(x+3)≤16", model: ["5<[2x+6]≤16", "−1<2x≤[10]", "−0.5<x≤[5]"] }) },
@@ -242,7 +270,7 @@ const PARTS: [string, string][] = [
   ["in-tap", "Integers"],
   ["so-tip", "Solving"],
   ["ng-flip", "Dividing by a negative"],
-  ["x8", "Three parts"],
+  ["x8-intro", "Three parts"],
   ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)

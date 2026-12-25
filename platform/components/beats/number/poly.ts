@@ -47,7 +47,9 @@ const degree = (sig: string) => Object.values(lettersOf(sig)).reduce((s, n) => s
  * denominator, a root, or not finished). Accepts −, ², ³, brackets, ÷ by a
  * number, and a number or letter written next to a bracket.
  */
-export function parsePoly(v: string): Poly | null {
+export function parsePoly(v0: string): Poly | null {
+  // (a pad with its own power key types x^{2} for x²)
+  const v = v0.replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³")
   let i = 0
   let bad = false
   const primary = (): Poly => {

@@ -22,6 +22,10 @@ playNumber("simultaneous-equations", "play-simul", {
   "sp-tap": async c => { await c.tapAtom("t1ax"); await c.tapAtom("t1by"); await c.noteLike(/2x and y aren't the same/, "2x and y"); await c.solve("sp-tap") },
   // the line each choice makes shows whether y has gone
   "sp-go": async c => { await c.pick(0); await c.voiceLike(/\$y\$ is still there/, "adding + y and + y"); await c.solve("sp-go") },
+  // the first question done together: taking away the numbers when the lines are added, 10x = 5 upside down, 1 + 3
+  "x1-col": async c => { await c.slip("−3", /adding the lines/); await c.solve("x1-col") },
+  "x1-one": async c => { await c.slip("2", /not the other way round/); await c.solve("x1-one") },
+  "x1-two": async c => { await c.slip("4", /changes sign/); await c.solve("x1-two") },
   "ad-go": async c => { await c.pick(1); await c.voiceLike(/\$y\$ is still there/, "taking away −2y"); await c.solve("ad-go") },
   "nn-go": async c => { await c.pick(0); await c.voiceLike(/\$y\$ is still there/, "adding −3y and −3y"); await c.solve("nn-go") },
   "go-rule": async c => { await c.pick(1); await c.noteLike(/different signs/, "the other rule"); await c.solve("go-rule") },

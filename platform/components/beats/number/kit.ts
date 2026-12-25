@@ -8,7 +8,7 @@
 import type { GHit } from "./graph"
 import type { BeatOf } from "../beat"
 import { TYPE_IT_IN, type WalkStep } from "../walk"
-import { atom, row, op, frac, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
+import { atom, row, op, frac, lines, eqSlow, eqHop, eqCentre, type ENode, type EBox } from "../equation"
 import { diagnose, factorLeft, fracLeft, parsePoly, type Mistake } from "./poly"
 import { monoLeft, monoNote } from "./mono"
 import { type Under, underOf } from "./fracline"
@@ -45,6 +45,8 @@ export const mixed = (id: string, w: number | string, t: number | string, b: num
   row([atom(`${id}w`, String(w), { col: o.col, pulse: o.pulse }), fr(`${id}f`, t, b, o)], 0.05)
 /** Lines stacked one under another (the working so far over the line asked about). */
 export const stack = (id: string, top: ENode, bottom: ENode): ENode => frac(id, top, bottom, "rgba(0,0,0,0)")
+/** Working as it goes on paper: the question, then a line for each step with the equals signs under one another. `left`: what stands in front of the first one (r = 4p − 3t). */
+export const working = (rows: ENode[], left?: ENode): ENode => lines(rows.map((r, i) => ({ l: left && !i ? left : null, eq: op(`wk${i}`, left || i ? "=" : "\\phantom{=}"), r })), 0, 0, !left)
 /** An empty line that keeps the room of `tex`, so the line over it stays still when the real line is written in. */
 export const ghost = (tex: string, id = "ghost"): ENode => atom(id, `\\phantom{${tex}}`)
 /** A line written a piece at a time: the first `k` pieces shown, the rest keeping their room unseen (an `=` or a sign keeps a sign's room). */
@@ -1499,6 +1501,8 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
   typed?: string
   lead?: string
   form2?: (S: Scene, box: ENode) => ENode
+  /** the working so far, as on paper: the answer is typed on the line under it, and so is each unfinished line */
+  work?: (S: Scene) => ENode[]
   above?: (S: Scene) => ENode
   slips?: Slip[]
   notes?: (typed: string) => string | undefined
@@ -1548,6 +1552,7 @@ export function askAlg(id: string, text: string, board0: (S: Scene) => void, o: 
         onRight: S2 => o.then?.(S2),
       })
       S.eqFn = S2 => {
+        if (o.work) return working([...o.work(S2), ...S2.algLines.map((t, i) => typedLine(t, `al${i}`)), boxNode(S2)])
         const base = (box: ENode) => (o.form2 ? o.form2(S2, box) : row([...(o.lead ? [atom("ql", o.lead), op("eq", "=")] : []), box]))
         let line: ENode
         if (!S2.algLines.length) line = base(boxNode(S2))

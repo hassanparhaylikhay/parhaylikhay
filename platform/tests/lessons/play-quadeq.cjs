@@ -9,6 +9,10 @@ playNumber("quadratic-equations", "play-quadeq", {
     await c.solve("tz-make")
   },
   "tz-can": async c => { await c.pick(0); await c.noteLike(/3 times 5 is 15/, "yes"); await c.solve("tz-can") },
+  "x4-why": async c => { await c.pick(1); await c.noteLike(/multiply to 484/, "each one equal to 22"); await c.solve("x4-why") },
+  "x6a-half": async c => { await c.slip("10", /whole strip/); await c.solve("x6a-half") },
+  "x6b-b": async c => { await c.pick(1); await c.noteLike(/two answers/, "no plus or minus"); await c.solve("x6b-b") },
+  "x8-in": async c => { await c.slip("5\n6", /so -b is/); await c.solve("x8-in") },
   // a number that makes them different, one of the two that don't, the same one again, then the other
   "tw-find": async c => {
     await c.slip("3", /3\^2 is 9, but 4 times 3 is 12/)

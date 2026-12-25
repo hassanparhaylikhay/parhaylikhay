@@ -30,11 +30,13 @@
  */
 
 import { applyParts } from "../chapter"
-import { type ELine, type ENode, atom, eqSlow, lines, op, row } from "../equation"
+import { type ELine, type ENode, atom, eqSlow, frac, lines, op, row } from "../equation"
 import { type Vec } from "../geometry"
 import { type Scene, type Verdict, BLUE, ORANGE, PINK, YELLOW, c, later, resetBeat } from "./scene"
-import { type Beat, ask, askAlg, askBoxes, ghost, inQuestion, look, multiBox, pickBeat, room, roomCol, stack, watch, withSay } from "./kit"
-import { carryBeat, slideBeat, squareKeys, squareUp, bothBeat, zeroBeats } from "./quad-byhand"
+import { type Beat, ask, askAlg, askBoxes, crossBeat, ghost, inQuestion, lit, look, multiBox, pickBeat, qIntro, room, roomCol, stack, watch, withSay } from "./kit"
+import { askRoots, bothBeat, carryBeat, formulaAsk, slideBeat, squareKeys, squareUp, zeroBeats } from "./quad-byhand"
+import { twoBr } from "./algrow"
+import { twoBracketMistakes } from "./poly"
 import { fig, figLit } from "./fig"
 import { type Q, asked, checkUp, lookBack, oneMore, practise, solve } from "./open-kit"
 import { type Solve, solveKind } from "./opensolve"
@@ -48,6 +50,17 @@ import { speak } from "./openboard"
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 const LIKE = "Here's one like it, with new numbers.", MORE = "Here's another past paper question like it."
 const LINES = "Write each new line, as you would on paper."
+const TOGETHER = "A past paper question. Let's do it together."
+const keys = (S: Scene) => { resetBeat(S); room(S, true, 3, 3, true) }
+/** The first frame of a question done together. */
+const intro = (id: string, line: () => ENode, say = TOGETHER) => qIntro(id, S => { keys(S); S.eqFn = line }, { say })
+/** Something on the left of = 0. */
+const zero = (p: string, l: ENode) => row([l, op(`${p}e`, "="), atom(`${p}z`, "0")])
+/** Two brackets, and what each has to make: what the student looks at for each answer. */
+const EACH = (p: string) => [
+  { say: "What makes the first bracket $0$?", show: lit(`${p}l1`, `${p}a0`, `${p}as1`, `${p}a1`, `${p}r1`) },
+  { say: "And what makes the second one $0$?", show: lit(`${p}l2`, `${p}b0`, `${p}bs1`, `${p}b1`, `${p}r2`) },
+]
 /** One pad for them all. */
 const PAD = ["x²", "±", "sqrt", "∨"]
 const quad = (eq: string, model: string[], more: Partial<Solve> = {}) => solveKind({ eq, u: "x", model, ops: PAD, ...more })
@@ -73,17 +86,24 @@ const TWO: Beat[] = [
 
 // ── 2. Solving by factorising ────────────────────────────────────────────
 
+const X1Q = () => zero("q", atom("q", "x^2 - x - 30"))
 const FACT: Beat[] = [
-  solve({
-    id: "x1", say: "A past paper question. Let's do it together.", guide: true, card: "(c) Solve the equation $x^2 - x - 30 = 0$.",
-    kind: quad("x²−x−30=0", ["(x−6)(x+5)=0", "x=6∨x=−5"], {
-      opening: {
-        k: "pick", say: "We want two things that multiply to $0$. What's first?", right: "Factorise",
-        wrong: [{ t: "Move the $30$ across", say: "Then the other side is $30$, not $0$." }, { t: "Take out $x$", say: "There's no $x$ in the $30$." }],
-        yes: "Yes, that makes two brackets.",
-      },
+  ...inQuestion("(c) Solve the equation $x^2 - x - 30 = 0$.", [
+    intro("x1-intro", X1Q),
+    pickBeat("x1-pair", "Which two numbers multiply to $-30$ and add to $-1$?", S => { keys(S); S.eqFn = X1Q; look(S, ["eq"]) }, {
+      options: ["$-6$ and $5$", "$6$ and $-5$", "$-30$ and $1$"], answer: 0,
+      notes: { 1: "They multiply to $-30$, but they add to $1$.", 2: "They multiply to $-30$, but they add to $-29$." },
     }),
-  }),
+    askAlg("x1-fac", "So write it as two brackets.", S => { keys(S) }, {
+      target: "(x−6)(x+5)", vars: ["x"], form: "factorised",
+      form2: (_S, box) => stack("w", X1Q(), zero("b", box)),
+      slips: [{ v: "(x+6)(x−5)", say: "Those add to $1$. Check the two signs." }],
+      walk: [{ say: "The two numbers are $-6$ and $5$. Each goes in a bracket with $x$.", show: lit("q") }, { say: "Keep the sign of each one.", show: lit("be") }],
+    }),
+    askRoots("x1-roots", "So what are the two answers?", S => { keys(S) }, {
+      roots: [6, -5], from: ["x - 6", "x + 5"], above: () => zero("b", row(twoBr("b", ["x", "−6"], ["x", "+5"]))), walk: EACH("b"),
+    }),
+  ]),
   ...practise(
     { id: "x2", say: "Now one on your own.", ask: LINES, card: "(d) Solve by factorisation $x^2 - 6x - 72 = 0$.", kind: quad("x²−6x−72=0", ["(x−12)(x+6)=0", "x=12∨x=−6"], { brackets: true }) },
     { id: "x2-like", say: MORE, card: "(c) Solve by factorisation.\n$x^2 - 4x - 21 = 0$", kind: quad("x²−4x−21=0", ["(x−7)(x+3)=0", "x=7∨x=−3"], { brackets: true }) },
@@ -124,22 +144,49 @@ const TAKE_OUT: Beat[] = [
 
 // ── 4. When one side isn't 0 ─────────────────────────────────────────────
 
+const X4Q = () => row([...twoBr("q", ["2x", "+1"], ["x", "+4"]), op("qe", "="), atom("q22", "22")])
+const X4L = (k: number) => (k ? row([atom("r1", "2x^2 + 9x"), op("r4s", "+"), atom("r4", "4"), op("r22s", "-"), atom("r22", "22"), op("re", "="), atom("rz", "0")]) : row([atom("r1", "2x^2 + 9x"), op("r4s", "+"), atom("r4", "4"), op("re", "="), atom("r22", "22")]))
+const X4S = () => zero("p", atom("p1", "2x^2 + 9x - 18"))
 const ZERO: Beat[] = [
   slideBeat("tn-slide", "Now slide until $(x - 2)(x - 5)$ is $10$.", {
     p: 2, q: 5, to: 10, from: 4, view: [-1, 8, -4, 12],
     first: x => `Yes, $${x === 0 ? "-2 \\times (-5)" : "5 \\times 2"}$ is $10$. Find the other place.`,
     end: () => "Neither bracket is $10$. That only works with $0$.",
   }),
-  solve({
-    id: "x4", say: "A past paper question. Let's do it together.", guide: true, card: "Solve the equation $(2x + 1)(x + 4) = 22$.",
-    kind: quad("(2x+1)(x+4)=22", ["2x²+9x+4=[22]", "2x²+9x−18=0", "(2x−3)(x+6)=0", "x=1.5∨x=−6"], {
-      opening: {
-        k: "pick", say: "Can you solve it from these two brackets?", right: "No, they don't make $0$",
-        wrong: [{ t: "Yes, put each one equal to $22$", say: "Then they would multiply to $484$, not $22$." }],
-        yes: "Right. So first multiply them out.",
-      },
+  ...inQuestion("Solve the equation $(2x + 1)(x + 4) = 22$.", [
+    intro("x4-intro", X4Q),
+    pickBeat("x4-why", "Can you solve it from these two brackets?", S => { keys(S); S.eqFn = X4Q; look(S, ["eq"]) }, {
+      options: ["No, they don't make $0$", "Yes, put each one equal to $22$"], answer: 0,
+      notes: { 1: "Then they would multiply to $484$, not $22$." }, rightNote: "Right. So first multiply them out.",
     }),
-  }),
+    askAlg("x4-exp", "Multiply out the brackets.", S => { keys(S) }, {
+      target: "2x²+9x+4", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["2x", "1"], ["x", "4"]),
+      form2: (_S, box) => stack("w", X4Q(), row([box, op("re", "="), atom("r22", "22")])),
+      walk: [{ say: "The $2x$ times both terms, then the $1$ times both.", show: lit("qa0", "qas1", "qa1", "qb0", "qbs1", "qb1") }, { say: "Put the like terms together.", show: lit("re") }],
+    }),
+    crossBeat("x4-zero", "One side has to be $0$. Drag the $22$ across.", S => { keys(S); S.eqFn = () => X4L(0); look(S, ["eq"]) }, {
+      ids: ["r22"], label: "22", options: ["$-22$", "$+22$", "$\\div 22$"], answer: 0, eqId: "re", notes: { 1: "Moving across does the opposite.", 2: "The $22$ is added, so it is taken away." },
+      then: S => { S.eqFn = () => X4L(1) },
+    }),
+    ask("x4-sum", "Put the numbers together.", S => { keys(S) }, {
+      answer: -18, neg: true, calc: true,
+      form: (_S, box) => stack("w", X4L(1), row([atom("p1", "2x^2 + 9x"), box, op("pe", "="), atom("pz", "0")])),
+      slips: [{ v: "18", say: "$4 - 22$ goes below zero." }, { v: "26", say: "The $22$ is taken away." }, { v: "−26", say: "It's $4$ and then take away $22$." }],
+      walk: [{ say: "The numbers are $4$ and $-22$.", show: lit("r4", "r22s", "r22") }, { say: "Type what they make, with its sign.", show: lit("pe") }],
+    }),
+    pickBeat("x4-pair", "$2 \\times (-18)$ is $-36$. Which two multiply to that and add to $9$?", S => { keys(S); S.eqFn = X4S; look(S, ["eq"]) }, {
+      options: ["$12$ and $-3$", "$-12$ and $3$", "$9$ and $-4$"], answer: 0,
+      notes: { 1: "They multiply to $-36$, but they add to $-9$.", 2: "They multiply to $-36$, but they add to $5$." }, rightNote: "So the $9x$ splits into $12x$ and $-3x$.", after: 3800,
+    }),
+    askAlg("x4-fac", "Take out what each pair shares, then write two brackets.", S => { keys(S) }, {
+      target: "(2x−3)(x+6)", vars: ["x"], form: "factorised",
+      form2: (_S, box) => stack("w", zero("s", row([atom("s1", "2x^2 + 12x"), op("s2", "-"), atom("s3", "3x"), op("s4", "-"), atom("s5", "18")])), zero("b", box)),
+      walk: [{ say: "The first pair is $2x(x + 6)$.", show: lit("s1") }, { say: "The second pair is $-3(x + 6)$.", show: lit("s2", "s3", "s4", "s5") }, { say: "Both have $x + 6$, so that's one bracket.", show: lit("be") }],
+    }),
+    askRoots("x4-roots", "So what are the two answers?", S => { keys(S) }, {
+      roots: [1.5, -6], from: ["2x - 3", "x + 6"], above: () => zero("b", row(twoBr("b", ["2x", "−3"], ["x", "+6"]))), walk: EACH("b"),
+    }),
+  ]),
   ...practise(
     { id: "x5", say: "Now one on your own.", ask: LINES, card: "(b) Solve $2x(x + 1) = 3(4 - x)$.", kind: quad("2x(x+1)=3(4−x)", ["2x²+2x=[12−3x]", "2x²+5x−12=0", "(2x−3)(x+4)=0", "x=1.5∨x=−4"]) },
     { id: "x5-like", say: MORE, card: "(d) Solve $5(x + 3) = 2x(2x - 1)$.\nShow your working.", kind: quad("5(x+3)=2x(2x−1)", ["5x+15=[4x²−2x]", "0=4x²−7x−15", "(4x+5)(x−3)=0", "x=−1.25∨x=3"]) },
@@ -149,6 +196,13 @@ const ZERO: Beat[] = [
 // ── 5. Completing the square ─────────────────────────────────────────────
 
 const SQ7 = "(a) $x^2 - 6x - 7 = (x + a)^2 + b$\nFind the value of $a$ and the value of $b$."
+const X6Q = () => row([X("q1", "x^2"), op("q1s", "+"), N("q2", "10", "x"), op("q3s", "+"), atom("q3", "6")])
+/** (x + 5)² − 19 = 0, a step further each time. */
+const X6L = (k: number) => {
+  const sq = atom("u1", `(${c(BLUE, "x")} + 5)^2`), e = op("ue", "="), root = atom("ur", "\\pm\\sqrt{19}")
+  return k === 0 ? row([sq, op("u19s", "-"), atom("u19", "19"), e, atom("uz", "0")]) : k === 1 ? row([sq, e, atom("u19", "19")])
+    : k === 2 ? row([X("vx", "x"), op("v5s", "+"), atom("v5", "5"), e, root]) : row([X("vx", "x"), e, op("v5s", "-"), atom("v5", "5"), root])
+}
 const SQUARE: Beat[] = [
   watch("cs-pic", "Here is $x^2 + 6x$ as areas. The strip is $6$ wide.", S => { alone(S); squareUp(S, 6, "strip"); look(S, []) }, 5.4),
   ask("cs-half", "Cut the strip in half. How wide is each half?", squareKeys(6, "strip"), {
@@ -171,13 +225,43 @@ const SQUARE: Beat[] = [
     walk: [{ say: "The blue and yellow parts make $x^2 + 6x$.", show: S => figLit(S, "sq") }, { say: "The pink corner is the extra part.", show: S => figLit(S, "corner", [], PINK) }],
     then: S => { figLit(S, null); speak(S, "That's called completing the square.") }, wait: 4200,
   }),
-  solve({ id: "x6a", say: "A past paper question. Let's do it together.", guide: true, card: "(a) Write $x^2 + 10x + 6$ in the form $(x + a)^2 + b$.", kind: square("x²+10x+6", "(x+5)²[−25+6]", "(x+5)²[−19]") }),
-  solve({
-    id: "x6b", say: "Now part (b) of the same question.", guide: true, card: "(b) Use your answer to part (a) to solve $x^2 + 10x + 6 = 0$.\nGive your answer in the form $p \\pm \\sqrt{q}$.",
-    kind: quad("x²+10x+6=0", ["(x+5)²−19=0", "(x+5)²=19", "x+5=±√(19)", "x=−5±√(19)"], {
-      surd: true, hints: { "": partA("x^2 + 10x + 6", "(x + 5)^2 - 19", [{ t: "$(x + 5)^2 + 6$", say: "The bracket adds on $25$, and you took that off." }], "(x+5)²−19=0") },
+  ...inQuestion("(a) Write $x^2 + 10x + 6$ in the form $(x + a)^2 + b$.", [
+    intro("x6a-intro", X6Q),
+    ask("x6a-half", "Cut the $10x$ strip in half. What goes in the bracket?", S => { keys(S) }, {
+      answer: 5, calc: true,
+      form: (_S, box) => stack("w", X6Q(), row([atom("s1", `(${c(BLUE, "x")}`), op("s1p", "+"), box, atom("s2", ")^2")])),
+      slips: [{ v: "10", say: "That's the whole strip. Cut it in half." }, { v: "25", say: "That's the corner. The bracket has half of $10$." }, { v: "20", say: "That's double. Cut the $10$ in half." }],
+      walk: [{ say: "The strip is $10$ wide.", show: lit("q2") }, { say: "Half of it goes on each side of the square.", show: lit("s1") }],
     }),
-  }),
+    ask("x6a-corner", "That square has an extra corner. How much do you take away?", S => { keys(S) }, {
+      answer: 25, calc: true,
+      form: (_S, box) => stack("w", X6Q(), row([atom("s1", `(${c(BLUE, "x")} + 5)^2`), op("s3", "-"), box, op("s5", "+"), atom("s6", "6")])),
+      slips: [{ v: "5", say: "That's one side of the corner. Take off its area." }, { v: "10", say: "That's $5 + 5$. The corner is $5$ by $5$." }],
+      walk: [{ say: "The corner is $5$ wide and $5$ high.", show: lit("s1") }, { say: "Take off its area.", show: lit("s3") }],
+    }),
+    ask("x6a-b", "The $+6$ was there all along. Put the two numbers together.", S => { keys(S) }, {
+      answer: -19, neg: true, calc: true,
+      form: (_S, box) => stack("w", row([atom("s1", `(${c(BLUE, "x")} + 5)^2`), op("s3", "-"), atom("s4", "25"), op("s5", "+"), atom("s6", "6")]), row([atom("t1", `(${c(BLUE, "x")} + 5)^2`), box])),
+      slips: [{ v: "19", say: "$-25 + 6$ is below zero." }, { v: "−31", say: "It's $-25$ and then add $6$." }, { v: "31", say: "The $25$ is taken away." }],
+      walk: [{ say: "The numbers are $-25$ and $+6$.", show: lit("s3", "s4", "s5", "s6") }, { say: "Type what they make, with its sign.", show: lit("t1") }],
+    }),
+  ]),
+  ...inQuestion("(b) Use your answer to part (a) to solve $x^2 + 10x + 6 = 0$.\nGive your answer in the form $p \\pm \\sqrt{q}$.", [
+    intro("x6b-intro", () => X6L(0), "Now part (b). Put your answer to part (a) in."),
+    crossBeat("x6b-a", "Drag the $-19$ across.", S => { keys(S); S.eqFn = () => X6L(0); look(S, ["eq"]) }, {
+      ids: ["u19", "u19s"], label: "-19", options: ["$+19$", "$-19$", "$\\div 19$"], answer: 0, eqId: "ue", notes: { 1: "Moving across does the opposite.", 2: "The $19$ is taken away, so it is added." },
+      then: S => { S.eqFn = () => X6L(1) },
+    }),
+    pickBeat("x6b-b", "Now undo the square. What comes next?", S => { keys(S); S.eqFn = () => X6L(1); look(S, ["eq"]) }, {
+      options: ["$x + 5 = \\pm\\sqrt{19}$", "$x + 5 = \\sqrt{19}$", "$x + 5 = 9.5$"], answer: 0,
+      notes: { 1: "$-\\sqrt{19}$ squared is $19$ as well, so there are two answers.", 2: "That's half of $19$. A square is undone by a square root." },
+      then: S => { S.eqFn = () => X6L(2) },
+    }),
+    crossBeat("x6b-c", "Last, drag the $+5$ across.", S => { keys(S); S.eqFn = () => X6L(2); look(S, ["eq"]) }, {
+      ids: ["v5", "v5s"], label: "+5", options: ["$-5$", "$+5$", "$\\div 5$"], answer: 0, eqId: "ue", notes: { 1: "Moving across does the opposite.", 2: "The $5$ is added, so it is taken away." },
+      then: S => { S.eqFn = () => X6L(3); later(S, 2.2, S2 => speak(S2, "Those are the two answers, one with $+$ and one with $-$.")) }, wait: 5200,
+    }),
+  ]),
   solve({ id: "x7a", say: "Now one on your own.", ask: "Write it as a bracket squared, then a number.", card: SQ7, kind: square("x²−6x−7", "(x−3)²[−9−7]", "(x−3)²[−16]") }),
   ...inQuestion(SQ7, [askBoxes("x7-ab", "So what are $a$ and $b$?", S => { resetBeat(S); room(S, true, 4.6, 3, true) }, {
     n: 2, shape: undefined, typed: "−3\n−16", answer: -3, boxNeg: [true, true],
@@ -207,6 +291,8 @@ const FORMULA = `x = \\dfrac{-${B("b")} \\pm \\sqrt{${B("b")}^2 - 4${A("a")}${C(
 /** ax² + bx + c = 0 with its three numbers in the formula's colours. */
 const abc = (id: string, a: string, b: string, cc: string, signs: [string, string] = ["+", "+"]) => row([atom(`${id}a`, `${A(a)}x^2`), op(`${id}s`, signs[0], { col: ORANGE }), atom(`${id}b`, `${B(b)}x`), op(`${id}t`, signs[1], { col: PINK }), atom(`${id}c`, C(cc)), op(`${id}e`, "="), atom(`${id}z`, "0")])
 const DP2 = "\nShow all your working and give your answers correct to 2 decimal places."
+const X8Q = () => row([atom("qa", `${A("3")}t^2`), op("qs", "+", { col: ORANGE }), atom("qb", `${B("5")}t`), op("qt", "-", { col: PINK }), atom("qc", C("4")), op("qe", "="), atom("qz", "0")])
+const X8R = () => atom("s", "t = \\dfrac{-5 \\pm \\sqrt{73}}{6}")
 const QF: Beat[] = [
   pickBeat("qf-none", "Which two numbers multiply to $3$ and add to $5$?", S => { alone(S); S.eqFn = () => row([X("q1", "x^2"), op("q2", "+"), N("q3", "5", "x"), op("q4", "+"), atom("q5", "3"), op("q6", "="), atom("q7", "0")]) }, {
     options: ["$1$ and $3$", "$2$ and $3$", "No whole numbers do"], answer: 2,
@@ -223,15 +309,34 @@ const QF: Beat[] = [
     form: S => stack("w", abc("g", "2", "5", "1", ["-", "-"]), row([atom("al", A("a")), op("ae", "="), multiBox(S, 0), atom("g1", "\\;"), atom("bl", B("b")), op("be", "="), multiBox(S, 1), atom("g2", "\\;"), atom("cl", C("c")), op("ce", "="), multiBox(S, 2)])),
     walk: [{ say: "$a$ is the number with $x^2$.", show: S => { S.eqLit = ["ga"] } }, { say: "$b$ is with $x$. Take its sign too.", show: S => { S.eqLit = ["gs", "gb"] } }, { say: "$c$ is on its own, with its sign.", show: S => { S.eqLit = ["gt", "gc"] } }],
   }),
-  solve({
-    id: "x8", say: "A past paper question. Let's do it together.", guide: true, card: `(c) Solve $3t^2 + 5t - 4 = 0$.${DP2}`,
-    kind: solveKind({
-      eq: "3t²+5t−4=0", u: "t", ops: PAD, formula: true, dp: 2, model: ["t=(−(5)±√((5)²−4×(3)×(−4)))÷(2×(3))", "t=(−5±√(73))÷6", "t=0.59∨t=−2.26"],
-      opening: { k: "pick", say: "It wants $2$ decimal places. What does that tell you?", right: "It won't factorise", wrong: [{ t: "The answers are whole", say: "Whole numbers wouldn't need decimal places." }], yes: "Yes, so go straight to the formula." },
+  ...inQuestion(`(c) Solve $3t^2 + 5t - 4 = 0$.${DP2}`, [
+    intro("x8-intro", X8Q),
+    pickBeat("x8-when", "It wants $2$ decimal places. What does that tell you?", S => { keys(S); S.eqFn = X8Q; look(S, ["eq"]) }, {
+      options: ["It won't factorise", "The answers are whole"], answer: 0, notes: { 1: "Whole numbers wouldn't need decimal places." }, rightNote: "Yes, so go straight to the formula.",
     }),
-  }),
+    ask("x8-disc", "First the part under the root, $b^2 - 4ac$.", S => { keys(S) }, {
+      answer: 73, neg: true, calc: true, br: true, max: 22,
+      form: (_S, box) => stack("w", X8Q(), row([atom("d", `${B("5")}^2 - 4 \\times ${A("3")} \\times (${C("-4")})`), op("de", "="), box])),
+      slips: [{ v: "−23", say: "$-4 \\times 3 \\times (-4)$ is positive." }, { v: "37", say: "Don't forget the $4$. It's $4 \\times 3 \\times 4$." }, { v: "−73", say: "$5^2$ is positive, and so is the rest." }],
+      walk: [{ say: "$5^2$ is $25$.", show: lit("qb") }, { say: "$-4 \\times 3 \\times (-4)$ is positive, because two minuses are multiplied.", show: lit("qa", "qt", "qc") }],
+    }),
+    askBoxes("x8-in", "Now fill in $-b$ on the top and $2a$ on the bottom.", S => { keys(S) }, {
+      n: 2, shape: "split", typed: "−5\n6", answer: -5, boxNeg: [true, false],
+      check: (_S, [b, a]): Verdict => (b === -5 && a === 6 ? { v: "right" } : b === 5 ? { v: "wrong", say: "$b$ is $5$, so $-b$ is $-5$." } : a === 3 ? { v: "wrong", say: "The bottom is $2a$, and $a$ is $3$." } : { v: "wrong", say: "$b$ is $5$ and $a$ is $3$." }),
+      form: S => stack("w", X8Q(), row([atom("ft", "t"), op("fe", "="), frac("ff", row([multiBox(S, 0), atom("fr", "\\pm\\sqrt{73}")]), multiBox(S, 1))])),
+      walk: [{ say: "$b$ is the number with $t$. Change its sign.", show: lit("qb") }, { say: "$a$ is the number with $t^2$. Double it.", show: lit("qa") }],
+    }),
+    formulaAsk("x8-plus", "Work out the answer with the $+$, to $2$ decimal places.", S => { keys(S) }, {
+      a: 3, b: 5, c: -4, sign: 1, form: (_S, box) => stack("w", X8R(), row([atom("xl", "t"), op("xe", "="), box])),
+      walk: [{ say: "Type the whole top in brackets, with $+$ before the root.", show: lit("s") }, { say: "Then divide by $6$.", show: lit("xe") }],
+    }),
+    formulaAsk("x8-minus", "And the answer with the $-$.", S => { keys(S) }, {
+      a: 3, b: 5, c: -4, sign: -1, form: (_S, box) => stack("w", X8R(), row([atom("xl", "t"), op("xe", "="), box])),
+      walk: [{ say: "The same again, with $-$ before the root.", show: lit("s") }, { say: "Then divide by $6$.", show: lit("xe") }],
+    }),
+  ]),
   ...practise(
-    { id: "x9", say: "Now one on your own.", ask: LINES, card: `(b) Solve the equation $2x^2 = 3(8 - x)$.${DP2}`, kind: quad("2x²=3(8−x)", ["2x²=[24−3x]", "2x²+3x−24=0", "x=(−(3)±√((3)²−4×(2)×(−24)))÷(2×(2))", "x=(−3±√(201))÷4", "x=2.79∨x=−4.29"], { formula: true, dp: 2 }) },
+    { id: "x9", say: "Now one on your own.", ask: "The formula is one of your keys.", card: `(b) Solve the equation $2x^2 = 3(8 - x)$.${DP2}`, kind: quad("2x²=3(8−x)", ["2x²=[24−3x]", "2x²+3x−24=0", "x=(−(3)±√((3)²−4×(2)×(−24)))÷(2×(2))", "x=(−3±√(201))÷4", "x=2.79∨x=−4.29"], { formula: true, dp: 2 }) },
     { id: "x9-like", say: MORE, card: `(c) Solve the equation $5x^2 + 3x - 1 = 0$.${DP2}`, kind: quad("5x²+3x−1=0", ["x=(−(3)±√((3)²−4×(5)×(−1)))÷(2×(5))", "x=(−3±√(29))÷10", "x=0.24∨x=−0.84"], { formula: true, dp: 2 }) },
   ),
 ]
@@ -407,7 +512,7 @@ const BEATS_LIST: Beat[] = [...TWO, ...FACT, ...TAKE_OUT, ...ZERO, ...SQUARE, ..
 
 const PARTS: [string, string][] = [
   ["tz-make", "Two answers"],
-  ["x1", "Solving by factorising"],
+  ["x1-intro", "Solving by factorising"],
   ["tw-find", "No number on its own"],
   ["tn-slide", "When one side isn't 0"],
   ["cs-pic", "Completing the square"],

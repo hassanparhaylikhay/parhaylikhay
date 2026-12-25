@@ -46,4 +46,7 @@ playNumber("inequalities", "play-ineq", {
   "x9-count": async c => { await c.slip("7", /Count the lit/); await c.solve("x9-count") },
   // in the check a wrong tap counts: one more like it comes after the marks
   "c5-ints": async c => { await tapLine(c, "v:-2"); await c.noteLike(/less than that/, "outside"); await c.solve("c5-ints") },
+  // the first question of each sort, done together: a wrong try at a step here and there
+  "x8-div": async c => { await c.slip("1.67\n2", /negative/); await c.solve("x8-div") },
+  n1: async c => { await c.slip("−2\n11", /right side too/); await c.solve("n1") },
 })

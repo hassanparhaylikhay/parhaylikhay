@@ -383,13 +383,13 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "algebra-basics": {
     title: "Algebra basics",
-    description: "Letters for numbers as algebra tiles, substitution (negative numbers in brackets), and collecting like terms, with past paper questions.",
+    description: "Drag a bar and watch 3x, x + 3 and x² change with it, write expressions and see them in tiles, then put like terms together. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/01",
     Lesson: AlgebraLesson,
   },
   "expanding-and-factorising": {
     title: "Expanding and factorising",
-    description: "Multiply out one bracket and two brackets with tiles, a grid and arrows, simplify, and factorise by taking out the biggest common factor, numbers and letters.",
+    description: "Pull down rows of tiles to see what a bracket means, multiply out one, two and three brackets, and share tiles to factorise. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/02",
     Lesson: ExpandLesson,
   },

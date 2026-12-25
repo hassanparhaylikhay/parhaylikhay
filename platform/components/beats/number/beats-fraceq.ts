@@ -32,10 +32,15 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, frac, type ENode } from "../equation"
 import { type Scene, BLUE, YELLOW, resetBeat, later } from "./scene"
-import { type Beat, look, lit, room, ask, stack, inQuestion, qIntro, withSay, crossBeat, pickBeat } from "./kit"
+import { type Beat, look, lit, room, ask, askAlg, stack, inQuestion, qIntro, withSay, crossBeat, pickBeat, tapAtoms } from "./kit"
+import { twoBr } from "./algrow"
 import { cancelBeats, clearPick, clearTry, partsBeat } from "./clearing"
-import { type Q, checkUp, lookBack, practise, solve } from "./open-kit"
+import { type Q, checkUp, lookBack, practise } from "./open-kit"
 import { solveKind } from "./opensolve"
+import { parseEq, solve as steps } from "./linear"
+import { P, add, expandMistakes, twoBracketMistakes, type Mistake } from "./poly"
+import { askRoots } from "./quad-byhand"
+import { speak } from "./openboard"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -52,12 +57,24 @@ const BR = (id: string, ch: string, S?: Scene, col?: string) => A(id, (S?.vals.b
 const landed = (f: (S?: Scene) => ENode) => (S: Scene) => { S.vals.brk = 0; S.eqFn = f; later(S, 2.4, S2 => { S2.vals.brk = 1 }) }
 const LIKE = "Here's one like it, with new numbers."
 const x = (id: string, tex: string, col?: string) => atom(id, tex, { col })
+const TOGETHER = "Now a past paper question. Let's do it together."
+/** Mistakes in one bracket, the rest of the line right. */
+const plus = (ms: Mistake[], rest: string): Mistake[] => ms.map(m => ({ p: add(m.p, P(rest)), say: m.say }))
+/** What to say when a term is moved over without its sign changing, and when a number that multiplies is not made to divide. */
+const SIGN = (t: string, was: "added" | "taken away") => ({ 1: MOVE, 2: `The $${t}$ is ${was}, so ${was === "added" ? "it is taken away" : "it is added"}.` })
+const DIVIDE = (n: string) => ({ 1: `The $${n}$ multiplies $x$. Multiplying becomes dividing.`, 2: "Moving across does the opposite of multiplying." })
 
 // ── 1. A number on the bottom ────────────────────────────────────────────
 
 const E1 = {
   s0: () => row([F("f", "x", "3"), op("eq", "="), A("r", "7")]),
   s1: () => row([A("ft", "x"), op("eq", "="), A("r", "7"), op("m", "\\times"), A("fb", "3", YELLOW)]),
+}
+const E2 = {
+  s0: () => row([F("f", "m", "2"), op("s4", "-"), A("n4", "4"), op("eq", "="), A("r", "5")]),
+  s1: () => row([F("f", "m", "2"), op("eq", "="), A("r", "5"), op("s4", "+"), A("n4", "4")]),
+  s2: () => row([F("f", "m", "2"), op("eq", "="), A("r9", "9")]),
+  s3: () => row([A("ft", "m"), op("eq", "="), A("r9", "9"), op("m", "\\times"), A("fb", "2", YELLOW)]),
 }
 const NUMBOT: Beat[] = [
   partsBeat("nb-parts", "This bar is $x$, cut into $3$ equal parts. One part is $4$. How big is $x$?", { n: 3, one: 4, end: "The $3$ divides $x$. On the other side it multiplies." }),
@@ -75,7 +92,25 @@ const NUMBOT: Beat[] = [
       walk: [{ say: "The $3$ is now multiplying the $7$.", show: lit("fb", "r") }, { say: "Work out $7 \\times 3$.", show: lit("e2") }],
     }),
   ]),
-  solve({ id: "x2", say: "The next part. Let's do it together.", guide: true, card: "(b) Solve $\\dfrac{m}{2} - 4 = 5$.", kind: solveKind({ eq: "m÷2−4=5", u: "m", ops: ["×"], model: ["m÷2=5+4", "m÷2=9", "m=9×2", "m=18"] }) }),
+  ...inQuestion("(b) Solve $\\dfrac{m}{2} - 4 = 5$.", [
+    qIntro("x2-intro", at(E2.s0), { say: "The next part. Let's do it together." }),
+    crossBeat("x2-a", "Leave the fraction till last. Drag the $-4$ across first.", at(E2.s0), {
+      ids: ["n4", "s4"], label: "-4", options: ["$+4$", "$-4$", "$\\div 4$"], answer: 0, notes: SIGN("4", "taken away"), then: S => { S.eqFn = E2.s1 },
+    }),
+    ask("x2-sum", "What does the right side make?", at(E2.s1), {
+      answer: 9, slips: [{ v: "1", say: "The $-4$ became $+4$ when it moved across." }],
+      form: (_S, box) => stack("w", E2.s1(), row([F("g", "m", "2"), op("e2", "="), box])),
+      walk: [{ say: "The right side is $5 + 4$.", show: lit("r", "n4") }, { say: "Add them.", show: lit("e2") }],
+    }),
+    crossBeat("x2-b", "Now what is dividing $m$? Drag it across.", at(E2.s2), {
+      ids: ["fb"], label: "2", options: ["$\\times 2$", "$\\div 2$", "$-2$"], answer: 0, notes: { 1: "The $2$ divides, so across it multiplies.", 2: MOVE }, then: S => { S.eqFn = E2.s3 },
+    }),
+    ask("x2-ans", "So what is $m$?", at(E2.s3), {
+      answer: 18, calc: true, slips: [{ v: "4.5", say: "The $2$ moved across as a times. It is $9 \\times 2$." }, { v: "11", say: "It is $9 \\times 2$, not $9 + 2$." }],
+      form: (_S, box) => stack("w", E2.s3(), row([A("mm", "m"), op("e2", "="), box])),
+      walk: [{ say: "The $2$ now multiplies the $9$.", show: lit("fb", "r9") }, { say: "Work out $9 \\times 2$.", show: lit("e2") }],
+    }),
+  ]),
   pickBeat("nb-whole", "Here the top has two terms. What does the $4$ divide?", S => {
     alone(S)
     S.eqFn = () => frac("f", row([A("t3", "3"), op("ts", "-"), A("tk", "k")]), A("d4", "4", YELLOW))
@@ -93,9 +128,62 @@ const NUMBOT: Beat[] = [
 
 // ── 2. Two fractions ─────────────────────────────────────────────────────
 
+const by = (id: string, t: string) => [A(id, t, BLUE), op(`${id}x`, "\\times", { col: BLUE })]
+const Q4 = () => row([F("a", "2x - 1", "4"), op("p", "+"), F("b", "x - 2", "3"), op("eq", "="), A("r", "2")])
+/** The same with every term multiplied by 12. */
+const Q4T = () => row([...by("m1", "12"), F("a", "2x - 1", "4"), op("p", "+"), ...by("m2", "12"), F("b", "x - 2", "3"), op("eq", "="), ...by("m3", "12"), A("r", "2")])
 const TWO: Beat[] = [
   clearTry("tf-try", "Type one number to multiply every term by. Which one clears both fractions?", { bots: [2, 3], r: 5 }),
-  solve({ id: "x4", say: "Now a past paper question. Let's do it together.", guide: true, card: "Solve the equation $\\dfrac{2x - 1}{4} + \\dfrac{x - 2}{3} = 2$.", kind: solveKind({ eq: "(2x−1)÷4+(x−2)÷3=2", u: "x", model: ["3(2x−1)+4(x−2)=[24]", "6x−3+4x−8=24", "10x−11=24", "10x=35", "x=3.5"] }) }),
+  ...inQuestion("Solve the equation $\\dfrac{2x - 1}{4} + \\dfrac{x - 2}{3} = 2$.", [
+    qIntro("x4-intro", at(Q4), { say: TOGETHER }),
+    ask("x4-lcm", "What's the smallest number that $4$ and $3$ both go into?", at(Q4), {
+      answer: 12,
+      slips: [{ v: "7", say: "That's $4 + 3$. Find a number in both times tables." }, { v: "24", say: "$24$ works too, but there's a smaller one." }, { v: "1", say: "It's the other way round. $4$ and $3$ go into the number." }],
+      form: (_S, box) => stack("w", Q4(), row([A("c", "\\text{both go into}"), op("ce", "\\;"), box])),
+      walk: [{ say: "The bottoms are $4$ and $3$.", show: lit("ab", "bb") }, { say: "Count up in $4$s until $3$ goes in too.", show: lit("ab") }],
+      then: S => later(S, 1.3, S2 => { S2.eqFn = Q4T; S2.eqLit = ["m1", "m1x", "m2", "m2x", "m3", "m3x"]; speak(S2, "So multiply every term by $12$.") }), wait: 5400,
+    }),
+    askAlg("x4-t1", "What does the first term make?", at(Q4T), {
+      target: "3(2x−1)", vars: ["x"], form: "any",
+      mistakes: [
+        { p: P("2x−1"), say: "$12 \\div 4$ is $3$, so $3$ lots of the top are left." },
+        { p: P("6x−1"), say: "The $3$ multiplies all of $2x - 1$. Use a bracket." },
+        { p: P("4(2x−1)"), say: "$12 \\div 4$ is $3$, not $4$." },
+        { p: P("12(2x−1)"), say: "The $4$ still divides. $12 \\div 4$ is $3$." },
+      ],
+      form2: (_S, box) => stack("w", Q4T(), row([...by("q1", "12"), F("qa", "2x - 1", "4"), op("qe", "="), box])),
+      walk: [{ say: "$12 \\div 4$ is $3$, so the bottom is gone.", show: lit("q1", "qab") }, { say: "That leaves $3$ lots of the top, in a bracket.", show: lit("qat") }],
+    }),
+    askAlg("x4-t2", "And the second term?", at(Q4T), {
+      target: "4(x−2)", vars: ["x"], form: "any",
+      mistakes: [
+        { p: P("x−2"), say: "$12 \\div 3$ is $4$, so $4$ lots of the top are left." },
+        { p: P("4x−2"), say: "The $4$ multiplies all of $x - 2$. Use a bracket." },
+        { p: P("3(x−2)"), say: "$12 \\div 3$ is $4$, not $3$." },
+        { p: P("12(x−2)"), say: "The $3$ still divides. $12 \\div 3$ is $4$." },
+      ],
+      form2: (_S, box) => stack("w", Q4T(), row([...by("q2", "12"), F("qb", "x - 2", "3"), op("qe", "="), box])),
+      walk: [{ say: "$12 \\div 3$ is $4$, so the bottom is gone.", show: lit("q2", "qbb") }, { say: "That leaves $4$ lots of the top, in a bracket.", show: lit("qbt") }],
+    }),
+    ask("x4-r", "And the $2$ on the right?", at(Q4T), {
+      answer: 24, calc: true,
+      slips: [{ v: "2", say: "Every term is multiplied by $12$, the $2$ too." }, { v: "14", say: "It is $12 \\times 2$, not $12 + 2$." }, { v: "6", say: "Multiply by $12$. Don't divide." }],
+      form: (_S, box) => stack("w", Q4T(), row([...by("q3", "12"), A("rr", "2"), op("re", "="), box])),
+      walk: [{ say: "The $2$ is a term, so it's multiplied by $12$ as well.", show: lit("m3", "r") }, { say: "Work out $12 \\times 2$.", show: lit("re") }],
+    }),
+    askAlg("x4-exp", "No fractions are left. Multiply out, then put like terms together.", S => { keys(S) }, {
+      target: "10x−11", vars: ["x"],
+      mistakes: [...plus(expandMistakes("3", ["2x", "−1"]), "4x−8"), ...plus(expandMistakes("4", ["x", "−2"]), "6x−3")],
+      form2: (_S, box) => stack("w", row([A("l1", "3(2x - 1)"), op("lp", "+"), A("l2", "4(x - 2)"), op("eq", "="), A("r", "24")]), row([box, op("e2", "="), A("r2", "24")])),
+      walk: [{ say: "$3(2x - 1)$ is $6x - 3$.", show: lit("l1") }, { say: "$4(x - 2)$ is $4x - 8$.", show: lit("l2") }, { say: "Then put the like terms together.", show: lit("e2") }],
+    }),
+    ...steps("x4s", parseEq("10x−11=24"), [
+      { k: "cross", id: "b", text: "Drag the $-11$ across.", options: ["$+11$", "$-11$", "$\\div 11$"], answer: 0, notes: SIGN("11", "taken away") },
+      { k: "sum", side: "R", text: "Work out the right side." },
+      { k: "div", text: "The $10$ multiplies $x$. Drag it across.", options: ["$\\div 10$", "$-10$", "$\\times 10$"], answer: 0, notes: DIVIDE("10") },
+      { k: "final", text: "So what is $x$?" },
+    ]),
+  ]),
   ...practise(
     { id: "x5", say: "Now one on your own.", ask: "Clear the fractions, then solve it line by line.", card: "(c) Solve the equation $\\dfrac{2x - 3}{4} + \\dfrac{5 - x}{3} = 0$.", kind: solveKind({ eq: "(2x−3)÷4+(5−x)÷3=0", u: "x", model: ["3(2x−3)+4(5−x)=[0]", "6x−9+20−4x=0", "2x+11=0", "2x=−11", "x=−5.5"] }) },
     { id: "x5-like", say: LIKE, kind: solveKind({ eq: "(3x−2)÷5+(4−x)÷2=0", u: "x", model: ["2(3x−2)+5(4−x)=[0]", "6x−4+20−5x=0", "x+16=0", "x=−16"] }) },
@@ -114,6 +202,10 @@ const H2 = {
   s0: () => row([frac("f", A("t", "4"), row(den("b", "x", "+", "2"))), op("eq", "="), frac("g", A("r", "3"), row(den("d", "x", "-", "1")))]),
   s1: (S?: Scene) => row([A("t", "4"), op("eq", "="), frac("g", row([A("r", "3"), BR("l", "(", S, YELLOW), ...den("b", "x", "+", "2"), BR("p", ")", S, YELLOW)]), row(den("d", "x", "-", "1")))]),
   s2: (S?: Scene) => row([A("t", "4"), BR("l2", "(", S, YELLOW), ...den("d", "x", "-", "1"), BR("p2", ")", S, YELLOW), op("eq", "="), A("r", "3"), A("l", "(", YELLOW), ...den("b", "x", "+", "2"), A("p", ")", YELLOW)]),
+}
+const E6 = {
+  s0: () => row([frac("f", row([A("t1", "4x"), op("tp", "+"), A("t2", "5")]), row(den("b", "1", "-", "3x"))), op("eq", "="), A("r", "2")]),
+  s1: (S?: Scene) => row([A("t1", "4x"), op("tp", "+"), A("t2", "5"), op("eq", "="), A("r", "2"), BR("l", "(", S, YELLOW), ...den("b", "1", "-", "3x"), BR("p", ")", S, YELLOW)]),
 }
 const XBOT: Beat[] = [
   crossBeat("xb-one", "Now $x$ is on the bottom. Drag the whole bottom over the $=$.", at(H1.s0), {
@@ -134,7 +226,26 @@ const XBOT: Beat[] = [
     landed: "Each top is multiplied by the other bottom.",
     then: landed(H2.s2), wait: 4400,
   }),
-  solve({ id: "x6", say: "Now a past paper question. Let's do it together.", guide: true, card: "(c) Solve $\\dfrac{4x + 5}{1 - 3x} = 2$.", kind: solveKind({ eq: "(4x+5)÷(1−3x)=2", u: "x", model: ["4x+5=[2(1−3x)]", "4x+5=2−6x", "4x+6x=2−5", "10x=−3", "x=−0.3"] }) }),
+  ...inQuestion("(c) Solve $\\dfrac{4x + 5}{1 - 3x} = 2$.", [
+    qIntro("x6-intro", at(E6.s0), { say: TOGETHER }),
+    crossBeat("x6-move", "Drag the whole bottom across.", at(E6.s0), {
+      ids: ["b1", "bs", "b2"], label: "1 - 3x", options: OPTS("1 - 3x"), answer: 0,
+      notes: { 1: "The bottom divides, so across it multiplies.", 2: MOVE }, then: landed(E6.s1), wait: 3800,
+    }),
+    askAlg("x6-exp", "Multiply out $2(1 - 3x)$.", at(E6.s1), {
+      target: "2−6x", vars: ["x"], form: "expanded", mistakes: expandMistakes("2", ["1", "−3x"]),
+      form2: (_S, box) => stack("w", E6.s1(), row([A("lt", "4x + 5"), op("e2", "="), box])),
+      walk: [{ say: "First $2 \\times 1$.", show: lit("r", "b1") }, { say: "Then $2 \\times (-3x)$.", show: lit("r", "bs", "b2") }],
+    }),
+    ...steps("x6s", parseEq("4x+5=2−6x"), [
+      { k: "cross", id: "d", text: "Get both $x$ terms on the left. Drag the $-6x$ across.", options: ["$+6x$", "$-6x$", "$\\div 6x$"], answer: 0, notes: SIGN("6x", "taken away") },
+      { k: "cross", id: "b", text: "Now drag the $+5$ to the right, with the other number.", options: ["$-5$", "$+5$", "$\\div 5$"], answer: 0, notes: SIGN("5", "added") },
+      { k: "sum", side: "L", text: "Put the $x$ terms together." },
+      { k: "sum", side: "R", text: "And work out the right side." },
+      { k: "div", text: "The $10$ multiplies $x$. Drag it across.", options: ["$\\div 10$", "$-10$", "$\\times 10$"], answer: 0, notes: DIVIDE("10") },
+      { k: "final", text: "So what is $x$?" },
+    ]),
+  ]),
   ...practise(
     { id: "x7", say: "Now one on your own.", ask: "Solve it line by line.", card: "(a) Solve $\\dfrac{2 - 5x}{3x + 10} = 3$.", kind: solveKind({ eq: "(2−5x)÷(3x+10)=3", u: "x", model: ["2−5x=[3(3x+10)]", "2−5x=9x+30", "2−30=9x+5x", "−28=14x", "x=−2"] }) },
     { id: "x7-like", say: LIKE, kind: solveKind({ eq: "(1−4x)÷(x+5)=2", u: "x", model: ["1−4x=[2(x+5)]", "1−4x=2x+10", "1−10=2x+4x", "−9=6x", "x=−1.5"] }) },
@@ -144,6 +255,13 @@ const XBOT: Beat[] = [
 // ── 4. x on two bottoms ──────────────────────────────────────────────────
 
 const T0 = () => row([F("a", "4", "x - 1"), op("p", "+"), F("b", "3", "x + 2"), op("eq", "="), A("r", "2")])
+const B1 = "(x - 1)", B3 = "(x - 3)"
+const Q8 = () => row([F("a", "x", "x - 1"), op("p", "-"), F("b", "5", "x - 3"), op("eq", "="), A("r", "1")])
+/** One term times both bottoms. */
+const T8 = (t: ENode, box: ENode) => row([t, op("tx", "\\times"), A("c1", B1, BLUE), A("c2", B3, BLUE), op("te", "="), box])
+const L8 = () => row([A("l1", `x${B3}`), op("lm", "-"), A("l2", `5${B1}`), op("eq2", "="), A("r2", `${B1}${B3}`)])
+/** Both sides multiplied out; `t0`: the x² of each side struck, one after the other. */
+const M8 = (t0?: number) => row([atom("a1", "x^2", { col: BLUE, ...(t0 === undefined ? {} : { strike: t0 }) }), op("am", "-"), A("a2", "8x"), op("ap", "+"), A("a3", "5"), op("e5", "="), atom("b1", "x^2", { col: BLUE, ...(t0 === undefined ? {} : { strike: t0 + 0.5 }) }), op("bm", "-"), A("b2", "4x"), op("bp", "+"), A("b3", "3")])
 const XTWO: Beat[] = [
   clearPick("xt-pick", "Two bottoms, and three terms. What do we multiply every term by?", {
     eq: T0, answer: 2,
@@ -158,7 +276,55 @@ const XTWO: Beat[] = [
     terms: [{ top: "4", bot: 0, left: "4(x + 2)" }, { top: "3", bot: 1, left: "3(x - 1)" }],
     r: "2", rLeft: "2(x - 1)(x + 2)", end: "No fractions are left. Each top kept the other bracket.",
   }),
-  solve({ id: "x8", say: "Now a past paper question. Let's do it together.", guide: true, card: "Solve $\\dfrac{x}{x - 1} - \\dfrac{5}{x - 3} = 1$.", kind: solveKind({ eq: "x÷(x−1)−5÷(x−3)=1", u: "x", ops: ["x²"], model: ["x(x−3)−5(x−1)=[(x−1)(x−3)]", "x²−3x−5x+5=x²−4x+3", "−8x+5=−4x+3", "−8x+4x=3−5", "−4x=−2", "x=0.5"] }) }),
+  ...inQuestion("Solve $\\dfrac{x}{x - 1} - \\dfrac{5}{x - 3} = 1$.", [
+    qIntro("x8-intro", at(Q8), { say: TOGETHER }),
+    askAlg("x8-t1", "Multiply every term by both bottoms. What does the first one make?", S => { keys(S) }, {
+      target: "x(x−3)", vars: ["x"], form: "any",
+      mistakes: [{ p: P("x(x−1)"), say: "$x - 1$ is the one that cancels. The other bracket is left." }, { p: P("x"), say: "Only $x - 1$ cancels. The other bracket is still there." }],
+      form2: (_S, box) => stack("w", Q8(), T8(F("t", "x", "x - 1"), box)),
+      walk: [{ say: "$(x - 1)$ cancels with the bottom.", show: lit("tb", "c1") }, { say: "The top is left, times the other bracket.", show: lit("tt", "c2") }],
+    }),
+    askAlg("x8-t2", "And the second one?", S => { keys(S) }, {
+      target: "5(x−1)", vars: ["x"], form: "any",
+      mistakes: [{ p: P("5(x−3)"), say: "$x - 3$ is the one that cancels. The other bracket is left." }, { p: P("5"), say: "Only $x - 3$ cancels. The other bracket is still there." }],
+      form2: (_S, box) => stack("w", Q8(), T8(F("t", "5", "x - 3"), box)),
+      walk: [{ say: "$(x - 3)$ cancels with the bottom.", show: lit("tb", "c2") }, { say: "The top is left, times the other bracket.", show: lit("tt", "c1") }],
+    }),
+    askAlg("x8-t3", "And the $1$ on the right?", S => { keys(S) }, {
+      target: "(x−1)(x−3)", vars: ["x"], form: "any", algOps: ["x²"],
+      mistakes: [{ p: P("1"), say: "The $1$ is a term too, so both brackets multiply it." }],
+      form2: (_S, box) => stack("w", Q8(), T8(A("tt", "1"), box)),
+      walk: [{ say: "The $1$ has no bottom, so nothing cancels.", show: lit("tt") }, { say: "Both brackets stay.", show: lit("c1", "c2") }],
+    }),
+    askAlg("x8-left", "No fractions are left. Multiply out the left side.", S => { keys(S) }, {
+      target: "x²−8x+5", vars: ["x"],
+      mistakes: [
+        { p: P("x²−8x−5"), say: "$-5 \\times (-1)$ is $+5$. The minus goes to both terms." },
+        { p: P("x²−2x+5"), say: "Put $-3x - 5x$ together again. Both are taken away." },
+        ...plus(expandMistakes("x", ["x", "−3"]), "−5x+5"), ...plus(expandMistakes("−5", ["x", "−1"]), "x²−3x"),
+      ],
+      form2: (_S, box) => stack("w", L8(), row([box, op("e3", "="), A("r3", `${B1}${B3}`)])),
+      walk: [{ say: "First $x$ times its bracket.", show: lit("l1") }, { say: "Then $-5$ times both terms in its bracket.", show: lit("lm", "l2") }, { say: "Put the like terms together.", show: lit("e3") }],
+    }),
+    askAlg("x8-right", "Now multiply out the right side.", S => { keys(S) }, {
+      target: "x²−4x+3", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "−1"], ["x", "−3"]),
+      form2: (_S, box) => stack("w", row([A("l3", "x^2 - 8x + 5"), op("e3", "="), A("r3", `${B1}${B3}`)]), row([A("l4", "x^2 - 8x + 5"), op("e4", "="), box])),
+      walk: [{ say: "The $x$ times both terms, then the $-1$ times both.", show: lit("r3") }, { say: "Put the like terms together.", show: lit("e4") }],
+    }),
+    tapAtoms("x8-same", "One term is the same on both sides. Tap it.", at(() => M8()), {
+      taps: ["a1", "a2", "a3", "b1", "b2", "b3"], right: ["a1", "b1"],
+      notes: { a2: "The other side has $-4x$, so that isn't the same.", b2: "The other side has $-8x$, so that isn't the same.", a3: "The other side has $+3$, so that isn't the same.", b3: "The other side has $+5$, so that isn't the same." },
+      then: S => { const t = S.time + 0.5; S.eqFn = () => M8(t); speak(S, "Take $x^2$ off both sides, and it's gone.") }, wait: 4600,
+    }),
+    ...steps("x8s", parseEq("−8x+5=−4x+3"), [
+      { k: "cross", id: "c", text: "Get both $x$ terms on the left. Drag the $-4x$ across.", options: ["$+4x$", "$-4x$", "$\\div 4x$"], answer: 0, notes: SIGN("4x", "taken away") },
+      { k: "cross", id: "b", text: "Now drag the $+5$ to the right, with the other number.", options: ["$-5$", "$+5$", "$\\div 5$"], answer: 0, notes: SIGN("5", "added") },
+      { k: "sum", side: "L", text: "Put the $x$ terms together." },
+      { k: "sum", side: "R", text: "And work out the right side." },
+      { k: "div", text: "The $-4$ multiplies $x$. Drag it across.", options: ["$\\div (-4)$", "$\\div 4$", "$\\times (-4)$"], answer: 0, notes: { 1: "The minus goes with the $4$. Divide by $-4$.", 2: "Moving across does the opposite of multiplying." } },
+      { k: "final", text: "So what is $x$?" },
+    ]),
+  ]),
   ...practise(
     { id: "x9", say: "Now one on your own.", ask: "Clear the fractions first.", card: "Solve.\n$\\dfrac{3x}{x - 1} + \\dfrac{4}{x + 2} = 3$", kind: solveKind({ eq: "3x÷(x−1)+4÷(x+2)=3", u: "x", ops: ["x²"], model: ["3x(x+2)+4(x−1)=[3(x−1)(x+2)]", "3x²+6x+4x−4=3x²+3x−6", "10x−4=3x−6", "10x−3x=−6+4", "7x=−2", "x=−2÷7"] }) },
     { id: "x9-like", say: "Here's another past paper question like it.", card: "Solve $\\dfrac{3x}{x + 1} - \\dfrac{2}{x - 1} = 3$.", kind: solveKind({ eq: "3x÷(x+1)−2÷(x−1)=3", u: "x", ops: ["x²"], model: ["3x(x−1)−2(x+1)=[3(x+1)(x−1)]", "3x²−3x−2x−2=3x²−3", "−5x−2=−3", "−5x=−1", "x=1÷5"] }) },
@@ -168,8 +334,39 @@ const XTWO: Beat[] = [
 // ── 5. When x² stays ─────────────────────────────────────────────────────
 
 const ROOTS = ["x²", "±", "sqrt", "∨"]
+const E10 = {
+  s0: () => row([frac("f", A("t", "5x"), row(den("b", "x", "-", "3"))), op("eq", "="), A("r1", "x"), op("rp", "+"), A("r2", "4")]),
+  s1: (S?: Scene) => row([A("t", "5x"), op("eq", "="), BR("l1", "(", S), A("r1", "x"), op("rp", "+"), A("r2", "4"), BR("p1", ")", S), BR("l2", "(", S, YELLOW), ...den("b", "x", "-", "3"), BR("p2", ")", S, YELLOW)]),
+}
 const QUAD: Beat[] = [
-  solve({ id: "x10", say: "In this one the $x^2$ stays. Let's do it together.", guide: true, card: "Solve.\n$\\dfrac{5x}{x - 3} = x + 4$", kind: solveKind({ eq: "5x÷(x−3)=x+4", u: "x", ops: ["x²", "∨"], model: ["5x=[(x+4)(x−3)]", "5x=x²+x−12", "0=x²−4x−12", "(x−6)(x+2)=0", "x=6∨x=−2"] }) }),
+  ...inQuestion("Solve.\n$\\dfrac{5x}{x - 3} = x + 4$", [
+    qIntro("x10-intro", at(E10.s0), { say: "In this one the $x^2$ stays. Let's do it together." }),
+    crossBeat("x10-move", "Drag the whole bottom across.", at(E10.s0), {
+      ids: ["b1", "bs", "b2"], label: "x - 3", options: OPTS("x - 3"), answer: 0,
+      notes: { 1: "The bottom divides, so across it multiplies.", 2: MOVE }, landed: "It multiplies all of $x + 4$, so that needs a bracket too.", then: landed(E10.s1), wait: 4600,
+    }),
+    askAlg("x10-exp", "Multiply out the right side.", at(E10.s1), {
+      target: "x²+x−12", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "4"], ["x", "−3"]),
+      form2: (_S, box) => stack("w", E10.s1(), row([A("lt", "5x"), op("e2", "="), box])),
+      walk: [{ say: "The $x$ times both terms, then the $4$ times both.", show: lit("r1", "r2", "b1", "bs", "b2") }, { say: "Put the like terms together.", show: lit("e2") }],
+    }),
+    askAlg("x10-zero", "Move the $5x$ across, so that side is $0$. What's on the other side?", S => { keys(S) }, {
+      target: "x²−4x−12", vars: ["x"],
+      mistakes: [{ p: P("x²+6x−12"), say: "Moving across, $5x$ becomes $-5x$. So it's $x - 5x$." }, { p: P("x²−4x+12"), say: "The $-12$ stays as it is. Only the $5x$ moves." }],
+      form2: (_S, box) => stack("w", row([A("lt", "5x"), op("e2", "="), A("q", "x^2 + x - 12")]), row([A("z", "0"), op("e3", "="), box])),
+      walk: [{ say: "The $5x$ moves across and becomes $-5x$.", show: lit("lt") }, { say: "Put it together with the $+x$.", show: lit("q") }],
+    }),
+    askAlg("x10-fac", "Now factorise it.", S => { keys(S) }, {
+      target: "(x−6)(x+2)", vars: ["x"], form: "factorised",
+      form2: (_S, box) => stack("w", row([A("z", "0"), op("e3", "="), A("q", "x^2 - 4x - 12")]), row([A("z2", "0"), op("e4", "="), box])),
+      walk: [{ say: "Find two numbers that multiply to $-12$.", show: lit("q") }, { say: "They have to add to $-4$ as well.", show: lit("q") }],
+    }),
+    askRoots("x10-ans", "So what are the two answers?", S => { keys(S) }, {
+      roots: [6, -2], from: ["x - 6", "x + 2"],
+      above: () => row([atom("qz", "0"), op("qe", "="), ...twoBr("q", ["x", "−6"], ["x", "+2"])]),
+      walk: [{ say: "What makes the first bracket $0$?", show: lit("ql1", "qa0", "qas1", "qa1", "qr1") }, { say: "And what makes the second one $0$?", show: lit("ql2", "qb0", "qbs1", "qb1", "qr2") }],
+    }),
+  ]),
   ...practise(
     { id: "x11", say: "Now one on your own.", ask: "Clear the fractions, then get $0$ on one side.", card: "(d) Solve $\\dfrac{2}{x + 3} + \\dfrac{5}{x - 2} = 1$.\nShow all your working and give your answers correct to 2 decimal places.", kind: solveKind({ eq: "2÷(x+3)+5÷(x−2)=1", u: "x", dp: 2, ops: ROOTS, model: ["2(x−2)+5(x+3)=[(x+3)(x−2)]", "2x−4+5x+15=x²+x−6", "7x+11=x²+x−6", "0=x²−6x−17", "x=(6±√([104]))÷2", "x=8.10∨x=−2.10"] }) },
     { id: "x11-like", say: "Here's another past paper question like it.", card: "(c) Solve $\\dfrac{4}{x - 1} + \\dfrac{2}{2x + 3} = 1$.\nShow all your working and give your answers correct to 2 decimal places.", kind: solveKind({ eq: "4÷(x−1)+2÷(2x+3)=1", u: "x", dp: 2, ops: ROOTS, model: ["4(2x+3)+2(x−1)=[(x−1)(2x+3)]", "8x+12+2x−2=2x²+x−3", "10x+10=2x²+x−3", "0=2x²−9x−13", "x=(9±√([185]))÷4", "x=5.65∨x=−1.15"] }) },
@@ -242,7 +439,7 @@ const PARTS: [string, string][] = [
   ["tf-try", "Two fractions"],
   ["xb-one", "x on the bottom"],
   ["xt-pick", "x on two bottoms"],
-  ["x10", "When x² stays"],
+  ["x10-intro", "When x² stays"],
   ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)

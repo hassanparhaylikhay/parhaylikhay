@@ -16,4 +16,11 @@ playNumber("equations-with-fractions", "play-fraceq", {
   "xt-pick": async c => { await c.pick(0); await c.voiceLike(/still on the bottom/, "one bracket"); await c.solve("xt-pick") },
   "xt-c-0": async c => { await c.tapAtom("c10"); await c.noteLike(/That's x \+ 2/, "the other bracket"); await c.solve("xt-c-0") },
   "xt-c-r": async c => { await c.pick(1); await c.voiceLike(/is a term too/, "left as it was"); await c.solve("xt-c-r") },
+  // the first question of each sort, done together: a wrong try at a step here and there
+  "x2-sum": async c => { await c.slip("1", /became \+4/); await c.solve("x2-sum") },
+  "x4-lcm": async c => { await c.slip("24", /smaller one/); await c.solve("x4-lcm") },
+  "x4-t1": async c => { await c.slip("2x−1", /3 lots/); await c.solve("x4-t1") },
+  "x8-t1": async c => { await c.slip("x", /still there/); await c.solve("x8-t1") },
+  "x8-same": async c => { await c.tapAtom("a2"); await c.noteLike(/isn't the same/, "−8x"); await c.solve("x8-same") },
+  "x10-ans": async c => { await c.slip("6\n2", /What makes x \+ 2 equal to 0/); await c.solve("x10-ans") },
 })

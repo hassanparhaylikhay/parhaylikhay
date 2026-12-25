@@ -13,4 +13,7 @@ playNumber("changing-the-subject", "play-subject", {
   "sq-undo": async c => { await step(c, "sq"); await c.noteLike(/\+2 came after it/, "the square first"); await step(c, "p2"); await c.sleep(1500); await step(c, "p2"); await c.noteLike(/undone already/, "the same one again"); await c.solve("sq-undo") },
   "tw-num": async c => { await c.slip("9", /7 \+ 2/); await c.solve("tw-num") },
   "tw-let": async c => { await c.slip("2−r", /Start with r/); await c.solve("tw-let") },
+  // the first question of each sort, done together: a wrong try at a step here and there
+  "x7-a": async c => { await c.pick(1); await c.noteLike(/opposite of a root/, "another root"); await c.solve("x7-a") },
+  "x9-b": async c => { await c.slip("rt−5", /5 as well/); await c.solve("x9-b") },
 })

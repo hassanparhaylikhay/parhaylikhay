@@ -217,6 +217,8 @@ export interface Go {
   /** the letter that can go: 0 the first, 1 the second */
   w: 0 | 1
   end: string
+  /** the number of the line they make is left for the student (the beat after asks for it) */
+  blank?: boolean
 }
 /** The line two others make, added or taken away. */
 export const madeOf = (a: Eq3, b: Eq3, add: boolean) => a.map((c, i) => (add ? c + b[i] : c - b[i])) as Eq3
@@ -233,7 +235,7 @@ export function goBeat(id: string, text: string, o: Go & { after?: number }): Be
         const ok = pick === add, strike = ok ? { w: o.w, t: at + 0.5 } : undefined
         const e = pick === null ? null : madeOf(o.a, o.b, pick)
         return block(o.p, { id: `${o.p}a`, e: o.a, strike }, { id: `${o.p}b`, e: o.b, op: pick === null ? undefined : pick ? "+" : "-", strike }, v,
-          e ? { id: `${o.p}${ok ? "g" : "h"}`, e, lit: ok ? undefined : o.w } : undefined, [true, false].map(k => ({ e: madeOf(o.a, o.b, k) })))
+          e ? { id: `${o.p}${ok ? "g" : "h"}`, e, lit: ok ? undefined : o.w, box: ok && o.blank ? atom(`${o.p}gq`, "\\square", { col: QUIET }) : undefined } : undefined, [true, false].map(k => ({ e: madeOf(o.a, o.b, k) })))
       }
       choose(S, ["Add the lines", "Take one line away"], add ? 0 : 1, (S2, k, right) => {
         pick = k === 0
@@ -256,7 +258,7 @@ export function goBeat(id: string, text: string, o: Go & { after?: number }): Be
  * multiplied by, and every term of it changes together. It is done when one
  * letter has the same number in front of it in both lines (or the opposite one).
  */
-export function matchBeat(id: string, text: string, o: { p: string; a: Eq3; b: Eq3; v?: Two; /** which lines can be multiplied */ can: [boolean, boolean]; most?: number; end: (letter: string, term: string) => string }): Beat {
+export function matchBeat(id: string, text: string, o: { p: string; a: Eq3; b: Eq3; v?: Two; /** which lines can be multiplied */ can: [boolean, boolean]; most?: number; /** the letter that matches is kept under this name, for the beats after */ keep?: string; end: (letter: string, term: string) => string }): Beat {
   const v = o.v ?? XY, most = o.most ?? 5, base = [o.a, o.b]
   let by = [1, 1], touched = 0, moved = false
   const now = (i: number) => base[i].map(c => c * by[i]) as Eq3
@@ -307,6 +309,7 @@ export function matchBeat(id: string, text: string, o: { p: string; a: Eq3; b: E
         const w = same()
         if (w === null) { const [a, b] = [now(0), now(1)]; speak(S2, to === 1 ? `Line $(${i + 1})$ is back as it was.` : o.can[0] && o.can[1] ? `Every term of line $(${i + 1})$ is times $${to}$.` : `Every term is times $${to}$. $${T(a[1], v[1])}$ and $${T(b[1], v[1])}$ don't match yet.`); return }
         S2.got.add("match")
+        if (o.keep) S2.saved[o.keep] = w
         S2.atomTaps = null
         S2.flashGood = 1
         S2.touched = "eq"

@@ -52,8 +52,8 @@ const PICKS = {
   "negative-numbers": "ud-rest",
   "order-of-operations": "wf-loose",
   "ordering-numbers": "x2-col",
-  "algebra-basics": "lt-slide",
-  "expanding-and-factorising": "tb-p4",
+  "algebra-basics": "lb-own",
+  "expanding-and-factorising": "tb-sum",
   "solving-equations": "bl-share",
   "changing-the-subject": "fm-read",
   "simultaneous-equations": "sp-line",
@@ -118,7 +118,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "solving-equations", "travel-graphs", "speed-time-graphs",
+  "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
 ])
 /** Minimal graphs: no axis numbers or names, no point letters (the shape says it). */
@@ -155,7 +155,6 @@ const WAIT = {
   "time-speed-rates": 4600,
   "negative-numbers": 5600,
   "ordering-numbers": 4400,
-  "algebra-basics": 5200,
   "expanding-and-factorising": 3600,
   "solving-equations": 4600,
   "changing-the-subject": 4200,

@@ -1,300 +1,267 @@
 /**
- * Expanding and factorising (2.2), on the number board.
+ * Expanding and factorising (2.2) on the open board, with algebra tiles and
+ * boxes for the ideas.
  *
- * One bracket: 3(x + 2) is three rows of tiles (three x's and six ones), then
- * the same as a rectangle 3 high and x + 2 long, cut into 3x and 6; on paper,
- * claws from the outside term to each term inside. A minus outside multiplies
- * both terms. Two brackets: the rectangle (x + 3) by (x + 2), its four parts
- * written one at a time, then the grid drawn on paper (sizes do not matter),
- * then arrows with no grid, the like terms in the middle collected.
- * (x − 5)² is (x − 5)(x − 5). An unfinished answer (like terms left) is kept
- * as a line and the student finishes it on the next.
- * Factorising is expanding backwards: each term written as the biggest
- * common factor times what is left, the factor written once in front of a
- * bracket. Letters too: each term as all its factors, what is in both comes
- * out. Every typed answer is diagnosed (poly.ts): which slip gives it.
+ * By hand first: rows of tiles are pulled down, so 3(x + 2) is three rows of
+ * x + 2. What a number multiplies is tapped, and arrows go to it. Two terms
+ * are written out in full, and their numbers and letters gathered. The four
+ * parts of a rectangle are worked out for two brackets, then every pair of
+ * terms is found without one. For factorising the tiles are shared into equal
+ * rows, a missing side is found, and what two terms have in common is tapped
+ * and goes outside. Each new thing in a question has a small step of its own
+ * before it. The first exam question of each kind is guided, a piece at a
+ * time; the rest are done on the open board.
  *
- * Exam questions (read from the papers, answers from the mark schemes):
- * w24_11 Q5(b) 15x − 10; w23_21 Q7(b) 11x + 1; s22_11 Q13(a) (i) x² − x − 12
- * (ii) x + 12; s22_22 Q2(b) 7x − 8; w20_11 Q3(b) 7 + 5y; w22_11 Q12(b)
- * x² + 2x − 15; s21_11 Q8(b) x² − 10x + 25; s23_11 Q14(b) 2x² − 11x − 21;
- * w23_11 Q21(a) 3(2a − 3); w22_11 Q8 3a(a + 4); s22_22 Q2(d) 4r(3r − 2s).
+ * Exam questions (read from the printed papers, answers from the mark schemes):
+ * w24_11 Q5(b) 15x − 10; s21_22 Q3(d) 6y³ + 15y; w23_21 Q7(b) 11x + 1; s22_11
+ * Q13(a)(ii) x + 12, like it s23_11 Q14(a) 9x − 1; w20_11 Q3(b) 7 + 5y, like it
+ * w19_11 Q11(a) 13 − 15k; s22_11 Q13(a)(i) x² − x − 12; w22_11 Q12(b)
+ * x² + 2x − 15, like it w21_11 Q23(a) x² + 3x − 10; s21_11 Q8(b)
+ * x² − 10x + 25, like it s19_12 Q13(a) x² − 6x + 9; s23_11 Q14(b)
+ * 2x² − 11x − 21; w16_21 Q2(c) 9a² + 6ab + b²; s25_13 Q23(a)
+ * 2x³ + 3x² − 17x − 30; w23_11 Q21(a)
+ * 3(2a − 3); s19_11 Q10(a) 5(5x − 1); w22_11 Q8 3a(a + 4); s22_22 Q2(d)
+ * 4r(3r − 2s), like it s23_22 Q2(b) 3c(2a − 9). The check: w22_11 Q12(a)
+ * −2x − 3; s23_12 Q20(a) 8x² + 18xy − 5y², like it w24_12 Q20(b)
+ * 8c² + 30cd − 27d²; w24_12 Q11 2m(2m − 7), like it s20_11 Q7(a) 3c(2c² + 3);
+ * w25_22 Q7 5x(4x − y), like it s25_23 Q14(a) 5x(x + 3y); w25_21 Q24
+ * 3x³ + 2x² − 17x + 12.
  *
- * Colours: x terms blue, numbers yellow, the side still to find pink, claws
- * yellow, green only when right.
+ * Colours: x blue, numbers yellow in tiles and boxes, the side still to find
+ * pink, arrows yellow and pink, green only when right.
  */
 
 import { applyParts } from "../chapter"
-import { atom, row, op, eqSlow, type ENode } from "../equation"
-import { type Scene, type ABCol, BLUE, YELLOW, PINK, resetBeat, later, atiles, abox, XLEN } from "./scene"
-import { type Beat, type Walk, look, watch, room, ask, askAlg, stack, inQuestion, qIntro, withSay, grow, growDown, writeOn } from "./kit"
-import { texOf, terms, brk, claws, twoBr, arrows4, lineOf } from "./algrow"
-import { P, add, expandMistakes, twoBracketMistakes, factorMistakes, likeMistakes, type Mistake } from "./poly"
+import { type ENode, atom, op, row } from "../equation"
+import { type Scene, BLUE, PINK, YELLOW, abox, atiles, later, resetBeat } from "./scene"
+import { type Beat, ask, askAlg, askBoxes, inQuestion, look, multiBox, pickBeat, qIntro, room, withSay, working } from "./kit"
+import { brk, lineOf, terms, twoBr } from "./algrow"
+import { expandMistakes, likeMistakes, twoBracketMistakes } from "./poly"
+import { speak } from "./openboard"
+import { type Common, clawBeat, commonBeat, commonLines, commonRings, fillBeat, gatherBeat, pairsBeat, rowTiles, rowsBeat, shareBeat, side, sidesBeat, tapAll } from "./expand-byhand"
+import { type Expr, exprKind } from "./openexpr"
+import { checkUp, lookBack, practise } from "./open-kit"
 
-// ── helpers ──────────────────────────────────────────────────────────────
-
-const keys = (S: Scene, eq = 3) => { resetBeat(S); room(S, true, eq, 3, true) }
+const keys = (S: Scene, eq = 2.4) => { resetBeat(S); room(S, true, eq, 3, true) }
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
-/** A side of the area box for a term: an x part is long (x is not a whole number), a number is its own size. */
-const side = (tex: string, o: { ask?: boolean } = {}): ABCol => {
-  const letter = /[a-z]/.test(tex)
-  const n = Math.abs(Number(tex.replace(/[^\d.]/g, "")) || 1)
-  return { tex: texOf(tex), w: letter ? XLEN * (tex.replace(/^[−+]/, "").match(/^\d+/) ? Math.min(2, n) : 1) : Math.max(1, Math.min(5, n)), col: letter ? BLUE : YELLOW, ask: o.ask }
-}
-const lit = (cells: string[]) => (S: Scene) => { if (S.abox) S.abox.lit = cells }
-/** Like terms boxed in their colours on the line "c": the x terms blue, the numbers yellow. */
-const likeBoxes = (S: Scene) => { S.boxes = [{ ids: ["c0"], col: BLUE, t0: S.time + 0.5 }, { ids: ["cs2", "c2"], col: BLUE, t0: S.time + 0.8 }, { ids: ["cs1", "c1"], col: YELLOW, t0: S.time + 1.2 }, { ids: ["cs3", "c3"], col: YELLOW, t0: S.time + 1.5 }] }
+const TOGETHER = "A past paper question. Let's do it together.", OWN = "Now one on your own.", LINES = "Write each line, as you would on paper.", LIKE = "Here's one like it, with new numbers.", REAL = "Here's another past paper question like it."
 
-/** Mistakes in one part of an answer, the rest of it right (2(2x + 5) + 3(x − 6): a slip in the first bracket, the second done right). */
-const plus = (ms: Mistake[], rest: string): Mistake[] => ms.map(m => ({ p: add(m.p, P(rest)), say: m.say }))
+const expanded = (from: string, model: string[], more: Partial<Expr> = {}) => exprKind({ from, form: "expanded", model, ...more })
+const factorised = (from: string, answer: string, more: Partial<Expr> = {}) => exprKind({ from, form: "factorised", model: [answer], ...more })
+
+/** Boxes round the like terms on a line of working: each kind (its places on the line) in its own colour. */
+const alike = (p: string, ...kinds: [string, number[]][]) => (S: Scene) => { S.boxes = kinds.flatMap(([col, at], k) => at.map((i, n) => ({ ids: i ? [`${p}s${i}`, `${p}${i}`] : [`${p}0`], col, t0: S.time + 0.5 + k * 0.7 + n * 0.3 }))) }
+/** Arrows from what is outside a bracket to the two terms inside, one after the other. */
+const arrows = (p: string) => (S: Scene) => { S.claws = [0, 1].map(i => ({ from: `${p}o`, to: `${p}t${i}`, col: YELLOW, t0: S.time + 0.3 + i * 0.8 })) }
+/** The product being worked out, lit. */
+const litProduct = (S: Scene) => { S.eqLit = Object.keys(S.eq.atoms).filter(id => /^f[ab]\d$/.test(id)) }
 
 // ── 1. One bracket ───────────────────────────────────────────────────────
 
-const rowsOfX2 = (o: { lit?: "x" | "1" } = {}) => (S: Scene) =>
-  atiles(S, [0, 1, 2].flatMap(r => [{ id: `x${r}`, k: "x" as const, row: r, g: "x", lit: o.lit === "x", at: 0.3 + r * 0.5 }, { id: `u${r}a`, k: "1" as const, row: r, g: "1", lit: o.lit === "1", at: 0.4 + r * 0.5 }, { id: `u${r}b`, k: "1" as const, row: r, g: "1", lit: o.lit === "1", at: 0.5 + r * 0.5 }]))
-const box3 = (cells: (string | null)[], o: { lit?: string[] } = {}) => (S: Scene) => abox(S, [side("x"), side("2")], [side("3")], [cells], o)
-
+const X2 = (S: Scene, lit?: "x" | "1") => { atiles(S, rowTiles(1, 2, 3, lit), { block: true }) }
 const ONE: Beat[] = [
-  watch("eb-rows", "$3(x + 2)$ means three lots of $x + 2$.", S => { alone(S); rowsOfX2()(S); lineOf(...brk("a", "3", ["x", "+2"]))(S) }, 5),
-  watch("eb-count", "Altogether that's three $x$s and six ones, so $3x + 6$.", S => {
-    alone(S); rowsOfX2({ lit: "x" })(S); lineOf(...brk("a", "3", ["x", "+2"]), op("e", "="), atom("r", "3x + 6"))(S)
-    later(S, 2, rowsOfX2({ lit: "1" }))
-  }, 5.6),
-  watch("eb-box", "Here it is as a rectangle, $3$ high and $x + 2$ long.", S => { alone(S); box3([null, null])(S); lineOf(...brk("a", "3", ["x", "+2"]))(S) }, 5),
-  watch("eb-p1", "The first part is $3 \\times x$, which is $3x$.", S => { alone(S); box3(["3x", null], { lit: ["0-0"] })(S); lineOf(...brk("a", "3", ["x", "+2"]))(S) }, 4.8),
-  watch("eb-p2", "The second part is $3 \\times 2$, which is $6$.", S => { alone(S); box3(["3x", "6"], { lit: ["0-1"] })(S); lineOf(...brk("a", "3", ["x", "+2"]), op("e", "="), atom("r", "3x + 6"))(S) }, 5),
-  watch("eb-claw", "On paper, multiply the outside by each term inside.", S => {
-    alone(S); grow(S, brk("a", "3", ["x", "+2"]), [op("e", "="), atom("r", "3x + 6")], 2.4); look(S, ["eq"]); claws("a", 2)(S)
-  }, 5.4),
-  askAlg("eb-a1", "Expand $4(2x - 3)$.", S => { keys(S); abox(S, [side("2x"), side("−3")], [side("4")], [[null, null]]) }, {
-    target: "8x−12", vars: ["x"], form: "expanded", mistakes: expandMistakes("4", ["2x", "−3"]), form2: (_S, box) => row([...brk("q", "4", ["2x", "−3"]), op("qe", "="), box]),
-    slips: [{ v: "8x−3", say: "The $4$ multiplies the $3$ as well." }, { v: "6x−7", say: "Multiply, don't add. It is $4 \\times 2x$." }],
+  rowsBeat("eb-rows", "Pull the yellow dot down to make $3$ rows of $x + 2$.", { x: 1, ones: 2, to: 3, hi: 5, end: "Three rows of $x + 2$ is written $3(x + 2)$." }),
+  askBoxes("eb-count", "Count all the tiles. How much is that?", S => { keys(S); X2(S) }, {
+    n: 2, shape: "split", typed: "3\n6", answer: 3,
+    check: (_S, [a, b]) => {
+      if (a === 3 && b === 6) return { v: "right" }
+      if (a === 6 && b === 3) return { v: "wrong", say: "The long tiles are $x$. Count those first." }
+      if (a === 1 && b === 2) return { v: "wrong", say: "That's one row. Count all three." }
+      return { v: "wrong", say: a !== 3 ? "Every row has one long tile. Count them all." : b === 2 ? "Every row has $2$ small tiles. Count them all." : "There are $3$ rows with $2$ small tiles in each." }
+    },
+    form: S => row([...brk("q", "3", ["x", "+2"]), op("e", "="), multiBox(S, 0), atom("bx", "x", { col: BLUE }), op("p", "+"), multiBox(S, 1)]),
     walk: [
-      { say: "$4 \\times 2x$ is the first part.", show: S => { lit(["0-0"])(S); S.claws = [{ from: "qo", to: "qt0", col: YELLOW, t0: S.time }] } },
-      { say: "$4 \\times (-3)$ is the second part.", show: S => { lit(["0-1"])(S); S.claws = [{ from: "qo", to: "qt1", col: YELLOW, t0: S.time }] } },
+      { say: "Every row has one long tile.", show: S => X2(S, "x") },
+      { say: "And every row has $2$ small tiles.", show: S => X2(S, "1") },
     ],
-    then: S => abox(S, [side("2x"), side("−3")], [side("4")], [["8x", "-12"]]),
   }),
-  askAlg("eb-a2", "Expand $-2(x - 5)$. The $-2$ multiplies both terms.", S => { keys(S); abox(S, [side("x"), side("−5")], [side("−2")], [[null, null]]) }, {
-    target: "−2x+10", vars: ["x"], form: "expanded", mistakes: expandMistakes("−2", ["x", "−5"]), form2: (_S, box) => row([...brk("q", "−2", ["x", "−5"]), op("qe", "="), box]),
-    slips: [{ v: "−2x−10", say: "$-2 \\times (-5)$ is $+10$. Same signs make a positive." }, { v: "2x+10", say: "$-2 \\times x$ is $-2x$." }],
-    walk: [
-      { say: "$-2 \\times x$ is the first part.", show: S => { lit(["0-0"])(S); S.claws = [{ from: "qo", to: "qt0", col: YELLOW, t0: S.time }] } },
-      { say: "$-2 \\times (-5)$ has the same signs.", show: S => { lit(["0-1"])(S); S.claws = [{ from: "qo", to: "qt1", col: YELLOW, t0: S.time }] } },
-    ],
-    then: S => abox(S, [side("x"), side("−5")], [side("−2")], [["-2x", "+10"]]),
+  clawBeat("eb-claw", "Tap each thing in the bracket that the $3$ multiplies.", {
+    out: "3", ins: ["x", "+2"], made: ["3x", "+6"],
+    scene: (S, lit) => X2(S, lit === 0 ? "x" : lit === 1 ? "1" : undefined),
+    end: "The $3$ multiplies everything in the bracket.",
   }),
-  askAlg("eb-a3", "Expand $x(x + 3)$. Now a letter is outside.", S => { keys(S); abox(S, [side("x"), side("3")], [side("x")], [[null, null]]) }, {
-    target: "x²+3x", vars: ["x"], form: "expanded", mistakes: expandMistakes("x", ["x", "3"]), form2: (_S, box) => row([...brk("q", "x", ["x", "+3"]), op("qe", "="), box]),
-    slips: [{ v: "2x+3x", say: "$x \\times x$ is $x^2$, a square." }, { v: "x²+3", say: "The $x$ outside multiplies the $3$ too." }],
+  fillBeat("eb-neg", "Now $-2$ is outside. Work out each part.", {
+    vars: ["x"], top: brk("q", "−2", ["x", "−5"]), made: ["−2x", "+10"],
+    parts: [{ a: "−2", b: "x", claw: ["qo", "qt0"] }, { a: "−2", b: "−5", claw: ["qo", "qt1"], say: "Now $-2$ times $-5$. Watch the sign." }],
+    end: "So $-2(x - 5)$ is $-2x + 10$.",
+    walk: [{ say: "Multiply the two that the arrow joins.", show: litProduct }, { say: "The same signs make a positive, and different signs a negative.", show: litProduct }],
+  }),
+  fillBeat("eb-sq", "Now $x$ is outside. How big is the lit part?", {
+    vars: ["x"], top: brk("q", "x", ["x", "+3"]), made: ["x²", "+3x"], box: { cols: ["x", "+3"], rows: ["x"] },
+    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3", cell: [0, 1], say: "And how big is this part?" }],
+    end: "So $x(x + 3)$ is $x^2 + 3x$.",
+    walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }],
+  }),
+  askAlg("eb-num", "Here are $4$ rows of $2x$. How much is that?", S => { keys(S); atiles(S, rowTiles(2, 0, 4), { block: true }) }, {
+    target: "8x", vars: ["x"], lead: "4 \\times 2x",
+    slips: [{ v: "8", say: "That's how many tiles there are. Each one is an $x$." }, { v: "6x", say: "It's $4$ rows of $2$, so multiply them." }, { v: "42x", say: "It's $4$ rows of $2$, so multiply them." }, { v: "8x²", say: "The $x$ is there once, so it's just $x$." }, { v: "2x", say: "That's one row. Count all four." }, { v: "4x", say: "Every row has two long tiles. Count them all." }],
     walk: [
-      { say: "$x \\times x$ makes a square, $x^2$.", show: S => { lit(["0-0"])(S); S.claws = [{ from: "qo", to: "qt0", col: YELLOW, t0: S.time }] } },
-      { say: "$x \\times 3$ is the second part.", show: S => { lit(["0-1"])(S); S.claws = [{ from: "qo", to: "qt1", col: YELLOW, t0: S.time }] } },
+      { say: "One row is $2x$.", show: S => { atiles(S, rowTiles(2, 0, 4).map(t => ({ ...t, lit: t.row === 0 })), { block: true }) } },
+      { say: "There are $4$ rows like it. Count the long tiles.", show: S => { atiles(S, rowTiles(2, 0, 4, "x"), { block: true }) } },
     ],
-    then: S => abox(S, [side("x"), side("3")], [side("x")], [["x^2", "3x"]]),
   }),
   ...inQuestion("(b) Expand.\n$5(3x - 2)$", [
-    qIntro("x1-intro", S => { keys(S); lineOf(...brk("q", "5", ["3x", "−2"]))(S) }),
-    askAlg("x1-ask", "Expand $5(3x - 2)$.", S => { keys(S); abox(S, [side("3x"), side("−2")], [side("5")], [[null, null]]) }, {
-      target: "15x−10", vars: ["x"], form: "expanded", mistakes: expandMistakes("5", ["3x", "−2"]), form2: (_S, box) => row([...brk("q", "5", ["3x", "−2"]), op("qe", "="), box]),
-      slips: [{ v: "15x−2", say: "The $5$ multiplies the $2$ as well." }, { v: "8x−7", say: "Multiply, don't add. It is $5 \\times 3x$." }],
-      walk: [
-        { say: "Multiply the $5$ by the $3x$.", show: S => { lit(["0-0"])(S); S.claws = [{ from: "qo", to: "qt0", col: YELLOW, t0: S.time }] } },
-        { say: "Then the $5$ by the $-2$.", show: S => { lit(["0-1"])(S); S.claws = [{ from: "qo", to: "qt1", col: YELLOW, t0: S.time }] } },
-      ],
-      then: S => abox(S, [side("3x"), side("−2")], [side("5")], [["15x", "-10"]]),
+    qIntro("x1-intro", S => { keys(S); lineOf(...brk("q", "5", ["3x", "−2"]))(S) }, { say: TOGETHER }),
+    fillBeat("x1-fill", "How much is $5$ times $3x$?", {
+      vars: ["x"], top: brk("q", "5", ["3x", "−2"]), made: ["15x", "−10"],
+      parts: [{ a: "5", b: "3x", claw: ["qo", "qt0"] }, { a: "5", b: "−2", claw: ["qo", "qt1"], say: "And $5$ times $-2$? Watch the sign." }],
+      end: "Both terms are multiplied, so that's the answer.",
+      walk: [{ say: "Multiply the two that the arrow joins.", show: litProduct }, { say: "The numbers first. A letter stays with its number.", show: litProduct }],
     }),
   ]),
+  gatherBeat("eb-out", "$2y \\times 4y^2$ is written out here. Tap the two numbers.", { tex: "2y \\times 4y^2", f: ["2", "y", "4", "y", "y"], letter: "y", end: "Three of them multiplied make $y^3$." }),
+  ...practise(
+    { id: "x2", say: OWN, ask: "Write it without the bracket.", card: "(d) Expand $3y(2y^2 + 5)$.", kind: expanded("3y(2y²+5)", ["6y^{3}+15y"], { ops: ["xⁿ"] }) },
+    { id: "x2-like", say: LIKE, card: "Expand $4a(2a^2 - 3)$.", kind: expanded("4a(2a²−3)", ["8a^{3}−12a"], { ops: ["xⁿ"] }) },
+  ),
 ]
 
 // ── 2. Expand and simplify ───────────────────────────────────────────────
 
-const Q_W23 = "(b) Expand and simplify.\n$3(2x - 3) + 5(x + 2)$"
-const w23 = () => [...brk("a", "3", ["2x", "−3"]), op("pl", "+"), ...brk("b", "5", ["x", "+2"])]
-const Q_S22A = "(a) Expand and simplify.\n(ii) $5(x + 2) - 2(2x - 1)$"
-const s22 = () => [...brk("a", "5", ["x", "+2"]), op("mn", "-"), ...brk("b", "2", ["2x", "−1"])]
-
+const W23 = () => row([...brk("a", "3", ["2x", "−3"]), op("pl", "+"), ...brk("b", "5", ["x", "+2"])])
+const S22 = (): ENode => row([...brk("a", "5", ["x", "+2"]), op("mn", "-"), ...brk("b", "2", ["2x", "−1"])])
 const SIMPLIFY: Beat[] = [
-  watch("es-plan", "To expand and simplify, multiply out each bracket, then collect like terms.", S => { alone(S); lineOf(...w23())(S) }, 5.4),
-  ...inQuestion(Q_W23, [
-    qIntro("x2-intro", S => { keys(S); lineOf(...w23())(S) }),
-    askAlg("x2-a", "First, expand $3(2x - 3)$.", S => { keys(S); abox(S, [side("2x"), side("−3")], [side("3")], [[null, null]]) }, {
-      target: "6x−9", vars: ["x"], form: "expanded", mistakes: expandMistakes("3", ["2x", "−3"]), form2: (_S, box) => stack("w", row(w23()), row([atom("ea", "3(2x - 3)"), op("qe", "="), box])),
-      slips: [{ v: "6x−3", say: "The $3$ multiplies the $-3$ as well." }],
-      walk: [
-        { say: "Multiply the $3$ by the $2x$.", show: S => { lit(["0-0"])(S); S.claws = [{ from: "ao", to: "at0", col: YELLOW, t0: S.time }] } },
-        { say: "Then the $3$ by the $-3$.", show: S => { lit(["0-1"])(S); S.claws = [{ from: "ao", to: "at1", col: YELLOW, t0: S.time }] } },
-      ],
-      then: S => abox(S, [side("2x"), side("−3")], [side("3")], [["6x", "-9"]]),
+  ...inQuestion("(b) Expand and simplify.\n$3(2x - 3) + 5(x + 2)$", [
+    qIntro("x3-intro", S => { keys(S, 3); S.eqFn = () => working([W23()]) }, { say: TOGETHER }),
+    askAlg("x3-a", "Start with the first bracket. Expand $3(2x - 3)$.", S => { keys(S, 3) }, {
+      target: "6x−9", vars: ["x"], form: "expanded", mistakes: expandMistakes("3", ["2x", "−3"]),
+      form2: (_S, box) => working([W23(), row([box, atom("rg", "\\phantom{\\;+\\;5x + 10}")])]),
+      slips: [{ v: "6x−3", say: "The $3$ multiplies the $-3$ as well." }, { v: "11x+1", say: "That's the whole answer. Type only the first bracket here." }],
+      walk: [{ say: "The $3$ multiplies both terms in its bracket.", show: arrows("a") }],
     }),
-    askAlg("x2-b", "Now expand $5(x + 2)$.", S => { keys(S); abox(S, [side("x"), side("2")], [side("5")], [[null, null]]) }, {
-      target: "5x+10", vars: ["x"], form: "expanded", mistakes: expandMistakes("5", ["x", "2"]), form2: (_S, box) => stack("w", row(w23()), row([atom("eb", "5(x + 2)"), op("qe", "="), box])),
+    askAlg("x3-b", "Now the second bracket. Expand $5(x + 2)$.", S => { keys(S, 3) }, {
+      target: "5x+10", vars: ["x"], form: "expanded", mistakes: expandMistakes("5", ["x", "2"]),
+      form2: (_S, box) => working([W23(), row([...terms("c", ["6x", "−9"]), op("cs2", "+"), box])]),
       slips: [{ v: "5x+2", say: "The $5$ multiplies the $2$ as well." }],
-      walk: [
-        { say: "Multiply the $5$ by the $x$.", show: S => { lit(["0-0"])(S); S.claws = [{ from: "bo", to: "bt0", col: YELLOW, t0: S.time }] } },
-        { say: "Then the $5$ by the $2$.", show: S => { lit(["0-1"])(S); S.claws = [{ from: "bo", to: "bt1", col: YELLOW, t0: S.time }] } },
-      ],
-      then: S => abox(S, [side("x"), side("2")], [side("5")], [["5x", "10"]]),
+      walk: [{ say: "The $5$ multiplies both terms in its bracket.", show: arrows("b") }],
     }),
-    askAlg("x2-c", "Now collect the like terms.", S => { keys(S); likeBoxes(S) }, {
-      target: "11x+1", vars: ["x"], mistakes: likeMistakes(["6x", "−9", "5x", "10"]), form2: (_S, box) => stack("w", stack("w0", row(w23()), row([op("e1", "="), ...terms("c", ["6x", "−9", "+5x", "+10"])])), row([op("e2", "="), box])),
-      slips: [{ v: "11x+19", say: "It's $-9$, so $-9 + 10$." }, { v: "11x−1", say: "$-9 + 10$ is $+1$." }],
+    askAlg("x3-c", "Two kinds of terms are boxed. Put the like terms together.", S => { keys(S, 3); alike("c", [BLUE, [0, 2]], [YELLOW, [1, 3]])(S) }, {
+      target: "11x+1", vars: ["x"], mistakes: likeMistakes(["6x", "−9", "5x", "10"]), work: () => [W23(), row(terms("c", ["6x", "−9", "+5x", "+10"]))],
+      slips: [{ v: "11x+19", say: "It's $-9$, so $-9 + 10$." }, { v: "11x−1", say: "$-9 + 10$ goes up past zero." }],
       walk: [
         { say: "The $x$ terms are $6x$ and $5x$.", show: S => { S.eqLit = ["c0", "cs2", "c2"] } },
-        { say: "The numbers are $-9$ and $+10$.", show: S => { S.eqLit = ["cs1", "c1", "cs3", "c3"] } },
+        { say: "The numbers are $-9$ and $10$.", show: S => { S.eqLit = ["cs1", "c1", "cs3", "c3"] } },
       ],
     }),
   ]),
-  watch("es-minus", "A minus in front of a bracket goes with the number. It multiplies both terms inside.", S => {
-    alone(S); S.eqFn = () => row([...brk("a", "5", ["x", "+2"]), atom("bo", "-2"), atom("bl", "("), ...terms("bt", ["2x", "−1"]), atom("br", ")")]); look(S, ["eq"]); claws("b", 2)(S)
-  }, 6),
-  ...inQuestion(Q_S22A, [
-    qIntro("x3-intro", S => { keys(S); lineOf(...s22())(S) }),
-    askAlg("x3-a", "Expand $-2(2x - 1)$. Watch the signs.", S => { keys(S) }, {
-      target: "−4x+2", vars: ["x"], form: "expanded", mistakes: expandMistakes("−2", ["2x", "−1"]), form2: (_S, box) => stack("w", row(s22()), row([atom("eb", "-2(2x - 1)"), op("qe", "="), box])),
-      slips: [{ v: "−4x−2", say: "$-2 \\times (-1)$ is $+2$. Same signs make a positive." }, { v: "4x−2", say: "$-2 \\times 2x$ is $-4x$." }],
-      walk: [
-        { say: "$-2 \\times 2x$ first.", show: S => { S.eqLit = ["mn", "bo", "bt0"] } },
-        { say: "Then $-2 \\times (-1)$. Same signs make a positive.", show: S => { S.eqLit = ["mn", "bo", "bts1", "bt1"] } },
-      ],
-    }),
-    askAlg("x3-b", "$5(x + 2)$ is $5x + 10$, as before. Now collect the like terms.", S => { keys(S); likeBoxes(S) }, {
-      target: "x+12", vars: ["x"], mistakes: likeMistakes(["5x", "10", "−4x", "2"]), form2: (_S, box) => stack("w", stack("w0", row(s22()), row([op("e1", "="), ...terms("c", ["5x", "+10", "−4x", "+2"])])), row([op("e2", "="), box])),
-      slips: [{ v: "1x+12", say: "Write $x$, not $1x$." }, { v: "x+8", say: "It's $+2$, so $10 + 2$." }, { v: "9x+12", say: "It's $-4x$, so $5x - 4x$." }],
-      walk: [
-        { say: "The $x$ terms are $5x$ and $-4x$.", show: S => { S.eqLit = ["c0", "cs2", "c2"] } },
-        { say: "The numbers are $10$ and $2$.", show: S => { S.eqLit = ["cs1", "c1", "cs3", "c3"] } },
-      ],
-    }),
-  ]),
-  ...inQuestion("(b) Expand and simplify $2(2x + 5) + 3(x - 6)$.", [
-    qIntro("x4-intro", S => { keys(S); lineOf(...brk("a", "2", ["2x", "+5"]), op("pl", "+"), ...brk("b", "3", ["x", "−6"]))(S) }),
-    askAlg("x4-ask", "Expand both brackets, then simplify.", S => { keys(S) }, {
-      target: "7x−8", vars: ["x"], mistakes: [...plus(expandMistakes("2", ["2x", "5"]), "3x−18"), ...plus(expandMistakes("3", ["x", "−6"]), "4x+10")], form2: (_S, box) => row([...brk("a", "2", ["2x", "+5"]), op("pl", "+"), ...brk("b", "3", ["x", "−6"]), op("qe", "="), box]),
-      slips: [{ v: "7x−1", say: "Each bracket's number multiplies both terms, so $2 \\times 5$ and $3 \\times (-6)$." }, { v: "7x+28", say: "$3 \\times (-6)$ is $-18$." }],
-      walk: [
-        { say: "The first bracket gives $4x + 10$.", tex: "4x + 10", show: claws("a", 2, 0) },
-        { say: "The second gives $3x - 18$. Then collect the like terms.", tex: "4x + 10 + 3x - 18", show: claws("b", 2, 0) },
-      ],
-    }),
-  ]),
-  ...inQuestion("(b) Simplify $16 + 2y - 3(3 - y)$.", [
-    qIntro("x5-intro", S => { keys(S); lineOf(atom("a0", "16"), op("as1", "+"), atom("a1", "2y"), atom("bo", "-3"), atom("bl", "("), ...terms("bt", ["3", "−y"]), atom("br", ")"))(S) }),
-    askAlg("x5-ask", "Expand the bracket first. The $-3$ multiplies both terms.", S => { keys(S) }, {
-      target: "7+5y", vars: ["y"], mistakes: plus(expandMistakes("−3", ["3", "−y"]), "16+2y"), form2: (_S, box) => row([atom("a0", "16"), op("as1", "+"), atom("a1", "2y"), atom("bo", "-3"), atom("bl", "("), ...terms("bt", ["3", "−y"]), atom("br", ")"), op("qe", "="), box]),
-      slips: [{ v: "7−y", say: "$-3 \\times (-y)$ is $+3y$." }, { v: "25−y", say: "$-3 \\times 3$ is $-9$, and $-3 \\times (-y)$ is $+3y$." }],
-      walk: [
-        { say: "$-3 \\times 3$ is $-9$, and $-3 \\times (-y)$ is $+3y$.", tex: "16 + 2y - 9 + 3y", show: claws("b", 2, 0) },
-        { say: "Now collect the like terms.", show: S => { S.eqLit = ["a0", "a1"] } },
-      ],
-    }),
-  ]),
+  tapAll("es-minus", "Tap everything that multiplies the second bracket.", S => { alone(S); S.eqFn = S22 }, {
+    taps: ["ao", "at0", "ats1", "at1", "mn", "bo", "bt0", "bts1", "bt1"], right: ["mn", "bo"],
+    found: left => (left[0] === "mn" ? "Yes, the $2$. There's one more thing in front of it." : "Yes, the minus. What else?"),
+    notes: { ao: "The $5$ multiplies the first bracket." },
+    wrong: "That's inside a bracket. Look in front of the second one.",
+    end: "So it's $-2$ that multiplies both terms.",
+    then: S => { S.claws = [0, 1].map(i => ({ from: "bo", to: `bt${i}`, col: YELLOW, t0: S.time + 0.8 + i * 0.9 })) },
+    hint: "Look at what is written in front of the second bracket.",
+  }),
+  ...practise(
+    { id: "x4", say: OWN, ask: LINES, card: "(a) Expand and simplify.\n(ii) $5(x + 2) - 2(2x - 1)$", kind: expanded("5(x+2)−2(2x−1)", ["5x+10−4x+2", "x+12"]) },
+    { id: "x4-like", say: REAL, card: "Expand and simplify.\n(a) $5(3x - 2) - 3(2x - 3)$", kind: expanded("5(3x−2)−3(2x−3)", ["15x−10−6x+9", "9x−1"]) },
+  ),
+  ...practise(
+    { id: "x5", say: "This one has terms in front of the bracket.", ask: LINES, card: "(b) Simplify $16 + 2y - 3(3 - y)$.", kind: expanded("16+2y−3(3−y)", ["16+2y−9+3y", "7+5y"]) },
+    { id: "x5-like", say: REAL, card: "(a) Simplify $7 - 3(5k - 2)$.", kind: expanded("7−3(5k−2)", ["7−15k+6", "13−15k"]) },
+  ),
 ]
 
-// ── 3. Two brackets ──────────────────────────────────────────────────────
+// ── 3. Two brackets, then three ──────────────────────────────────────────
 
-/** The (x + 3)(x + 2) rectangle, its parts written up to `k` (in reading order), the k-th one lit. */
-const big = (k: number, o: { even?: boolean } = {}) => (S: Scene) => {
-  const all = [["x^2", "2x"], ["3x", "6"]]
-  const cells = all.map((r, i) => r.map((c, j) => (i * 2 + j < k ? c : null)))
-  abox(S, [side("x"), side("2")], [side("x"), side("3")], cells, { lit: k > 0 && k <= 4 ? [`${Math.floor((k - 1) / 2)}-${(k - 1) % 2}`] : [], even: o.even })
-}
-const PART = ["The top left is $x \\times x$, which is $x^2$.", "The top right is $x \\times 2$, which is $2x$.", "The bottom left is $3 \\times x$, which is $3x$.", "The bottom right is $3 \\times 2$, which is $6$."]
-/** A two-bracket grid on paper (sizes even), cells written up to the ones given; `ask` lights one cell. */
-const grid = (cols: string[], rows: string[], cells: (string | null)[][], litCell?: string) => (S: Scene) =>
-  abox(S, cols.map(c => side(c)), rows.map(r => side(r)), cells, { even: true, lit: litCell ? [litCell] : [] })
-const Q_S22B = "(a) Expand and simplify.\n(i) $(x + 3)(x - 4)$"
-const s22b = (cells: (string | null)[][], l?: string) => grid(["x", "−4"], ["x", "3"], cells, l)
-const cellAsk = (id: string, text: string, cells: (string | null)[][], l: string, target: string, walk: Walk, slips: { v: string; say: string }[] = []): Beat =>
-  askAlg(id, text, S => { keys(S); s22b(cells, l)(S) }, { target, vars: ["x"], form: "any", form2: (_S, box) => row([...cellProduct(l), op("qe", "="), box]), walk, slips })
-/** The lit cell's sum, its parts in their colours: the term beside it times the term above it. */
-function cellProduct(l: string): ENode[] {
-  const [r, c] = l.split("-").map(Number)
-  const part = (id: string, t: string) => { const s = side(t); const tex = texOf(t); return atom(id, tex.startsWith("-") ? `(${tex})` : tex, { col: s.col }) }
-  return [part("pr", ["x", "3"][r]), op("pt", "\\times"), part("pc", ["x", "−4"][c])]
-}
-
+const BOTH = { cols: ["x", "+3"], rows: ["x", "+2"] }
+const S22B = () => twoBr("q", ["x", "+3"], ["x", "−4"])
+/** (x − 3)(2x + 5), with (x + 2) waiting beside them. */
+const THREE = () => row([...twoBr("q", ["x", "−3"], ["2x", "+5"]), atom("q3", "(x + 2)", { dim: 0.35 })])
+const SIX = ["2x³", "−x²", "−15x", "+4x²", "−2x", "−30"]
 const TWO: Beat[] = [
-  watch("tb-box", "$(x + 3)(x + 2)$ is a rectangle, $x + 2$ long and $x + 3$ high.", S => { alone(S); big(0)(S); lineOf(atom("q", "(x + 3)(x + 2)"))(S) }, 5.4),
-  ...[1, 2, 3, 4].map(k => watch(`tb-p${k}`, PART[k - 1], S => { alone(S); big(k)(S); lineOf(atom("q", "(x + 3)(x + 2)"))(S) }, 4.6)),
-  askAlg("tb-sum", "Add the four parts. The two middle parts are like terms.", S => { keys(S); abox(S, [side("x"), side("2")], [side("x"), side("3")], [["x^2", "2x"], ["3x", "6"]], { lit: ["0-1", "1-0"] }) }, {
-    target: "x²+5x+6", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "3"], ["x", "2"]), lead: "(x + 3)(x + 2)",
-    slips: [{ v: "x²+6", say: "Don't forget the two middle parts, $2x$ and $3x$." }],
+  fillBeat("tb-box", "This is $(x + 3)(x + 2)$. How big is the lit part?", {
+    vars: ["x"], top: [atom("q", "(x + 3)(x + 2)")], box: BOTH,
+    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3", cell: [0, 1], say: "And how big is this part?" }, { a: "2", b: "x", cell: [1, 0], say: "Now this one." }, { a: "2", b: "3", cell: [1, 1], say: "And the last one." }],
+    end: "The four parts make the whole rectangle.",
+    walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }],
+  }),
+  askAlg("tb-sum", "Add the four parts. Which ones go together?", S => { keys(S); abox(S, BOTH.cols.map(c => side(c)), BOTH.rows.map(r => side(r)), [["x^2", "3x"], ["2x", "6"]]) }, {
+    target: "x²+5x+6", vars: ["x"], lead: "x^2 + 3x + 2x + 6", mistakes: likeMistakes(["x²", "3x", "2x", "6"]),
+    slips: [{ v: "x²+6", say: "The two middle parts, $3x$ and $2x$, count as well." }, { v: "x²+6x+6", say: "$3x$ and $2x$ are added, so it isn't $6x$." }, { v: "6x²+6", say: "$x^2$ is a different kind, so only $3x$ and $2x$ go together." }],
     walk: [
-      { say: "There is one $x^2$ and one number part, $6$.", show: lit(["0-0", "1-1"]) },
-      { say: "The middle parts make $2x + 3x$.", show: lit(["0-1", "1-0"]) },
+      { say: "$3x$ and $2x$ are alike, so they go together.", show: S => { if (S.abox) S.abox.lit = ["0-1", "1-0"] } },
+      { say: "$x^2$ and $6$ stay as they are.", show: S => { if (S.abox) S.abox.lit = ["0-0", "1-1"] } },
     ],
   }),
-  watch("tb-grid", "On paper, draw it as a grid. The sizes don't matter.", S => { alone(S); big(4, { even: true })(S); lineOf(atom("q", "(x + 3)(x + 2) = x^2 + 5x + 6"))(S) }, 5.4),
-  ...inQuestion(Q_S22B, [
-    qIntro("x6-intro", S => { keys(S); s22b([[null, null], [null, null]])(S) }),
-    cellAsk("x6-c1", "Work out the lit part. It is the term beside it times the term above it.", [[null, null], [null, null]], "0-0", "x²", [{ say: "Above it is $x$, and beside it is $x$.", show: lit(["0-0"]) }, { say: "$x \\times x$ makes a square.", show: lit(["0-0"]) }], [{ v: "2x", say: "$x \\times x$ is $x^2$, not $2x$." }]),
-    cellAsk("x6-c2", "Now this one. Watch the sign.", [["x^2", null], [null, null]], "0-1", "−4x", [{ say: "Above it is $-4$, and beside it is $x$.", show: lit(["0-1"]) }, { say: "A negative times a positive is negative.", show: lit(["0-1"]) }], [{ v: "4x", say: "$x \\times (-4)$ is negative." }]),
-    cellAsk("x6-c3", "And this one.", [["x^2", "-4x"], [null, null]], "1-0", "3x", [{ say: "Above it is $x$, and beside it is $3$.", show: lit(["1-0"]) }, { say: "Multiply them.", show: lit(["1-0"]) }]),
-    cellAsk("x6-c4", "And the last one.", [["x^2", "-4x"], ["3x", null]], "1-1", "−12", [{ say: "Above it is $-4$, and beside it is $3$.", show: lit(["1-1"]) }, { say: "Different signs make a negative.", show: lit(["1-1"]) }], [{ v: "12", say: "$3 \\times (-4)$ is negative." }, { v: "−1", say: "Multiply, don't add." }]),
-    askAlg("x6-sum", "Now add the four parts.", S => { keys(S); s22b([["x^2", "-4x"], ["3x", "-12"]])(S) }, {
-      target: "x²−x−12", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "3"], ["x", "−4"]), lead: "(x + 3)(x - 4)",
-      slips: [{ v: "x²−7x−12", say: "$-4x + 3x$ is $-x$." }, { v: "x²+x−12", say: "$-4x + 3x$ is $-x$, below zero." }, { v: "x²−1x−12", say: "Write $-x$, not $-1x$." }],
+  pairsBeat("tb-pairs", "On paper there's no rectangle. Tap two terms that multiply.", { A: ["x", "+3"], B: ["x", "+2"], sum: "x²+5x+6", end: "Four pairs, and the same answer as before." }),
+  ...inQuestion("(a) Expand and simplify.\n(i) $(x + 3)(x - 4)$", [
+    qIntro("x6-intro", S => { keys(S, 3); S.eqFn = () => working([row(S22B())]) }, { say: TOGETHER }),
+    fillBeat("x6-fill", "The arrow joins $x$ and $x$. What do they make?", {
+      vars: ["x"], top: S22B(), made: ["x²", "−4x", "+3x", "−12"], under: true,
+      parts: [{ a: "x", b: "x", claw: ["qa0", "qb0"] }, { a: "x", b: "−4", claw: ["qa0", "qb1"], say: "Now $x$ times $-4$. Watch the sign." }, { a: "3", b: "x", claw: ["qa1", "qb0"], say: "Next, the $3$ times $x$." }, { a: "3", b: "−4", claw: ["qa1", "qb1"], say: "And the $3$ times $-4$." }],
+      end: "Four arrows, so four products.",
+      walk: [{ say: "Multiply the two that the arrow joins.", show: litProduct }, { say: "The same signs make a positive, and different signs a negative.", show: litProduct }],
+    }),
+    askAlg("x6-sum", "Two of them are like terms. Put them together.", S => { keys(S, 3); alike("fm", [BLUE, [1, 2]])(S) }, {
+      target: "x²−x−12", vars: ["x"], mistakes: [...likeMistakes(["x²", "−4x", "3x", "−12"]), ...twoBracketMistakes(["x", "3"], ["x", "−4"])], work: () => [row(S22B()), row(terms("fm", ["x²", "−4x", "+3x", "−12"]))],
+      slips: [{ v: "x²−7x−12", say: "$-4x + 3x$ goes up from $-4x$, to $-x$." }, { v: "x²+x−12", say: "$-4x + 3x$ is still below zero." }, { v: "x²−12", say: "$-4x$ and $3x$ don't cancel. One $-x$ is left." }],
       walk: [
-        { say: "The middle parts are like terms.", show: lit(["0-1", "1-0"]) },
-        { say: "$-4x + 3x$, then the $x^2$ and the $-12$.", tex: "-4x + 3x", show: lit(["0-0", "1-1"]) },
+        { say: "$-4x$ and $3x$ are alike.", tex: "-4x + 3x", show: S => { S.eqLit = ["fms1", "fm1", "fms2", "fm2"] } },
+        { say: "$x^2$ and $-12$ stay as they are.", show: S => { S.eqLit = ["fm0", "fms3", "fm3"] } },
       ],
     }),
   ]),
-  watch("ar-show", "Without a grid, draw arrows. Each term in the first bracket times each term in the second.", S => {
-    alone(S)
-    const pieces = [op("e", "="), atom("m1", "x^2"), op("p1", "+"), atom("m2", "2x"), op("p2", "+"), atom("m3", "3x"), op("p3", "+"), atom("m4", "6")]
-      .map(n => ({ node: n, tex: n.k === "a" ? n.tex : "", sign: n.k === "a" && !!n.op }))
-    S.vals.wk = 0
-    S.eqFn = S2 => stack("aw", row(twoBr("a", ["x", "+3"], ["x", "+2"])), writeOn(pieces, S2.vals.wk ?? 0))
-    look(S, ["eq"]); arrows4("a", 0.6, 1)(S)
-    // each part is written as its arrow is drawn
-    ;[2, 4, 6, 8].forEach((k, i) => later(S, 1.2 + i, S2 => { S2.vals.wk = k }))
-  }, 6.4),
-  watch("ar-sum", "Then put the middle terms together. $(x + 3)(x + 2) = x^2 + 5x + 6$.", S => {
-    alone(S); S.eqFn = () => stack("aw", row(twoBr("a", ["x", "+3"], ["x", "+2"])), row([op("e", "="), atom("m1", "x^2"), op("p1", "+"), atom("m2", "2x"), op("p2", "+"), atom("m3", "3x"), op("p3", "+"), atom("m4", "6")])); look(S, ["eq"])
-    S.boxes = [{ ids: ["m2"], col: BLUE, t0: S.time + 0.6 }, { ids: ["p2", "m3"], col: BLUE, t0: S.time + 0.9 }]
-  }, 5.4),
-  askAlg("ar-ask", "Now you. Expand and simplify $(x + 4)(x - 1)$ with arrows.", S => { keys(S); arrows4("q", 0.5, 0.5)(S) }, {
-    target: "x²+3x−4", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "4"], ["x", "−1"]),
-    form2: (_S, box) => row([...twoBr("q", ["x", "+4"], ["x", "−1"]), op("qe", "="), box]),
-    walk: [
-      { say: "$x$ times $x$, and $x$ times $-1$.", show: arrows4("q", 0, 0.5, [0, 1]) },
-      { say: "$4$ times $x$, and $4$ times $-1$. Then put the middle terms together.", show: arrows4("q", 0, 0.5, [2, 3]) },
-    ],
+  ...practise(
+    { id: "x7", say: OWN, ask: LINES, card: "Expand and simplify.\n(b) $(x + 5)(x - 3)$", kind: expanded("(x+5)(x−3)", ["x²−3x+5x−15", "x²+2x−15"]) },
+    { id: "x7-like", say: REAL, card: "(a) Expand and simplify.\n$(x + 5)(x - 2)$", kind: expanded("(x+5)(x−2)", ["x²−2x+5x−10", "x²+3x−10"]) },
+  ),
+  pickBeat("sq-mean", "What does $(x - 5)^2$ mean?", S => { alone(S); S.eqFn = S2 => row([atom("q", "(x - 5)^2"), ...(S2.got.has("picked") ? [op("e", "="), atom("r", "(x - 5)(x - 5)")] : [])]) }, {
+    options: ["$(x - 5)(x - 5)$", "$x^2 - 25$", "$2(x - 5)$"], answer: 0, rightNote: "Yes, the whole bracket times itself.",
+    notes: { 1: "Try $x = 6$. $(6 - 5)^2$ is $1$, but $36 - 25$ is $11$.", 2: "Squaring is times itself, not times $2$." },
   }),
-  ...inQuestion("(b) Expand and simplify.\n$(x + 5)(x - 3)$", [
-    qIntro("x7-intro", S => { keys(S); lineOf(...twoBr("q", ["x", "+5"], ["x", "−3"]))(S) }),
-    askAlg("x7-ask", "Use arrows or a grid, whichever you like.", S => { keys(S) }, {
-      target: "x²+2x−15", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "5"], ["x", "−3"]),
-      form2: (_S, box) => row([...twoBr("q", ["x", "+5"], ["x", "−3"]), op("qe", "="), box]),
-      slips: [{ v: "x²+8x−15", say: "$-3x + 5x$ is $+2x$." }, { v: "x²−15", say: "Don't forget the middle parts." }],
+  ...practise(
+    { id: "x8", say: "So now expand it.", ask: LINES, card: "(b) Expand and simplify $(x - 5)^2$.", kind: expanded("(x−5)²", ["(x−5)(x−5)", "x²−5x−5x+25", "x²−10x+25"]) },
+    { id: "x8-like", say: REAL, card: "(a) Expand and simplify $(x - 3)^2$.", kind: expanded("(x−3)²", ["(x−3)(x−3)", "x²−3x−3x+9", "x²−6x+9"]) },
+  ),
+  fillBeat("tb-2x", "This one starts with $2x$. How much is $2x \\times x$?", {
+    vars: ["x"], parts: [{ a: "2x", b: "x", claw: ["qa0", "qb0"] }, { a: "2x", b: "−3", claw: ["qa0", "qb1"], say: "And $2x$ times $-3$?" }],
+    top: [atom("ql1", "("), atom("qa0", "2x", { col: BLUE }), op("qas1", "+"), atom("qa1", "5"), atom("qr1", ")"), atom("ql2", "("), atom("qb0", "x", { col: BLUE }), op("qbs1", "-"), atom("qb1", "3"), atom("qr2", ")")],
+    end: "Then the $5$ multiplies both of them too.",
+    walk: [{ say: "Multiply the numbers first, then the letters.", show: litProduct }],
+  }),
+  ...practise(
+    { id: "x9", say: OWN, ask: LINES, card: "Expand and simplify.\n(b) $(2x + 3)(x - 7)$", kind: expanded("(2x+3)(x−7)", ["2x²−14x+3x−21", "2x²−11x−21"]) },
+    { id: "x9-like", say: LIKE, card: "Expand and simplify $(3x + 2)(x - 4)$.", kind: expanded("(3x+2)(x−4)", ["3x²−12x+2x−8", "3x²−10x−8"]) },
+  ),
+  fillBeat("tb-xy", "Now there are two letters. How big is the lit part?", {
+    vars: ["x", "y"], top: [atom("q", "(x + 3y)(x + 2y)")], box: { cols: ["x", "+3y"], rows: ["x", "+2y"], even: true },
+    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3y", cell: [0, 1], say: "And this part?" }, { a: "2y", b: "x", cell: [1, 0], say: "Now this one. Write the $x$ before the $y$." }, { a: "2y", b: "3y", cell: [1, 1], say: "And the last one." }],
+    end: "$3xy$ and $2xy$ are alike, so together they're $5xy$.",
+    walk: [{ say: "Multiply the numbers first, then the letters.", show: litProduct }],
+  }),
+  ...practise(
+    { id: "x10", say: OWN, ask: LINES, card: "(c) Expand the brackets and simplify $(3a + b)^2$.", kind: expanded("(3a+b)²", ["(3a+b)(3a+b)", "9a²+3ab+3ab+b²", "9a²+6ab+b²"]) },
+    { id: "x10-like", say: LIKE, card: "Expand the brackets and simplify $(2p + 5q)^2$.", kind: expanded("(2p+5q)²", ["(2p+5q)(2p+5q)", "4p²+10pq+10pq+25q²", "4p²+20pq+25q²"]) },
+  ),
+  fillBeat("tb-three", "Here one bracket has three terms. How big is the lit part?", {
+    vars: ["x"], top: [atom("q", "(x^2 + 4x + 5)(x + 3)")], box: { cols: ["x²", "+4x", "+5"], rows: ["x", "+3"], even: true },
+    parts: [{ a: "x", b: "x²", cell: [0, 0] }, { a: "x", b: "4x", cell: [0, 1], say: "And this part?" }, { a: "x", b: "5", cell: [0, 2], say: "And this one?" }],
+    end: "The $3$ multiplies all three as well. That's six products.",
+    walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }],
+  }),
+  ...inQuestion("(a) Expand and simplify.\n$(x - 3)(2x + 5)(x + 2)$", [
+    qIntro("x11-intro", S => { keys(S, 3); S.eqFn = () => working([THREE()]) }, { say: "Now three brackets. Let's do it together." }),
+    askAlg("x11-two", "The last bracket can wait. Multiply out the first two.", S => { keys(S, 3) }, {
+      target: "2x²−x−15", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "−3"], ["2x", "5"]), work: () => [THREE()],
+      slips: [{ v: "2x²+x−15", say: "$5x$ and $-6x$ make $-x$." }, { v: "2x²−15", say: "The two middle products count too, $5x$ and $-6x$." }],
       walk: [
-        { say: "Four arrows, four parts.", show: arrows4("q", 0, 0.6) },
-        { say: "Then put the middle parts together.", show: S => { S.eqLit = ["qa1", "qb1"] } },
+        { say: "Multiply the $x$ by both terms in the next bracket.", tex: "2x^2 + 5x", show: S => { S.claws = [["qa0", "qb0"], ["qa0", "qb1"]].map(([from, to], i) => ({ from, to, col: YELLOW, t0: S.time + 0.3 + i * 0.8 })) } },
+        { say: "Then the $-3$ by both. Put the like terms together.", tex: "-6x - 15", show: S => { S.claws = [["qa1", "qb0"], ["qa1", "qb1"]].map(([from, to], i) => ({ from, to, col: PINK, t0: S.time + 0.3 + i * 0.8 })) } },
       ],
     }),
-  ]),
-  watch("sq-mean", "$(x - 5)^2$ means $(x - 5)(x - 5)$. It is not just $x^2 - 25$.", S => { alone(S); grid(["x", "−5"], ["x", "−5"], [[null, null], [null, null]])(S); lineOf(atom("q", "(x - 5)^2 = (x - 5)(x - 5)"))(S) }, 6),
-  ...inQuestion("(b) Expand and simplify $(x - 5)^2$.", [
-    qIntro("x8-intro", S => { keys(S); grid(["x", "−5"], ["x", "−5"], [[null, null], [null, null]])(S) }),
-    askAlg("x8-ask", "Use the grid for $(x - 5)(x - 5)$.", S => { keys(S); grid(["x", "−5"], ["x", "−5"], [[null, null], [null, null]])(S) }, {
-      target: "x²−10x+25", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["x", "−5"], ["x", "−5"]), lead: "(x - 5)^2",
-      slips: [{ v: "x²+25", say: "There are two middle parts, $-5x$ and $-5x$." }, { v: "x²−25", say: "$-5 \\times (-5)$ is $+25$, and there are two middle parts." }, { v: "x²−10x−25", say: "$-5 \\times (-5)$ is $+25$." }],
-      walk: [
-        { say: "The four parts are $x^2$, $-5x$, $-5x$ and $+25$.", show: S => grid(["x", "−5"], ["x", "−5"], [["x^2", "-5x"], ["-5x", "+25"]])(S) },
-        { say: "Collect the middle parts.", show: lit(["0-1", "1-0"]) },
-      ],
+    fillBeat("x11-box", "Now multiply that by $(x + 2)$. How big is the lit part?", {
+      vars: ["x"], top: [atom("q", "(2x^2 - x - 15)(x + 2)")], box: { cols: ["2x²", "−x", "−15"], rows: ["x", "+2"], even: true },
+      parts: [{ a: "x", b: "2x²", cell: [0, 0] }, { a: "x", b: "−x", cell: [0, 1], say: "And this part? Watch the sign." }, { a: "x", b: "−15", cell: [0, 2], say: "And this one?" }, { a: "2", b: "2x²", cell: [1, 0], say: "Now the $2$ times each of them." }, { a: "2", b: "−x", cell: [1, 1], say: "And this one?" }, { a: "2", b: "−15", cell: [1, 2], say: "And the last one." }],
+      end: "Three terms times two terms makes six products.",
+      walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }, { say: "Multiply the numbers first, then the letters.", show: litProduct }],
     }),
-  ]),
-  ...inQuestion("(b) Expand and simplify.\n$(2x + 3)(x - 7)$", [
-    qIntro("x9-intro", S => { keys(S); grid(["x", "−7"], ["2x", "3"], [[null, null], [null, null]])(S) }),
-    askAlg("x9-ask", "Use the grid. The $2x$ makes the first part $2x^2$.", S => { keys(S); grid(["x", "−7"], ["2x", "3"], [[null, null], [null, null]])(S) }, {
-      target: "2x²−11x−21", vars: ["x"], form: "expanded", mistakes: twoBracketMistakes(["2x", "3"], ["x", "−7"]), lead: "(2x + 3)(x - 7)",
-      slips: [{ v: "2x²−17x−21", say: "$-14x + 3x$ is $-11x$." }, { v: "2x²+11x−21", say: "$-14x + 3x$ is below zero." }],
+    askAlg("x11-sum", "Now put the like terms together.", S => { keys(S, 3); alike("c", [BLUE, [1, 3]], [PINK, [2, 4]])(S) }, {
+      target: "2x^{3}+3x²−17x−30", typed: "2x^{3}+3x^{2}−17x−30", vars: ["x"], algOps: ["xⁿ"], mistakes: likeMistakes(["2x³", "−x²", "−15x", "4x²", "−2x", "−30"]), work: () => [row(terms("c", SIX))],
       walk: [
-        { say: "The four parts are $2x^2$, $-14x$, $3x$ and $-21$.", show: S => grid(["x", "−7"], ["2x", "3"], [["2x^2", "-14x"], ["3x", "-21"]])(S) },
-        { say: "Collect the middle parts.", show: lit(["0-1", "1-0"]) },
+        { say: "Start with the $x^2$ terms.", tex: "-x^2 + 4x^2", show: S => { S.eqLit = ["cs1", "c1", "cs3", "c3"] } },
+        { say: "Then the $x$ terms.", tex: "-15x - 2x", show: S => { S.eqLit = ["cs2", "c2", "cs4", "c4"] } },
       ],
     }),
   ]),
@@ -302,120 +269,118 @@ const TWO: Beat[] = [
 
 // ── 4. Factorising ───────────────────────────────────────────────────────
 
-/** Each term as the common factor times what is left: 2 × 2x + 2 × 5 (the factor in yellow). */
-const split = (p: string, f: string, rest: string[]): ENode[] => rest.flatMap((r, i) => {
-  const neg = r.startsWith("−")
-  return [...(i > 0 || neg ? [op(`${p}s${i}`, neg ? "-" : "+")] : []), atom(`${p}f${i}`, texOf(f), { col: YELLOW }), op(`${p}x${i}`, "\\times"), atom(`${p}${i}`, texOf(r.replace(/^[+−]/, "")))]
-})
-/** The factor once, in front of a bracket of what is left: 2(2x + 5) (the first factor's piece moves to the front). */
-const outside = (p: string, f: string, rest: string[]): ENode[] => [atom(`${p}f0`, texOf(f), { col: YELLOW }), atom(`${p}l`, "("), ...rest.flatMap((r, i) => { const neg = r.startsWith("−"); return [...(i > 0 || neg ? [op(`${p}s${i}`, neg ? "-" : "+")] : []), atom(`${p}${i}`, texOf(r.replace(/^[+−]/, "")))] }), atom(`${p}r`, ")")]
-/** A term as all its factors: 2x² = 2 × x × x (ids `${p}0`, `${p}1`... for the factors). */
-const factors = (p: string, term: string, fs: string[]): ENode => row([atom(`${p}t`, texOf(term)), op(`${p}e`, "="), ...fs.flatMap((f, i) => [...(i ? [op(`${p}x${i}`, "\\times")] : []), atom(`${p}${i}`, texOf(f))])])
-const two = (a: ENode, b: ENode) => stack("fw", a, b)
-
 const FACTOR: Beat[] = [
-  watch("fa-back", "Factorising is expanding backwards. $2(2x + 5)$ makes $4x + 10$.", S => {
-    alone(S); grow(S, brk("a", "2", ["2x", "+5"]), [op("e", "="), atom("r", "4x + 10")], 2.4); look(S, ["eq"]); claws("a", 2)(S)
-  }, 5.4),
-  watch("fa-hcf", "So start from $4x + 10$. Find the biggest number that goes into every term. $2$ goes into $4x$ and into $10$.", S => {
-    alone(S); growDown(S, "w", row(terms("q", ["4x", "+10"])), row([op("e", "="), ...split("p", "2", ["2x", "+5"])]), "= 2 \\times 2x + 2 \\times 5", 1.4); look(S, ["eq"])
-  }, 6),
-  watch("fa-out", "Write the $2$ once, in front of a bracket. What is left of each term goes inside.", S => {
-    alone(S); S.vals.st = 0
-    S.eqFn = S2 => two(row(terms("q", ["4x", "+10"])), row([op("e", "="), ...(S2.vals.st ? outside("p", "2", ["2x", "+5"]) : split("p", "2", ["2x", "+5"]))]))
-    look(S, ["eq"]); later(S, 1.3, S2 => { S2.vals.st = 1; eqSlow(S2.eq, 1.6, 0.2) })
-  }, 5.6),
-  watch("fa-check", "Check by multiplying out. $2(2x + 5)$ gives back $4x + 10$.", S => { alone(S); lineOf(...brk("a", "2", ["2x", "+5"]), op("e", "="), atom("r", "4x + 10"))(S); claws("a", 2)(S) }, 5),
+  shareBeat("fa-share", "Here's $2x + 6$. Pull down until the rows are all the same.", { x: 2, ones: 6, to: 2, hi: 4, end: "So $2x + 6$ *factorises* to $2(x + 3)$." }),
+  shareBeat("fa-most", "Now $4x + 4$. Make as many equal rows as you can.", { x: 4, ones: 4, to: 4, hi: 5, most: true, end: "$4$ is the biggest number that goes into both." }),
+  ask("fa-side", "What's the biggest number that goes into $6x$ and $15$?", S => { keys(S); abox(S, [side("2x", { ask: true }), side("+5", { ask: true })], [side("3", { ask: true })], [["6x", "15"]]) }, {
+    answer: 3, form: (_S, box) => row([atom("t0", "6x", { col: BLUE }), op("tp", "+"), atom("t1", "15"), op("e", "="), box, atom("l", "("), atom("in", "\\phantom{2x + 5}"), atom("r", ")")]),
+    slips: [{ v: "1", say: "$1$ goes into both, but a bigger number does too." }, { v: "5", say: "$5$ goes into $15$, but not into $6x$." }, { v: "2", say: "$2$ goes into $6x$, but not into $15$." }, { v: "6", say: "$6$ goes into $6x$, but not into $15$." }, { v: "15", say: "$15$ doesn't go into $6x$." }, { v: "30", say: "Both go into $30$. You need a number that goes into both." }],
+    walk: [
+      { say: "These go into $6$.", tex: "1, 2, 3, 6", show: S => { S.eqLit = ["t0"] } },
+      { say: "These go into $15$. Which is the biggest in both?", tex: "1, 3, 5, 15", show: S => { S.eqLit = ["t1"] } },
+    ],
+  }),
+  sidesBeat("fa-top", "Now what goes along the top, over $6x$?", {
+    side: "3", parts: ["6x", "+15"], sides: ["2x", "+5"], vars: ["x"], next: ["And over the $15$?"], end: "So $6x + 15$ is $3(2x + 5)$.",
+    walk: [{ say: "The $3$ on the side times what makes the lit part?", show: S => { S.eqLit = ["sf", "ft"] } }],
+  }),
+  askAlg("fa-back", "Check it. Multiply $3(2x + 5)$ back out.", S => { keys(S) }, {
+    target: "6x+15", vars: ["x"], mistakes: expandMistakes("3", ["2x", "5"]),
+    form2: (_S, box) => row([...brk("q", "3", ["2x", "+5"]), op("e", "="), box]),
+    walk: [{ say: "The $3$ multiplies both terms.", show: S => { S.claws = [0, 1].map(i => ({ from: "qo", to: `qt${i}`, col: YELLOW, t0: S.time + 0.3 + i * 0.8 })) } }],
+    then: S => { later(S, 0.8, S2 => speak(S2, "That's what you started with, so it's right.")) }, wait: 4600,
+  }),
   ...inQuestion("(a) Factorise $6a - 9$.", [
-    qIntro("x10-intro", S => { keys(S); lineOf(...terms("q", ["6a", "−9"]))(S) }),
-    ask("x10-hcf", "What is the biggest number that goes into both $6$ and $9$?", S => { keys(S) }, {
-      calc: true, answer: 3, form: (_S, box) => two(row(terms("q", ["6a", "−9"])), row([atom("ql", "\\text{HCF}"), op("qe", "="), box])),
-      slips: [{ v: "1", say: "$1$ goes into both, but a bigger number does too." }, { v: "18", say: "That's a number both go into. We want the biggest number that goes into both." }, { v: "6", say: "$6$ doesn't go into $9$." }, { v: "9", say: "$9$ doesn't go into $6$." }],
+    qIntro("x12-intro", S => { keys(S, 3); S.eqFn = () => working([row(terms("q", ["6a", "−9"]))]) }, { say: TOGETHER }),
+    ask("x12-out", "What's the biggest number that goes into both $6a$ and $9$?", S => { keys(S, 3) }, {
+      answer: 3, form: (_S, box) => working([row(terms("q", ["6a", "−9"])), row([box, atom("l", "("), atom("in", "\\phantom{2a - 3}"), atom("r", ")")])]),
+      slips: [{ v: "1", say: "$1$ goes into both, but a bigger number does too." }, { v: "18", say: "Both go into $18$. You need a number that goes into both." }, { v: "6", say: "$6$ goes into $6a$, but not into $9$." }, { v: "9", say: "$9$ doesn't go into $6a$." }, { v: "2", say: "$2$ goes into $6a$, but not into $9$." }],
       walk: [
-        { say: "The numbers that go into $6$ are $1, 2, 3$ and $6$.", tex: "1,\\ 2,\\ 3,\\ 6", show: S => { S.eqLit = ["q0"] } },
-        { say: "Which of those also goes into $9$?", show: S => { S.eqLit = ["q1"] } },
+        { say: "These go into $6$.", tex: "1, 2, 3, 6", show: S => { S.eqLit = ["q0"] } },
+        { say: "Which of those goes into $9$ as well?", show: S => { S.eqLit = ["q1"] } },
       ],
     }),
-    askAlg("x10-ask", "So $3$ goes in front. Write $6a - 9$ factorised.", S => { keys(S) }, {
-      target: "3(2a−3)", vars: ["a"], form: "factorised", mistakes: factorMistakes("3", ["2a", "−3"]),
-      form2: (_S, box) => two(row(terms("q", ["6a", "−9"])), row([op("e", "="), box])),
+    askAlg("x12-in", "The $3$ goes outside. What's left in the bracket?", S => { keys(S, 3) }, {
+      target: "2a−3", vars: ["a"], form: "any", form2: (_S, box) => working([row(terms("q", ["6a", "−9"])), row([atom("o", "3", { col: YELLOW }), atom("l", "("), box, atom("r", ")")])]),
+      slips: [{ v: "6a−9", say: "That's what you started with. Divide both terms by $3$." }, { v: "2a−9", say: "The $9$ has to be divided by $3$ too." }, { v: "6a−3", say: "The $6a$ has to be divided by $3$ too." }, { v: "2a+3", say: "It's $-9$, so $3$ times something has to make $-9$." }, { v: "2a", say: "That's the first term. What's left of the $-9$?" }, { v: "3a−6", say: "Divide by $3$. That takes $3$ away." }],
       walk: [
-        { say: "Write each term as $3 \\times$ something.", tex: "3 \\times 2a - 3 \\times 3", show: S => { S.eqLit = ["q0", "q1"] } },
-        { say: "The $3$ goes in front. What is left goes inside the bracket.", show: S => { S.eqLit = ["e"] } },
+        { say: "$3$ times what makes $6a$?", show: S => { S.eqLit = ["q0", "o"] } },
+        { say: "And $3$ times what makes $-9$?", show: S => { S.eqLit = ["qs1", "q1", "o"] } },
       ],
     }),
   ]),
+  ...practise(
+    { id: "x13", say: OWN, ask: "Write it with a bracket.", card: "Factorise.\n(a) $25x - 5$", kind: factorised("25x−5", "5(5x−1)") },
+    { id: "x13-like", say: LIKE, card: "Factorise $12x + 4$.", kind: factorised("12x+4", "4(3x+1)") },
+  ),
 ]
 
 // ── 5. Letters as common factors ─────────────────────────────────────────
 
+const SQ: Common = { terms: ["2x²", "6x"], f: [["2", "x", "x"], ["2", "3", "x"]], inside: "x+3" }
+const XY: Common = { terms: ["6xy", "9x"], f: [["2", "3", "x", "y"], ["3", "3", "x"]], inside: "2y+3" }
 const LETTERS: Beat[] = [
-  watch("fl-intro", "Letters can be common factors too. Write each term as everything multiplied together.", S => {
-    alone(S); growDown(S, "w", factors("a", "2x^2", ["2", "x", "x"]), factors("b", "6x", ["2", "3", "x"]), "6x = 2 \\times 3 \\times x", 1.4); look(S, ["eq"])
-  }, 5.6),
-  watch("fl-common", "$2$ is in both terms, and so is one $x$. So $2x$ goes into both.", S => {
-    alone(S); S.eqFn = () => two(factors("a", "2x^2", ["2", "x", "x"]), factors("b", "6x", ["2", "3", "x"])); look(S, ["eq"])
-    S.boxes = [{ ids: ["a0"], col: YELLOW, t0: S.time + 0.6 }, { ids: ["b0"], col: YELLOW, t0: S.time + 0.9 }, { ids: ["a1"], col: BLUE, t0: S.time + 1.6 }, { ids: ["b2"], col: BLUE, t0: S.time + 1.9 }]
-  }, 6),
-  watch("fl-left", "What is left is $x$ from the first term and $3$ from the second. So $2x^2 + 6x = 2x(x + 3)$.", S => {
-    alone(S)
-    S.eqFn = () => stack("w2", two(factors("a", "2x^2", ["2", "x", "x"]), factors("b", "6x", ["2", "3", "x"])), row([atom("q", "2x^2 + 6x"), op("e", "="), atom("o", "2x", { col: YELLOW }), atom("l", "("), atom("i1", "x", { col: PINK }), op("p", "+"), atom("i2", "3", { col: PINK }), atom("r", ")")]))
-    look(S, ["eq"])
-    S.boxes = [{ ids: ["a2"], col: PINK, t0: S.time + 0.6 }, { ids: ["b1"], col: PINK, t0: S.time + 0.9 }]
-  }, 6.4),
+  commonBeat("fl-tap", "Letters can go outside too. Tap what's in both lines.", { ...SQ, end: "$2$ and $x$ are in both, so $2x$ goes outside." }),
+  askAlg("fl-left", "What's left goes in the bracket. Type it.", S => { keys(S, 4.4); commonRings(S, SQ) }, {
+    target: "x+3", vars: ["x"],
+    form2: (_S, box) => commonLines(SQ, ["2", "x"], [box]),
+    slips: [{ v: "3x", say: "They're two terms, so they're added." }, { v: "x+6", say: "$6x$ is $2x \\times 3$, so a $3$ is left." }, { v: "2x+3", say: "$2x^2$ is $2x \\times x$, so an $x$ is left." }, { v: "x+3x", say: "The $x$ in $6x$ has gone outside. Only the $3$ is left." }, { v: "x²+3", say: "One $x$ of $x^2$ has gone outside." }],
+    walk: [
+      { say: "From $2x^2$ an $x$ is left.", show: S => { S.eqLit = ["ca2"] } },
+      { say: "From $6x$ a $3$ is left.", show: S => { S.eqLit = ["cb1"] } },
+    ],
+  }),
   ...inQuestion("Factorise $3a^2 + 12a$.", [
-    qIntro("x11-intro", S => { keys(S); lineOf(...terms("q", ["3a²", "+12a"]))(S) }),
-    askAlg("x11-ask", "Your turn. What goes into both terms? Factorise it fully.", S => { keys(S) }, {
-      target: "3a(a+4)", vars: ["a"], form: "factorised", mistakes: factorMistakes("3a", ["a", "4"]),
-      form2: (_S, box) => two(row(terms("q", ["3a²", "+12a"])), row([op("e", "="), box])),
+    qIntro("x14-intro", S => { keys(S, 3); S.eqFn = () => working([row(terms("q", ["3a²", "+12a"]))]) }, { say: TOGETHER }),
+    askAlg("x14-out", "What goes into both? Do the number, then the letter.", S => { keys(S, 3) }, {
+      target: "3a", vars: ["a"], form: "any", form2: (_S, box) => working([row(terms("q", ["3a²", "+12a"])), row([box, atom("l", "("), atom("in", "\\phantom{a + 4}"), atom("r", ")")])]),
+      slips: [{ v: "3", say: "$3$ goes into both. Is there a letter in both as well?" }, { v: "a", say: "$a$ is in both. A number goes into both as well." }, { v: "3a²", say: "$12a$ has only one $a$, so only one can come out." }, { v: "12a", say: "$12$ doesn't go into $3$." }, { v: "a²", say: "$12a$ has only one $a$, so only one can come out." }, { v: "3a(a+4)", say: "That's the whole answer. Type only what goes outside." }],
+      notes: () => "It has to go into $3a^2$ and into $12a$.",
       walk: [
-        { say: "Write each term as its factors.", tex: "3 \\times a \\times a, \\quad 3 \\times 4 \\times a", show: S => { S.eqLit = ["q0", "q1"] } },
-        { say: "$3$ and one $a$ are in both. They go in front.", show: S => { S.eqLit = ["e"] } },
+        { say: "The biggest number that goes into $3$ and $12$.", show: S => { S.eqLit = ["q0", "q1"] } },
+        { say: "$a^2$ is $a \\times a$, so how many $a$s are in both?", tex: "3 \\times a \\times a, \\quad 3 \\times 4 \\times a", show: S => { S.eqLit = ["q0", "q1"] } },
+      ],
+    }),
+    askAlg("x14-in", "The $3a$ goes outside. What's left in the bracket?", S => { keys(S, 3) }, {
+      target: "a+4", vars: ["a"], form: "any", form2: (_S, box) => working([row(terms("q", ["3a²", "+12a"])), row([atom("o", "3a", { col: YELLOW }), atom("l", "("), box, atom("r", ")")])]),
+      slips: [{ v: "a²+4", say: "One $a$ of the $a^2$ has gone outside." }, { v: "a+4a", say: "The $a$ in $12a$ has gone outside. Only the $4$ is left." }, { v: "a+12", say: "The $12$ has to be divided by $3$ too." }, { v: "4a", say: "They're two terms, so they're added." }, { v: "a", say: "That's the first term. What's left of the $12a$?" }, { v: "a²+4a", say: "An $a$ has gone outside, so each term loses one." }],
+      walk: [
+        { say: "$3a$ times what makes $3a^2$?", show: S => { S.eqLit = ["q0", "o"] } },
+        { say: "And $3a$ times what makes $12a$?", show: S => { S.eqLit = ["qs1", "q1", "o"] } },
       ],
     }),
   ]),
-  watch("fl-two", "With two letters, a letter in only one term stays inside. In $6xy + 9x$, $3$ and $x$ are in both, but $y$ is not.", S => {
-    alone(S); S.eqFn = () => two(factors("a", "6xy", ["3", "2", "x", "y"]), factors("b", "9x", ["3", "3", "x"])); look(S, ["eq"])
-    S.boxes = [{ ids: ["a0"], col: YELLOW, t0: S.time + 0.8 }, { ids: ["b0"], col: YELLOW, t0: S.time + 1.1 }, { ids: ["a2"], col: BLUE, t0: S.time + 1.6 }, { ids: ["b2"], col: BLUE, t0: S.time + 1.9 }, { ids: ["a3"], col: PINK, t0: S.time + 2.6 }]
-  }, 6.6),
-  watch("fl-two-out", "So $3x$ goes in front, and $6xy + 9x = 3x(2y + 3)$.", S => {
-    alone(S)
-    S.eqFn = () => stack("w2", two(factors("a", "6xy", ["3", "2", "x", "y"]), factors("b", "9x", ["3", "3", "x"])), row([atom("q", "6xy + 9x"), op("e", "="), atom("o", "3x", { col: YELLOW }), atom("l", "("), atom("i1", "2y"), op("p", "+"), atom("i2", "3"), atom("r", ")")]))
-    look(S, ["eq"])
-  }, 5.6),
-  ...inQuestion("(d) Factorise $12r^2 - 8rs$.", [
-    qIntro("x12-intro", S => { keys(S); lineOf(...terms("q", ["12r²", "−8rs"]))(S) }),
-    askAlg("x12-hcf", "What goes into both terms? Find the number first, then the letters.", S => { keys(S) }, {
-      target: "4r", vars: ["r", "s"], form: "any",
-      form2: (_S, box) => two(row(terms("q", ["12r²", "−8rs"])), row([atom("hl", "\\text{common factor}"), op("e", "="), box])),
-      mistakes: [
-        { p: P("4"), say: "$4$ goes into both. A letter is in both terms as well." },
-        { p: P("2r"), say: "A bigger number than $2$ goes into $12$ and $8$." },
-        { p: P("2"), say: "A bigger number than $2$ goes into $12$ and $8$, and a letter is in both terms too." },
-        { p: P("4rs"), say: "$s$ is only in the second term, so it can't come out." },
-        { p: P("4r²"), say: "$8rs$ has only one $r$." },
-        { p: P("8r"), say: "$8$ doesn't go into $12$." },
-        { p: P("r"), say: "$r$ is right, but a number goes into both terms as well." },
-      ],
-      notes: () => "Find the biggest number that goes into $12$ and $8$, then the letters in both terms.",
-      walk: [
-        { say: "The biggest number into $12$ and $8$ is $4$.", tex: "12 = 4 \\times 3, \\quad 8 = 4 \\times 2", show: S => { S.eqLit = ["q0", "q1"] } },
-        { say: "$12r^2$ has $r \\times r$, and $8rs$ has $r \\times s$. The letter in both is one $r$.", show: S => { S.eqLit = ["hl"] } },
-      ],
-    }),
-    askAlg("x12-ask", "So $4r$ goes in front. Factorise $12r^2 - 8rs$.", S => { keys(S) }, {
-      target: "4r(3r−2s)", vars: ["r", "s"], form: "factorised", mistakes: factorMistakes("4r", ["3r", "−2s"]),
-      form2: (_S, box) => two(row(terms("q", ["12r²", "−8rs"])), row([op("e", "="), box])),
-      walk: [
-        { say: "Divide each term by $4r$.", tex: "12r^2 \\div 4r, \\quad 8rs \\div 4r", show: S => { S.eqLit = ["q0", "q1"] } },
-        { say: "$4r$ goes in front. What is left goes inside, with the minus.", show: S => { S.eqLit = ["e"] } },
-      ],
-    }),
-  ]),
-  watch("fa-check2", "You can always check by expanding. $4r(3r - 2s)$ gives back $12r^2 - 8rs$.", S => {
-    alone(S); S.eqFn = () => row([...brk("a", "4r", ["3r", "−2s"]), op("e", "="), atom("r", "12r^2 - 8rs")]); look(S, ["eq"]); claws("a", 2)(S)
-  }, 5.6),
+  commonBeat("fl-two", "Two letters now. Tap everything that's in both lines.", { ...XY, finish: true, end: "$y$ is only in one of them, so it stays inside." }),
+  ...practise(
+    { id: "x15", say: OWN, ask: "Take everything you can outside.", card: "(d) Factorise $12r^2 - 8rs$.", kind: factorised("12r²−8rs", "4r(3r−2s)") },
+    { id: "x15-like", say: REAL, card: "(b) Factorise $6ac - 27c$.", kind: factorised("6ac−27c", "3c(2a−9)") },
+  ),
 ]
+
+// ── 6. Check yourself ────────────────────────────────────────────────────
+
+const CHECK: Beat[] = checkUp("c", [
+  {
+    id: "c1", what: "a minus in front of a bracket", say: "", card: "Expand and simplify.\n(a) $3(2x + 1) - 2(4x + 3)$", kind: expanded("3(2x+1)−2(4x+3)", ["6x+3−8x−6", "−2x−3"]),
+    like: { id: "c1-like", say: "One more with a minus in front.", card: "Expand and simplify $4(x + 3) - 3(2x - 1)$.", kind: expanded("4(x+3)−3(2x−1)", ["4x+12−6x+3", "−2x+15"]) },
+  },
+  {
+    id: "c2", what: "two brackets with two letters", say: "", card: "(a) Expand and simplify.\n$(4x - y)(2x + 5y)$", kind: expanded("(4x−y)(2x+5y)", ["8x²+20xy−2xy−5y²", "8x²+18xy−5y²"]),
+    like: { id: "c2-like", say: "Another past paper question with two brackets.", card: "(b) Expand and simplify.\n$(2c + 9d)(4c - 3d)$", kind: expanded("(2c+9d)(4c−3d)", ["8c²−6cd+36cd−27d²", "8c²+30cd−27d²"]) },
+  },
+  {
+    id: "c3", what: "factorising with one letter", say: "", card: "Factorise.\n$4m^2 - 14m$", kind: factorised("4m²−14m", "2m(2m−7)"),
+    like: { id: "c3-like", say: "Another past paper question on factorising.", card: "Factorise.\n(a) $6c^3 + 9c$", kind: factorised("6c^{3}+9c", "3c(2c²+3)") },
+  },
+  {
+    id: "c4", what: "factorising with two letters", say: "", card: "Factorise.\n$20x^2 - 5xy$", kind: factorised("20x²−5xy", "5x(4x−y)"),
+    like: { id: "c4-like", say: "One more with two letters.", card: "Factorise.\n(a) $5x^2 + 15xy$", kind: factorised("5x²+15xy", "5x(x+3y)") },
+  },
+  {
+    id: "c5", what: "three brackets", say: "", card: "Expand and simplify.\n$(x - 1)(x + 3)(3x - 4)$", kind: expanded("(x−1)(x+3)(3x−4)", ["(x²+3x−x−3)(3x−4)", "(x²+2x−3)(3x−4)", "3x^{3}−4x²+6x²−8x−9x+12", "3x^{3}+2x²−17x+12"], { ops: ["xⁿ"] }),
+    like: { id: "c5-like", say: "One more with three brackets.", card: "Expand and simplify $(x + 2)(x - 4)(2x + 1)$.", kind: expanded("(x+2)(x−4)(2x+1)", ["(x²−4x+2x−8)(2x+1)", "(x²−2x−8)(2x+1)", "2x^{3}+x²−4x²−2x−16x−8", "2x^{3}−3x²−18x−8"], { ops: ["xⁿ"] }) },
+  },
+])
 
 // ── the end ──────────────────────────────────────────────────────────────
 
@@ -428,11 +393,12 @@ const END: Beat[] = [
       S.card = {
         numbered: true, lit: null,
         lines: [
-          "To expand a bracket, multiply the outside by each term inside. A minus outside goes with the number.",
-          "With two brackets, multiply every term by every term, with a grid or arrows. Then collect the like terms.",
-          "$(x - 5)^2$ means $(x - 5)(x - 5)$.",
-          "To factorise, take out the biggest thing that goes into every term. Check by expanding.",
+          "To expand, multiply everything in the bracket by what's outside, with its sign.",
+          "Two brackets make four products. Then put the like terms together.",
+          "For three brackets, expand two of them first and keep the third.",
+          "To factorise, take out the biggest number and every letter that's in all the terms. Multiply it back to check.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -440,14 +406,15 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...ONE, ...SIMPLIFY, ...TWO, ...FACTOR, ...LETTERS, ...END]
+const BEATS_LIST: Beat[] = [...ONE, ...SIMPLIFY, ...TWO, ...FACTOR, ...LETTERS, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
   ["eb-rows", "One bracket"],
-  ["es-plan", "Expand and simplify"],
-  ["tb-box", "Two brackets"],
-  ["fa-back", "Factorising"],
-  ["fl-intro", "Letters as common factors"],
+  ["x3-intro", "Expand and simplify"],
+  ["tb-box", "Two brackets, then three"],
+  ["fa-share", "Factorising"],
+  ["fl-tap", "Letters as common factors"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

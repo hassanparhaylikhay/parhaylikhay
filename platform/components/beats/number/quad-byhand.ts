@@ -10,13 +10,59 @@ import { type ELine, type ENode, atom, eqSlow, frac, lines, op, row } from "../e
 import { type Vec } from "../geometry"
 import { type FMove, fig } from "./fig"
 import { type GraphSpec, curveLines, graph } from "./graph"
-import { type Scene, BLUE, CHALK, GREEN, PINK, YELLOW, boxVal, later, resetBeat, startInput } from "./scene"
-import { type Beat, ghost, look, multiBox, pickBeat, room, roomCol } from "./kit"
+import { type Scene, type Verdict, BLUE, CHALK, GREEN, PINK, YELLOW, boxVal, later, resetBeat, startInput } from "./scene"
+import { type Beat, type Walk, ask, askBoxes, ghost, look, multiBox, pickBeat, room, roomCol, stack } from "./kit"
 import { speak } from "./openboard"
 import { held, near, numTex } from "./openmath"
 
 const CLEAR = "rgba(0,0,0,0)"
 const T = (v: number) => numTex(v)
+
+// ── two answers, one from each bracket ───────────────────────────────────
+
+/**
+ * x = [ ] or x = [ ], in either order. `from` is each bracket as it is
+ * written (x - 6), so a wrong answer is asked what makes its bracket 0.
+ */
+export function askRoots(id: string, text: string, board0: (S: Scene) => void, o: { u?: string; roots: [number, number]; from: [string, string]; above: () => ENode; walk: Walk }): Beat {
+  const u = o.u ?? "x", [r0, r1] = o.roots, why = (k: number) => `What makes $${o.from[k]}$ equal to $0$?`
+  return askBoxes(id, text, board0, {
+    n: 2, shape: undefined, typed: o.roots.map(r => T(r).replace("-", "−")).join("\n"), answer: r0, boxNeg: [true, true], boxDec: o.roots.every(Number.isInteger) ? undefined : [true, true],
+    check: (_S, [a, b]): Verdict => {
+      if ((near(a, r0) && near(b, r1)) || (near(a, r1) && near(b, r0))) return { v: "right" }
+      if (near(a, b)) return { v: "wrong", say: "Both answers are the same. Each bracket gives its own.", ok: o.roots.some(r => near(a, r)) ? [0] : undefined }
+      if ((near(a, -r0) && near(b, -r1)) || (near(a, -r1) && near(b, -r0))) return { v: "wrong", say: `Both signs are the wrong way round. ${why(0)}` }
+      const k = [0, 1].find(k => near(a, o.roots[k]) || near(b, o.roots[k]))
+      if (k !== undefined) return { v: "wrong", say: `$${u} = ${T(o.roots[k])}$ is right. ${why(1 - k)}`, ok: [near(a, o.roots[k]) ? 0 : 1] }
+      return { v: "wrong", say: `Put each bracket equal to $0$. ${why(0)}` }
+    },
+    form: S => stack("rw", o.above(), row([atom("rx1", u, { col: BLUE }), op("re1", "="), multiBox(S, 0), op("ror", "\\text{or}"), atom("rx2", u, { col: BLUE }), op("re2", "="), multiBox(S, 1)])),
+    walk: o.walk,
+  })
+}
+
+/** One answer of the formula to 2 decimal places, worked out on the calculator. The usual slips are named: only the root divided, half of 2a, the sign of b, the other answer, cut off instead of rounded. */
+export function formulaAsk(id: string, text: string, board0: (S: Scene) => void, o: { a: number; b: number; c: number; sign: 1 | -1; form: (S: Scene, box: ENode) => ENode; walk: Walk }): Beat {
+  const D = o.b * o.b - 4 * o.a * o.c, r = Math.sqrt(D), root = (-o.b + o.sign * r) / (2 * o.a), r2 = Number(root.toFixed(2)), pm = o.sign > 0 ? "+" : "-"
+  const slips = [
+    ...(o.a !== 1 ? [{ w: (-o.b + o.sign * r) / 2, say: `The bottom is $${2 * o.a}$, not $2$.` }] : []),
+    { w: -o.b + (o.sign * r) / (2 * o.a), say: `The $${2 * o.a}$ divides the whole top. Put the top in brackets.` },
+    { w: (o.b + o.sign * r) / (2 * o.a), say: `The top starts with $${-o.b}$.` },
+    { w: (-o.b - o.sign * r) / (2 * o.a), say: `That's the other answer. This one has $${pm}$ before the root.` },
+  ]
+  return ask(id, text, board0, {
+    answer: r2, dec: true, neg: true, calc: true, sq: true, dp: 2, max: 22,
+    typed: `(${o.b > 0 ? "−" : ""}${Math.abs(o.b)}${o.sign > 0 ? "+" : "−"}√${D})÷${2 * o.a}`,
+    form: o.form, walk: o.walk,
+    check: (S, v): Verdict => {
+      const raw = S.input?.value ?? "", sumTyped = /[×÷+−√(]/.test(raw.replace(/^−/, "")), dps = (raw.split(".")[1] ?? "").length
+      if (sumTyped ? Math.abs(v - root) < 1e-6 : Math.abs(v - r2) < 1e-9) return { v: "right" }
+      if (!sumTyped && Math.abs(v - root) < 0.0051 && dps > 2) return { v: "notyet", say: "Now round it to $2$ decimal places." }
+      if (!sumTyped && Math.abs(v - root) < 0.0101 && dps === 2) return { v: "wrong", say: "Look at the third decimal place before you round." }
+      return { v: "wrong", say: slips.find(s => Math.abs(v - s.w) < 0.006)?.say ?? "Put the whole top in brackets, then divide." }
+    },
+  })
+}
 
 // ── two numbers that make 0 ──────────────────────────────────────────────
 

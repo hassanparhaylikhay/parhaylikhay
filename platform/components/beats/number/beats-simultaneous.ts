@@ -32,9 +32,10 @@
 import { applyParts } from "../chapter"
 import { atom, op, row } from "../equation"
 import { type Scene, BLUE, PINK, resetBeat } from "./scene"
-import { type Beat, ask, look, pickBeat, room, stack, withSay } from "./kit"
+import { type Beat, ask, crossBeat, inQuestion, look, pickBeat, qIntro, room, stack, withSay } from "./kit"
 import { balanceBeat } from "./byhand"
-import { type Eq3, goBeat, matchBeat, pairsBeat, sameBeat, trialBeat } from "./pairs-byhand"
+import { type Eq3, block, goBeat, matchBeat, pairsBeat, sameBeat, trialBeat } from "./pairs-byhand"
+import { pairSteps } from "./pairs-steps"
 import { type Q, checkUp, lookBack, practise, solve } from "./open-kit"
 import { type Sentences, pairKind } from "./openpair"
 import { speak } from "./openboard"
@@ -47,6 +48,9 @@ const X = (id: string) => atom(id, "x", { col: BLUE }), Y = (id: string) => atom
 const SOLVE = "Solve the simultaneous equations.", WORKING = `${SOLVE}\nShow your working.`, ALL = `${SOLVE}\nShow all your working.`
 const LIKE = "Here's one like it, with new numbers.", MORE = "Here's another past paper question like it."
 const LINES = "Write each new line, as you would on paper."
+const TOGETHER = "A past paper question. Let's do it together."
+/** The first frame of a question done together: its two equations, one under the other. */
+const intro = (id: string, p: string, a: Eq3, b: Eq3, say = TOGETHER) => qIntro(id, S => { keys(S); S.eqFn = () => block(p, { id: `${p}a`, e: a }, { id: `${p}b`, e: b }) }, { say })
 /** Two equations on the open board, and one good way to solve them. */
 const pair = (a: string, b: string, ...model: string[]) => pairKind({ eqs: [a, b], model })
 
@@ -86,7 +90,10 @@ const GONE: Beat[] = [
     notes: { 1: "$+2y$ and $-2y$ have different signs, and you added those." },
     then: S => { S.eqLit = ["a1", "a3", "c1", "c3"]; speak(S, "Yes. Same signs, take one away. Different signs, add.") }, after: 4600,
   }),
-  solve({ id: "x1", say: "A past paper question. Let's do it together.", guide: true, card: SOLVE, kind: pair("6x+y=1", "4x−y=4", "10x=[5]", "x=0.5", "[3]+y=1", "y=−2") }),
+  ...inQuestion(`${SOLVE}\n$6x + y = 1$\n$4x - y = 4$`, [
+    intro("x1-intro", "x1", [6, 1, 1], [4, -1, 4]),
+    ...pairSteps({ p: "x1", a: [6, 1, 1], b: [4, -1, 4], w: 1, back: [6, 1, 1], which: "first" }),
+  ]),
   ...practise(
     { id: "x2", say: "Now one on your own.", ask: LINES, card: SOLVE, kind: pair("5x+3y=9", "2x+3y=0", "3x=[9]", "x=3", "[6]+3y=0", "3y=−6", "y=−2") },
     { id: "x2-like", say: LIKE, card: SOLVE, kind: pair("4x−3y=17", "2x−3y=13", "2x=[4]", "x=2", "[8]−3y=17", "−3y=9", "y=−3") },
@@ -97,7 +104,11 @@ const GONE: Beat[] = [
 
 const MATCH: Beat[] = [
   matchBeat("mm-match", "No terms match yet. Multiply line $(1)$ until one letter does.", { p: "m1", a: [2, 1, 7], b: [5, 3, 18], can: [true, false], most: 4, end: (_l, t) => `Now both have $${t}$. Every term was multiplied, so the line is still true.` }),
-  solve({ id: "x3", say: "A past paper question. Let's do it together.", guide: true, card: SOLVE, kind: pair("3x−2y=12", "4x+y=5", "8x+2y=[10]", "11x=[22]", "x=2", "[8]+y=5", "y=−3") }),
+  ...inQuestion(`${SOLVE}\n$3x - 2y = 12$\n$4x + y = 5$`, [
+    intro("x3-intro", "x3", [3, -2, 12], [4, 1, 5]),
+    matchBeat("x3-m", "Multiply line $(2)$ until one letter matches.", { p: "x3", a: [3, -2, 12], b: [4, 1, 5], can: [false, true], most: 4, end: (_l, t) => `One has $-${t}$ and the other has $+${t}$.` }),
+    ...pairSteps({ p: "x3", a: [3, -2, 12], b: [8, 2, 10], w: 1, back: [4, 1, 5], which: "second" }),
+  ]),
   ...practise(
     { id: "x4", say: "Now one on your own.", ask: LINES, card: WORKING, kind: pair("x+2y=7", "3x+4y=11", "2x+4y=[14]", "x=[−3]", "[−3]+2y=7", "2y=10", "y=5") },
     { id: "x4-like", say: MORE, card: SOLVE, kind: pair("x+4y=1", "3x+2y=8", "6x+4y=[16]", "5x=[15]", "x=3", "[3]+4y=1", "4y=−2", "y=−0.5") },
@@ -108,7 +119,13 @@ const MATCH: Beat[] = [
 
 const BOTH: Beat[] = [
   matchBeat("bo-match", "This time, multiply both lines until one letter matches.", { p: "m2", a: [2, 5, 12], b: [3, 2, 7], can: [true, true], end: (_l, t) => `Now both have $${t}$, so one line can be taken away.` }),
-  solve({ id: "x5", say: "A past paper question. Let's do it together.", guide: true, card: WORKING, kind: pair("2x+3y=4", "3x+2y=11", "6x+9y=[12]", "6x+4y=[22]", "5y=[−10]", "y=−2", "2x[−6]=4", "2x=10", "x=5") }),
+  ...inQuestion(`${WORKING}\n$2x + 3y = 4$\n$3x + 2y = 11$`, [
+    intro("x5-intro", "x5", [2, 3, 4], [3, 2, 11]),
+    matchBeat("x5-m", "Multiply both lines until one letter matches.", { p: "x5", a: [2, 3, 4], b: [3, 2, 11], can: [true, true], keep: "x5", end: (_l, t) => `Now both have $${t}$.` }),
+    // whichever letter the student made match is the one that goes
+    ...pairSteps({ p: "x5", a: [6, 9, 12], b: [6, 4, 22], w: 0, back: [2, 3, 4], which: "first", skip: S => S.saved.x5 === 1 }),
+    ...pairSteps({ p: "x5y", a: [4, 6, 8], b: [9, 6, 33], w: 1, back: [2, 3, 4], which: "first", skip: S => S.saved.x5 !== 1 }),
+  ]),
   ...practise(
     { id: "x6", say: "Now one on your own.", ask: LINES, card: WORKING, kind: pair("5x+2y=7", "2x−3y=18", "15x+6y=[21]", "4x−6y=[36]", "19x=[57]", "x=3", "[15]+2y=7", "2y=−8", "y=−4") },
     { id: "x6-like", say: MORE, card: "Solve these simultaneous equations.\nShow your working.", kind: pair("2x−4y=11", "3x+3y=−6", "6x−12y=[33]", "6x+6y=[−12]", "18y=[−45]", "y=−2.5", "3x[−7.5]=−6", "3x=1.5", "x=0.5") },
@@ -117,8 +134,29 @@ const BOTH: Beat[] = [
 
 // ── 5. Letters out of order ──────────────────────────────────────────────
 
+/** 2y = x + 12 and 3y = 11 − 2x, each with its x moved over once `k` says so. */
+const Q7 = (k: number) => stack("x7w",
+  k > 0 ? row([op("m1", "-"), atom("mx", "x", { col: BLUE, glue: true }), op("m1s", "+"), atom("my", "2y", { col: PINK }), op("me", "="), atom("mk", "12")]) : row([atom("my", "2y", { col: PINK }), op("me", "="), atom("mx", "x", { col: BLUE }), op("ms", "+"), atom("mk", "12")]),
+  k > 1 ? row([atom("nx", "2x", { col: BLUE }), op("n1s", "+"), atom("ny", "3y", { col: PINK }), op("ne", "="), atom("nk", "11")]) : row([atom("ny", "3y", { col: PINK }), op("ne", "="), atom("nk", "11"), op("ns", "-"), atom("nx", "2x", { col: BLUE })]))
+const line7 = (k: number) => (S: Scene) => { keys(S); S.eqFn = () => Q7(k); look(S, ["eq"]) }
 const ORDER: Beat[] = [
-  solve({ id: "x7", say: "Here the letters aren't in line yet. Let's do it together.", guide: true, card: SOLVE, kind: pair("2y=x+12", "3y=11−2x", "−x+2y=[12]", "2x+3y=[11]", "−2x+4y=[24]", "7y=[35]", "y=5", "[10]=x+12", "x=−2") }),
+  ...inQuestion(`${SOLVE}\n$2y = x + 12$\n$3y = 11 - 2x$`, [
+    qIntro("x7-intro", line7(0), { say: "Here the letters aren't in line yet. Let's do it together." }),
+    crossBeat("x7-a", "Put both letters on the left. Drag the $x$ across.", line7(0), {
+      ids: ["mx"], label: "x", options: ["$-x$", "$+x$", "$\\div x$"], answer: 0, eqId: "me", notes: { 1: "Moving across does the opposite.", 2: "The $x$ is added, so it is taken away." }, then: S => { S.eqFn = () => Q7(1) },
+    }),
+    crossBeat("x7-b", "Now the $-2x$ in the other line.", line7(1), {
+      ids: ["nx", "ns"], label: "-2x", options: ["$+2x$", "$-2x$", "$\\div 2x$"], answer: 0, eqId: "ne", notes: { 1: "Moving across does the opposite.", 2: "The $2x$ is taken away, so it is added." }, then: S => { S.eqFn = () => Q7(2) },
+    }),
+    matchBeat("x7-m", "Multiply line $(1)$ until one letter matches.", { p: "x7", a: [-1, 2, 12], b: [2, 3, 11], can: [true, false], most: 4, end: (_l, t) => `One has $-${t}$ and the other has $+${t}$.` }),
+    ...pairSteps({
+      p: "x7", a: [-2, 4, 24], b: [2, 3, 11], w: 0, back: [-1, 2, 12], which: "first",
+      put: {
+        ask: "Put $y = 5$ into $2y = x + 12$. What does $2y$ make?", v: 10, slips: [{ v: "7", say: "$2y$ means $2$ times $y$." }, { v: "25", say: "$2y$ means $2$ times $y$, with $y = 5$." }],
+        line: n => row([n, op("pe", "="), atom("px", "x", { col: BLUE }), op("ps", "+"), atom("pk", "12")]),
+      },
+    }),
+  ]),
 ]
 
 // ── 6. From words ────────────────────────────────────────────────────────
@@ -233,7 +271,7 @@ const PARTS: [string, string][] = [
   ["sp-tap", "Getting rid of a letter"],
   ["mm-match", "Making them match"],
   ["bo-match", "Multiplying both lines"],
-  ["x7", "Letters out of order"],
+  ["x7-intro", "Letters out of order"],
   ["x8", "From words"],
   ["c1", "Check yourself"],
 ]

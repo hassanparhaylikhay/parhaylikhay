@@ -9,7 +9,7 @@ import { atom, op, row, type ENode } from "../equation"
 import { type Scene, YELLOW, PINK } from "./scene"
 import { look } from "./kit"
 
-export const texOf = (b: string) => b.replace(/²/g, "^2").replace(/−/g, "-")
+export const texOf = (b: string) => b.replace(/²/g, "^2").replace(/³/g, "^3").replace(/−/g, "-")
 /** Terms with their own sign pieces: ids `${p}0`, `${p}s1`, `${p}1` ... */
 export function terms(p: string, list: string[], o: { cols?: (string | undefined)[] } = {}): ENode[] {
   const items: ENode[] = []

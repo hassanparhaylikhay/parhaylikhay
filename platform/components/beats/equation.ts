@@ -213,7 +213,7 @@ function boxMetric(b: EBox, size: number): Metric & { asc: number } {
   const inner = b.tex ? measure(b.tex, size) : null
   const w = Math.max(2.6 * size, (inner?.w ?? 0) + 0.7 * size)
   // (a fraction stands taller than a line: the box grows round it)
-  const h = Math.max(BOX_H * size, inner ? inner.up + inner.down + 0.5 * size : 0)
+  const h = Math.max(BOX_H * size, inner ? inner.up + inner.down + 0.7 * size : 0)
   // the box sits on the maths axis, a quarter em above the baseline
   const asc = 0.25 * size + h / 2
   return { w, base: asc, h, up: asc, down: h - asc, asc }

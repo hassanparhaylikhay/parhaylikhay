@@ -7,10 +7,10 @@
  * opposite): they drag it over and pick what it becomes, with the balance
  * beside it. A number multiplying x moves across as a divide.
  *
- * Then exam questions on the open board, in the student's own lines. The first
- * of each new sort is done together (the board asks one question about each
- * line), the rest alone, with another like it for a student who slipped. Last,
- * five questions to check themselves.
+ * Then exam questions. The first of each new sort is done together, one step at
+ * a time (drag a term across, work out a side); the rest are on the open board
+ * in the student's own lines, with another like it for a student who slipped.
+ * Last, five questions to check themselves.
  *
  * Exam questions (read from the papers, answers from the mark schemes):
  * s22_22 Q2(c) y = −0.4; s20_11 Q16(a) x = −3.5; w19_12 Q4 x = 0.1;
@@ -24,17 +24,21 @@
  */
 
 import { applyParts } from "../chapter"
-import { eqHop } from "../equation"
+import { atom, row, op, eqHop, type ENode } from "../equation"
 import { type Scene, resetBeat, later, atiles } from "./scene"
-import { type Beat, look, room, withSay } from "./kit"
+import { type Beat, look, room, askAlg, stack, inQuestion, qIntro, withSay } from "./kit"
 import { parseEq, lineNode, moved, solve as steps } from "./linear"
 import { balanceBeat } from "./byhand"
 import { type Q, checkUp, lookBack, practise, solve } from "./open-kit"
 import { linearKind } from "./openlinear"
 import { solveKind } from "./opensolve"
 import { wordsKind } from "./openwords"
+import { expandMistakes } from "./poly"
 
 const alone = (S: Scene) => { resetBeat(S); room(S, false, 0) }
+const keys = (S: Scene) => { resetBeat(S); room(S, true, 3, 3, true) }
+/** The first frame of a question done together: what it asks, on the card and in the working. */
+const intro = (id: string, line: () => ENode, say = "A past paper question. Let's do it together.") => qIntro(id, S => { keys(S); S.eqFn = line; look(S, ["eq"]) }, { say })
 
 // ── 1. Keeping it level ──────────────────────────────────────────────────
 
@@ -91,32 +95,78 @@ const MOVES: Beat[] = [
   }),
 ]
 
-// ── 3 to 5. Exam questions, in the student's own lines ───────────────────
+// ── 3 to 5. Exam questions: one of each sort a step at a time, then in the student's own lines ──
 
 const LIKE = "Here's one like it, with new numbers."
 
 const PAPER: Beat[] = [
-  solve({ id: "x1", say: "A past paper question. Let's do it together.", guide: true, card: "(c) Solve $5y + 3 = 1$.", kind: linearKind("5y+3=1", ["5y=1−3", "5y=−2", "y=−0.4"], "y") }),
+  ...inQuestion("(c) Solve $5y + 3 = 1$.", [
+    intro("x1-intro", () => lineNode(parseEq("5y+3=1", "y"), "x10")),
+    ...steps("x1", parseEq("5y+3=1", "y"), [
+      { k: "cross", id: "b", text: "First get the $5y$ on its own. Drag the $+3$ across.", options: ["$-3$", "$+3$", "$\\div 3$"], answer: 0, notes: { 1: "Moving across does the opposite.", 2: "The $3$ is added, so it is taken away." } },
+      { k: "sum", side: "R", text: "Work out the right side.", slips: [{ v: "2", say: "$1 - 3$ goes below zero." }] },
+      { k: "div", text: "The $5$ multiplies $y$. Drag it across.", options: ["$\\div 5$", "$-5$", "$\\times 5$"], answer: 0, notes: { 1: "The $5$ multiplies $y$. Multiplying becomes dividing.", 2: "Moving across does the opposite of multiplying." } },
+      { k: "final", text: "So what is $y$? A decimal is fine.", slips: [{ v: "0.4", say: "$-2 \\div 5$ is negative." }, { v: "−2.5", say: "It is $-2$ divided by $5$, not $5$ divided by $-2$." }] },
+    ]),
+  ]),
+  // a minus in front of the x term, before a question needs it
+  ...steps("n1", parseEq("−2x=6"), [
+    { k: "div", text: "Here $-2$ multiplies $x$. Drag it across.", options: ["$\\div (-2)$", "$\\div 2$", "$+2$"], answer: 0, notes: { 1: "The minus goes with the $2$. Divide by $-2$.", 2: "The $-2$ multiplies $x$, so it divides." } },
+    { k: "final", text: "So what is $x$?", slips: [{ v: "3", say: "$6 \\div (-2)$ is negative." }] },
+  ]),
   ...practise(
     { id: "x2", say: "Now one on your own.", ask: "Solve it line by line, as you would on paper.", card: "(a) Solve the equation $5 - 2x = 12$.", kind: linearKind("5−2x=12", ["−2x=12−5", "−2x=7", "x=−3.5"]) },
     { id: "x2-like", say: LIKE, kind: linearKind("7−3x=19", ["−3x=19−7", "−3x=12", "x=−4"]) },
   ),
 ]
 const BOTH: Beat[] = [
-  solve({ id: "x3", say: "Now $x$ is on both sides. Let's do this one together.", guide: true, card: "Solve the equation $6 + 8x = 7 - 2x$.", kind: linearKind("6+8x=7−2x", ["8x+2x=7−6", "10x=1", "x=0.1"]) }),
+  ...inQuestion("Solve the equation $6 + 8x = 7 - 2x$.", [
+    intro("x3-intro", () => lineNode(parseEq("6+8x=7−2x"), "x30"), "Now $x$ is on both sides. Let's do this one together."),
+    ...steps("x3", parseEq("6+8x=7−2x"), [
+      { k: "cross", id: "d", text: "Get both $x$ terms on the left. Drag the $-2x$ across.", options: ["$+2x$", "$-2x$", "$\\div 2x$"], answer: 0, notes: { 1: "Moving across does the opposite, so $-2x$ becomes $+2x$.", 2: "The $2x$ is taken away, so it is added." } },
+      { k: "cross", id: "a", text: "Now drag the $6$ to the right, with the other number.", options: ["$-6$", "$+6$", "$\\div 6$"], answer: 0, notes: { 1: "The $6$ is $+6$ on the left, so it becomes $-6$.", 2: "The $6$ is added, so it is taken away." } },
+      { k: "sum", side: "L", text: "Put the $x$ terms together.", slips: [{ v: "6x", say: "It is $8x + 2x$." }] },
+      { k: "sum", side: "R", text: "And work out the right side." },
+      { k: "div", text: "The $10$ multiplies $x$. Drag it across.", options: ["$\\div 10$", "$-10$", "$\\times 10$"], answer: 0, notes: { 1: "The $10$ multiplies $x$. Multiplying becomes dividing.", 2: "Moving across does the opposite of multiplying." } },
+      { k: "final", text: "So what is $x$?", slips: [{ v: "10", say: "It is $1$ divided by $10$, not $10$ divided by $1$." }] },
+    ]),
+  ]),
   ...practise(
     { id: "x4", say: "Now one on your own.", ask: "Solve it line by line.", card: "(a) Solve the equation $9 - 5x = 2x - 12$.", kind: linearKind("9−5x=2x−12", ["9+12=2x+5x", "21=7x", "x=3"]) },
     { id: "x4-like", say: LIKE, kind: linearKind("10−3x=5x−6", ["10+6=5x+3x", "16=8x", "x=2"]) },
   ),
 ]
+const X5 = () => row([atom("x5q", "3(x - 4) + 5"), op("x50eq", "="), atom("x5r", "7")])
 const BRACKETS: Beat[] = [
-  solve({ id: "x5", say: "This one has a bracket. Let's do it together.", guide: true, card: "(b) Solve $3(x - 4) + 5 = 7$.", kind: linearKind("3(x−4)+5=7", ["3x−12+5=7", "3x−7=7", "3x=7+7", "3x=14", "x=14÷3"]) }),
+  ...inQuestion("(b) Solve $3(x - 4) + 5 = 7$.", [
+    intro("x5-intro", X5, "This one has a bracket. Let's do it together."),
+    askAlg("x5-exp", "First multiply out the bracket.", S => { keys(S) }, {
+      target: "3x−12", vars: ["x"], form: "expanded", mistakes: expandMistakes("3", ["x", "−4"]),
+      form2: (_S, box) => stack("wx5", X5(), row([box, op("x5p", "+"), atom("x55", "5"), op("x51eq", "="), atom("x57", "7")])),
+      slips: [{ v: "3x−4", say: "The $3$ multiplies the $4$ as well." }, { v: "3x+12", say: "$3 \\times (-4)$ is $-12$." }],
+      walk: [{ say: "The $3$ multiplies both terms in the bracket.", show: S => { S.eqLit = ["x5q"] } }, { say: "The $+5$ stays as it is.", show: S => { S.eqLit = ["x5p", "x55"] } }],
+    }),
+    ...steps("x5", parseEq("3x−12+5=7"), [
+      { k: "sum", side: "L", text: "Put the numbers on the left together.", slips: [{ v: "3x+7", say: "$-12 + 5$ is still below zero." }, { v: "3x−17", say: "It is $-12$ and then add $5$." }, { v: "−4x", say: "$3x$ and $-7$ aren't like terms, so they stay apart." }], say2: "Work out $-12 + 5$. The $3x$ stays as it is." },
+      { k: "cross", id: "n0", text: "Drag the $-7$ across.", options: ["$+7$", "$-7$", "$\\div 7$"], answer: 0, notes: { 1: "Moving across does the opposite, so $-7$ becomes $+7$.", 2: "The $7$ is taken away, so it is added." } },
+      { k: "sum", side: "R", text: "Work out the right side." },
+      { k: "div", text: "The $3$ multiplies $x$. Drag it across.", options: ["$\\div 3$", "$-3$", "$\\times 3$"], answer: 0, notes: { 1: "The $3$ multiplies $x$. Multiplying becomes dividing.", 2: "Moving across does the opposite of multiplying." } },
+      { k: "final", text: "So what is $x$? A fraction is fine.", say2: "$14$ doesn't divide by $3$ exactly. Type it with the $\\div$ key." },
+    ]),
+  ]),
   ...practise(
     { id: "x6", say: "This one has two brackets.", ask: "Solve it line by line.", card: "Solve.\n$4(2x - 3) + 5(x + 5) = 20$", kind: linearKind("4(2x−3)+5(x+5)=20", ["8x−12+5x+25=20", "13x+13=20", "13x=7", "x=7÷13"]) },
     { id: "x6-like", say: LIKE, kind: linearKind("2(3x−1)+3(x+4)=28", ["6x−2+3x+12=28", "9x+10=28", "9x=18", "x=2"]) },
   ),
+  // a minus in front of a bracket, before a question needs it
+  askAlg("n2", "A minus in front of a bracket goes with both terms. Multiply out $-2(x + 3)$.", S => { keys(S) }, {
+    target: "−2x−6", vars: ["x"], form: "expanded", mistakes: expandMistakes("−2", ["x", "3"]),
+    form2: (_S, box) => row([atom("n2q", "-2(x + 3)"), op("n2e", "="), box]),
+    slips: [{ v: "−2x+6", say: "$-2 \\times 3$ is $-6$." }],
+    walk: [{ say: "First $-2 \\times x$, then $-2 \\times 3$.", show: S => { S.eqLit = ["n2q"] } }, { say: "Keep the sign of each one.", show: S => { S.eqLit = ["n2e"] } }],
+  }),
   ...practise(
-    { id: "x7", say: "Watch the minus in front of the bracket.", card: "(b) Solve $3x = 1 - 5(x + 4)$.", kind: linearKind("3x=1−5(x+4)", ["3x=1−5x−20", "3x+5x=1−20", "8x=−19", "x=−19÷8"]) },
+    { id: "x7", say: "Now a past paper question with one.", ask: "Watch the minus in front of the bracket.", card: "(b) Solve $3x = 1 - 5(x + 4)$.", kind: linearKind("3x=1−5(x+4)", ["3x=1−5x−20", "3x+5x=1−20", "8x=−19", "x=−19÷8"]) },
     { id: "x7-like", say: LIKE, kind: linearKind("2x=9−3(x+8)", ["2x=9−3x−24", "2x+3x=9−24", "5x=−15", "x=−3"]) },
   ),
 ]
@@ -224,9 +274,9 @@ const BEATS_LIST: Beat[] = [...BALANCE, ...MOVES, ...PAPER, ...BOTH, ...BRACKETS
 const PARTS: [string, string][] = [
   ["bl-one", "Keeping it level"],
   ["mv-why", "Moving across"],
-  ["x1", "Exam questions"],
-  ["x3", "x on both sides"],
-  ["x5", "Brackets first"],
+  ["x1-intro", "Exam questions"],
+  ["x3-intro", "x on both sides"],
+  ["x5-intro", "Brackets first"],
   ["x8", "Formulas and words"],
   ["c1", "Check yourself"],
 ]
