@@ -419,7 +419,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "factorising-further": {
     title: "Factorising further",
-    description: "Factorise four terms in pairs, a square take away a square, and quadratics by finding two numbers that multiply and add, with a number in front of x squared too, with past paper questions.",
+    description: "Drag pieces into one rectangle to see why four terms factorise in pairs, carry a piece round a square, and fit strips and tiles to find the two numbers in a quadratic. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/02",
     Lesson: FactorFurtherLesson,
   },

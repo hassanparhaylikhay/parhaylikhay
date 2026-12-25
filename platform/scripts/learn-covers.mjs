@@ -58,7 +58,7 @@ const PICKS = {
   "changing-the-subject": "fm-read",
   "simultaneous-equations": "sp-line",
   "inequalities": "ng-flip",
-  "factorising-further": "fq-see",
+  "factorising-further": "fp-fit",
   "quadratic-equations": "pz-two",
   "algebraic-fractions": "as-cancel",
   "indices-in-algebra": "x6-each",
@@ -118,6 +118,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
+  "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
 ])

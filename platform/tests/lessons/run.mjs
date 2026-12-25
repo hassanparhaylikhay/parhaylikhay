@@ -120,7 +120,7 @@ const LESSONS = [
 ]
 
 /** The lessons whose exam questions are worked on the open board. */
-const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq"]
+const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq", "factor2"]
 
 const noPageErrors = out => !/PAGEERROR/.test(out)
 const PASS = {

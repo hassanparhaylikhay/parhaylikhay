@@ -1,41 +1,53 @@
 /**
- * Factorising further (2.2), on the number board.
+ * Factorising further (2.2) on the open board.
  *
- * Four terms: put them in pairs, take out what goes into each pair, then
- * the bracket that is in both (a minus taken out with its number turns both
- * signs; a pair with nothing to take out is 1 times its bracket; a bracket
- * in another order is the same bracket). A square take away a square: the
- * arrows on (x + 5)(x − 5) show the middle parts cancel, so x² − 25 comes
- * back as two brackets; a common factor first. Quadratics: the arrows on
- * (x + 2)(x + 3) show 5 = 2 + 3 and 6 = 2 × 3, so factorising is finding
- * two numbers that multiply to the last number and add to the middle one
- * (tap the pair). With a number in front of x², multiply it by the last
- * number, split the middle term with the pair, then factorise in pairs.
+ * By hand first: four pieces are dragged into one rectangle, so
+ * 3x + 3y + ax + ay is (x + y)(3 + a), a row at a time. A square with a corner
+ * cut off has its lower piece carried round, so x² − 25 is (x + 5)(x − 5). The
+ * strips of x² + 5x + 6 go under the square until the small tiles fill the
+ * corner, so the two numbers add to 5 and multiply to 6. In the box of
+ * (2x + 1)(x + 3) the corners multiply to the same thing, which is why the
+ * number in front of x² is multiplied by the last one. Each new thing in a
+ * question has a small step of its own before it: a minus taken out, a pair
+ * that shares nothing, terms in another order, a bracket the other way round,
+ * a common factor first. The first exam question of each kind is guided, a
+ * step at a time; the rest are done on the open board.
  *
- * Every typed answer is diagnosed (poly.ts): a known slip gets its own note,
- * brackets that multiply out wrong are multiplied out for the student, and
- * a right line that is not finished (pairs done, a common factor left, a
- * bracket that factorises again) stays on the board for the next line.
- *
- * Exam questions (read from the papers, answers from the mark schemes):
- * w23_12 Q20(a) (c − 3)(2d + e); s21_11 Q21(a) (3c + 2b)(x − 2y); w22_12
- * Q22(b) (a − 3b)(c + 1); s23_11 Q22(a) (7 + 2x)(y − 3); w23_11 Q21(b)
- * (2b + 5)(2b − 5); w22_12 Q22(a) (3p + q)(3p − q); s23_11 Q22(b)
- * 3(a + 2b)(a − 2b); w21_11 Q17(b) (x + 6)(x − 1); w20_12 Q3(c)
+ * Exam questions (read from the printed papers, answers from the mark schemes):
+ * w23_12 Q20(a) (c − 3)(2d + e); s21_11 Q21(a) (3c + 2b)(x − 2y), like it
+ * s22_11 Q22(a) (5x − 3y)(a − 2c); w22_12 Q22(b) (a − 3b)(c + 1); w19_11 Q4(b)
+ * (x + 3)(y + 4), like it w18_11 Q5(b) (x + 3)(2k − y); s25_22 Q12
+ * (7x − 2y)(h − 3f), like it s18_11 Q14(a) (2x − y)(a + 3b); w20_12 Q3(b)
+ * (a − b)(x − y), like it w16_22 Q3(d) (p − 2)(q − 3); w23_11 Q21(b)
+ * (2b + 5)(2b − 5); w22_12 Q22(a) (3p + q)(3p − q), like it w21_11 Q17(a)
+ * (2b + c)(2b − c); s23_11 Q22(b) 3(a + 2b)(a − 2b), like it w16_11 Q16(a)
+ * 5(1 + 2t)(1 − 2t); w21_11 Q17(b) (x + 6)(x − 1); w20_12 Q3(c)
  * (x − 3)(x + 1); s22_12 Q21(a) (4x − 3)(x + 2); s21_11 Q21(b)
- * (6x − 5)(x + 2); w25_11 Q25 x(2x − 1)(3x + 4).
+ * (6x − 5)(x + 2), like it s24_22 (c) (3x + 4)(x − 2); w25_11 Q25
+ * x(2x − 1)(3x + 4). The check: s23_11 Q22(a) (7 + 2x)(y − 3), like it w17_11
+ * Q19(c) (2x + 3)(2y + t); w19_11 Q4(a) (1 + 6p)(1 − 6p), like it s18_12 Q5(a)
+ * (5t + 2)(5t − 2); s18_11 Q14(b) 3(3x + y)(3x − y); s16_21 (d)(i)
+ * (4t − 1)(t + 9), like it s22_11 Q22(b) (3x + 1)(5x − 4); w20_11 Q2(b)
+ * (5x − 4)(2y + 3), like it s16_11 Q10 (x − 4)(3y + 5).
  *
- * Colours: the first pair's factor yellow, the second's pink, a bracket in
- * both blue; in a quadratic the middle number blue and the last orange;
- * green only when right.
+ * Colours: x blue, y pink, numbers yellow in the pictures; the first pair's
+ * factor yellow, the second's pink, a bracket in both blue; in a quadratic the
+ * middle number blue and the last orange; green only when right.
  */
 
 import { applyParts } from "../chapter"
-import { atom, row, op, type ENode } from "../equation"
-import { type Scene, BLUE, YELLOW, PINK, ORANGE, GREEN, resetBeat, later, strip, c } from "./scene"
-import { type Beat, look, lit, watch, room, ask, askAlg, stack, inQuestion, qIntro, withSay, writeOn, growDown, tapStrip } from "./kit"
-import { texOf, terms, brk, twoBr, arrows4, lineOf } from "./algrow"
+import { atom, eqSlow, row, op, type ENode } from "../equation"
+import { type Scene, BLUE, YELLOW, PINK, ORANGE, GREEN, resetBeat, strip } from "./scene"
+import { type Beat, look, lit, watch, room, ask, askAlg, stack, inQuestion, pickBeat, qIntro, tapAtoms, withSay, tapStrip } from "./kit"
+import { texOf, terms, brk, twoBr, lineOf } from "./algrow"
 import { P, factorMistakes } from "./poly"
+import { ALL_FOUR, besideBox, besideCut, besideFour, besideStrips, cornerBeat, fitBeat, fourSum, roundBeat } from "./factor-byhand"
+import { speak } from "./openboard"
+import { type Expr, exprKind } from "./openexpr"
+import { checkUp, lookBack, practise } from "./open-kit"
+
+const TOGETHER = "A past paper question. Let's do it together.", OWN = "Now one on your own.", LINES = "Write each line, as you would on paper.", LIKE = "Here's one like it, with new numbers.", REAL = "Here's another past paper question like it."
+const factorised = (from: string, model: string[], more: Partial<Expr> = {}) => exprKind({ from, form: "factorised", model, ...more })
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -62,22 +74,6 @@ const brIds = (p: string, n: number) => [`${p}l`, ...Array.from({ length: n }, (
 /** Blue boxes round the two brackets of a pairs row. */
 const bothBox = (S: Scene, p: string, at = 0.5) => { S.boxes = [{ ids: brIds(`${p}a`, 2), col: BLUE, t0: S.time + at }, { ids: brIds(`${p}b`, 2), col: BLUE, t0: S.time + at + 0.4 }] }
 
-/** Two brackets multiplied out with arrows, each part written as its arrow is drawn. */
-function arrowsOut(S: Scene, p: string, A: string[], B: string[], parts: string[], o: { cols?: (string | undefined)[]; strikeAt?: number[] } = {}) {
-  const t0 = S.time
-  const nodes: ENode[] = [op(`${p}e`, "="), ...parts.flatMap((t, i) => {
-    const neg = t.startsWith("−")
-    const strike = o.strikeAt?.includes(i) ? t0 + 5.6 : undefined
-    return [...(i > 0 || neg ? [op(`${p}s${i}`, neg ? "-" : "+", { strike })] : []), atom(`${p}m${i}`, texOf(t.replace(/^[+−]/, "")), { strike })]
-  })]
-  const pieces = nodes.map(n => ({ node: n, tex: n.k === "a" ? n.tex : "", sign: n.k === "a" && !!n.op }))
-  S.vals.wk = 0
-  S.eqFn = S2 => stack(`${p}w`, row(twoBr(p, A, B, { cols: o.cols })), writeOn(pieces, S2.vals.wk ?? 0))
-  look(S, ["eq"])
-  arrows4(p, 0.6, 1)(S)
-  ;[2, 4, 6, 8].forEach((k, i) => later(S, 1.2 + i, S2 => { S2.vals.wk = k }))
-}
-
 // the pairs that multiply to a number: tap the one that adds to the middle number
 const num = (n: number) => (n < 0 ? `(${n})` : `${n}`)
 const pairTex = (a: number, b: number) => `${a} \\times ${num(b)}`
@@ -96,29 +92,34 @@ function pickPair(id: string, text: string, board0: (S: Scene) => void, list: [n
 
 // ── 1. In pairs ──────────────────────────────────────────────────────────
 
-const D1 = ["3x", "+3y", "+ax", "+ay"]
-const D1P = () => pairsRow("p", "3", ["x", "+y"], "a", ["x", "+y"])
 const Q5 = ["5x", "+5y", "+bx", "+by"]
-const D2 = ["ax", "+2a", "−3x", "−6"]
-const D2P = () => pairsRow("p", "a", ["x", "+2"], "−3", ["x", "+2"])
 const X1 = ["2cd", "+ce", "−6d", "−3e"]
 const X1P = () => pairsRow("p", "c", ["2d", "+e"], "−3", ["2d", "+e"])
-const X2 = ["3cx", "+2bx", "−6cy", "−4by"]
-const D3 = ["xy", "−2x", "+y", "−2"]
-const X3 = ["ac", "−3bc", "+a", "−3b"]
-const D4 = ["5a", "+ab", "−2b", "−10"]
-const X4 = ["7y", "+2xy", "−6x", "−21"]
+/** The sum, then what it is equal to. */
+const four = (box: ENode) => row([...fourSum(ALL_FOUR), op("pe", "="), box])
 
 const PAIRS: Beat[] = [
-  watch("gp-four", "$3x + 3y + ax + ay$ has four terms, and nothing goes into all four of them.", S => { alone(S); lineOf(...terms("q", D1))(S) }, 5.2),
-  watch("gp-pairs", "So put them in pairs. $3$ goes into the first two terms, and $a$ goes into the last two.", S => { alone(S); lineOf(...terms("q", D1))(S); pairBox(S, "q", 3, 0.8) }, 6),
-  watch("gp-each", "Take the $3$ out of the first pair, and the $a$ out of the second.", S => {
-    alone(S); growDown(S, "w", line("q", D1), D1P(), "= 3(x + y) + a(x + y)", 1.3); look(S, ["eq"]); pairBox(S, "q", 3, 0)
-  }, 5.6),
-  watch("gp-same", "Now both parts have the same bracket, $(x + y)$.", S => { alone(S); S.eqFn = () => lines("w", line("q", D1), D1P()); look(S, ["eq"]); bothBox(S, "p", 0.6) }, 4.8),
-  watch("gp-out", "Take that bracket out once. What is left, $3$ and $a$, goes in a second bracket.", S => {
-    alone(S); growDown(S, "v", lines("w", line("q", D1), D1P()), outRow("o", ["x", "+y"], "3", "a"), "= (x + y)(3 + a)", 1.6); look(S, ["eq"]); bothBox(S, "p", 0)
-  }, 6),
+  fitBeat("fp-fit", "Drag these four pieces together to make one rectangle.", "They make one rectangle, so all four terms are in it."),
+  askAlg("fp-low", "Look at the bottom row, $3x + 3y$. Write it with a bracket.", besideFour({ lit: "low", sides: true }), {
+    target: "3(x+y)", vars: ["a", "x", "y"], form: "factorised", mistakes: factorMistakes("3", ["x", "y"]),
+    form2: (_S, box) => row([atom("rl", "3x + 3y", { col: YELLOW }), op("re", "="), box]),
+    walk: [{ say: "It's $3$ high all the way along.", show: lit("rl") }, { say: "And it's $x$ long, then $y$ more.", show: lit("re") }],
+  }),
+  askAlg("fp-top", "Now the top row, $ax + ay$.", besideFour({ lit: "top", sides: true }), {
+    target: "a(x+y)", vars: ["a", "x", "y"], form: "factorised", mistakes: factorMistakes("a", ["x", "y"]),
+    form2: (_S, box) => row([atom("tl", "ax + ay", { col: YELLOW }), op("te", "="), box]),
+    walk: [{ say: "This row is $a$ high.", show: lit("tl") }, { say: "It's as long as the row under it.", show: lit("te") }],
+  }),
+  askAlg("fp-sides", "So how big is the whole rectangle? Write length times height.", besideFour({ sides: true }), {
+    target: "(x+y)(3+a)", vars: ["a", "x", "y"], form: "factorised",
+    mistakes: [
+      { p: P("3a(x+y)"), say: "The height is $3$ and $a$ added together, so put $3 + a$ in a bracket." },
+      { p: P("x+y+3+a"), say: "That adds the sides. Multiply the length by the height." },
+    ],
+    form2: (_S, box) => four(box),
+    walk: [{ say: "It's $x + y$ long. Put that in a bracket.", show: lit("pt0", "pt1") }, { say: "It's $3 + a$ high. That goes in a bracket too.", show: lit("pt2", "pt3") }],
+    then: S => speak(S, "Two rows with the same bracket, so the bracket comes out."), wait: 4400,
+  }),
   askAlg("gp-a1", "Your turn. What goes into the first pair, $5x + 5y$? Take it out.", S => { keys(S); pairBox(S, "q", 1) }, {
     target: "5(x+y)", vars: ["b", "x", "y"], form: "factorised", mistakes: factorMistakes("5", ["x", "y"]),
     form2: (_S, box) => lines("w", line("q", Q5), row([op("pe", "="), box])),
@@ -145,14 +146,12 @@ const PAIRS: Beat[] = [
     ],
   }),
   // a minus in front of the second pair
-  watch("gp-m1", "In $ax + 2a - 3x - 6$, the second pair starts with a minus. Take the minus out with the number, so take out $-3$.", S => { alone(S); lineOf(...terms("q", D2))(S); pairBox(S, "q", 2, 0.8) }, 6.4),
-  watch("gp-m2", "$-3 \\times x$ is $-3x$, and $-3 \\times 2$ is $-6$. So $-3x - 6 = -3(x + 2)$.", S => {
-    alone(S); lineOf(...brk("m", "−3", ["x", "+2"], { col: PINK }), op("me", "="), atom("mres", "-3x - 6"))(S)
-    S.claws = [0, 1].map(i => ({ from: "mo", to: `mt${i}`, col: PINK, t0: S.time + 0.6 + i * 1.2 }))
-  }, 6.4),
-  watch("gp-m3", "Now both brackets are $(x + 2)$. So $ax + 2a - 3x - 6 = (x + 2)(a - 3)$.", S => {
-    alone(S); growDown(S, "v", lines("w", line("q", D2), D2P()), outRow("o", ["x", "+2"], "a", "−3"), "= (x + 2)(a - 3)", 1.8); look(S, ["eq"]); bothBox(S, "p", 0.4)
-  }, 6.4),
+  ask("gp-neg", "What times $-4$ makes $-12$?", S => { keys(S) }, {
+    answer: 3, neg: true,
+    form: (_S, box) => row([atom("na", "-4"), op("nx", "\\times"), box, op("ne", "="), atom("nb", "-12")]),
+    slips: [{ v: "−3", say: "$-4 \\times (-3)$ is $12$. Two negatives make a positive." }, { v: "−8", say: "It's times, not plus." }, { v: "8", say: "It's times, not take away." }],
+    walk: [{ say: "How many fours make $12$?", show: lit("nb") }, { say: "Then check its sign. $-4$ is negative already.", show: lit("na") }],
+  }),
   askAlg("gp-ma", "Your turn. Take $-4$ out of $-4x - 12$.", S => { keys(S) }, {
     target: "−4(x+3)", vars: ["x"], form: "factorised", mistakes: factorMistakes("−4", ["x", "3"]),
     prefer: t => (/^4\(/.test(t) ? "That's right, but take out $-4$ with its minus. Then the bracket starts with $+x$." : undefined),
@@ -163,7 +162,7 @@ const PAIRS: Beat[] = [
     ],
   }),
   ...inQuestion("Factorise.\n(a) $2cd + ce - 6d - 3e$", [
-    qIntro("x1-intro", S => { keys(S); lineOf(...terms("q", X1))(S) }),
+    qIntro("x1-intro", S => { keys(S); lineOf(...terms("q", X1))(S) }, { say: TOGETHER }),
     askAlg("x1-p1", "Take out what goes into the first pair, $2cd + ce$.", S => { keys(S); pairBox(S, "q", 1) }, {
       target: "c(2d+e)", vars: ["c", "d", "e"], form: "factorised", mistakes: factorMistakes("c", ["2d", "e"]),
       form2: (_S, box) => lines("w", line("q", X1), row([op("pe", "="), box])),
@@ -194,75 +193,96 @@ const PAIRS: Beat[] = [
       ],
     }),
   ]),
-  ...inQuestion("Factorise.\n(a) $3cx + 2bx - 6cy - 4by$", [
-    qIntro("x2-intro", S => { keys(S); lineOf(...terms("q", X2))(S) }),
-    askAlg("x2-ask", "Now all of it yourself. Each line you write stays on the board.", S => { keys(S) }, {
-      target: "(3c+2b)(x−2y)", vars: ["b", "c", "x", "y"], form: "factorised",
-      mistakes: [
-        { p: P("3cx+2bx−6cy+4by"), say: "Take out $-2y$ and both signs inside turn round. $-4by$ divided by $-2y$ is $+2b$." },
-        { p: P("(3c+2b)(x+2y)"), say: "The second pair starts with a minus, so $-2y$ comes out. What is left is $x$ and $-2y$." },
-      ],
-      form2: (_S, box) => lines("w", line("q", X2), row([op("pe", "="), box])),
-      walk: [
-        { say: "In the first pair, $x$ is in both terms.", show: S => pairBox(S, "q", 1, 0) },
-        { say: "In the second pair, take out $-2y$. Then take out the bracket in both.", show: S => pairBox(S, "q", 2, 0) },
-      ],
-    }),
-  ]),
-  // a pair with nothing to take out
-  watch("gp-one", "Sometimes a pair has nothing to take out. In $xy - 2x + y - 2$, the second pair is just $y - 2$.", S => { alone(S); lineOf(...terms("q", D3))(S); pairBox(S, "q", 3, 0.8) }, 6),
-  watch("gp-one2", "Write it as $1(y - 2)$. Then both brackets are $(y - 2)$, and it's $(y - 2)(x + 1)$.", S => {
-    alone(S); growDown(S, "v", lines("w", line("q", D3), pairsRow("p", "x", ["y", "−2"], "1", ["y", "−2"])), outRow("o", ["y", "−2"], "x", "1"), "= (y - 2)(x + 1)", 2.4); look(S, ["eq"]); bothBox(S, "p", 0.6)
-  }, 6.6),
-  ...inQuestion("Factorise.\n(b) $ac - 3bc + a - 3b$", [
-    qIntro("x3-intro", S => { keys(S); lineOf(...terms("q", X3))(S) }),
-    askAlg("x3-ask", "Look carefully at the second pair.", S => { keys(S) }, {
-      target: "(a−3b)(c+1)", vars: ["a", "b", "c"], form: "factorised",
-      mistakes: [{ p: P("c(a−3b)"), say: "The second pair is $1(a - 3b)$. So what is left is $c$ and $1$, which makes $(c + 1)$." }],
-      form2: (_S, box) => lines("w", line("q", X3), row([op("pe", "="), box])),
-      walk: [
-        { say: "Take $c$ out of the first pair.", show: S => pairBox(S, "q", 1, 0) },
-        { say: "The second pair is $1(a - 3b)$.", show: S => pairBox(S, "q", 2, 0) },
-      ],
-    }),
-  ]),
-  // the same bracket in another order
-  watch("gp-order", "The brackets can come out in a different order. $5a + ab - 2b - 10$ gives $a(5 + b) - 2(b + 5)$.", S => {
-    alone(S); growDown(S, "w", line("q", D4), pairsRow("p", "a", ["5", "+b"], "−2", ["b", "+5"]), "= a(5 + b) - 2(b + 5)", 1.6); look(S, ["eq"]); pairBox(S, "q", 3, 0)
-  }, 6.4),
-  watch("gp-order2", "$5 + b$ and $b + 5$ are the same, because you can add in any order. So it's $(5 + b)(a - 2)$.", S => {
-    alone(S); growDown(S, "v", lines("w", line("q", D4), pairsRow("p", "a", ["5", "+b"], "−2", ["b", "+5"])), outRow("o", ["5", "+b"], "a", "−2"), "= (5 + b)(a - 2)", 2.2); look(S, ["eq"]); bothBox(S, "p", 0.5)
-  }, 6.4),
-  ...inQuestion("Factorise.\n(a) $7y + 2xy - 6x - 21$", [
-    qIntro("x4-intro", S => { keys(S); lineOf(...terms("q", X4))(S) }),
-    askAlg("x4-ask", "Your turn. Each line you write stays on the board.", S => { keys(S) }, {
-      target: "(7+2x)(y−3)", vars: ["x", "y"], form: "factorised",
-      mistakes: [{ p: P("(7+2x)(y+3)"), say: "The second pair is $-6x - 21$, so $-3$ comes out. What is left is $y$ and $-3$." }],
-      form2: (_S, box) => lines("w", line("q", X4), row([op("pe", "="), box])),
-      walk: [
-        { say: "$y$ is in both terms of the first pair.", show: S => pairBox(S, "q", 1, 0) },
-        { say: "Take $-3$ out of the second pair. Then look at the two brackets.", show: S => pairBox(S, "q", 2, 0) },
-      ],
-    }),
-  ]),
+  ...practise(
+    { id: "x2", say: OWN, ask: LINES, card: "Factorise.\n(a) $3cx + 2bx - 6cy - 4by$", kind: factorised("3cx+2bx−6cy−4by", ["x(3c+2b)[−2y(3c+2b)]", "(3c+2b)(x−2y)"]) },
+    { id: "x2-like", say: REAL, card: "Factorise.\n(a) $5ax - 3ay - 10cx + 6cy$", kind: factorised("5ax−3ay−10cx+6cy", ["a(5x−3y)[−2c(5x−3y)]", "(5x−3y)(a−2c)"]) },
+  ),
 ]
 
-// ── 2. A square take away a square ───────────────────────────────────────
+// ── 2. Harder pairs ──────────────────────────────────────────────────────
+
+const D3 = ["xy", "−2x", "+y", "−2"]
+const D3P = (one: ENode) => row([op("pe", "="), ...brk("pa", "x", ["y", "−2"], { col: YELLOW }), op("pm", "+"), one, atom("pbl", "(", {}), atom("pb0", "y"), op("pbs", "-"), atom("pb1", "2"), atom("pbr", ")")])
+const MIX = ["2ax", "3by", "3bx", "2ay"]
+/** The four terms in an order of the student's: the first stays, and each keeps its own + */
+const mixed = (order: number[]): ENode => row(order.flatMap((i, k) => [...(k ? [op(`qs${i}`, "+")] : []), atom(`q${i}`, texOf(MIX[i]))]))
+const orderOf = (S: Scene) => (S.saved.mix === 2 ? [0, 2, 1, 3] : [0, 3, 1, 2])
+
+const HARDER: Beat[] = [
+  ask("fp-one", "Nothing goes into $y$ and $2$. So how many $(y - 2)$ is that?", S => { keys(S) }, {
+    answer: 1,
+    form: (_S, box) => lines("w", line("q", D3), D3P(box)),
+    slips: [{ v: "0", say: "It's there once, so it isn't $0$." }, { v: "2", say: "That's the number inside. How many of the bracket are there?" }],
+    walk: [{ say: "The last pair is $y - 2$.", show: S => pairBox(S, "q", 2, 0) }, { say: "That's the whole bracket, once.", show: lit("pbl", "pb0", "pbs", "pb1", "pbr") }],
+  }),
+  askAlg("fp-one2", "Both have $(y - 2)$ now. Take it out.", S => { keys(S) }, {
+    target: "(y−2)(x+1)", vars: ["x", "y"], form: "factorised",
+    mistakes: [{ p: P("x(y−2)"), say: "The $1$ is left as well, so the second bracket is $x + 1$." }],
+    form2: (_S, box) => lines("w", line("q", D3), pairsRow("p", "x", ["y", "−2"], "1", ["y", "−2"]), row([op("ae", "="), box])),
+    walk: [{ say: "Write $(y - 2)$ once.", show: S => bothBox(S, "p", 0) }, { say: "What's left is $x$ and $1$.", show: lit("pao", "pm", "pbo") }],
+  }),
+  ...practise(
+    { id: "x3", say: "Here's one like that.", ask: LINES, card: "Factorise.\n(b) $ac - 3bc + a - 3b$", kind: factorised("ac−3bc+a−3b", ["c(a−3b)[+1(a−3b)]", "(a−3b)(c+1)"], { slips: [{ v: "c(a−3b)", say: "There's one more $(a - 3b)$, so what's left is $c + 1$." }] }) },
+    { id: "x3-like", say: LIKE, card: "Factorise $pq - 5q + p - 5$.", kind: factorised("pq−5q+p−5", ["q(p−5)[+1(p−5)]", "(p−5)(q+1)"], { slips: [{ v: "q(p−5)", say: "There's one more $(p - 5)$, so what's left is $q + 1$." }] }) },
+  ),
+  // the terms in another order
+  tapAtoms("fp-mix", "$2ax$ and $3by$ share nothing. Tap a term that shares something with $2ax$.", S => { keys(S); S.eqFn = () => mixed([0, 1, 2, 3]) }, {
+    taps: ["q1", "q2", "q3"], right: ["q2", "q3"], notes: { q1: "$2ax$ and $3by$ have nothing in common." },
+    then: (S, aid) => {
+      S.saved.mix = Number(aid[1])
+      S.eqFn = () => mixed(orderOf(S))
+      eqSlow(S.eq, 1.2, 0, true)
+      speak(S, `Yes, $${aid === "q2" ? "x" : "2a"}$ is in both. So put them side by side.`)
+    }, wait: 4400,
+  }),
+  askAlg("fp-mix2", "Now factorise it in pairs.", S => { keys(S, 4) }, {
+    target: "(x+y)(2a+3b)", vars: ["a", "b", "x", "y"], form: "factorised",
+    form2: (S, box) => lines("w", mixed(orderOf(S)), row([op("pe", "="), box])),
+    walk: [
+      { say: "Take out what goes into the first two.", show: S => { S.eqLit = orderOf(S).slice(0, 2).map(i => `q${i}`) } },
+      { say: "Then what goes into the last two.", show: S => { S.eqLit = orderOf(S).slice(2).map(i => `q${i}`) } },
+    ],
+  }),
+  ...practise(
+    { id: "x4", say: "You can change the order here too.", ask: LINES, card: "(b) Factorise $4x + 3y + xy + 12$.", kind: factorised("4x+3y+xy+12", ["4x+xy[+3y+12]", "x(4+y)[+3(y+4)]", "(x+3)(y+4)"]) },
+    { id: "x4-like", say: REAL, card: "(b) Factorise $6k - xy + 2kx - 3y$.", kind: factorised("6k−xy+2kx−3y", ["6k+2kx[−xy−3y]", "2k(3+x)[−y(x+3)]", "(x+3)(2k−y)"]) },
+  ),
+  ...practise(
+    { id: "x5", say: "This one has both, the order and a minus.", ask: "Start with two terms that share something.", card: "Factorise.\n$7hx + 6fy - 21fx - 2hy$", kind: factorised("7hx+6fy−21fx−2hy", ["7hx−21fx[−2hy+6fy]", "7x(h−3f)[−2y(h−3f)]", "(7x−2y)(h−3f)"]) },
+    { id: "x5-like", say: REAL, card: "Factorise completely\n(a) $2ax - 3by + 6bx - ay$", kind: factorised("2ax−3by+6bx−ay", ["2ax+6bx[−ay−3by]", "2x(a+3b)[−y(a+3b)]", "(2x−y)(a+3b)"]) },
+  ),
+  // the same bracket the other way round
+  pickBeat("fp-opp", "Is $y - x$ the same as $x - y$? Try $x = 5$ and $y = 2$.", S => { keys(S); lineOf(atom("oa", "x - y = 5 - 2"), atom("osp", "\\qquad"), atom("ob", "y - x = 2 - 5"))(S); look(S, ["eq"]) }, {
+    options: ["No, one is minus the other", "Yes, they're the same"], answer: 0,
+    notes: { 1: "$5 - 2$ is $3$, but $2 - 5$ is $-3$." }, rightNote: "Right. $3$ and $-3$.",
+  }),
+  askAlg("fp-opp2", "So what goes in this bracket?", S => { keys(S) }, {
+    target: "x−y", vars: ["x", "y"], form: "simplified",
+    mistakes: [{ p: P("y−x"), say: "The minus outside turns both signs, so $-(y - x)$ is $-y + x$." }, { p: P("x+y"), say: "$-(x + y)$ is $-x - y$. The $y$ has to come out positive." }],
+    form2: (_S, box) => row([atom("ol", "y - x"), op("oe", "="), atom("om", "-("), box, atom("or", ")")]),
+    walk: [{ say: "The minus outside changes both signs inside.", show: lit("om") }, { say: "So write $y - x$ with both signs changed.", show: lit("ol") }],
+  }),
+  ...practise(
+    { id: "x6", say: "Now use that here.", ask: LINES, card: "Factorise.\n(b) $a(x - y) + b(y - x)$", kind: factorised("a(x−y)+b(y−x)", ["a(x−y)[−b(x−y)]", "(a−b)(x−y)"]) },
+    { id: "x6-like", say: REAL, card: "(d) Factorise $q(p - 2) + 3(2 - p)$.", kind: factorised("q(p−2)+3(2−p)", ["q(p−2)[−3(p−2)]", "(p−2)(q−3)"]) },
+  ),
+]
+
+// ── 3. A square take away a square ───────────────────────────────────────
 
 const SQUARES: Beat[] = [
-  watch("ds-arrows", "Multiply out $(x + 5)(x - 5)$ with arrows.", S => { alone(S); arrowsOut(S, "a", ["x", "+5"], ["x", "−5"], ["x²", "−5x", "+5x", "−25"]) }, 6.2),
-  watch("ds-cancel", "The middle parts cancel, because $-5x + 5x = 0$. That leaves $x^2 - 25$.", S => {
-    alone(S)
-    const t0 = S.time + 0.8
-    const mid = (id: string, tex: string, o: boolean) => (o ? op(id, tex, { strike: t0 }) : atom(id, tex, { strike: t0 }))
-    const second = row([op("ae", "="), atom("am0", "x^2"), mid("as1", "-", true), mid("am1", "5x", false), mid("as2", "+", true), mid("am2", "5x", false), op("as3", "-"), atom("am3", "25")])
-    growDown(S, "v", lines("w", row(twoBr("a", ["x", "+5"], ["x", "−5"])), second), row([op("be", "="), atom("b", "x^2 - 25")]), "= x^2 - 25", 2.2); look(S, ["eq"])
-  }, 5.8),
-  watch("ds-back", "So $x^2 - 25 = (x + 5)(x - 5)$. It's a square take away a square, $x^2$ take away $5^2$.", S => {
-    alone(S)
-    growDown(S, "w", row([atom("q", "x^2 - 25"), op("e", "="), ...twoBr("b", ["x", "+5"], ["x", "−5"], { cols: [BLUE, YELLOW, BLUE, YELLOW] })]), row([atom("s", `x^2 = ${c(BLUE, "x")} \\times ${c(BLUE, "x")}, \\quad 25 = ${c(YELLOW, "5")} \\times ${c(YELLOW, "5")}`)]), "x^2 = x \\times x, \\quad 25 = 5 \\times 5", 2.4)
-    look(S, ["eq"])
-  }, 6.6),
+  pickBeat("ds-cut", "A $5$ by $5$ corner is cut off this square. What area is left?", besideCut(5, "cut"), {
+    options: ["$x^2 - 25$", "$x^2 - 5$", "$(x - 5)^2$"], answer: 0,
+    notes: { 1: "The corner is $5$ by $5$, so its area is $25$.", 2: "That's a square $x - 5$ each way. There's more than that left." },
+  }),
+  roundBeat("ds-carry", "Drag the yellow piece round to make a rectangle.", { n: 5, end: "Nothing was lost, so its area is still $x^2 - 25$." }),
+  askAlg("ds-sides", "How long is it, and how high? Write length times height.", besideCut(5, "there"), {
+    target: "(x+5)(x−5)", vars: ["x"], form: "factorised",
+    mistakes: [{ p: P("x+5+x−5"), say: "That adds the sides. Multiply the length by the height." }, { p: P("5x(x−5)"), say: "The length is $x$ and $5$ added together, so it's $x + 5$ in a bracket." }],
+    form2: (_S, box) => row([atom("cq", "x^2 - 25"), op("ce", "="), box]),
+    walk: [{ say: "Along the top it's $x$, then $5$ more.", show: lit("cq") }, { say: "The height is written on the left.", show: lit("ce") }],
+    then: S => speak(S, "So a square take away a square makes two brackets."), wait: 4400,
+  }),
   askAlg("ds-a1", "Your turn. Factorise $x^2 - 49$.", S => { keys(S) }, {
     target: "(x+7)(x−7)", vars: ["x"], form: "factorised",
     mistakes: [{ p: P("(x+49)(x−49)"), say: "$49$ is $7 \\times 7$. Use $7$ in the brackets." }],
@@ -289,7 +309,7 @@ const SQUARES: Beat[] = [
     ],
   }),
   ...inQuestion("(b) Factorise $4b^2 - 25$.", [
-    qIntro("x5-intro", S => { keys(S); lineOf(atom("q", "4b^2 - 25"))(S) }),
+    qIntro("x5-intro", S => { keys(S); lineOf(atom("q", "4b^2 - 25"))(S) }, { say: TOGETHER }),
     askAlg("x5-ask", "$4b^2$ is $(2b)^2$. What about $25$? Write it factorised.", S => { keys(S) }, {
       target: "(2b+5)(2b−5)", vars: ["b"], form: "factorised",
       mistakes: [{ p: P("(2b+25)(2b−25)"), say: "$25$ is $5 \\times 5$. Use $5$ in the brackets." }],
@@ -300,44 +320,29 @@ const SQUARES: Beat[] = [
       ],
     }),
   ]),
-  watch("ds-two", "Two letters work the same way. $4y^2$ is $(2y)^2$, so $x^2 - 4y^2 = (x + 2y)(x - 2y)$.", S => {
-    alone(S); lineOf(atom("q", "x^2 - 4y^2"), op("e", "="), ...twoBr("b", ["x", "+2y"], ["x", "−2y"], { cols: [BLUE, PINK, BLUE, PINK] }))(S)
-  }, 6),
-  ...inQuestion("Factorise.\n(a) $9p^2 - q^2$", [
-    qIntro("x6-intro", S => { keys(S); lineOf(atom("q", "9p^2 - q^2"))(S) }),
-    askAlg("x6-ask", "What do you square to get $9p^2$? And $q^2$?", S => { keys(S) }, {
-      target: "(3p+q)(3p−q)", vars: ["p", "q"], form: "factorised",
-      mistakes: [{ p: P("(9p+q)(9p−q)"), say: "$(9p)^2$ is $81p^2$. Square root the $9$ as well." }],
-      form2: (_S, box) => row([atom("q", "9p^2 - q^2"), op("e", "="), box]),
-      walk: [
-        { say: "$3p$ times itself is $9p^2$.", show: lit("q") },
-        { say: "And $q$ times itself is $q^2$. One bracket $+$, the other $-$.", show: lit("e") },
-      ],
-    }),
-  ]),
-  watch("ds-common", "Look for a common factor first. $2$ goes into $2x^2 - 18$, so it's $2(x^2 - 9)$.", S => {
-    alone(S); growDown(S, "w", row([atom("q", "2x^2 - 18")]), row([op("e", "="), ...brk("c", "2", ["x²", "−9"], { col: YELLOW })]), "= 2(x^2 - 9)", 1.6); look(S, ["eq"])
-  }, 6),
-  watch("ds-common2", "$x^2 - 9$ is a square take away a square. So $2x^2 - 18 = 2(x + 3)(x - 3)$.", S => {
-    alone(S)
-    growDown(S, "v", lines("w", row([atom("q", "2x^2 - 18")]), row([op("e", "="), ...brk("c", "2", ["x²", "−9"], { col: YELLOW })])), row([op("e2", "="), atom("d", "2", { col: YELLOW }), ...twoBr("d", ["x", "+3"], ["x", "−3"])]), "= 2(x + 3)(x - 3)", 2)
-    look(S, ["eq"]); S.boxes = [{ ids: brIds("c", 2), col: BLUE, t0: S.time + 0.4 }]
-  }, 6.2),
-  ...inQuestion("Factorise.\n(b) $3a^2 - 12b^2$", [
-    qIntro("x7-intro", S => { keys(S); lineOf(atom("q", "3a^2 - 12b^2"))(S) }),
-    askAlg("x7-ask", "Take out the common factor first. That line on its own earns a mark.", S => { keys(S) }, {
-      target: "3(a+2b)(a−2b)", vars: ["a", "b"], form: "factorised",
-      mistakes: [{ p: P("(a+2b)(a−2b)"), say: "Keep the $3$ you took out. It stays in front." }],
-      form2: (_S, box) => row([atom("q", "3a^2 - 12b^2"), op("e", "="), box]),
-      walk: [
-        { say: "$3$ goes into $3a^2$ and $12b^2$.", show: lit("q") },
-        { say: "What is left in the bracket is a square take away a square.", show: lit("e") },
-      ],
-    }),
-  ]),
+  ...practise(
+    { id: "x6s", say: OWN, ask: "What do you square to get each term?", card: "Factorise.\n(a) $9p^2 - q^2$", kind: factorised("9p²−q²", ["(3p+q)(3p−q)"], { slips: [{ v: "(9p+q)(9p−q)", say: "$(9p)^2$ is $81p^2$. Square root the $9$ as well." }] }) },
+    { id: "x6s-like", say: REAL, card: "Factorise.\n(a) $4b^2 - c^2$", kind: factorised("4b²−c²", ["(2b+c)(2b−c)"], { slips: [{ v: "(4b+c)(4b−c)", say: "$(4b)^2$ is $16b^2$. Square root the $4$ as well." }] }) },
+  ),
+  askAlg("ds-more", "Look for a common factor first. Take it out of $2x^2 - 18$.", S => { keys(S) }, {
+    target: "2(x²−9)", vars: ["x"], form: "any", mistakes: factorMistakes("2", ["x²", "−9"]),
+    prefer: t => (/^2\(/.test(t) ? undefined : "Put the $2$ outside a bracket."),
+    form2: (_S, box) => row([atom("q", "2x^2 - 18"), op("e", "="), box]),
+    walk: [{ say: "Which number goes into $2x^2$ and $18$?", show: lit("q") }, { say: "It goes outside. What's left goes in the bracket.", show: lit("e") }],
+  }),
+  askAlg("ds-more2", "$x^2 - 9$ factorises too. Keep the $2$ in front.", S => { keys(S) }, {
+    target: "2(x+3)(x−3)", vars: ["x"], form: "factorised",
+    mistakes: [{ p: P("(x+3)(x−3)"), say: "Keep the $2$ you took out. It stays in front." }, { p: P("2(x+9)(x−9)"), say: "$9$ is $3 \\times 3$. Use $3$ in the brackets." }],
+    form2: (_S, box) => lines("w", row([atom("q", "2x^2 - 18")]), row([op("e", "="), ...brk("c", "2", ["x²", "−9"], { col: YELLOW })]), row([op("e2", "="), box])),
+    walk: [{ say: "The bracket is a square take away a square.", show: S => { S.boxes = [{ ids: brIds("c", 2), col: BLUE, t0: S.time }] } }, { say: "Write the $2$ first, then its two brackets.", show: lit("co") }],
+  }),
+  ...practise(
+    { id: "x7", say: OWN, ask: "Look for a common factor first.", card: "Factorise.\n(b) $3a^2 - 12b^2$", kind: factorised("3a²−12b²", ["3(a²−4b²)", "3(a+2b)(a−2b)"], { slips: [{ v: "(a+2b)(a−2b)", say: "Keep the $3$ you took out. It stays in front." }] }) },
+    { id: "x7-like", say: REAL, card: "(a) Factorise completely $5 - 20t^2$.", kind: factorised("5−20t²", ["5(1−4t²)", "5(1+2t)(1−2t)"], { slips: [{ v: "(1+2t)(1−2t)", say: "Keep the $5$ you took out. It stays in front." }] }) },
+  ),
 ]
 
-// ── 3. Quadratics ────────────────────────────────────────────────────────
+// ── 4. Quadratics ────────────────────────────────────────────────────────
 
 const Q7 = () => row([atom("q0", "x^2"), op("qs1", "+"), atom("q1", "7x", { col: BLUE }), op("qs2", "+"), atom("q2", "12", { col: ORANGE })])
 const P12: [number, number][] = [[1, 12], [2, 6], [3, 4]]
@@ -345,15 +350,13 @@ const N12: [number, number][] = [[-3, 4], [3, -4], [-2, 6], [2, -6]]
 const N6: [number, number][] = [[1, -6], [-1, 6], [2, -3], [-2, 3]]
 
 const QUAD: Beat[] = [
-  watch("fq-arrows", "Multiply out $(x + 2)(x + 3)$ with arrows.", S => { alone(S); arrowsOut(S, "a", ["x", "+2"], ["x", "+3"], ["x²", "+3x", "+2x", "+6"], { cols: [undefined, YELLOW, undefined, PINK] }) }, 6.2),
-  watch("fq-see", "Together that's $x^2 + 5x + 6$. The $5$ is $2 + 3$, and the $6$ is $2 \\times 3$.", S => {
-    alone(S)
-    const top = lines("w", row(twoBr("a", ["x", "+2"], ["x", "+3"], { cols: [undefined, YELLOW, undefined, PINK] })), row([op("e", "="), atom("r0", "x^2"), op("r1", "+"), atom("r2", "5x", { col: BLUE }), op("r3", "+"), atom("r4", "6", { col: ORANGE })]))
-    growDown(S, "v", top, row([atom("s", `${c(BLUE, "5")} = ${c(YELLOW, "2")} + ${c(PINK, "3")}, \\quad ${c(ORANGE, "6")} = ${c(YELLOW, "2")} \\times ${c(PINK, "3")}`)]), "5 = 2 + 3, \\quad 6 = 2 \\times 3", 2.2)
-    look(S, ["eq"])
-  }, 6.8),
-  watch("fq-rule", "So to factorise $x^2 + 7x + 12$, find two numbers that multiply to $12$ and add to $7$.", S => { alone(S); S.eqFn = Q7; look(S, ["eq"]) }, 6),
-  pickPair("fq-pick", "These pairs multiply to $12$. Tap the pair that adds to $7$.", S => { alone(S); room(S, false, 2.4); S.eqFn = Q7; look(S, ["eq"]) }, P12, 7),
+  cornerBeat("fq-corner", "Drag strips under the square until the $6$ small tiles fit.", { b: 5, n: 6, end: "$3$ and $2$ add to $5$ and multiply to $6$, so it all fits." }),
+  askAlg("fq-sides", "How long is each side? Write it as two brackets.", besideStrips(5, 6, 2), {
+    target: "(x+3)(x+2)", vars: ["x"], form: "factorised",
+    form2: (_S, box) => row([atom("tq", "x^2 + 5x + 6"), op("te", "="), box]),
+    walk: [{ say: "Along the top it's $x$, then $3$ more.", show: lit("tq") }, { say: "Down the side it's $x$, then $2$ more.", show: lit("te") }],
+  }),
+  pickPair("fq-pick", "Now $x^2 + 7x + 12$. Which pair multiplies to $12$ and adds to $7$?", S => { alone(S); room(S, false, 2.4); S.eqFn = Q7; look(S, ["eq"]) }, P12, 7),
   askAlg("fq-write", "So the two numbers are $3$ and $4$. Write $x^2 + 7x + 12$ factorised.", S => { keys(S); pairStrip(S, P12, 2) }, {
     target: "(x+3)(x+4)", vars: ["x"], form: "factorised",
     form2: (_S, box) => row([atom("q", "x^2 + 7x + 12"), op("e", "="), box]),
@@ -362,9 +365,7 @@ const QUAD: Beat[] = [
       { say: "One bracket gets $+3$, the other $+4$.", show: lit("e") },
     ],
   }),
-  watch("fq-check", "Check with arrows. $(x + 3)(x + 4)$ gives back $x^2 + 7x + 12$.", S => { alone(S); arrowsOut(S, "a", ["x", "+3"], ["x", "+4"], ["x²", "+4x", "+3x", "+12"]) }, 6.2),
-  watch("fq-neg", "Now $x^2 - x - 12$. The two numbers multiply to $-12$, so one of them is negative.", S => { alone(S); lineOf(atom("q", "x^2 - x - 12"))(S) }, 5.6),
-  pickPair("fq-npick", "These pairs multiply to $-12$. Tap the pair that adds to $-1$.", S => { alone(S); room(S, false, 2.4); lineOf(atom("q", "x^2 - x - 12"))(S) }, N12, -1),
+  pickPair("fq-npick", "Now $x^2 - x - 12$. Which pair multiplies to $-12$ and adds to $-1$?", S => { alone(S); room(S, false, 2.4); lineOf(atom("q", "x^2 - x - 12"))(S) }, N12, -1),
   askAlg("fq-nwrite", "Write $x^2 - x - 12$ factorised.", S => { keys(S); pairStrip(S, N12, 1) }, {
     target: "(x+3)(x−4)", vars: ["x"], form: "factorised",
     form2: (_S, box) => row([atom("q", "x^2 - x - 12"), op("e", "="), box]),
@@ -374,7 +375,7 @@ const QUAD: Beat[] = [
     ],
   }),
   ...inQuestion("(b) Factorise.\n$x^2 + 5x - 6$", [
-    qIntro("x8-intro", S => { keys(S); lineOf(atom("q", "x^2 + 5x - 6"))(S) }),
+    qIntro("x8-intro", S => { keys(S); lineOf(atom("q", "x^2 + 5x - 6"))(S) }, { say: TOGETHER }),
     pickPair("x8-pick", "Which two numbers multiply to $-6$ and add to $5$?", S => { alone(S); room(S, false, 2.4); lineOf(atom("q", "x^2 + 5x - 6"))(S) }, N6, 5),
     askAlg("x8-ask", "Now write it factorised.", S => { keys(S); pairStrip(S, N6, 1) }, {
       target: "(x−1)(x+6)", vars: ["x"], form: "factorised",
@@ -385,43 +386,50 @@ const QUAD: Beat[] = [
       ],
     }),
   ]),
-  ...inQuestion("Factorise.\n(c) $x^2 - 2x - 3$", [
-    qIntro("x9-intro", S => { keys(S); lineOf(atom("q", "x^2 - 2x - 3"))(S) }),
-    askAlg("x9-ask", "Find the two numbers in your head this time.", S => { keys(S) }, {
-      target: "(x−3)(x+1)", vars: ["x"], form: "factorised",
-      form2: (_S, box) => row([atom("q", "x^2 - 2x - 3"), op("e", "="), box]),
-      walk: [
-        { say: "Pairs that multiply to $-3$ are $1$ and $-3$, or $-1$ and $3$.", show: lit("q") },
-        { say: "Which pair adds to $-2$?", show: lit("e") },
-      ],
-    }),
-  ]),
+  ...practise(
+    { id: "x9", say: OWN, ask: "Find the two numbers in your head.", card: "Factorise.\n(c) $x^2 - 2x - 3$", kind: factorised("x²−2x−3", ["(x−3)(x+1)"]) },
+    { id: "x9-like", say: LIKE, card: "Factorise $x^2 - 3x - 10$.", kind: factorised("x²−3x−10", ["(x−5)(x+2)"]) },
+  ),
 ]
 
-// ── 4. A number in front of x² ───────────────────────────────────────────
+// ── 5. A number in front of x² ───────────────────────────────────────────
 
 const D5 = () => row([atom("q0", "2x^2", { col: YELLOW }), op("qs1", "+"), atom("q1", "7x", { col: BLUE }), op("qs2", "+"), atom("q2", "3", { col: YELLOW })])
 const D5S = () => row([op("se", "="), atom("s0", "2x^2"), op("ss1", "+"), atom("s1", "6x", { col: BLUE }), op("ss2", "+"), atom("s2", "x", { col: BLUE }), op("ss3", "+"), atom("s3", "3")])
-const D5P = () => pairsRow("p", "2x", ["x", "+3"], "1", ["x", "+3"])
 const X10 = ["4x²", "+5x", "−6"]
 const X10L: [number, number][] = [[-2, 12], [-3, 8], [3, -8], [-4, 6]]
 
+/** The box of (2x + 1)(x + 3). */
+const BOX = (litAt: string[]) => besideBox(["x", "+3"], ["2x", "+1"], [["2x^2", "6x"], ["x", "3"]], litAt)
+
 const FRONT: Beat[] = [
-  watch("fx-why", "When $x^2$ has a number in front, like $2x^2 + 7x + 3$, there is one more step first.", S => { alone(S); S.eqFn = D5; look(S, ["eq"]) }, 5.4),
-  watch("fx-ac", "Multiply the number in front of $x^2$ by the last number. $2 \\times 3 = 6$.", S => {
-    alone(S); growDown(S, "w", D5(), row([atom("ac", `${c(YELLOW, "2")} \\times ${c(YELLOW, "3")} = 6`)]), "2 \\times 3 = 6", 1.6); look(S, ["eq"])
-  }, 5.6),
-  pickPair("fx-pick", "Now find two numbers that multiply to $6$ and add to $7$.", S => { alone(S); room(S, false, 2.4); S.eqFn = D5; look(S, ["eq"]) }, [[1, 6], [2, 3]], 7),
-  watch("fx-split", "Use them to split the middle term. $7x$ is $6x + x$.", S => { alone(S); growDown(S, "w", D5(), D5S(), "= 2x^2 + 6x + x + 3", 1.4); look(S, ["eq"]) }, 5.6),
-  watch("fx-pairs", "Now there are four terms, so factorise in pairs, like before.", S => {
-    alone(S); growDown(S, "v", lines("w", D5(), D5S()), D5P(), "= 2x(x + 3) + 1(x + 3)", 1.6); look(S, ["eq"])
-    S.boxes = [{ ids: ["s0", "ss1", "s1"], col: YELLOW, t0: S.time + 0.3 }, { ids: ["ss2", "s2", "ss3", "s3"], col: PINK, t0: S.time + 0.7 }]
-  }, 6),
-  watch("fx-out", "Take out the bracket in both. So $2x^2 + 7x + 3 = (x + 3)(2x + 1)$.", S => {
-    alone(S); growDown(S, "u", lines("v", lines("w", D5(), D5S()), D5P()), outRow("o", ["x", "+3"], "2x", "1"), "= (x + 3)(2x + 1)", 1.8); look(S, ["eq"]); bothBox(S, "p", 0.3)
-  }, 6.4),
+  askAlg("fx-c1", "This is the box for $(2x + 1)(x + 3)$. Multiply the two lit parts.", BOX(["0-0", "1-1"]), {
+    target: "6x²", vars: ["x"], form: "simplified",
+    mistakes: [{ p: P("2x²+3"), say: "That adds them. Multiply the numbers, $2 \\times 3$." }, { p: P("6x"), say: "The $x^2$ has to be there too." }],
+    form2: (_S, box) => row([atom("b1", "2x^2"), op("bx", "\\times"), atom("b2", "3"), op("be", "="), box]),
+    walk: [{ say: "Multiply the numbers.", show: lit("b1", "b2") }, { say: "Then keep the $x^2$.", show: lit("b1") }],
+  }),
+  askAlg("fx-c2", "Now multiply the other two.", BOX(["0-1", "1-0"]), {
+    target: "6x²", vars: ["x"], form: "simplified",
+    mistakes: [{ p: P("7x"), say: "That adds them. Here they multiply, so $x \\times x$ is $x^2$." }, { p: P("6x"), say: "$x \\times x$ is $x^2$." }],
+    form2: (_S, box) => row([atom("d1", "6x"), op("dx", "\\times"), atom("d2", "x"), op("de", "="), box]),
+    walk: [{ say: "The number is $6$.", show: lit("d1") }, { say: "And what is $x \\times x$?", show: lit("d2") }],
+    then: S => speak(S, "The same again. So the middle terms add to $7x$ and multiply to $6x^2$."), wait: 5600,
+  }),
+  pickPair("fx-pick", "So for $2x^2 + 7x + 3$, which two multiply to $2 \\times 3$ and add to $7$?", S => { alone(S); room(S, false, 2.4); S.eqFn = D5; look(S, ["eq"]) }, [[1, 6], [2, 3]], 7),
+  askAlg("fx-split", "Use $6$ and $1$ to split the $7x$. Write all four terms.", S => { keys(S) }, {
+    target: "2x²+6x+x+3", vars: ["x"], form: "any",
+    prefer: t => (t.split(/(?=[+−])/).length < 4 ? "That's right. Now write $7x$ as two terms." : undefined),
+    form2: (_S, box) => lines("w", D5(), row([op("se", "="), box])),
+    walk: [{ say: "$7x$ is $6x$ and $1x$.", show: lit("q1") }, { say: "Keep $2x^2$ at the front and $3$ at the end.", show: lit("q0", "q2") }],
+  }),
+  askAlg("fx-pairs", "Four terms, so factorise in pairs.", S => { keys(S) }, {
+    target: "(x+3)(2x+1)", vars: ["x"], form: "factorised",
+    form2: (_S, box) => lines("w", D5(), D5S(), row([op("pe", "="), box])),
+    walk: [{ say: "$2x$ goes into the first two.", show: lit("s0", "ss1", "s1") }, { say: "The last two share nothing, so that's $1(x + 3)$.", show: lit("s2", "ss3", "s3") }],
+  }),
   ...inQuestion("(a) Factorise $4x^2 + 5x - 6$.", [
-    qIntro("x10-intro", S => { keys(S); lineOf(...terms("q", X10))(S) }),
+    qIntro("x10-intro", S => { keys(S); lineOf(...terms("q", X10))(S) }, { say: TOGETHER }),
     ask("x10-ac", "First, multiply the number in front of $x^2$ by the last number.", S => { keys(S) }, {
       answer: -24, neg: true, calc: true,
       form: (_S, box) => lines("w", line("q", X10), row([atom("a", "4", { col: YELLOW }), op("x", "\\times"), atom("b", "(-6)", { col: YELLOW }), op("e", "="), box])),
@@ -446,38 +454,53 @@ const FRONT: Beat[] = [
       look(S, ["eq"]); S.boxes = [{ ids: ["pe", "pao", ...brIds("pa", 2), "pm", "pbo", ...brIds("pb", 2)], col: YELLOW, t0: S.time + 0.6 }]
     }, 5.6),
   ]),
-  ...inQuestion("Factorise.\n(b) $6x^2 + 7x - 10$", [
-    qIntro("x11-intro", S => { keys(S); lineOf(...terms("q", ["6x²", "+7x", "−10"]))(S) }),
-    askAlg("x11-ask", "Every step is yours this time. Multiply, find the two numbers, split, then pairs.", S => { keys(S) }, {
-      target: "(6x−5)(x+2)", vars: ["x"], form: "factorised",
-      form2: (_S, box) => lines("w", line("q", ["6x²", "+7x", "−10"]), row([op("pe", "="), box])),
-      walk: [
-        { say: "$6 \\times (-10) = -60$. Which two numbers multiply to $-60$ and add to $7$?", tex: "6 \\times (-10) = -60", show: lit("q0", "qs2", "q2") },
-        { say: "$12$ and $-5$ work. Split $7x$ into $12x - 5x$, then factorise in pairs.", tex: "6x^2 + 12x - 5x - 10", show: lit("q1") },
-      ],
-    }),
-  ]),
-  watch("fx-cube", "In $2x^3 + 7x^2 + 3x$, every term has an $x$. Take it out first.", S => {
-    alone(S); growDown(S, "w", row([atom("q", "2x^3 + 7x^2 + 3x")]), row([op("e", "="), ...brk("c", "x", ["2x²", "+7x", "+3"], { col: YELLOW })]), "= x(2x^2 + 7x + 3)", 1.6); look(S, ["eq"])
-  }, 5.6),
-  watch("fx-cube2", "You've already factorised $2x^2 + 7x + 3$. So it's $x(x + 3)(2x + 1)$.", S => {
-    alone(S)
-    growDown(S, "v", lines("w", row([atom("q", "2x^3 + 7x^2 + 3x")]), row([op("e", "="), ...brk("c", "x", ["2x²", "+7x", "+3"], { col: YELLOW })])), row([op("e2", "="), atom("d", "x", { col: YELLOW }), ...twoBr("d", ["x", "+3"], ["2x", "+1"])]), "= x(x + 3)(2x + 1)", 1.8)
-    look(S, ["eq"]); S.boxes = [{ ids: brIds("c", 3), col: BLUE, t0: S.time + 0.3 }]
-  }, 6),
-  ...inQuestion("Factorise.\n$6x^3 + 5x^2 - 4x$", [
-    qIntro("x12-intro", S => { keys(S); lineOf(atom("q", "6x^3 + 5x^2 - 4x"))(S) }),
-    askAlg("x12-ask", "Take out the common factor first, then factorise what is left. Each line stays.", S => { keys(S) }, {
-      target: "x(2x−1)(3x+4)", vars: ["x"], form: "factorised",
-      mistakes: [{ p: P("(2x−1)(3x+4)"), say: "Keep the $x$ you took out. It stays in front." }],
-      form2: (_S, box) => lines("w", row([atom("q", "6x^3 + 5x^2 - 4x")]), row([op("pe", "="), box])),
-      walk: [
-        { say: "Every term has an $x$. Take it out.", tex: "x(6x^2 + 5x - 4)", show: lit("q") },
-        { say: "Then $6 \\times (-4) = -24$. Two numbers that multiply to $-24$ and add to $5$.", show: lit("pe") },
-      ],
-    }),
-  ]),
+  ...practise(
+    { id: "x11", say: OWN, ask: "Multiply, find the two numbers, split, then pairs.", card: "Factorise.\n(b) $6x^2 + 7x - 10$", kind: factorised("6x²+7x−10", ["6x²[+12x−5x]−10", "6x(x+2)[−5(x+2)]", "(6x−5)(x+2)"]) },
+    { id: "x11-like", say: REAL, card: "(c) Factorise $3x^2 - 2x - 8$.", kind: factorised("3x²−2x−8", ["3x²[−6x+4x]−8", "3x(x−2)[+4(x−2)]", "(3x+4)(x−2)"]) },
+  ),
+  askAlg("fx-cube", "Every term in $2x^3 + 7x^2 + 3x$ has an $x$. Take it out.", S => { keys(S) }, {
+    target: "x(2x²+7x+3)", vars: ["x"], form: "any",
+    prefer: t => (/^x\(/.test(t) ? undefined : "Put the $x$ outside a bracket."),
+    mistakes: [{ p: P("x(2x³+7x²+3x)"), say: "Take one $x$ off every term inside." }],
+    form2: (_S, box) => row([atom("q", "2x^3 + 7x^2 + 3x"), op("e", "="), box]),
+    walk: [{ say: "Write $x$, then a bracket.", show: lit("e") }, { say: "Inside, each power goes down by $1$.", show: lit("q") }],
+  }),
+  askAlg("fx-cube2", "You've factorised that bracket already. Now finish it.", S => { keys(S) }, {
+    target: "x(x+3)(2x+1)", vars: ["x"], form: "factorised",
+    mistakes: [{ p: P("(x+3)(2x+1)"), say: "Keep the $x$ you took out. It stays in front." }],
+    form2: (_S, box) => lines("w", row([atom("q", "2x^3 + 7x^2 + 3x")]), row([op("e", "="), ...brk("c", "x", ["2x²", "+7x", "+3"], { col: YELLOW })]), row([op("e2", "="), box])),
+    walk: [{ say: "$2x^2 + 7x + 3$ was $(x + 3)(2x + 1)$.", show: S => { S.boxes = [{ ids: brIds("c", 3), col: BLUE, t0: S.time }] } }, { say: "Keep the $x$ in front.", show: lit("co") }],
+  }),
+  ...practise(
+    { id: "x12", say: OWN, ask: "Take out the common factor first.", card: "Factorise.\n$6x^3 + 5x^2 - 4x$", kind: factorised("6x^{3}+5x²−4x", ["x([6x²+5x−4])", "x(6x²[+8x−3x]−4)", "x(2x(3x+4)[−1(3x+4)])", "x(2x−1)(3x+4)"], { ops: ["xⁿ"], slips: [{ v: "(2x−1)(3x+4)", say: "Keep the $x$ you took out. It stays in front." }] }) },
+    { id: "x12-like", say: LIKE, card: "Factorise $4x^3 + 2x^2 - 6x$.", kind: factorised("4x^{3}+2x²−6x", ["2x([2x²+x−3])", "2x(2x+3)(x−1)"], { ops: ["xⁿ"] }) },
+  ),
 ]
+
+// ── 6. Check yourself ────────────────────────────────────────────────────
+
+const CHECK: Beat[] = checkUp("c", [
+  {
+    id: "c1", what: "factorising in pairs", say: "", card: "Factorise.\n(a) $7y + 2xy - 6x - 21$", kind: factorised("7y+2xy−6x−21", ["y(7+2x)[−3(2x+7)]", "(7+2x)(y−3)"]),
+    like: { id: "c1-like", say: "Another past paper question in pairs.", card: "(c) Factorise $4xy + 3t + 6y + 2tx$.", kind: factorised("4xy+3t+6y+2tx", ["4xy+6y[+2tx+3t]", "2y(2x+3)[+t(2x+3)]", "(2x+3)(2y+t)"]) },
+  },
+  {
+    id: "c2", what: "a square take away a square", say: "", card: "(a) Factorise $1 - 36p^2$.", kind: factorised("1−36p²", ["(1+6p)(1−6p)"]),
+    like: { id: "c2-like", say: "One more with two squares.", card: "(a) Factorise $25t^2 - 4$.", kind: factorised("25t²−4", ["(5t+2)(5t−2)"]) },
+  },
+  {
+    id: "c3", what: "taking out a common factor first", say: "", card: "Factorise completely\n(b) $27x^2 - 3y^2$", kind: factorised("27x²−3y²", ["3(9x²−y²)", "3(3x+y)(3x−y)"]),
+    like: { id: "c3-like", say: "One more, with a common factor first.", card: "Factorise completely $8m^2 - 2n^2$.", kind: factorised("8m²−2n²", ["2(4m²−n²)", "2(2m+n)(2m−n)"]) },
+  },
+  {
+    id: "c4", what: "a quadratic with a number in front", say: "", card: "(d) (i) Factorise $4t^2 + 35t - 9$.", kind: factorised("4t²+35t−9", ["4t²[+36t−t]−9", "4t(t+9)[−1(t+9)]", "(4t−1)(t+9)"]),
+    like: { id: "c4-like", say: "Another past paper question with a number in front.", card: "Factorise.\n(b) $15x^2 - 7x - 4$", kind: factorised("15x²−7x−4", ["15x²[−12x+5x]−4", "3x(5x−4)[+1(5x−4)]", "(3x+1)(5x−4)"]) },
+  },
+  {
+    id: "c5", what: "pairs in another order", say: "", card: "(b) Factorise $10xy - 12 + 15x - 8y$.", kind: factorised("10xy−12+15x−8y", ["10xy+15x[−8y−12]", "5x(2y+3)[−4(2y+3)]", "(5x−4)(2y+3)"]),
+    like: { id: "c5-like", say: "One more in another order.", card: "Factorise completely $3xy - 20 + 5x - 12y$.", kind: factorised("3xy−20+5x−12y", ["3xy+5x[−12y−20]", "x(3y+5)[−4(3y+5)]", "(x−4)(3y+5)"]) },
+  },
+])
 
 // ── the end ──────────────────────────────────────────────────────────────
 
@@ -490,12 +513,13 @@ const END: Beat[] = [
       S.card = {
         numbered: true, lit: null,
         lines: [
-          "With four terms, factorise in pairs. Then take out the bracket that is in both.",
-          "A square take away a square factorises into two brackets, like $x^2 - 25 = (x + 5)(x - 5)$.",
+          "Take out a common factor first, if there is one.",
+          "With four terms, factorise in pairs. Change the order if a pair shares nothing. Then the bracket in both comes out.",
+          "A square take away a square makes two brackets, like $x^2 - 25 = (x + 5)(x - 5)$.",
           "For $x^2 + 5x + 6$, find two numbers that multiply to $6$ and add to $5$.",
           "With a number in front of $x^2$, multiply it by the last number, split the middle term, then factorise in pairs.",
-          "Take out a common factor first. Check by expanding.",
         ],
+        foot: lookBack(S) || undefined,
       }
       look(S)
     },
@@ -503,13 +527,15 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...PAIRS, ...SQUARES, ...QUAD, ...FRONT, ...END]
+const BEATS_LIST: Beat[] = [...PAIRS, ...HARDER, ...SQUARES, ...QUAD, ...FRONT, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
-  ["gp-four", "Factorising in pairs"],
-  ["ds-arrows", "A square take away a square"],
-  ["fq-arrows", "Quadratics"],
-  ["fx-why", "A number in front"],
+  ["fp-fit", "Factorising in pairs"],
+  ["fp-one", "Harder pairs"],
+  ["ds-cut", "A square take away a square"],
+  ["fq-corner", "Quadratics"],
+  ["fx-c1", "A number in front"],
+  ["c1", "Check yourself"],
 ]
 applyParts(BEATS_LIST, PARTS)
 

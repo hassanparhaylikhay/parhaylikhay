@@ -13,8 +13,7 @@
 
 import {
   type Env, type Item, type Mono, type N,
-  ENVS, bare, divOf, factorsOf, hasProduct, held, isSum, itemN, itemsOf, letters, monoN, monoTex, mulOf, near, num, numTex, ofMono, parse, polyN, polyTexN, raised, ratio, same, sameLetters, small, spanOf, sumOf, sumTex, termTex, tex, typed, value, workTex,
-} from "./openmath"
+  ENVS, bare, divOf, factorsOf, hasProduct, held, isSum, itemN, itemsOf, letters, monoN, monoTex, mulOf, near, num, numTex, ofMono, parse, polyN, polyTexN, raised, ratio, same, sameLetters, small, spanOf, sumOf, sumTex, termTex, tex, typed, value, workTex, negOf } from "./openmath"
 import { type Made, gcd, lcm, negSay, slipsOf } from "./openslips"
 import { type Poly, commonOf, factorLeft, factorisesMore, fracLeft } from "./poly"
 import { type Begun, type Hint, type Judged, type Kind, type Slip, type Span, mendAt, modelLine, padFor } from "./openkind"
@@ -163,6 +162,12 @@ export function didWhat(P: N, T: N, form: Form): string {
     if (a.length === 2 && b.length === 2 && size(b) < size(a)) return "Yes. The like terms are together."
   }
   if (form === "fraction") return fractionDid(P, T)
+  if (form === "factorised") {
+    const p = itemsOf(P), t = itemsOf(T), brs = t.map(x => factorsOf(x.n).filter(isSum))
+    if (p.length === 4 && t.length === 4 && !was.length && !now.length) { const M = t.map(x => monoN(itemN(x))); return M.every(Boolean) && partners(M as Mono[]).includes(1) ? "Yes. Now each pair shares something." : PLAIN }
+    if (t.length === 2 && brs.every(x => x.length === 1)) { const [a, b2] = brs.map(x => bare(x[0])); if (same(a, b2)) return typed(a) === typed(b2) ? "Yes. Both parts have the same bracket now." : `Yes. $${tex(a)}$ and $${tex(b2)}$ are the same bracket.` }
+    if (p.length === 4 && t.length === 3 && now.length === 1) return "Yes. That's one pair. Now the other two."
+  }
   if (form === "index") {
     const X = bare(P), Y = bare(T)
     if (X.k === "pow" && Y.k === "pow" && !letters(X.e).size && !letters(Y.e).size) {
@@ -603,6 +608,28 @@ function hintLike(P: N): Hint | null {
   return { k: "pick", say: `What is $${sum}$?`, ring: g.map(x => spanOf(x.t)), right: mt(c), wrong, yes: `Yes, it's ${mt(c)}.`, end: others.length ? "Now write the whole line." : "Now write your line." }
 }
 
+const isOne1 = (m: Mono) => near(m.c, 1) && !Object.keys(m.e).length
+/** Which of the last three terms can stand beside the first, so that both pairs leave the same bracket. */
+function partners(M: Mono[]): number[] {
+  const inside = (a: Mono, b: Mono) => { const f = common(sumOf(ofMono(a), ofMono(b)))!, d = (m: Mono): Mono => ({ c: m.c / f.c, e: Object.fromEntries(Object.entries(m.e).map(([l, p]) => [l, p - (f.e[l] ?? 0)] as const).filter(([, p]) => p)) }); return [d(a), d(b)] }
+  return [1, 2, 3].filter(q => {
+    const [u, v] = [1, 2, 3].filter(x => x !== q), [a, b] = inside(M[0], M[q]), [c, d] = inside(M[u], M[v]), one = sumOf(ofMono(a), ofMono(b)), two = sumOf(ofMono(c), ofMono(d))
+    return same(one, two) || same(one, negOf(two))
+  })
+}
+/** What goes into both terms of a pair: with its minus, when the first of them has one; 1, when nothing does. */
+function pairHint(a: Mono, b: Mono, ring: Span[], end: string, next?: Hint): Hint {
+  const f0 = common(sumOf(ofMono(a), ofMono(b)))!, f: Mono = a.c < 0 ? { ...f0, c: -Math.abs(f0.c) } : f0, plus: Mono = { ...f, c: Math.abs(f.c) }, abs = (m: Mono): Mono => ({ ...m, c: Math.abs(m.c) }), none = isOne1(plus)
+  const wrong: { t: string; say: string }[] = []
+  if (a.c < 0) wrong.push({ t: $(monoTex(plus)), say: `$${monoTex(a)}$ starts with a minus, so take the minus out too.` })
+  const only = [...new Set([...Object.keys(a.e), ...Object.keys(b.e)])].find(l => !(a.e[l] && b.e[l]))
+  if (only) wrong.push({ t: $(monoTex({ c: a.c < 0 ? -1 : 1, e: { [only]: 1 } })), say: `There's no $${only}$ in $${monoTex(abs(a.e[only] ? b : a))}$.` })
+  if (wrong.length < 2 && !none) wrong.push({ t: $("1"), say: "Look for a letter or a number that is in both." })
+  if (wrong.length < 2 && none) wrong.push({ t: $(numTex(Math.max(2, Math.abs(b.c)))), say: `That doesn't go into $${monoTex(abs(a))}$.` })
+  const sure = none ? (a.c < 0 ? "Only the minus comes out, so it's $-1$ times a bracket." : "They share nothing, so it's $1$ times a bracket.") : `Yes, $${monoTex(f)}$.`
+  return { k: "pick", say: `What goes into both $${monoTex(a.c < 0 ? a : abs(a))}$ and $${monoTex(a.c < 0 ? b : abs(b))}$?`, ring, right: $(monoTex(f)), wrong: wrong.slice(0, 2), yes: sure, ...(next ? { next } : { end }) }
+}
+
 function hintFactor(P0: N): Hint | null {
   const P = bare(P0)
   // a product already: the bracket that still factorises
@@ -614,7 +641,15 @@ function hintFactor(P0: N): Hint | null {
   if (parts.every(p => p.b.length === 1)) {
     const [a, b] = parts.map(p => bare(p.b[0]))
     if (parts.length === 2 && same(a, b)) return { k: "pick", say: "What is in both parts?", ring: parts.map(p => [p.b[0].a, p.b[0].b] as Span), right: $(`(${tex(a)})`), wrong: [{ t: $(monoTex(monoN(mulOf(...factorsOf(ts[0].n).filter(f => !isSum(f)), num(1)))!)), say: "That's only in the first part." }], yes: "Yes, the whole bracket is in both.", end: "Take it out. What's left goes in a second bracket." }
-    return { k: "tell", say: "The two brackets have to be the same. Check what you took out.", ring: parts.map(p => [p.b[0].a, p.b[0].b] as Span) }
+    const spans = parts.map(p => [p.b[0].a, p.b[0].b] as Span)
+    if (parts.length === 2 && same(a, negOf(b))) return { k: "pick", say: `How is $${tex(b)}$ different from $${tex(a)}$?`, ring: spans, right: "Both signs are the other way", wrong: [{ t: "It's the same bracket", say: "The order of a take away matters. $5 - 2$ isn't $2 - 5$." }], yes: `Yes, so $${tex(b)}$ is $-(${tex(a)})$.`, end: "Write it that way. The sign in front changes too." }
+    return { k: "tell", say: "The two brackets have to be the same. Check what you took out.", ring: spans }
+  }
+  // one pair has its bracket, and the other two terms are still loose
+  const loose = ts.filter((_, i) => !parts[i].b.length), done = parts.filter(p => p.b.length === 1)
+  if (ts.length === 3 && done.length === 1 && loose.length === 2) {
+    const [u, v] = loose.map(t => monoN(itemN(t)))
+    if (u && v) return pairHint(u, v, loose.map(t => spanOf(t)), `Its bracket has to match $(${tex(bare(done[0].b[0]))})$.`)
   }
   if (ms.some(m => !m)) return null
   const M = ms as Mono[], c = common(P)!, one = near(c.c, 1) && !Object.keys(c.e).length, texs = M.map(m => $(monoTex({ ...m, c: Math.abs(m.c) })))
@@ -633,9 +668,17 @@ function hintFactor(P0: N): Hint | null {
     return { k: "pick", say: ts.length === 2 ? `What is the most that goes into both ${and(texs)}?` : "What is the most that goes into every term?", ring: ts.map(t => spanOf(t)), right: $(monoTex(c)), wrong: wrong.slice(0, 2), yes: `Yes, $${monoTex(c)}$.`, end: "It goes outside a bracket. What's left goes inside." }
   }
   if (ts.length === 4) {
-    const f = common(sumOf(ofMono(M[0]), ofMono(M[1])))!
-    if (!near(f.c, 1) || Object.keys(f.e).length) return { k: "pick", say: `What goes into both $${monoTex(M[0])}$ and $${monoTex({ ...M[1], c: Math.abs(M[1].c) })}$?`, ring: [spanOf(ts[0]), spanOf(ts[1])], right: $(monoTex(f)), wrong: [...M[0].c !== 1 && Object.keys(M[0].e).filter(l => !f.e[l]).slice(0, 1).map(l => ({ t: $(l), say: `There's no $${l}$ in $${monoTex(M[1])}$.` })) || []].concat({ t: $("1"), say: "Look for a letter or a number that is in both." }).slice(0, 2), yes: `Yes, $${monoTex(f)}$.`, end: "Take out a factor from each pair of terms." }
-    return { k: "tell", say: "Put the terms in pairs that share a factor.", ring: ts.map(t => spanOf(t)) }
+    const good = partners(M), ask = (at: number, end: string, next?: Hint): Hint => pairHint(M[at], M[at + 1], [spanOf(ts[at]), spanOf(ts[at + 1])], end, next)
+    if (good.includes(1)) return ask(0, "", ask(2, "Now write both pairs with a bracket."))
+    if (!good.length) return { k: "tell", say: "Put the terms in pairs that share a factor.", ring: ts.map(t => spanOf(t)) }
+    // the first two can't be a pair: which one goes with the first term?
+    return {
+      k: "tap", say: `Tap a term that shares something with $${monoTex(M[0])}$.`, yes: "Yes, those two go together.", end: "Write those two first, then the other two.",
+      taps: [1, 2, 3].map(q => {
+        const f = common(sumOf(ofMono(M[0]), ofMono(M[q])))!, others = [1, 2, 3].filter(x => x !== q), show = (k: number) => $(monoTex({ ...M[k], c: Math.abs(M[k].c) }))
+        return { at: spanOf(ts[q]), say: good.includes(q) ? null : isOne1(f) ? `${show(0)} and ${show(q)} share nothing.` : `Those share $${monoTex(f)}$, but ${show(others[0])} and ${show(others[1])} won't give the same bracket.` }
+      }),
+    }
   }
   const more = factorisesMore(toPoly(P)!)
   if (more === "squares") {
