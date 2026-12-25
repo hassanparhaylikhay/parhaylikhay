@@ -662,15 +662,15 @@ function asPow(n0: N, u: string): Pow | null {
     const b = bare(n.n)
     if (b.k === "num" || b.k === "var") return { base: b, e: n.e, how: "", wrong: [] }
     const q = asPow(b, u)
-    return q && { base: q.base, e: mulOf(q.e, n.e), how: "times", wrong: [{ e: sumOf(q.e, n.e), say: "For a power of a power, the two powers multiply." }, ...q.wrong.map(w => ({ e: mulOf(w.e, n.e), say: w.say }))] }
+    return q && { base: q.base, e: mulOf(q.e, n.e), how: "times", wrong: [{ e: sumOf(q.e, n.e), say: "For a power of a power, the two indices multiply." }, ...q.wrong.map(w => ({ e: mulOf(w.e, n.e), say: w.say }))] }
   }
   const two = n.k === "div" ? [n.n, n.d] : n.k === "mul" && n.fs.length === 2 ? n.fs : null
   const a = two && asPow(two[0], u), b = two && asPow(two[1], u)
   if (!a || !b || !same(a.base, b.base)) return null
   const l = tex(a.base)
   return n.k === "div"
-    ? { base: a.base, e: sumOf(a.e, negOf(b.e)), how: "minus", wrong: [{ e: divOf(a.e, b.e), say: `Dividing powers of $${l}$ takes one power from the other.` }, { e: sumOf(a.e, b.e), say: "Dividing takes the powers away, it doesn't add them." }, { e: sumOf(b.e, negOf(a.e)), say: `It's the top power take away the bottom one, $${tex(a.e)} - ${tex(b.e)}$.` }] }
-    : { base: a.base, e: sumOf(a.e, b.e), how: "plus", wrong: [{ e: mulOf(a.e, b.e), say: `Multiplying powers of $${l}$ adds the powers.` }] }
+    ? { base: a.base, e: sumOf(a.e, negOf(b.e)), how: "minus", wrong: [{ e: divOf(a.e, b.e), say: `Dividing powers of $${l}$ takes one index from the other.` }, { e: sumOf(a.e, b.e), say: "Dividing takes the indices away, it doesn't add them." }, { e: sumOf(b.e, negOf(a.e)), say: `It's the top index take away the bottom one, $${tex(a.e)} - ${tex(b.e)}$.` }] }
+    : { base: a.base, e: sumOf(a.e, b.e), how: "plus", wrong: [{ e: mulOf(a.e, b.e), say: `Multiplying powers of $${l}$ adds the indices.` }] }
 }
 /** 27 is 3³: the smallest number it is a power of, and which power. */
 const rooted = (v: number): [number, number] => { for (let p = 2; p * p <= v; p++) { let x = v, i = 0; while (x % p === 0) { x /= p; i++ } if (x === 1 && i > 1) return [p, i] } return [v, 1] }
@@ -701,16 +701,16 @@ function powerSlip(P: Eq, L: Line, u: string): Slip | null {
   for (const w of a.wrong) wrong.push({ l: up(i, w.e), r: X.q.r, say: w.say })
   for (const w of b.wrong) wrong.push({ l: X.q.l, r: up(j, w.e), say: w.say })
   if (plain !== null && A !== null) {
-    wrong.push({ l: a.e, r: num(plain), say: `Write $${numTex(plain)}$ as a power of $${tex(p)}$ first.` }, { l: a.e, r: num(plain / A), say: `$${small(tex(bare(P.l)))}$ isn't $${numTex(A)} \\times ${inBr(a.e)}$. The power says how many $${numTex(A)}$s multiply together.` })
+    wrong.push({ l: a.e, r: num(plain), say: `Write $${numTex(plain)}$ as a power of $${tex(p)}$ first.` }, { l: a.e, r: num(plain / A), say: `That's $${numTex(A)} \\times ${inBr(a.e)}$. The index counts the $${numTex(A)}$s.` })
     if (i === 1) for (const n of [j - 1, j + 1, j - 2, j + 2]) if (n > 0) wrong.push({ l: a.e, r: num(n), say: `$${numTex(A)}^{${n}}$ is $${numTex(A ** n)}$, not $${numTex(plain)}$.` })
   }
   if (i > 1 || j > 1) {
     if (plain === null || i > 1) wrong.push({ l: a.e, r: plain === null ? b.e : num(j), say: A !== null && b.base.k === "num" ? `The bases are $${numTex(A)}$ and $${numTex(b.base.v)}$. Make them the same first.` : "The bases have to be the same first." })
     for (const [k, e, s] of [[i, a.e, "l"], [j, b.e, "r"]] as const) if (k > 1 && letters(e).size) {
-      const its = s === "l" ? X.q.r : X.q.l, w = sumOf(num(k), e), say = `$(${tex(p)}^{${k}})^{${tex(e)}}$ is $${tex(p)}^{${tex(mulOf(num(k), isSum(e) ? { k: "par", n: e, a: 0, b: 0 } : e))}}$. The two powers multiply.`
+      const its = s === "l" ? X.q.r : X.q.l, w = sumOf(num(k), e), say = `$(${tex(p)}^{${k}})^{${tex(e)}}$ is $${tex(p)}^{${tex(mulOf(num(k), isSum(e) ? { k: "par", n: e, a: 0, b: 0 } : e))}}$. The indices multiply.`
       wrong.push(s === "l" ? { l: w, r: its, say } : { l: its, r: w, say })
       // 2(n − 1) with only the first term multiplied
-      if (isSum(e)) { const ts = itemsOf(e).map(itemN), h = sumOf(mulOf(num(k), ts[0]), ...ts.slice(1)); wrong.push(s === "l" ? { l: h, r: its, say: `The $${k}$ multiplies the whole power, $${tex(e)}$.` } : { l: its, r: h, say: `The $${k}$ multiplies the whole power, $${tex(e)}$.` }) }
+      if (isSum(e)) { const ts = itemsOf(e).map(itemN), h = sumOf(mulOf(num(k), ts[0]), ...ts.slice(1)); wrong.push(s === "l" ? { l: h, r: its, say: `The $${k}$ multiplies the whole index, $${tex(e)}$.` } : { l: its, r: h, say: `The $${k}$ multiplies the whole index, $${tex(e)}$.` }) }
     }
   }
   const own = alone(Q, u), got = own ? value(own.side, {}) : NaN
@@ -728,9 +728,9 @@ function didPower(P: Eq, T: Eq, u: string): string | null {
   if (!inPower(P, u)) return null
   const X = ups(P, u), Y = ups(T, u)
   const level = !!X && X.i === 1 && X.j === 1
-  if (!inPower(T, u)) return level && X.a.how === "" && X.b.how === "" ? "Yes. The bases are the same, so the powers are equal." : "Yes. The powers have to be equal."
+  if (!inPower(T, u)) return level && X.a.how === "" && X.b.how === "" ? "Yes. The bases are the same, so the indices are equal." : "Yes. The indices have to be equal."
   if (X && Y && !level && Y.i === 1 && Y.j === 1) return `Yes. Both sides are powers of $${tex(Y.p)}$ now.`
-  if (X && Y && X.a.how && !Y.a.how) return X.a.how === "times" ? "Yes. The two powers multiply." : X.a.how === "minus" ? "Yes. Dividing takes the powers away." : "Yes. Multiplying adds the powers."
+  if (X && Y && X.a.how && !Y.a.how) return X.a.how === "times" ? "Yes. The two indices multiply." : X.a.how === "minus" ? "Yes. Dividing takes the indices away." : "Yes. Multiplying adds the indices."
   return PLAIN
 }
 /** A smaller question about a line with the letter in a power. */
@@ -747,10 +747,10 @@ function hintPower(q: Eq, u: string): Hint | null {
   const how = [a, b].find(x => x.how)
   if (how) {
     const s = how === a ? 0 : 1
-    if (how.how === "times") return { k: "pick", say: "A power of a power. What happens to the two powers?", ring: [at[s]], right: "They multiply", wrong: [{ t: "They add", say: "$(x^2)^3$ is $x^2 \\times x^2 \\times x^2$. That's $x^6$." }], yes: "Yes, they multiply.", end: "Now write your line." }
-    return { k: "pick", say: `What happens to the powers when you ${how.how === "minus" ? "divide" : "multiply"}?`, ring: [at[s]], right: how.how === "minus" ? "Take one from the other" : "Add them", wrong: [how.how === "minus" ? { t: "Divide them", say: "Try $x^4 \\div x^2$ written out. Two are left." } : { t: "Multiply them", say: "Try $x^2 \\times x^3$ written out. It has five $x$s." }], yes: how.how === "minus" ? "Yes, top take away bottom." : "Yes, add them.", end: "Now write your line." }
+    if (how.how === "times") return { k: "pick", say: "A power of a power. What happens to the two indices?", ring: [at[s]], right: "They multiply", wrong: [{ t: "They add", say: "$(x^2)^3$ is $x^2 \\times x^2 \\times x^2$. That's $x^6$." }], yes: "Yes, they multiply.", end: "Now write your line." }
+    return { k: "pick", say: `What happens to the indices when you ${how.how === "minus" ? "divide" : "multiply"}?`, ring: [at[s]], right: how.how === "minus" ? "Take one from the other" : "Add them", wrong: [how.how === "minus" ? { t: "Divide them", say: "Try $x^4 \\div x^2$ written out. Two are left." } : { t: "Multiply them", say: "Try $x^2 \\times x^3$ written out. It has five $x$s." }], yes: how.how === "minus" ? "Yes, top take away bottom." : "Yes, add them.", end: "Now write your line." }
   }
-  return { k: "pick", say: `Both sides are powers of $${tex(p)}$. So what must be equal?`, ring: at, right: "The two powers", wrong: [{ t: `The $${tex(p)}$s`, say: "Those match already. Look at what is above them." }], yes: "Yes, the powers.", end: "Write an equation with only the powers in it." }
+  return { k: "pick", say: `Both sides are powers of $${tex(p)}$. So what must be equal?`, ring: at, right: "The two indices", wrong: [{ t: `The $${tex(p)}$s`, say: "Those match already. Look at what is above them." }], yes: "Yes, the indices.", end: "Write an equation with only the indices in it." }
 }
 
 /** Mistakes that only quadratics have. */

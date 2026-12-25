@@ -281,8 +281,8 @@ export function idsAt(S: Scene, k: number, at: Span, signOnly = false): string[]
 
 const tickAt = (k: number, t: number | null | undefined) => (t === null || t === undefined ? undefined : atom(`o${k}tick`, "\\phantom{0}", { tick: t }))
 
-/** The question's own fractions, as big as the paper prints them. */
-const printed = (n: ENode): ENode => (n.k === "a" ? { ...n, tex: n.tex.replace(/\\frac/g, "\\dfrac") } : n.k === "row" ? { ...n, items: n.items.map(printed) } : n)
+/** The question's own fractions, as big as the paper prints them, with brackets to match (one in a power stays small). */
+const printed = (n: ENode): ENode => (n.k === "a" ? { ...n, tex: n.tex.replace(/(\^\{-?)?\\frac/g, (m, up) => (up ? m : "\\dfrac")).replace(/\\big([lr])/g, "\\bigg$1") } : n.k === "row" ? { ...n, items: n.items.map(printed) } : n)
 
 /** A line that is in: the question's own, or one of the student's with its tick. The answer is green. */
 function inLine(P: Page, k: number): ELine {

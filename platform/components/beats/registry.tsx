@@ -437,7 +437,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "indices-in-algebra": {
     title: "Indices in algebra",
-    description: "The rules of indices with letters: multiplying, dividing, powers of brackets, fractions in brackets with negative and fractional powers, and unknown indices, with past paper questions.",
+    description: "Write powers out in full and count, strike out what cancels, drag a power onto each part of its bracket, turn a fraction over for a minus, and find an unknown index. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/04",
     Lesson: AlgIndicesLesson,
   },

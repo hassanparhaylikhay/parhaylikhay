@@ -172,7 +172,7 @@ export function didWhat(P: N, T: N, form: Form): string {
     const X = bare(P), Y = bare(T)
     if (X.k === "pow" && Y.k === "pow" && !letters(X.e).size && !letters(Y.e).size) {
       const p = value(X.e, {}), q = value(Y.e, {})
-      if (p < 0 && q > 0) return "Yes. It's turned over, so the power is positive now."
+      if (p < 0 && q > 0) return "Yes. It's turned over, so the index is positive now."
       if (near(p, q)) return "Yes. The bracket is simpler now."
     }
     return PLAIN
@@ -756,17 +756,19 @@ function hintIndex(P0: N): Hint | null {
   if (P.k === "pow") {
     const p = value(P.e, {}), e = small(tex(P.e))
     if (near(p, 0)) return { k: "pick", say: "What is anything to the power $0$?", ring: at, right: "$1$", wrong: [{ t: "$0$", say: "Each step down divides, and the last one leaves $1$." }], yes: "Yes, it's always $1$." }
-    if (p < 0) return { k: "pick", say: `What does the minus in the power do?`, ring: at, right: "It turns it over", wrong: [{ t: "It makes it negative", say: "The answer stays positive. It means one over it." }], yes: "Yes, one over it.", end: "Turn it over, then deal with the rest of the power." }
+    const F = bare(P.n), tb = F.k === "div" && !near(p, 0) ? [F.n, F.d].map(n => factorsOf(bare(n)).flatMap(f => [...letters(f)])) : null, both = tb?.[0].find(l => tb[1].includes(l))
+    if (both) return { k: "pick", say: `$${both}$ is on the top and the bottom. What can you do first?`, ring: at, right: "Simplify the bracket", wrong: [{ t: "Add the indices", say: "Here they divide, so the indices are taken away." }], yes: "Yes, that makes the rest easier.", end: "Keep the bracket and its index for now." }
+    if (p < 0) return { k: "pick", say: `What does the minus in the index do?`, ring: at, right: "It turns it over", wrong: [{ t: "It makes it negative", say: "The answer stays positive. It means one over it." }], yes: "Yes, one over it.", end: "Turn it over, then deal with the rest of the index." }
     const d = bare(P.e)
-    if (d.k === "div") { const q = value(d.d, {}), r = value(d.n, {}); return { k: "pick", say: `What does the $${numTex(q)}$ in the power $${e}$ mean?`, ring: at, right: near(q, 2) ? "A square root" : near(q, 3) ? "A cube root" : `The $${numTex(q)}$th root`, wrong: [{ t: `Divide by $${numTex(q)}$`, say: "But $9^{\\tfrac{1}{2}}$ is $3$, and half of $9$ is $4.5$." }], yes: near(r, 1) ? "Yes." : `Yes. Then the $${numTex(r)}$ is an ordinary power.`, end: "Do it to the number and to each letter." } }
-    return { k: "pick", say: `What does the power $${e}$ go to?`, ring: at, right: "Everything in the bracket", wrong: [{ t: "Only the letters", say: "The number is in the bracket too." }], yes: "Yes, the number and the letters.", end: "For a letter with a power, multiply the two powers." }
+    if (d.k === "div") { const q = value(d.d, {}), r = value(d.n, {}); return { k: "pick", say: `What does the $${numTex(q)}$ in the index $${e}$ mean?`, ring: at, right: near(q, 2) ? "A square root" : near(q, 3) ? "A cube root" : `The $${numTex(q)}$th root`, wrong: [{ t: `Divide by $${numTex(q)}$`, say: "But $9^{\\tfrac{1}{2}}$ is $3$, and half of $9$ is $4.5$." }], yes: near(r, 1) ? "Yes." : `Yes. Then the $${numTex(r)}$ is an ordinary power.`, end: "Do it to the number and to each letter." } }
+    return { k: "pick", say: `What does the power $${e}$ go to?`, ring: at, right: "Everything in the bracket", wrong: [{ t: "Only the letters", say: "The number is in the bracket too." }], yes: "Yes, the number and the letters.", end: "For a letter with an index, multiply the two." }
   }
-  if (P.k === "div" && !itemsHavePower(P)) return { k: "pick", say: "What happens to the powers when you divide?", ring: at, right: "Take them away", wrong: [{ t: "Divide them", say: "Try $x^4 \\div x^2$ written out. Two are left." }], yes: "Yes, top take away bottom.", end: "Do the numbers, then each letter." }
+  if (P.k === "div" && !itemsHavePower(P)) return { k: "pick", say: "What happens to the indices when you divide?", ring: at, right: "Take them away", wrong: [{ t: "Divide them", say: "Try $x^4 \\div x^2$ written out. Two are left." }], yes: "Yes, top take away bottom.", end: "Do the numbers, then each letter." }
   if (P.k === "mul" && P.fs.some(isDiv)) return { k: "tell", say: "Write it as one fraction first.", ring: at }
   if (P.k === "mul" || P.k === "div") {
     const inner = (P.k === "mul" ? P.fs : [P.n, P.d]).map(bare).find(f => f.k === "pow" && (f.n.k === "par" || f.n.k === "num"))
     if (inner) return hintIndex(inner)
-    return { k: "pick", say: "What happens to the powers when you multiply?", ring: at, right: "Add them", wrong: [{ t: "Multiply them", say: "Try $x^2 \\times x^3$ written out. It has five $x$s." }], yes: "Yes, add them.", end: "Multiply the numbers, and add the powers." }
+    return { k: "pick", say: "What happens to the indices when you multiply?", ring: at, right: "Add them", wrong: [{ t: "Multiply them", say: "Try $x^2 \\times x^3$ written out. It has five $x$s." }], yes: "Yes, add them.", end: "Multiply the numbers, and add the indices." }
   }
   return null
 }

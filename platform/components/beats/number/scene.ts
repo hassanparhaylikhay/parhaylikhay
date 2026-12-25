@@ -4949,8 +4949,8 @@ export function algTex(v: string, tag: TypedMark = bare, big = false): string {
   const primary = (): N => {
     const ch = v[i], from = i
     if (ch === "(") {
-      const o = tag(i++, "("), e = within(expr)
-      return v[i] === ")" ? { tex: `${o}${e}${tag(i++, ")")}`, inner: e } : { tex: `${o}${e}`, inner: e }
+      const e = (i++, within(expr)), tall = hasFrac(e), o = tag(from, tall ? "\\bigl(" : "(")
+      return v[i] === ")" ? { tex: `${o}${e}${tag(i++, tall ? "\\bigr)" : ")")}`, inner: e } : { tex: `${o}${e}`, inner: e }
     }
     if (ch === "√" || ch === "∛") {
       const root = ch === "√" ? "\\sqrt" : "\\sqrt[3]"
@@ -5036,8 +5036,13 @@ export function algTex(v: string, tag: TypedMark = bare, big = false): string {
 function upTex(ex: string, tag: TypedMark, from: number): string {
   const part = (u: string, at: number) => [...u].map((ch, k) => tag(at + k, ch === "−" ? "-" : ch)).join("") || tag(at, "\\square", "hole")
   const d = ex.indexOf("÷")
-  return d < 0 ? part(ex, from) : `\\frac{${part(ex.slice(0, d), from)}}{${part(ex.slice(d + 1), from + d + 1)}}`
+  if (d < 0) return part(ex, from)
+  // (a minus stands in front of the fraction, not on its top)
+  const minus = ex[0] === "−" && d > 1 ? 1 : 0
+  return `${minus ? tag(from, "-") : ""}\\frac{${part(ex.slice(minus, d), from + minus)}}{${part(ex.slice(d + 1), from + d + 1)}}`
 }
+/** A fraction with room of its own (one in a power is small, and needs no tall brackets). */
+const hasFrac = (t: string) => /\\d?frac/.test(t.replace(/\^\{(-|\\htmlData\{[^}]*\}\{-\})?\\frac/g, ""))
 
 /** A surd typed: digits, √ (its digits follow), + and − between terms (− also in front): 3√7, 2√7−4, −6−3√5. */
 function typeSurd(inp: NumInput, key: string) {
