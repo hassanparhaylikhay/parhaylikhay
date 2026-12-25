@@ -104,7 +104,7 @@ export function proveBy(S: Scene, eq: string, u: string, v: string, sides: { l: 
   const P = S.page!, n = { tex: inPhrase(v.slice(...numberAt(v))), src: idsAt(S, P.lines.length - 1, numberAt(v)) }
   after(S, 0.3, S2 => speak(S2, `Check it by putting $${n.tex}$ back into the question.`))
   after(S, 1.3, S2 => putIn(S2, eq, { [u]: n }, sides, (S3, C) => {
-    speak(S3, `Both sides are $${numTex(C.l)}$, so $${u} = ${n.tex}$ is right.`)
+    speak(S3, `Both sides are $${numTex(C.l)}$, so ${/frac/.test(numTex(C.l)) && /frac/.test(n.tex) ? "that's" : `$${u} = ${n.tex}$ is`} right.`)
     after(S3, 1.2, end)
   }))
 }
@@ -161,7 +161,7 @@ export function linearHint(S: Scene, u: string, o: { read?: (v: string) => strin
       P.chose = s
       askTap(S2, W("Good. Which $x$ term has to cross over?"), taps, (S3, key) => {
         const t = all.find(v => `${v.side}${v.i}` === key)!
-        if (!isX(t)) say(S3, "That's a number. Look for an $x$ term.")
+        if (!isX(t)) say(S3, W("That's a number. Look for the $x$ terms."))
         else if (t.side === s) say(S3, `The $${termTex(t.p)}$ is already on that side.`)
         else askCross(S3, t)
       })

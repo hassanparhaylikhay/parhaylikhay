@@ -26,6 +26,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, frac, type ENode } from "../equation"
 import { type Scene, type SRow, type SHop, BLUE, YELLOW, PINK, resetBeat, say, c, dline, tiles, seq, cubes } from "./scene"
 import { type Beat, type Walk, look, lit, watch, room, ask, askAlg, askBoxes, multiBox, pickBeat, stack, inQuestion, qIntro, withSay } from "./kit"
+import { speak } from "./openboard"
 import { type Rule, ruleKind } from "./openrule"
 import { checkUp, lookBack, practise } from "./open-kit"
 
@@ -47,7 +48,7 @@ const eqn = (id: string, l: string, r: string) => row([atom(`${id}l`, l), op(`${
 const boxLine = (name: string) => (_S: Scene, box: ENode) => row([atom("qn", name), op("qe", "="), box])
 const yOver = (id: string, top: string, bot: string) => row([atom(`${id}l`, Y("y")), op(`${id}e`, "="), F(`${id}r`, top, bot)])
 /** Said when the answer is in: what the student has just seen. */
-const rule = (text: string) => (S: Scene) => say(S, text, "calm", 600)
+const rule = (text: string) => (S: Scene) => speak(S, text)
 
 type R = Omit<SRow, "t0"> & { at?: number }
 type H = Omit<SHop, "t0"> & { at?: number }
@@ -164,13 +165,13 @@ const DIRECT: Beat[] = [
   pickBeat("dp-double", "When the pens double, what does the cost do?", S => { pic(S, 0); pens([P1, P2, P4], [H12, H24])(S) }, {
     options: ["It doubles too", "It goes up by $2$", "It halves"], answer: 0,
     notes: { 1: "From $\\text{\\textdollar}3$ to $\\text{\\textdollar}6$, and then to $\\text{\\textdollar}12$. Look at the arrows.", 2: "More pens cost more. Look at the arrows." },
-    rightNote: "So the cost is directly proportional to the pens.", after: 4800,
+    rightNote: "So the cost is *directly proportional* to the pens.", after: 6000,
   }),
   ask("dp-per4", "Divide the cost by the pens. What is $12 \\div 4$?", S => { keys(S, 2.4); penTable({ per: 2 })(S) }, {
     answer: 3, calc: true, form: cost("per pen"),
     slips: [{ v: "48", say: "That's $12 \\times 4$. Here we divide." }, { v: "8", say: "That's $12 - 4$. Here we divide." }],
     walk: [{ say: "How many $4$s make $12$?", show: penTable({ per: 2 }) }],
-    then: S => { penTable({ per: 3, ring: true })(S); say(S, "It's always $3$, the cost of one pen.", "calm", 600) }, wait: 4600,
+    then: S => { penTable({ per: 3, ring: true })(S); speak(S, "It's always $3$, the cost of one pen.") }, wait: 4600,
   }),
   askAlg("dp-letters", "Call the pens $x$ and the cost $y$. What is $y$?", S => { keys(S, 2.6); penTable({ per: 3, xy: true })(S) }, {
     target: "3x", vars: ["x"], algOps: ["÷"], form: "any",
@@ -254,14 +255,14 @@ const INVERSE: Beat[] = [
   pickBeat("ip-table", "When the rows double, what does each row do?", S => { pic(S, 0); invTable()(S) }, {
     options: ["It halves", "It doubles", "It goes down by $6$"], answer: 0,
     notes: { 1: "There are more rows, so each one has fewer.", 2: "It goes down by $6$, then by $3$. Look at the pink arrows." },
-    rightNote: "So each row is inversely proportional to the rows.", after: 4800,
+    rightNote: "So each row is *inversely proportional* to the rows.", after: 6000,
   }),
   ask("ip-prod", "Now multiply each pair. What is $8 \\times 3$?", S => { keys(S, 2.4); invTable({ prod: 2 })(S) }, {
     answer: 24, calc: true,
     form: (_S, box) => row([atom("ql", "8 \\times 3"), op("qe", "="), box]),
     slips: [{ v: "11", say: "That's $8 + 3$. Here they multiply." }],
     walk: [{ say: "$8$ rows with $3$ in each.", show: invTable({ prod: 2 }) }],
-    then: S => { invTable({ prod: 3 })(S); say(S, "It's always $24$, all the squares.", "calm", 600) }, wait: 4400,
+    then: S => { invTable({ prod: 3 })(S); speak(S, "It's always $24$, all the squares.") }, wait: 4400,
   }),
   pickBeat("ip-xy", "So $xy = 24$. What is $y$ on its own?", S => { pic(S, 2.4); invTable({ prod: 3, xy: true })(S); show(() => eqn("f", `${X("x")}${Y("y")}`, K(24)))(S) }, {
     options: ["$\\dfrac{24}{x}$", "$24x$", "$24 - x$"], answer: 0,
@@ -323,14 +324,14 @@ const POWERS: Beat[] = [
     form: (_S, box) => row([atom("ql", words("times bigger")), op("qe", "="), box]),
     slips: [{ v: "2", say: "A square of side $2$ has $4$ squares. This one has $16$." }, { v: "12", say: "That's how many more. How many times bigger is $16$ than $4$?" }, { v: "16", say: "That's all its squares. The smaller one had $4$." }],
     walk: [{ say: "Look for the old square inside the new one.", show: S => { sqPic(S, 4, true) } }],
-    then: S => { sqPic(S, 4, true); say(S, "It's $2^2$ times bigger. The area goes with the square of the side.", "calm", 600) }, wait: 5200,
+    then: S => { sqPic(S, 4, true); speak(S, "It's $2^2$ times bigger. Area goes with the side *squared*.") }, wait: 5200,
   }),
   ask("sq-div", "Here $y$ goes with $x^2$. What is $48 \\div 16$?", S => { keys(S, 2.4); sqTable(2)(S) }, {
     answer: 3, calc: true,
     form: (_S, box) => row([atom("ql", "48 \\div 16"), op("qe", "="), box]),
     slips: [{ v: "12", say: "That's $48 \\div 4$. Divide by $x^2$, which is $16$." }],
     walk: [{ say: "How many $16$s make $48$?", show: sqTable(2) }],
-    then: S => { sqTable(3)(S); say(S, "Always $3$ again, so $y = 3x^2$.", "calm", 600) }, wait: 4600,
+    then: S => { sqTable(3)(S); speak(S, "Always $3$ again, so $y = 3x^2$.") }, wait: 4600,
   }),
   // w18_11 Q3
   ...inQuestion("3 $y$ is directly proportional to the square of $x$.\nGiven that $y = 8$ when $x = 4$, find $y$ when $x = 3$.", [
@@ -366,7 +367,7 @@ const POWERS: Beat[] = [
     form: (_S, box) => row([atom("ql", words("small cubes")), op("qe", "="), box]),
     slips: [{ v: "4", say: "That's one layer. There are two." }, { v: "6", say: "Count the small cubes, not the faces. There are $4$ in each layer." }, { v: "7", say: "One is hidden at the back." }, { v: "2", say: "It's $2$ along, $2$ back and $2$ up." }],
     walk: [{ say: "There are $4$ in each layer, and two layers.", show: S => { cubes(S, 2, 8, { big: true, labs: true }) } }],
-    then: rule("It's $2^3$ times bigger. The volume goes with the cube of the side."), wait: 5200,
+    then: rule("It's $2^3$ times bigger. Volume goes with the side *cubed*."), wait: 5200,
   }),
   // w15_11 Q9(c)
   ...inQuestion("(c) $M$ is directly proportional to $L^3$.\nHow many times larger is $M$ when $L$ is multiplied by $2$?", [

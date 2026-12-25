@@ -69,7 +69,7 @@ const PICKS = {
   "speed-time-graphs": "ar-total",
   "graphs-of-functions": "x3-cmark",
   "sketching-curves": "x4-mark",
-  functions: "i-alg",
+  functions: "i-undo",
   "coordinates-and-gradient": "s-step",
   "length-and-midpoint": "m-rule",
   "equation-of-a-line": "e-pts",

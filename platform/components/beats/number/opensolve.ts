@@ -118,7 +118,7 @@ export function solveKind(E: Solve): Kind {
       if (xs.length === 1 && T0.sols[0].length === 1) { proveBy(S, E.eq, u, v, s, end); return }
       const [a, b] = numberIn(first), n = { tex: inPhrase(first.slice(a, b)), src: idsAt(S, S.page!.lines.length - 1, [a, b]) }
       after(S, 0.3, S2 => speak(S2, `Check the $${n.tex}$ by putting it back into the question.`))
-      after(S, 1.3, S2 => putIn(S2, E.eq, { [u]: n }, s, (S3, C) => { speak(S3, `Both sides are $${numTex(C.l)}$, so $${u} = ${n.tex}$ is right.`); after(S3, 1.2, end) }))
+      after(S, 1.3, S2 => putIn(S2, E.eq, { [u]: n }, s, (S3, C) => { speak(S3, `Both sides are $${numTex(C.l)}$, so ${/frac/.test(numTex(C.l)) && /frac/.test(n.tex) ? "that's" : `$${u} = ${n.tex}$ is`} right.`); after(S3, 1.2, end) }))
     },
   }
   return kind

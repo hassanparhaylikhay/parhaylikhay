@@ -12,6 +12,7 @@ import { atom, row, op, frac, lines, eqSlow, eqHop, eqCentre, type ENode, type E
 import { diagnose, factorLeft, fracLeft, parsePoly, type Mistake } from "./poly"
 import { monoLeft, monoNote } from "./mono"
 import { type Under, underOf } from "./fracline"
+import { speak } from "./openboard"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
   show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inputTex, boxTex, boxVal, numValue, curveY,
@@ -778,8 +779,8 @@ export function tapStrip(id: string, text: string, board0: (S: Scene) => void, o
         S2.flashGood = 1
         S2.touched = "strip"
         const rn = o.rightNote?.(S2, tid)
-        if (rn) say(S2, rn, "calm", 600)
-        else S2.note = null
+        S2.note = null
+        if (rn) speak(S2, rn)
         o.then?.(S2, tid)
       }
       look(S, S.eqFn ? ["eq"] : [])
@@ -1691,7 +1692,8 @@ export function pickBeat(id: string, text: string, board0: (S: Scene) => void, o
         if (!right) { say(S2, o.notes?.[k] ?? "Not that one.", "wrong", 4.2); return }
         o.then?.(S2, k)
         S2.choice = ch
-        if (o.rightNote) say(S2, o.rightNote, "calm", 600)
+        // (what the right answer shows is the point of the beat: it goes where the phrase is, never in a small note)
+        if (o.rightNote) { S2.note = null; speak(S2, o.rightNote) }
         else if (S2.note === before) S2.note = null
         S2.got.add("picked")
       }, !!o.guess)

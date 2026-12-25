@@ -20,6 +20,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
 import { type Scene, BLUE, PINK, CHALK, QUIET, GREEN, YELLOW, resetBeat, tiles, grid, hops, later, say, over, isPrime } from "./scene"
 import { type Beat, look, watch, room, ask, pickBeat, stack, inQuestion, qIntro, withSay } from "./kit"
+import { speak } from "./openboard"
 
 // ── boards ───────────────────────────────────────────────────────────────
 
@@ -202,7 +203,7 @@ const PAIRS: Beat[] = [
     S.eqFn = () => facts(pairs18(3))
   }, {
     options: ["Yes", "No"], answer: 1, guess: true,
-    then: S => { if (S.tiles) S.tiles.rows = 4; later(S, 1.2, S2 => say(S2, "$4$ rows leaves $2$ over. So $4$ is not a factor.", "calm", 600)) },
+    then: S => { if (S.tiles) S.tiles.rows = 4; later(S, 1.2, S2 => speak(S2, "$4$ rows leaves $2$ over. So $4$ is not a factor.")) },
     after: 3800,
   }),
   watch("f18-5", "$5$ rows leaves $3$ over, so $5$ is not a factor either.", S => {
@@ -240,7 +241,7 @@ const PAIRS: Beat[] = [
     S.eqFn = () => facts([[1, 36], [2, 18], [3, 12], [4, 9]])
   }, {
     options: ["Yes", "No"], answer: 1, guess: true,
-    then: S => { if (S.tiles) S.tiles.rows = 5; later(S, 1.2, S2 => say(S2, "$5$ rows leaves $1$ over. So $5$ is not a factor.", "calm", 600)) },
+    then: S => { if (S.tiles) S.tiles.rows = 5; later(S, 1.2, S2 => speak(S2, "$5$ rows leaves $1$ over. So $5$ is not a factor.")) },
     after: 3800,
   }),
   partnerAsk("f36-6", 36, 6, 2, [[1, 36], [2, 18], [3, 12], [4, 9]]),

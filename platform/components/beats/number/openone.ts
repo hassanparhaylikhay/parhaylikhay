@@ -286,6 +286,8 @@ export function oneOff(P: Sides, Q: Sides, rule: Rule, was: Sides = P): OneOff |
   const copied = (say: string, from: Span | undefined, p: Place, what = "number"): OneOff => ({ kind: "copy", say: `The line above has $${say}$. Check that ${what}.`, sure: true, from, ...numAt(p) })
   /** What the line above has there, if that is where the number is; if it still had to be worked out, that. */
   const fromTerm = (t: Item, f: Found) => (toWorkOut(t.n) && !toWorkOut(f.p.item.n) ? work(shown({ ...t, sg: 1 }), { from: spanOf(t), ...numAt(f.p) }) : written(t.n, f.w) ? copied(shown(own(t)), spanOf(t), f.p) : null)
+  /** Was the whole line multiplied by something? */
+  const grown = (M: Sides) => P.length > 1 && AT.every(e => { const r = Math.abs((value(M[0], e) - value(M[1], e)) / (value(P[0], e) - value(P[1], e))); return Number.isFinite(r) && r > 1 + 1e-6 })
   const oneNumber = (found: Found[]): OneOff | null => {
     for (const f of found) if (f.p.up) {
       const o = old.find(x => x.up && x.n.k === "num" && near(valueOf(x), f.w)), base = o && above.items.filter(x => x.t.sg !== 0 && letters(x.t.n).size && places(x.t.n, 0).some(y => y.n === o.n)).at(-1)
@@ -315,15 +317,15 @@ export function oneOff(P: Sides, Q: Sides, rule: Rule, was: Sides = P): OneOff |
       const m = f.p.up || !f.own ? null : monoN(itemN(f.item)), g = m && gathered(m, f.p.side, f.M)
       if (g && (any || g.here)) return work(g.say, { from: g.at, ...numAt(f.p) })
     }
-    // the term it is in, where it stood
+    // the term it is in, where it stood (when every term was multiplied, one that stands as it did only fits by chance)
     for (const f of found) {
-      if (f.p.up) continue
+      if (f.p.up || grown(f.M)) continue
       const t = f.own ? stood(f.item, f.p.side, f.M) : letters(f.item.n).size && !above.items.some(x => same(x.t.n, f.p.item.n)) ? above.items.find(x => x.t.sg !== 0 && same(x.t.n, f.item.n)) : undefined
       const say = t && !(f.own && stood(f.p.item, f.p.side, f.M)) ? fromTerm(t.t, f) : null
       if (say) return say
     }
-    // every term multiplied by the same thing
-    for (const f of found) {
+    // every term multiplied by the same thing (a number that is only the same as the line above by chance is the last guess)
+    for (const chance of [false, true]) for (const f of found) {
       const R = f.p.up || !f.own ? null : times(P, f.M)
       if (!R) continue
       const x = above.items.find(x => x.own && x.side === f.p.side && x.t.sg === f.item.sg && AT.every((e, i) => close(value(f.item.n, e), R[i] * value(x.t.n, e)))), F = x && bare(x.t.n), at = x && { from: spanOf(x.t), ...numAt(f.p) }
@@ -334,7 +336,10 @@ export function oneOff(P: Sides, Q: Sides, rule: Rule, was: Sides = P): OneOff |
       if (r !== null && r > 1 && under && !Object.keys(under.e).length && near(f.w, r / under.c) && !near(under.c, 1)) return { kind: "multiply", say: `You're multiplying by $${numTex(r)}$, and $${numTex(r)} \\div ${numTex(under.c)}$ isn't $${numTex(f.v)}$.`, sure: true, ...at }
       // (in the top of a fraction: just the top)
       if (F.k === "div" && !isSum(F.n) && written(F.n, f.w)) return copied(shown({ sg: 1, n: F.n, s: null }), [F.n.a, F.n.b], f.p)
-      if (written(x.t.n, f.w)) return copied(shown(x.t), spanOf(x.t), f.p)
+      if (written(x.t.n, f.w)) {
+        if (r !== null && r > 1 && !chance && f.p.item.n.k === "num") continue
+        return copied(shown(x.t), spanOf(x.t), f.p)
+      }
       if (r !== null && r > 1 && !written(x.t.n, f.v)) return work(`${shown({ ...x.t, sg: 1 })} \\times ${numTex(r)}`, at)
     }
     // a term of a top whose bottom has gone

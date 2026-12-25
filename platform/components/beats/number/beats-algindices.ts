@@ -25,6 +25,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, frac, type ENode } from "../equation"
 import { type Scene, BLUE, YELLOW, PINK, resetBeat, ladder, say, c } from "./scene"
 import { type Beat, type Walk, look, lit, room, ask, askAlg, askBoxes, askFrac, inQuestion, multiBox, pickBeat, pw, pwAsk, qIntro, stack, withSay } from "./kit"
+import { speak } from "./openboard"
 import { lineOf } from "./algrow"
 import { mulSlips, type Slip } from "./mono"
 import { type Factored, strikeBeat, struck } from "./cancel-byhand"
@@ -47,7 +48,7 @@ const F = (id: string, t: string | ENode, b: string | ENode, o: { tcol?: string;
   frac(id, typeof t === "string" ? atom(`${id}t`, t, { col: o.tcol }) : t, typeof b === "string" ? atom(`${id}b`, b, { col: o.bcol }) : b)
 const PAD_NOTE = "Press $\\square^n$ to go up into a power, and press it again to come back down."
 /** Said when the answer is in: the rule the student has just used. */
-const rule = (text: string) => (S: Scene) => say(S, text, "calm", 600)
+const rule = (text: string) => (S: Scene) => speak(S, text)
 /** To what power? One box in the index's place. */
 function indexAsk(id: string, text: string, form: (S: Scene, box: ENode) => ENode, base: string, answer: number, o: { slips?: { v: string; say: string }[]; walk: Walk; neg?: boolean; then?: (S: Scene) => void; wait?: number }): Beat {
   return ask(id, text, S => { keys(S) }, { answer, neg: o.neg, slips: o.slips, form: S => form(S, pwAsk(S, "r", base)), walk: o.walk, then: o.then, wait: o.wait })

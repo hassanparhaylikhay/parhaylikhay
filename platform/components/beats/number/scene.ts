@@ -2628,8 +2628,10 @@ export function fmachGeom(S: Scene, F: FMach, box: Rect) {
   const k = clamp(H / need, 0.6, 1)
   const gap = Math.min(compact ? 86 : 116, H * 0.5) * (1 + (Math.min(1, k + 0.15) - 1) * two)
   const yTop = (box.y0 + box.y1) / 2 - (gap / 2) * two
-  const sz = (compact ? 18 : 24) * k
-  const opW = Math.min(colW * 0.62, compact ? 56 : 86) * k, opH = (compact ? 36 : 48) * k, valR = (compact ? 19 : 27) * k
+  // (a rule inside a box, 2 - 6x: the boxes widen for it, and what still doesn't fit is written smaller)
+  const sz0 = (compact ? 18 : 24) * k, wide = Math.max(1, ...F.top.filter(b => b.kind === "op").map(b => measure(b.tex, sz0).w))
+  const opW = Math.max(Math.min(colW * 0.62, compact ? 56 : 86) * k, Math.min(wide + 14, colW * 0.76))
+  const sz = sz0 * Math.min(1, (opW - 10) / wide), opH = (compact ? 36 : 48) * k, valR = (compact ? 19 : 27) * k
   return { x, yTop, yBot: yTop + gap, sz, opW, opH, valR, colW }
 }
 

@@ -485,7 +485,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   functions: {
     title: "Functions",
-    description: "A function as a machine: f(x) notation, working backwards, the inverse function the machine way and the mark scheme's way, composite functions, domain and range, and equations with functions, with past paper questions.",
+    description: "Put numbers through a machine, run it backwards, and join two together. Then f(x), inverse and composite functions, domain and range. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/12",
     Lesson: FunctionsLesson,
   },

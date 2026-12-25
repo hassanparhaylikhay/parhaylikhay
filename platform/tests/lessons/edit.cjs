@@ -97,10 +97,9 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     // a division that goes on for ever, typed as the division or as a decimal
     await open("speed-time-graphs", "x3-acc"); await wrong("120/20", /20/); await right("20/120")
     await open("speed-time-graphs", "x3-acc"); await wrong("0.17", /0\.167/); await right("0.167")
-    await open("functions", "x5-x"); await wrong("16/6"); await right("-16/6")
-    await open("functions", "x5-x"); await right("16/-6")
     // the keys this answer needs are on the pad
     await open("sketching-curves", "x4-b"); await wrong("5/2"); await right("-5/2")
+    await open("sketching-curves", "x4-b"); await right("5/-2")
   }
 
   if (PART === "lines") {
@@ -280,11 +279,11 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
     await open("algebraic-fractions", "x1-ans")
     await keys("2", "x", "−", "1", "÷", "2", "x"); await is("⟮2x−1⟯÷⟮2x|⟯", "2x − 1 ÷ 2x")
     await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right", `${where}: (2x − 1)/2x typed straight on should be right (${s.typed}; ${s.state}; ${s.note})`)
-    await open("functions", "i-type")
-    await keys("x", "−", "5", "÷"); await is("x−⟮5⟯÷⟮|⟯", "x − 5 ÷")
+    await open("proportion", "x15-x")
+    await keys("t", "−", "5", "÷"); await is("t−⟮5⟯÷⟮|⟯", "t − 5 ÷")
     s = await state(); ok(!s.note, `${where}: nothing is said while the student types on (${s.note})`)
     await sleep(1100); s = await state(); ok(/again/.test(s.note), `${where}: a word on ÷ again is due (${s.note})`)
-    await press("÷"); await is("⟮x−5⟯÷⟮|⟯", "÷ again"); s = await state(); ok(!s.note, `${where}: the word on ÷ should go at the next key (${s.note})`)
+    await press("÷"); await is("⟮t−5⟯÷⟮|⟯", "÷ again"); s = await state(); ok(!s.note, `${where}: the word on ÷ should go at the next key (${s.note})`)
   }
 
   console.log(`typing ${PART} at ${W}x${H}: ${checks} checks, ${problems.length} problems`)

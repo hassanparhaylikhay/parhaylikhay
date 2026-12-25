@@ -29,6 +29,7 @@ import { applyParts } from "../chapter"
 import { atom, row, op, frac, type ENode } from "../equation"
 import { type Scene, type StripItem, BLUE, PINK, CHALK, YELLOW, resetBeat, say, strip, scale, dcol, bars, type Verdict } from "./scene"
 import { type Beat, look, watch, room, ask, inQuestion, qIntro, withSay, pickBeat, tapOrder, tapStrip, tapDOrder } from "./kit"
+import { speak } from "./openboard"
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -328,7 +329,7 @@ const POWROOT: Beat[] = [
       calc: true, dec: true, answer: 20.25, form: (_S, box) => row([atom("ql", "4.5^2"), op("qe", "="), box]),
       slips: [{ v: "9", say: "$4.5^2$ is $4.5 \\times 4.5$." }],
       walk: [{ say: "$4.5^2$ means $4.5 \\times 4.5$.", tex: "4.5 \\times 4.5", show: ptPulse("c") }, { say: "Now type that in.", show: S => { S.eqLit = ["ql"] } }],
-      then: S => say(S, "$17$ is less than $20.25$, so $\\sqrt{17}$ is less than $4.5$.", "calm", 600),
+      then: S => speak(S, "$17$ is less than $20.25$, so $\\sqrt{17}$ is less than $4.5$."),
     }),
     ask("x9-64", "Now $\\sqrt[3]{63}$. What is $4^3$?", S => { keys(S); list(S19, { a: "\\approx 4.1" }, { pulse: ["d"] })(S); roots({ r17: true })(S) }, {
       calc: true, dec: true, answer: 64, form: (_S, box) => row([atom("ql", "4^3"), op("qe", "="), box]),
