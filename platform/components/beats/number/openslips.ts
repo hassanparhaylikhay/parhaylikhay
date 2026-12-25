@@ -159,7 +159,7 @@ export function slipsOf(root: N): Made[] {
       return sums.length === 1 && fs.length > 1 && k && !fs.some(f => f.k === "pow" && isSum(f.n)) ? { k: ofMono(k), ins: itemsOf(sums[0]).map(itemN) } : null
     })
     if (ps.filter(Boolean).length < 2) return
-    add(S, list(S.ts.flatMap((t, i) => { const p = ps[i]; return p ? [product(p.k, p.ins[0]), ...p.ins.slice(1)] : [itemN(t)] })), { kind: "bracket", at: [S.a, S.b], say: "Each number in front multiplies everything in its bracket." })
+    add(S, list(S.ts.flatMap((t, i) => { const p = ps[i]; return p ? [product(p.k, p.ins[0]), ...p.ins.slice(1)] : [itemN(t)] })), { kind: "bracket", at: [S.a, S.b], say: "Each number in front multiplies its whole bracket." })
   }
 
   /** Mistakes when fractions are added: a sum with a ÷ in it. */
@@ -205,7 +205,7 @@ export function slipsOf(root: N): Made[] {
     }
     // a bracket in both, and a different one taken out
     const both = tf.find(f => isSum(f) && bf.some(g => isSum(g) && same(bare(f), bare(g))))
-    if (both) for (const h of tf.filter(f => isSum(f) && f !== both)) add(on, divOf(mulOf(...tf.filter(f => f !== h), num(1)), mulOf(...bf.filter(g => !same(bare(g), bare(both))), num(1))), { kind: "cancel", at, say: `The bracket that cancels is $(${tex(bare(both))})$. It's in the top and the bottom.` })
+    if (both) for (const h of tf.filter(f => isSum(f) && f !== both)) add(on, divOf(mulOf(...tf.filter(f => f !== h), num(1)), mulOf(...bf.filter(g => !same(bare(g), bare(both))), num(1))), { kind: "cancel", at, say: `$(${tex(bare(both))})$ is in both, so that's what cancels.` })
     if (T.length > 1 && B.length > 1) {
       const t2 = T.filter(t => !B.some(b => same(itemN(b), itemN(t)))), b2 = B.filter(b => !T.some(t => same(itemN(b), itemN(t))))
       if (t2.length < T.length && t2.length && b2.length) add(on, divOf(list(t2.map(itemN)), list(b2.map(itemN))), { kind: "cancel", at, say: "Only something that multiplies the whole top and the whole bottom can cancel." })

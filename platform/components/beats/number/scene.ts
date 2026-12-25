@@ -56,6 +56,8 @@ export interface Question {
   own?: string[]
   /** what its card keeps where there is no room for all of it */
   short?: string
+  /** it is ours, not a printed one: its card says "Practice question" */
+  made?: boolean
   /** its first frame: the student has not read it yet, so it shows whole */
   first?: boolean
   /** how much of it shows (layout decides, on a small screen, once for each step): 0 all, 1 the shorter form, 2 one line */
@@ -921,6 +923,8 @@ export interface Scene {
   /** the = a piece is carried across (its id in the working) */
   crossEq: string
   dragTex: Record<string, string>
+  /** the piece each carried one is let go on, when it isn't carried over an = */
+  dropOn: Record<string, string>
   onAtomDrop: ((S: Scene, id: string, at: Vec) => void) | null
   onTiles: ((S: Scene, rows: number, ended: boolean) => void) | null
   onCellTap: ((S: Scene, v: number) => void) | null
@@ -977,7 +981,7 @@ export function createScene(): Scene {
     tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], marks: [], gone: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
-    atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, onAtomDrop: null,
+    atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, dropOn: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null, onStripTap: null, onNestDrop: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, labO: {}, labGone: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null, page: null, voice: null,
@@ -3969,6 +3973,7 @@ export function resetBeat(S: Scene) {
   S.dragAtoms = []
   S.crossEq = "eq"
   S.dragTex = {}
+  S.dropOn = {}
   S.onAtomDrop = null
   S.onTiles = null
   S.onCellTap = null

@@ -16,8 +16,10 @@ export interface Q {
   /** the phrase as it comes up */
   say: string
   kind: Kind
-  /** the paper's own words, on a card over the lines */
+  /** the question's words, on a card over the lines (a printed question keeps the paper's own) */
   card?: string
+  /** it is ours, not a printed one, and its card says so (left out: a question of the lesson is printed, and one "like it" is ours unless its phrase says it is from a past paper) */
+  made?: boolean
   /** said as the first line opens */
   ask?: string
   /** pictures (and anything else) set up beside the lines */
@@ -29,7 +31,9 @@ export interface Q {
   /** what its card keeps on a phone once it has been read, so that the picture has the room */
   short?: string
 }
-const cardOf = (S: Scene, q: Q, first: boolean) => { if (q.card) setQuestion(S, q.card, q.read ? [q.read, ...q.kind.longest] : undefined, q.short, first) }
+const cardOf = (S: Scene, q: Q, first: boolean) => { if (q.card) { setQuestion(S, q.card, q.read ? [q.read, ...q.kind.longest] : undefined, q.short, first); S.question!.made = !!q.made } }
+/** One like another: ours, with new numbers, unless it says it is from a past paper. */
+const ours = (q: Q): Q => ({ ...q, made: q.made ?? !/past paper/i.test(q.say) })
 type How = { hello?: (S: Scene) => string | null; skip?: (S: Scene) => boolean }
 
 /** The first frame of a long question: the student reads all of it and takes the picture in, and goes on when they are ready. */
@@ -75,12 +79,12 @@ const again = (R: Rec | undefined, one: string) => { const m = mended(R); return
 
 /** A question, and then one like it with new numbers for a student who slipped or needed a hint (and the next one, if that one went wrong too). */
 export function practise(q: Q, ...like: Q[]): Beat[] {
-  const all = [q, ...like]
+  const all = [q, ...like.map(ours)]
   return all.flatMap((x, i) => (i === 0 ? asked(x) : asked(x, moreOf(all[i - 1].id, i === 1 ? undefined : "One more like it."))))
 }
 const moreOf = (of: string, one = "Now try one like it."): How => ({ hello: S => again(recOf(S, of), one), skip: S => !needsMore(recOf(S, of)) })
 /** One more like the question `of`, for a student who slipped on it or needed a hint. */
-export const oneMore = (q: Q, of: string, one?: string): Beat => solve(q, moreOf(of, one))
+export const oneMore = (q: Q, of: string, one?: string): Beat => solve(ours(q), moreOf(of, one))
 
 /** What this student should remember about how it went: one line, at the end. */
 export function lookBack(S: Scene): string {
@@ -117,7 +121,7 @@ export function asCheck(b: Beat, what: string): Beat {
 }
 const isPic = (q: CheckQ | CheckPic): q is CheckPic => "beat" in q
 const partsOf = (q: CheckQ | CheckPic) => (isPic(q) ? [q.beat.id] : [q.id, ...(q.then ? [q.then.id] : [])])
-const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).flatMap(x => ("kind" in x ? asked(x, { skip }) : [{ ...x, skip }]))
+const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).flatMap(x => ("kind" in x ? asked(ours(x), { skip }) : [{ ...x, skip }]))
 
 /**
  * The check at the end of a lesson: a few mixed questions, done alone. The

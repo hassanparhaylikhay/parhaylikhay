@@ -389,17 +389,17 @@ const CHECK: Beat[] = checkUp("c", [
   {
     id: "c2", what: "one fraction with $x$ on the bottom", say: "", card: "(a) Solve $\\dfrac{7x}{4 - 3x} = 3$.",
     kind: solveKind({ eq: "7x÷(4−3x)=3", u: "x", model: ["7x=[3(4−3x)]", "7x=12−9x", "7x+9x=12", "16x=12", "x=3÷4"] }),
-    like: like("c2-like", "One more with a letter on the bottom.", solveKind({ eq: "(p−1)÷(7−p)=5", u: "p", model: ["p−1=[5(7−p)]", "p−1=35−5p", "p+5p=35+1", "6p=36", "p=6"] }), "(a) Solve the equation $\\dfrac{p - 1}{7 - p} = 5$."),
+    like: like("c2-like", "One more past paper question like that.", solveKind({ eq: "(p−1)÷(7−p)=5", u: "p", model: ["p−1=[5(7−p)]", "p−1=35−5p", "p+5p=35+1", "6p=36", "p=6"] }), "(a) Solve the equation $\\dfrac{p - 1}{7 - p} = 5$."),
   },
   {
     id: "c3", what: "a fraction on each side", say: "", card: "(a) Solve $\\dfrac{6}{x + 1} = \\dfrac{5}{x - 3}$.",
     kind: solveKind({ eq: "6÷(x+1)=5÷(x−3)", u: "x", model: ["6(x−3)=[5(x+1)]", "6x−18=5x+5", "6x−5x=5+18", "x=23"] }),
-    like: like("c3-like", "One more with a fraction on each side.", solveKind({ eq: "4÷(x−11)=1÷(3x)", u: "x", model: ["4×3x=[x−11]", "12x=x−11", "12x−x=−11", "11x=−11", "x=−1"], ops: ["×"] }), "Solve $\\dfrac{4}{x - 11} = \\dfrac{1}{3x}$."),
+    like: like("c3-like", "One more past paper question like that.", solveKind({ eq: "4÷(x−11)=1÷(3x)", u: "x", model: ["4×3x=[x−11]", "12x=x−11", "12x−x=−11", "11x=−11", "x=−1"], ops: ["×"] }), "Solve $\\dfrac{4}{x - 11} = \\dfrac{1}{3x}$."),
   },
   {
     id: "c4", what: "$x$ on two bottoms", say: "", card: "Solve.\n$\\dfrac{x}{x + 3} - \\dfrac{4}{x - 5} = 1$",
     kind: solveKind({ eq: "x÷(x+3)−4÷(x−5)=1", u: "x", ops: ["x²"], model: ["x(x−5)−4(x+3)=[(x+3)(x−5)]", "x²−5x−4x−12=x²−2x−15", "−9x−12=−2x−15", "−9x+2x=−15+12", "−7x=−3", "x=3÷7"] }),
-    like: like("c4-like", "One more with $x$ on two bottoms.", solveKind({ eq: "3÷(x−2)+x÷(x+5)=1", u: "x", ops: ["x²"], model: ["3(x+5)+x(x−2)=[(x−2)(x+5)]", "3x+15+x²−2x=x²+3x−10", "x+15=3x−10", "15+10=3x−x", "25=2x", "x=12.5"] }), "(c) Solve $\\dfrac{3}{x - 2} + \\dfrac{x}{x + 5} = 1$."),
+    like: like("c4-like", "One more past paper question like that.", solveKind({ eq: "3÷(x−2)+x÷(x+5)=1", u: "x", ops: ["x²"], model: ["3(x+5)+x(x−2)=[(x−2)(x+5)]", "3x+15+x²−2x=x²+3x−10", "x+15=3x−10", "15+10=3x−x", "25=2x", "x=12.5"] }), "(c) Solve $\\dfrac{3}{x - 2} + \\dfrac{x}{x + 5} = 1$."),
   },
   {
     id: "c5", what: "a quadratic at the end", say: "", card: "(a) Solve $\\dfrac{y}{2y + 3} = \\dfrac{2}{y + 5}$.",

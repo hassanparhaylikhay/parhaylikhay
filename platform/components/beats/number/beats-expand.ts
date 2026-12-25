@@ -374,7 +374,7 @@ const CHECK: Beat[] = checkUp("c", [
   },
   {
     id: "c4", what: "factorising with two letters", say: "", card: "Factorise.\n$20x^2 - 5xy$", kind: factorised("20x²−5xy", "5x(4x−y)"),
-    like: { id: "c4-like", say: "One more with two letters.", card: "Factorise.\n(a) $5x^2 + 15xy$", kind: factorised("5x²+15xy", "5x(x+3y)") },
+    like: { id: "c4-like", say: "Another past paper question with two letters.", card: "Factorise.\n(a) $5x^2 + 15xy$", kind: factorised("5x²+15xy", "5x(x+3y)") },
   },
   {
     id: "c5", what: "three brackets", say: "", card: "Expand and simplify.\n$(x - 1)(x + 3)(3x - 4)$", kind: expanded("(x−1)(x+3)(3x−4)", ["(x²+3x−x−3)(3x−4)", "(x²+2x−3)(3x−4)", "3x^{3}−4x²+6x²−8x−9x+12", "3x^{3}+2x²−17x+12"], { ops: ["xⁿ"] }),

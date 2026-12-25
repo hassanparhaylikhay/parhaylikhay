@@ -431,7 +431,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "algebraic-fractions": {
     title: "Algebraic fractions",
-    description: "The number fraction first, then the same with letters: cancel factors (never terms), multiply and divide, add with a common bottom, and brackets on the bottom, with past paper questions.",
+    description: "Strike out what is on the top and the bottom, turn a fraction over to divide, cut a bar to make the parts match, and drag each bottom onto the other fraction. Solve past paper questions in your own lines, and check yourself at the end.",
     topicHref: "/dashboard/maths/02/03",
     Lesson: AlgFracLesson,
   },

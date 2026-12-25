@@ -486,7 +486,7 @@ const CHECK: Beat[] = checkUp("c", [
   },
   {
     id: "c2", what: "a square take away a square", say: "", card: "(a) Factorise $1 - 36p^2$.", kind: factorised("1−36p²", ["(1+6p)(1−6p)"]),
-    like: { id: "c2-like", say: "One more with two squares.", card: "(a) Factorise $25t^2 - 4$.", kind: factorised("25t²−4", ["(5t+2)(5t−2)"]) },
+    like: { id: "c2-like", say: "Another past paper question with two squares.", card: "(a) Factorise $25t^2 - 4$.", kind: factorised("25t²−4", ["(5t+2)(5t−2)"]) },
   },
   {
     id: "c3", what: "taking out a common factor first", say: "", card: "Factorise completely\n(b) $27x^2 - 3y^2$", kind: factorised("27x²−3y²", ["3(9x²−y²)", "3(3x+y)(3x−y)"]),
@@ -498,7 +498,7 @@ const CHECK: Beat[] = checkUp("c", [
   },
   {
     id: "c5", what: "pairs in another order", say: "", card: "(b) Factorise $10xy - 12 + 15x - 8y$.", kind: factorised("10xy−12+15x−8y", ["10xy+15x[−8y−12]", "5x(2y+3)[−4(2y+3)]", "(5x−4)(2y+3)"]),
-    like: { id: "c5-like", say: "One more in another order.", card: "Factorise completely $3xy - 20 + 5x - 12y$.", kind: factorised("3xy−20+5x−12y", ["3xy+5x[−12y−20]", "x(3y+5)[−4(3y+5)]", "(x−4)(3y+5)"]) },
+    like: { id: "c5-like", say: "Another past paper question in another order.", card: "Factorise completely $3xy - 20 + 5x - 12y$.", kind: factorised("3xy−20+5x−12y", ["3xy+5x[−12y−20]", "x(3y+5)[−4(3y+5)]", "(x−4)(3y+5)"]) },
   },
 ])
 

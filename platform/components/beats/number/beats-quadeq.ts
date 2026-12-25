@@ -442,7 +442,7 @@ const WORDS: Beat[] = [
 
 // ── the check ────────────────────────────────────────────────────────────
 
-const like = (id: string, say: string, card: string, kind: Q["kind"], scene?: Q["scene"], read?: string): Q => ({ id, say, card, kind, scene, read })
+const like = (id: string, say: string, card: string, kind: Q["kind"], scene?: Q["scene"], read?: string): Q => ({ id, say, card, kind, scene, read, /* (the one with a picture is printed) */ ...(scene ? { made: false } : {}) })
 const CHECK: Beat[] = checkUp("c", [
   {
     id: "c1", what: "Factorising", say: "", card: "(b) Solve, by factorisation, $7x^2 - 37x - 30 = 0$.", kind: quad("7x²−37x−30=0", ["(7x+5)(x−6)=0", "x=−5÷7∨x=6"], { formula: true, brackets: true }),

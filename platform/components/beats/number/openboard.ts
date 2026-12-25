@@ -271,6 +271,8 @@ function lineNode(K: Kind, v: string, k: string, tag: TypedMark, look: Look, ink
 /** The ids of the pieces a part of line k is drawn with (the one it is inside, if it is smaller than a piece). */
 export function idsAt(S: Scene, k: number, at: Span, signOnly = false): string[] {
   const P = S.page!, v = k < P.lines.length ? P.lines[k] : S.input?.value ?? "", all: { id: string; from: number; to: number }[] = []
+  // (a question drawn in its own way is one piece)
+  if (k < P.lines.length && P.kind.tex?.[k]) return [`o${k}Rq`]
   lineNode(P.kind, v, `o${k}`, plain, (id, from, to) => { all.push({ id, from, to }); return {} }, inkOf(P.kind))
   const inside = all.filter(p => p.from >= at[0] && p.to <= at[1])
   if (signOnly) { const s = inside.find(p => /s$/.test(p.id) && p.from === at[0]); if (s) return [s.id] }

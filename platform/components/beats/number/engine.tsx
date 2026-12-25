@@ -201,6 +201,8 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     crossDrop: (S: Scene) => {
       const id = S.dragAtoms[0]
       const a = id ? eqCentre(S.eq, id) : null, e = eqCentre(S.eq, S.crossEq)
+      const on = id && S.dropOn[id] ? eqCentre(S.eq, S.dropOn[id]) : null
+      if (a && on) return [a, on]
       if (!a || !e) return null
       const dir = a[0] < e[0] ? 1 : -1
       return [a, [e[0] + dir * S.eq.size * 2.2, e[1]]]

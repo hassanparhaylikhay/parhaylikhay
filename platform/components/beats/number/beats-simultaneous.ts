@@ -233,7 +233,7 @@ const CHECK: Beat[] = checkUp("c", [
     card: "(b) Chen buys 4 notebooks and 3 pens for $\\text{\\textdollar}17.50$.\nLiu buys 2 notebooks and 5 pens for $\\text{\\textdollar}14$.\nForm a pair of simultaneous equations and solve them to find the cost of a notebook and the cost of a pen.\nShow your working.",
     kind: pairKind({ words: books, vars: ["n", "p"], model: ["4n+3p=[17.5]", "2n+5p=[14]", "4n+10p=[28]", "7p=[10.5]", "p=1.5", "2n+[7.5]=14", "2n=6.5", "n=3.25"] }),
     like: {
-      id: "c5-like", say: "One more from words. Use $p$ for a pen and $n$ for a notebook.",
+      id: "c5-like", say: "From a past paper. Use $p$ for a pen and $n$ for a notebook.",
       card: "(c) Anil and Yasmin buy some pens and notebooks from the same shop.\nAnil buys 3 pens and 2 notebooks for $\\text{\\textdollar}4.80$.\nYasmin buys 5 pens and 4 notebooks for $\\text{\\textdollar}9.00$.\n(i) Form a pair of simultaneous equations to represent this information.\n(ii) Solve the simultaneous equations to find the cost of a pen and the cost of a notebook.",
       kind: pairKind({ words: pens, vars: ["p", "n"], model: ["3p+2n=[4.8]", "5p+4n=[9]", "6p+4n=[9.6]", "p=[0.6]", "[1.8]+2n=4.8", "2n=3", "n=1.5"] }),
     },

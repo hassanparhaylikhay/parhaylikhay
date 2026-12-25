@@ -203,6 +203,7 @@ function slipOf(m: Made, T: N): Slip {
 }
 
 /** What a line in brackets multiplies out to, and what it should. (Two long sums: fewer words, so it stays two lines on a phone.) */
+const whole = (...ms: Map<string, Mono>[]) => ms.every(M => [...M.values()].every(m => near(m.c, Math.round(m.c))))
 const comesTo = (t: Map<string, Mono>, p: Map<string, Mono>) => `That ${t.size + p.size > 5 ? "makes" : "multiplies out to"} $${polyTexN(t)}$, not $${polyTexN(p)}$.`
 const name = (m: Mono) => { const t = monoTex({ c: 1, e: m.e }); return Object.keys(m.e).length ? `$${t}$ term` : "number" }
 /** The one term of a list that has no equal in the other, when there is just one on each side. */
@@ -219,7 +220,8 @@ function byTerm(T: N, P: N): Slip | null {
   const t = polyN(T), p = polyN(P)
   if (!t || !p) return null
   const keys = [...new Set([...t.keys(), ...p.keys()])], off = keys.filter(k => !near(t.get(k)?.c ?? 0, p.get(k)?.c ?? 0))
-  if (hasProduct(T) && !hasProduct(P)) return { kind: "factor", what: WHAT.factor, say: comesTo(t, p) }
+  // (fractions of x would say what the answer comes to, in decimals: numbers in for the letters show it better)
+  if (hasProduct(T) && !hasProduct(P)) return whole(t, p) ? { kind: "factor", what: WHAT.factor, say: comesTo(t, p) } : null
   // everything put together, like terms or not: 27x, 2ab
   const total = (M: Map<string, Mono>) => [...M.values()].reduce((x, m) => x + m.c, 0)
   if (t.size < p.size && near(total(t), total(p)) && off.length > 1) {
@@ -286,7 +288,7 @@ function inBrackets(T: N, P: N): Slip | null {
     if (!near(u * v, c)) return slip(`$${numTex(u)}$ and $${numTex(v)}$ multiply to $${numTex(u * v)}$, not $${numTex(c)}$.`, { links })
     return slip(`$${numTex(u)}$ and $${numTex(v)}$ add to $${numTex(u + v)}$, not $${numTex(b)}$.`, { links })
   }
-  return (fs.length === 2 && sums.length === 2 ? fourOf(sums[0], sums[1], ts, slip) : null) ?? slip(comesTo(t, p))
+  return (fs.length === 2 && sums.length === 2 ? fourOf(sums[0], sums[1], ts, slip) : null) ?? (whole(t, p) ? slip(comesTo(t, p)) : null)
 }
 /** Two brackets of two terms: which of their four products isn't in the sum above (the first two, the last two, then the two that go together). */
 function fourOf(A: N, B: N, ts: Mono[], slip: (say: string, more?: Partial<Slip>) => Slip): Slip | null {
@@ -353,7 +355,8 @@ function atNumbers(T: N, P: N, at?: Env): string | null {
   for (const ok of short) for (const e of tries) {
     const a = value(P, e), b = value(T, e)
     if (![a, b].every(x => Number.isFinite(x) && Math.abs(x) < 1e4 && ok(x)) || near(a, b)) continue
-    return `With $${ls.map(l => `${l} = ${e[l]}`).join("$ and $")}$, the line above is $${numTex(a)}$ but yours is $${numTex(b)}$.`
+    const put = `With $${ls.map(l => `${l} = ${e[l]}`).join("$ and $")}$`
+    return ls.length > 1 ? `${put}, yours is $${numTex(b)}$, not $${numTex(a)}$.` : `${put}, the line above is $${numTex(a)}$ but yours is $${numTex(b)}$.`
   }
   return null
 }
@@ -364,7 +367,7 @@ export function findSlip(T: N, P: N, form: Form, E: { at?: Env; slips?: Expr["sl
   // one fraction from another: the top and the bottom are looked at on their own
   const F = bare(P), G = bare(T)
   if (F.k === "div" && G.k === "div") {
-    const top = same(F.n, G.n, envs), bot = same(F.d, G.d, envs), part = (ok: string, a: N, b: N): Slip => { const s = findSlip(bare(b), bare(a), hasProduct(b) && !hasProduct(a) ? "factorised" : "simplified", { at: E.at }, envs); const mine = ok === "top" ? "bottom" : "top"; return { ...s, say: /^That (multiplies|makes)/.test(s.say) ? s.say.replace("That", `Your ${mine}`) : s.say.startsWith("With") || s.say.length > 60 ? s.say : `The ${ok} is right. ${s.say}` } }
+    const top = same(F.n, G.n, envs), bot = same(F.d, G.d, envs), part = (ok: string, a: N, b: N): Slip => { const s = findSlip(bare(b), bare(a), hasProduct(b) && !hasProduct(a) ? "factorised" : "simplified", { at: E.at }, envs); const mine = ok === "top" ? "bottom" : "top"; return { ...s, say: /^That (multiplies|makes)/.test(s.say) ? s.say.replace("That", `Your ${mine}`) : s.say.startsWith("With") ? s.say : s.say.replace(/\$|\\[a-z]+/g, "").length > 38 ? s.say.replace(/^Your (number|\$[^$]+\$ term)/, `The $1 on your ${mine}`) : `The ${ok} is right. ${s.say}` } }
     if (top && !bot) return part("top", F.d, G.d)
     if (bot && !top) return part("bottom", F.n, G.n)
   }
@@ -718,10 +721,12 @@ function hintFraction(P0: N): Hint | null {
   }
   if (P.k === "mul" && P.fs.some(isDiv)) {
     // a part that factorises comes first: what is in both can cancel then
-    for (const f of P.fs.map(bare)) for (const n of f.k === "div" ? [f.n, f.d] : [f]) if (isSum(n)) { const h = hintFactor(n); if (h) return { ...h, end: h.k === "tell" ? h.end : `${h.end ?? ""} Then see what cancels.`.trim() } }
+    for (const f of P.fs.map(bare)) for (const n of f.k === "div" ? [f.n, f.d] : [f]) if (isSum(n)) { const h = hintFactor(n); if (h) return { ...h, end: h.k === "tell" ? h.end : `${h.end ?? ""} Then cancel.`.trim() } }
     return { k: "pick", say: "These two multiply. What goes over what?", ring: [[P.a, P.b]], right: "Top times top, over bottom times bottom", wrong: [{ t: "Turn one over first", say: "That's for dividing." }], yes: "Yes. Whatever is in the top and the bottom cancels.", end: "Now write your line." }
   }
   if (P.k !== "div") return null
+  // one fraction divided by another
+  if (isDiv(P.d)) return { k: "pick", say: "One fraction divides the other. What do you do first?", ring: [[P.a, P.b]], right: "Turn the second one over and multiply", wrong: [{ t: "Turn the first one over and multiply", say: "The first one stays as it is." }], yes: "Yes. Dividing by a fraction is multiplying by it turned over.", end: "Write that line." }
   if (hasProduct(P.n) && isSum(P.n) && P.n.k !== "mul") return hintFor(P.n, "expanded")
   const like = isSum(P.n) ? hintLike(P.n) : null
   if (like) return like

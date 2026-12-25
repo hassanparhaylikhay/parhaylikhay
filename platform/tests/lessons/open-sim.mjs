@@ -118,7 +118,13 @@ for (const name of files) {
     if (!b.open) continue
     const K = b.open.kind, where = `${name}/${b.id}`, model = K.model.map(m => modelLine(m).full)
     print(`\n── ${where}${b.open.guide ? " (together)" : ""}   ${K.first.join("   ")}`)
-    if (b.open.card) print("   card: " + b.open.card.replace(/\n/g, " / "))
+    if (b.open.card) {
+      // (only a printed question is called one: ours has no part letters, and is not brought in as a past paper question)
+      const S = open(b), made = !!S.question?.made, letters = /(^|\n)\s*\((?:[a-h]|[ivx]+)\)/.test(b.open.card)
+      print(`   card: ${b.open.card.replace(/\n/g, " / ")}   [${made ? "ours" : "printed"}]`)
+      checks++
+      if (made ? letters || /past paper/i.test(b.say) : /new numbers/.test(b.say)) note(where, `its card says it is ${made ? "ours" : "from a past paper"}`)
+    }
     words(where, b.say); words(where, b.open.ask)
     print(`   say: ${b.say}${b.open.ask ? `  ${b.open.ask}` : ""}`)
     if (b.open.card) for (const l of b.open.card.split("\n")) for (const m of l.matchAll(/\$([^$]*)\$/g)) { try { katex.renderToString(m[1], { throwOnError: true, strict: false }) } catch { note(where, `card cannot be drawn: ${m[1]}`) } }

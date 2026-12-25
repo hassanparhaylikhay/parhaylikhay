@@ -179,6 +179,7 @@ async function playNumber(slug, name, special = {}) {
       nest: S.nest && S.nest.drag ? S.nest.items.filter(i => i.at === null && i.want).map(i => ({ id: i.id, want: i.want })) : null,
       atom: S.atomTaps && S.onAtomTap && S.atomWant ? S.atomWant[0] : null,
       line: S.onLineTap && S.lineWant ? S.lineWant : null,
+      bar: S.bars && S.onBarTap ? (S.bars.bars.find(b => b.tap === "bar") || {}).id || null : null,
       xcell: S.xgrid && S.xgrid.tap && S.onXCellTap && S.xgrid.want ? (S.xgrid.want.find(c => !S.xgrid.lit.includes(c)) || null) : null,
       block: S.mbar && S.mbar.tap && S.onBlockTap && S.mbar.want ? S.mbar.want[0] : null,
       year: S.years && S.years.tap && S.onYearTap && S.years.want ? S.years.want[0] || null : null,
@@ -294,6 +295,7 @@ async function playNumber(slug, name, special = {}) {
     if (L.nest && L.nest.length) { await nestDrop(L.nest[0].id, L.nest[0].want); return true }
     if (L.atom) { await tapAtom(L.atom); return true }
     if (L.line) { await tapLine(L.line.line, L.line.v); return true }
+    if (L.bar) { await tapPart(L.bar, 0); return true }
     if (L.xcell) { await tapXCell(L.xcell); return true }
     if (L.block) { const [r, i] = L.block.split(":"); await tapBlock(r, +i); return true }
     if (L.year) { const [c, j] = L.year.split(":"); await tapYear(c, +j); return true }

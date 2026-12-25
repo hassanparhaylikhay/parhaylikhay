@@ -60,7 +60,7 @@ const PICKS = {
   "inequalities": "ng-flip",
   "factorising-further": "fp-fit",
   "quadratic-equations": "pz-two",
-  "algebraic-fractions": "as-cancel",
+  "algebraic-fractions": "af-res",
   "indices-in-algebra": "x6-each",
   "equations-with-fractions": "tf-cancel",
   "sequences": "nt-rule",

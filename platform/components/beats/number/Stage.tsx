@@ -1422,7 +1422,7 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
   const hgt = S.dl.qh ?? b.y1 - b.y0
   const pad = L.compact ? "9px 14px 11px" : "12px 20px 14px"
   const label = { fontSize: L.compact ? 11 : 12, color: QUIET, fontWeight: 500 } as const
-  const name = <div style={{ ...label, marginBottom: L.compact ? 3 : 5 }}>Past paper question</div>
+  const name = <div style={{ ...label, marginBottom: L.compact ? 3 : 5 }}>{Q.made ? "Practice question" : "Past paper question"}</div>
   const words = (t: string) => t.split("\n").map((ln, i) => <div key={i}><Phrase text={ln} /></div>)
   // on the smallest phones a folded card goes, and its name comes up beside the close button
   const up = S.dl.qup ?? (b.up ? 1 : 0)
@@ -1431,7 +1431,7 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
     <>
       {up > 0.01 && (
         <div data-qcard={up > 0.5 ? "" : undefined} data-folded="" data-up="" style={{ ...label, position: "absolute", right: 16, top: "max(14px, env(safe-area-inset-top))", height: 36, display: "flex", alignItems: "center", gap: 4, fontSize: 12, opacity: up * S.vis.board.v, pointerEvents: "none" }}>
-          Past paper question
+          {Q.made ? "Practice question" : "Past paper question"}
           <ChevronDown size={15} strokeWidth={1.8} style={{ transform: `rotate(${Q.open ? 180 : 0}deg)`, transition: "transform 200ms" }} />
         </div>
       )}

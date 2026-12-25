@@ -237,44 +237,44 @@ const ok = (c, m) => { checks++; if (!c) fail(m) }
       await at(q[0], q[1])
     }
 
-    // 10y² over 15y: the cursor goes into the bottom, and the y stays there
-    await open("algebraic-fractions", "as-a1")
-    await keys("1", "0", "y", "²"); let d = await is("10y²|", "10y² typed")
+    // 14x² over 18x: the cursor goes into the bottom, and the x stays there
+    await open("algebraic-fractions", "aa-sum")
+    await keys("1", "4", "x", "²"); let d = await is("14x²|", "14x² typed")
     const line = d.cs["2"].y
-    await press("÷"); d = await is("⟮10y²⟯÷⟮|⟯", "÷ pressed")
+    await press("÷"); d = await is("⟮14x²⟯÷⟮|⟯", "÷ pressed")
     ok(d.cur && d.cur.box && d.cur.y > d.cs["3"].y + 8, `${where}: the cursor should be under the line, not at ${JSON.stringify(d.cur)}`)
-    await keys("1", "5", "y"); d = await is("⟮10y²⟯÷⟮15y|⟯", "15y typed")
-    ok(Math.abs(d.cs["10"].y - d.cs["8"].y) < 6 && d.cs["10"].y > d.cs["3"].y + 8, `${where}: the y should be under the line, beside the 15`)
-    ok(Math.abs(d.cur.x - d.cs["10"].x) < 14 && d.cur.y > d.cs["3"].y + 8, `${where}: the cursor should be after the y under the line`)
-    ok((await state()).typed === "10y²÷(15y)", `${where}: it is read as ${(await state()).typed}`)
+    await keys("1", "8", "x"); d = await is("⟮14x²⟯÷⟮18x|⟯", "18x typed")
+    ok(Math.abs(d.cs["10"].y - d.cs["8"].y) < 6 && d.cs["10"].y > d.cs["3"].y + 8, `${where}: the x should be under the line, beside the 18`)
+    ok(Math.abs(d.cur.x - d.cs["10"].x) < 14 && d.cur.y > d.cs["3"].y + 8, `${where}: the cursor should be after the x under the line`)
+    ok((await state()).typed === "14x²÷(18x)", `${where}: it is read as ${(await state()).typed}`)
     await press("Enter"); await sleep(260); let s = await state()
-    ok(s.state !== "right" && /goes into the top and the bottom/.test(s.note), `${where}: 10y²/15y should bring the note on what is left to cancel (${s.state}; ${s.note})`)
+    ok(s.state !== "right" && /goes into the top and the bottom/.test(s.note), `${where}: 14x²/18x should bring the note on what is left to cancel (${s.state}; ${s.note})`)
     ok(line > 0, "")
 
     // out of the bottom: ÷ again, the arrow, a tap beside the fraction; and in again
-    await open("algebraic-fractions", "as-a1")
-    await keys("2", "÷", "3", "÷"); await is("⟮2⟯÷⟮3⟯|", "÷ pressed again")
-    await press("y"); await is("⟮2⟯÷⟮3⟯y|", "y typed beside it"); ok((await state()).typed === "2÷3y", `${where}: it is read as ${(await state()).typed}`)
-    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right", `${where}: ⅔y is the same answer (${s.state}; ${s.note})`)
-    await open("algebraic-fractions", "as-a1")
-    await keys("2", "÷", "3", "y")
-    if (TOUCH) { await tapOn("[data-e]", "right"); await is("⟮2⟯÷⟮3y⟯|", "a tap beside the fraction") }
-    else { await press("ArrowRight"); await is("⟮2⟯÷⟮3y⟯|", "the right arrow"); await press("ArrowUp"); await is("⟮2|⟯÷⟮3y⟯", "the up arrow"); await press("ArrowDown"); await is("⟮2⟯÷⟮3y|⟯", "the down arrow") }
-    // the y goes from the bottom to the top
+    await open("algebraic-fractions", "aa-sum")
+    await keys("7", "÷", "9", "÷"); await is("⟮7⟯÷⟮9⟯|", "÷ pressed again")
+    await press("x"); await is("⟮7⟯÷⟮9⟯x|", "x typed beside it"); ok((await state()).typed === "7÷9x", `${where}: it is read as ${(await state()).typed}`)
+    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right", `${where}: 7/9 of x is the same answer (${s.state}; ${s.note})`)
+    await open("algebraic-fractions", "aa-sum")
+    await keys("7", "÷", "9", "x")
+    if (TOUCH) { await tapOn("[data-e]", "right"); await is("⟮7⟯÷⟮9x⟯|", "a tap beside the fraction") }
+    else { await press("ArrowRight"); await is("⟮7⟯÷⟮9x⟯|", "the right arrow"); await press("ArrowUp"); await is("⟮7|⟯÷⟮9x⟯", "the up arrow"); await press("ArrowDown"); await is("⟮7⟯÷⟮9x|⟯", "the down arrow") }
+    // the x goes from the bottom to the top
     if (TOUCH) await tapOn('[data-c="6"]', "right")
-    await is("⟮2⟯÷⟮3y|⟯", "back in the bottom")
-    await press("Backspace"); await is("⟮2⟯÷⟮3|⟯", "⌫")
+    await is("⟮7⟯÷⟮9x|⟯", "back in the bottom")
+    await press("Backspace"); await is("⟮7⟯÷⟮9|⟯", "⌫")
     if (TOUCH) await tapOn('[data-c="1"]', "right"); else await press("ArrowUp")
-    await press("y"); d = await is("⟮2y|⟯÷⟮3⟯", "y typed on the top")
-    ok(d.cs["2"].y < d.cs["6"].y - 8, `${where}: the y should be on the top`)
-    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right" && s.typed === "2y÷3", `${where}: 2y/3 should be right (${s.typed}; ${s.state}; ${s.note})`)
+    await press("x"); d = await is("⟮7x|⟯÷⟮9⟯", "x typed on the top")
+    ok(d.cs["2"].y < d.cs["6"].y - 8, `${where}: the x should be on the top`)
+    await press("Enter"); await sleep(260); s = await state(); ok(s.state === "right" && s.typed === "7x÷9", `${where}: 7x/9 should be right (${s.typed}; ${s.state}; ${s.note})`)
 
     // a fraction that is not finished says so, and the cursor goes to the empty place
-    await open("algebraic-fractions", "as-a1")
-    await keys("2", "y", "÷", "Enter"); await sleep(260); s = await state()
-    ok(s.state !== "wrong" && s.state !== "right" && /isn't finished/.test(s.note), `${where}: 2y over nothing isn't finished (${s.state}; ${s.note})`)
-    await is("⟮2y⟯÷⟮|⟯", "Enter on an empty bottom")
-    await press("Backspace"); await is("2y|", "⌫ in an empty bottom")
+    await open("algebraic-fractions", "aa-sum")
+    await keys("7", "x", "÷", "Enter"); await sleep(260); s = await state()
+    ok(s.state !== "wrong" && s.state !== "right" && /isn't finished/.test(s.note), `${where}: 7x over nothing isn't finished (${s.state}; ${s.note})`)
+    await is("⟮7x⟯÷⟮|⟯", "Enter on an empty bottom")
+    await press("Backspace"); await is("7x|", "⌫ in an empty bottom")
 
     // a sum on the top: all of it where one fraction is asked for, and at a second ÷ elsewhere
     await open("algebraic-fractions", "x1-ans")

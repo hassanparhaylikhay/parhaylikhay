@@ -223,7 +223,7 @@ const sweets: Q = {
   }),
 }
 const rectangle: Q = {
-  id: "c5-like", say: "One more from words.", card: "(a) The length of a rectangle is $6$ cm more than its width, $w$ cm.\nThe perimeter of the rectangle is $37$ cm.\nForm an equation in $w$ and solve it to find the width of the rectangle.",
+  id: "c5-like", say: "One more past paper question, from words.", card: "(a) The length of a rectangle is $6$ cm more than its width, $w$ cm.\nThe perimeter of the rectangle is $37$ cm.\nForm an equation in $w$ and solve it to find the width of the rectangle.",
   kind: wordsKind({
     u: "w", model: ["w+w+[w+6+w+6]=37", "4w+12=37", "4w=25", "w=6.25"],
     parts: [

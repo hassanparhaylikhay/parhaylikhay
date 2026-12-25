@@ -346,7 +346,7 @@ const LIKE_TERMS: Beat[] = [
     { id: "x10-like", say: REAL, card: "(a) Simplify $4a - b + 6b - 7a$.", kind: simplify("4a−b+6b−7a", ["4a−7a[−b+6b]", "−3a+5b"]) },
   ),
   ...practise(
-    { id: "x11", say: "This one has squares, and letters together.", ask: LINES, card: "Simplify $2a^2 + 3ab - 1 + 5a^2 - 9ab + 4$.", kind: simplify("2a²+3ab−1+5a²−9ab+4", ["2a²+5a²[+3ab−9ab−1+4]", "7a²−6ab+3"]) },
+    { id: "x11", say: "This one has squares, and letters together.", made: true, ask: LINES, card: "Simplify $2a^2 + 3ab - 1 + 5a^2 - 9ab + 4$.", kind: simplify("2a²+3ab−1+5a²−9ab+4", ["2a²+5a²[+3ab−9ab−1+4]", "7a²−6ab+3"]) },
     { id: "x11-like", say: LIKE, card: "Simplify $3x^2 + 4xy - 2 + x^2 - 6xy + 7$.", kind: simplify("3x²+4xy−2+x²−6xy+7", ["3x²+x²[+4xy−6xy−2+7]", "4x²−2xy+5"]) },
   ),
 ]
