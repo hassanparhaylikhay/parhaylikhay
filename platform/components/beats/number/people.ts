@@ -13,7 +13,7 @@
  */
 
 import { type Vec, type Rect, clamp, dist } from "../geometry"
-import { type Scene, type Spring, type Lab, type Layout, spring, smooth, isCompact, drawnBox, plainLen, layout, BLUE, CHALK } from "./scene"
+import { type Scene, type Spring, type Lab, type Layout, spring, smooth, isCompact, drawnBox, plainLen, layout, boxTex, BLUE, CHALK, GREEN, QUIET } from "./scene"
 
 export interface PDot {
   id: string
@@ -37,6 +37,8 @@ export interface PDot {
   wide?: number
   /** it comes in here, then glides to its place (a number copied from a list) */
   start?: Vec
+  /** a coin: when what is on it changes it turns over, this many half turns (an odd number) in this many seconds */
+  coin?: { turns: number; secs: number }
   /** drawn as a drawing pin that landed point up, or on its side (it turns over as it falls) */
   pin?: "up" | "side"
 }
@@ -62,6 +64,20 @@ export interface PBox {
   square?: boolean
   /** its name in this colour, full size however narrow it is (a mark on a scale) */
   tag?: string
+  /** a box of a grid: a thin edge, and what is written in it as big as the box has room for */
+  cell?: boolean
+  /** seconds until what is written in it comes (else with the box) */
+  texWait?: number
+  /** shaded with lines, as the paper shades what can't happen */
+  off?: boolean
+  /** the student types in it: which of the answer boxes it is, and the boxes to look along from there */
+  box?: number
+  along?: string[]
+  /** a dice that shows this many spots; it tumbles for `roll` seconds first */
+  die?: number
+  roll?: number
+  /** a finger can go on it: it breathes (else every box that can be tapped does) */
+  breathe?: boolean
 }
 export interface PLine { id: string; a: Vec; b: Vec; /** not straight: through these points. What is added at its end is drawn on from where it was */ pts?: Vec[]; col?: string; w?: number; dash?: boolean; heads?: "end" | "both" }
 export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: number; phrase?: boolean; pulse?: boolean; /** it is written from `at` to the right (or ends there), no bigger than the dots beside it, not centred on it */ from?: "left" | "right" }
@@ -69,8 +85,8 @@ export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: n
 export interface PGrip { at: Vec; axis: "x" | "y"; lo: number; hi: number; snap: number }
 
 type Timing = { /** seconds until it comes, or starts to move */ wait?: number; /** seconds it takes to get there */ dur?: number }
-interface DotR extends PDot { t0: number; from: Vec; m0: number; md: number; /** the colour it had before, and when it changed */ was?: string; wt?: number }
-interface BoxR extends PBox { t0: number; from: [number, number, number, number]; m0: number; md: number }
+interface DotR extends PDot { t0: number; from: Vec; m0: number; md: number; /** the colour it had before, and when it changed */ was?: string; wt?: number; /** a coin: what it showed before, and when it was turned over */ side?: string; ft?: number }
+interface BoxR extends PBox { t0: number; from: [number, number, number, number]; m0: number; md: number; /** when what is in it comes, and when it was thrown */ tt: number; rt?: number }
 interface LineR extends PLine { t0: number; /** how many of its points were there before */ was?: number; dur?: number }
 interface LabR extends PLab { t0: number }
 interface Gone { t: number; dots: DotR[]; boxes: BoxR[]; lines: LineR[]; labs: LabR[] }
@@ -84,6 +100,8 @@ export interface People {
   drag: string[]
   /** only these can be tapped (left out: every one) */
   only?: string[]
+  /** the boxes that can be tapped don't breathe one by one (there are many of them) */
+  quiet?: boolean
   grip: PGrip | null
   /** what a test does next: "dot:a", "box:bus" (a tap), "a>bus" (carried there), "grip:4" */
   want?: string
@@ -99,7 +117,7 @@ export interface PeopleSpec {
   /** the part of the picture kept in view: left, right, bottom, top */
   view: [number, number, number, number]
   r?: number
-  tap?: People["tap"]; only?: string[]; drag?: string[]; grip?: PGrip; want?: string
+  tap?: People["tap"]; quiet?: boolean; only?: string[]; drag?: string[]; grip?: PGrip; want?: string
   onTap?: People["onTap"]; onDrop?: People["onDrop"]; onGrip?: People["onGrip"]
 }
 /** Seconds what is taken off takes to fade. */
@@ -127,13 +145,14 @@ export function people(S: Scene, o: PeopleSpec): People {
     const w = old?.dots.find(q => q.id === d.id)
     if (!w) return { ...d, t0: T + (d.wait ?? (d.start ? 0 : 0.25)), ...(d.start ? { from: d.start, m0: T + (d.wait ?? 0) + 0.1, md: d.dur ?? 0.8 } : { from: d.at, m0: 0, md: 0.01 }) }
     const still = w.at[0] === d.at[0] && w.at[1] === d.at[1]
-    return { ...d, t0: w.t0, ...(w.col !== d.col ? { was: w.col, wt: T } : { was: w.was, wt: w.wt }), ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: dotAt(S, w), m0: T + (d.wait ?? 0), md: d.dur ?? 0.9 }) }
+    return { ...d, t0: w.t0, ...(d.coin && (w.tex !== d.tex || d.coin.turns > 1) ? { side: w.tex, ft: T } : { side: w.side, ft: w.ft }), ...(w.col !== d.col ? { was: w.col, wt: T } : { was: w.was, wt: w.wt }), ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: dotAt(S, w), m0: T + (d.wait ?? 0), md: d.dur ?? 0.9 }) }
   })
   const boxes = (o.boxes ?? []).map((b): BoxR => {
     const w = old?.boxes.find(q => q.id === b.id), own = [b.x0, b.x1, b.y0, b.y1] as [number, number, number, number]
-    if (!w) return { ...b, t0: T + (b.wait ?? 0.25), from: own, m0: 0, md: 0.01 }
+    const rt = b.roll ? T : w?.die === b.die ? w?.rt : undefined
+    if (!w) return { ...b, t0: T + (b.wait ?? 0.25), from: own, m0: 0, md: 0.01, tt: T + (b.texWait ?? 0), rt }
     const still = w.x0 === b.x0 && w.x1 === b.x1 && w.y0 === b.y0 && w.y1 === b.y1
-    return { ...b, t0: w.t0, ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: boxAt(S, w), m0: T + (b.wait ?? 0), md: b.dur ?? 0.9 }) }
+    return { ...b, t0: w.t0, tt: w.tex === b.tex ? w.tt : w.box !== undefined ? T - 1 : T + (b.texWait ?? 0), rt, roll: b.roll ?? (rt === undefined ? undefined : w.roll), ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: boxAt(S, w), m0: T + (b.wait ?? 0), md: b.dur ?? 0.9 }) }
   })
   const lines = (o.lines ?? []).map((l): LineR => {
     const w = l.pts ? old?.lines.find(q => q.id === l.id && q.pts) : undefined
@@ -154,7 +173,7 @@ export function people(S: Scene, o: PeopleSpec): People {
   const P: People = {
     dots, boxes, lines, labs, going,
     x0: o.view[0], x1: o.view[1], y0: o.view[2], y1: o.view[3], r: o.r ?? 0.4,
-    tap: o.tap ?? null, drag: o.drag ?? [], only: o.only, grip: o.grip ?? null, want: o.want,
+    tap: o.tap ?? null, drag: o.drag ?? [], only: o.only, quiet: o.quiet, grip: o.grip ?? null, want: o.want,
     onTap: o.onTap, onDrop: o.onDrop, onGrip: o.onGrip,
     vis: old ? old.vis : spring(),
   }
@@ -192,13 +211,33 @@ export function peopleStep(S: Scene, ez: (key: string, to: number, f?: number) =
   for (const k of ["x0", "x1", "y0", "y1"] as const) ez(`pv:${k}`, P[k], 0.09)
   for (const d of P.dots) ez(`po:${d.id}`, d.op ?? 1, 0.1)
   if (P.grip) ez(gripKey(P.grip), P.grip.at[P.grip.axis === "x" ? 0 : 1], 0.35)
-  for (const b of P.boxes) { const k = `po:b-${b.id}`; ez(k, b.fill ?? 0.08, 0.1) }
+  const along = P.boxes.some(b => b.box !== undefined) ? alongNow(S, P) : []
+  for (const b of P.boxes) {
+    ez(`po:b-${b.id}`, along.includes(b.id) ? Math.max(0.34, b.fill ?? 0) : b.fill ?? 0.08, 0.1)
+    if (b.off !== undefined) ez(`po:h-${b.id}`, b.off ? 1 : 0, 0.07)
+  }
   if (S.drag?.kind === "people" && S.drag.p && P.drag.includes(S.drag.what)) {
     const at = peopleGeom(S, P, drawnBox(S, layout(S), "people")).at(S.drag.p)
     ez("pdx", at[0], 0.45); ez("pdy", at[1], 0.45)
   }
 }
 
+/** The boxes to look along from the one that is being typed in. */
+export function alongNow(S: Scene, P: People): string[] {
+  const inp = S.input
+  return inp?.kind === "multi" && inp.state !== "right" ? P.boxes.find(b => b.box === inp.focus)?.along ?? [] : []
+}
+/** How wide a coin looks as it turns over, how far up it is (in its own size), and what it shows by then. */
+export function coinNow(S: Scene, d: DotR): { w: number; up: number; tex?: string } {
+  if (!d.coin || d.ft === undefined) return { w: 1, up: 0, tex: d.tex }
+  const e = smooth(clamp((S.time - d.ft) / d.coin.secs, 0, 1)), a = e * d.coin.turns
+  if (e >= 1) return { w: 1, up: 0, tex: d.tex }
+  // (tossed, it spins too fast to read, until it lands)
+  if (d.coin.turns > 1) return { w: Math.abs(Math.cos(Math.PI * a)), up: Math.sin(Math.PI * e) * 0.7, tex: a > d.coin.turns - 0.5 ? d.tex : undefined }
+  // (it shows its two sides in turn, and the right one at the end)
+  const left = Math.round(d.coin.turns - a), other = (t?: string) => (t === "\\text{H}" ? "\\text{T}" : "\\text{H}")
+  return { w: Math.abs(Math.cos(Math.PI * a)), up: 0, tex: left % 2 ? other(d.tex) : d.tex }
+}
 /** Is this one of the dots that can be tapped? */
 export const canTap = (P: People, d: PDot) => !d.id.startsWith("_") && (!P.only || P.only.includes(d.id))
 
@@ -228,6 +267,13 @@ function boxNear(S: Scene, P: People, g: PGeom, p: Vec, reach: number): string |
     if (d < bd) { bd = d; best = b.id }
   }
   return best
+}
+/** Which answer box a finger is on (-1: none). */
+export function peopleBox(S: Scene, p: Vec, L: Layout): number {
+  const P = S.people
+  if (!P || P.vis.t < 0.5 || !P.boxes.some(b => b.box !== undefined)) return -1
+  const g = screen(S, P, L), id = boxNear(S, P, g, p, 3)
+  return P.boxes.find(b => b.id === id)?.box ?? -1
 }
 /** What a finger takes hold of: a dot to carry, or the grip. */
 export function peopleDown(S: Scene, p: Vec, L: Layout, touch: boolean): string | null {
@@ -298,7 +344,10 @@ export function peopleLabels(S: Scene, L: Layout, out: Lab[]) {
       if (!d.tex && !d.word) continue
       const at = g.P(dotAt(S, d)), r = (d.r ?? P.r) * g.u, e = f * op * clamp((S.time - d.t0) / 0.4, 0, 1) * (S.dl[`po:${d.id}`] ?? 1)
       if (d.bare) { out.push({ key: `${tag}pd-${d.id}`, tex: d.word ?? d.tex ?? "", col: d.col ?? CHALK, at, size: Math.min(g.sz * (d.word ? 1 : isCompact(S) ? 1.12 : 1.36), P.r * g.u * 1.7), op: e * (d.cross ? 0.42 : 1), exact: true, phrase: !!d.word }); continue }
-      if (d.tex) out.push({ key: `${tag}pd-${d.id}`, tex: d.tex, col: d.empty || d.cross ? CHALK : "#0d1216", at, size: r * (plainLen(d.tex) > 2 ? 0.78 : 1.05), op: d.cross ? Math.max(e, 0.8 * op) : e, exact: true })
+      if (d.coin) {
+        const q = coinNow(S, d)
+        if (q.tex && q.w > 0.3) out.push({ key: `${tag}pd-${d.id}-${q.tex}`, tex: q.tex, col: "#0d1216", at: [at[0], at[1] - q.up * r], size: r * 1.05, op: e * clamp((q.w - 0.3) / 0.5, 0, 1), exact: true })
+      } else if (d.tex) out.push({ key: `${tag}pd-${d.id}`, tex: d.tex, col: d.empty || d.cross ? CHALK : "#0d1216", at, size: r * (plainLen(d.tex) > 2 ? 0.78 : 1.05), op: d.cross ? Math.max(e, 0.8 * op) : e, exact: true })
       if (d.word) out.push({ key: `${tag}pw-${d.id}`, tex: d.word, col: CHALK, at: [at[0], at[1] + r + g.sz * 0.95], size: g.sz * 1.05, op: e, exact: true, phrase: true })
     }
     // (boxes side by side have their names in one size: the longest one decides)
@@ -311,6 +360,15 @@ export function peopleLabels(S: Scene, L: Layout, out: Lab[]) {
         const size = at === "left" || b.tag ? g.sz : clamp((c[0] - a[0] + 10) / ((longest.get(`${b.nameAt}${(b.x1 - b.x0).toFixed(3)}`) ?? n) * 0.54), g.sz * 0.66, g.sz)
         const p: Vec = at === "bottom" ? [(a[0] + c[0]) / 2, c[1] + g.sz * 0.98] : at === "top" ? [(a[0] + c[0]) / 2, a[1] - g.sz * 0.9] : [a[0] - 8 - n * g.sz * 0.26, (a[1] + c[1]) / 2]
         out.push({ key: `${tag}pb-${b.id}`, tex: b.name, col: b.tag ?? (b.lit ? "#fff067" : CHALK), at: p, size, op: e, exact: true, phrase: true })
+      }
+      if (b.cell) {
+        // (as big as the box has room for; a box that is typed in shows what is typed)
+        const w = c[0] - a[0], mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], fit = (t: string) => Math.min(g.sz * 1.3, w * 0.62, ((w - 5) / Math.max(1, plainLen(`$${t}$`))) * 1.75)
+        if (b.box !== undefined && S.input?.kind === "multi") {
+          const inp = S.input, tex = boxTex(inp, b.box), was = inp.state === "wrong" && !inp.okBox?.[b.box], sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0
+          if (tex) out.push({ key: `${tag}pt-${b.id}-${tex}`, tex, col: was ? QUIET : inp.state === "right" ? GREEN : CHALK, at: [mid[0] + sway, mid[1]], size: fit(tex), op: e, exact: true })
+        } else if (b.tex && S.time >= b.tt) out.push({ key: `${tag}pt-${b.id}-${b.tex}`, tex: b.tex, col: b.texCol ?? CHALK, at: mid, size: fit(b.tex), op: e * clamp((S.time - b.tt) / 0.35, 0, 1), exact: true })
+        continue
       }
       if (b.tex) out.push({ key: `${tag}pt-${b.id}-${b.tex}`, tex: b.tex, col: b.texCol ?? b.col ?? BLUE, at: b.texAt === "in" ? [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] : [(a[0] + c[0]) / 2, a[1] - g.sz * 0.85], size: g.sz * 1.15, op: e, exact: true, fade: 0.4, ghost: true })
     }

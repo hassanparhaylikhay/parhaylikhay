@@ -90,6 +90,7 @@ import CompareLesson from "./number/CompareLesson"
 import ChanceLesson from "./number/ChanceLesson"
 import WholeLesson from "./number/WholeLesson"
 import TrialsLesson from "./number/TrialsLesson"
+import PairsLesson from "./number/PairsLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -728,6 +729,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Drop a drawing pin again and again and watch its relative frequency settle, then use it to work out how many to expect and to tell a fair dice from a biased one, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/08/02",
     Lesson: TrialsLesson,
+  },
+  "possibility-diagrams": {
+    title: "Possibility diagrams",
+    description: "Put everything that can happen in a grid, one box for each result, and count the boxes you want.",
+    topicHref: "/dashboard/maths/08/03",
+    Lesson: PairsLesson,
   },
 }
 

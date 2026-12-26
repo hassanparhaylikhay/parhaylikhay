@@ -7,7 +7,7 @@
 import type { Vec } from "../geometry"
 import type { Lab, Layout, Scene } from "./scene"
 import { dtableBox, dtableLabels, dtableNeed, dtableStep, dtableTap, dtableWant } from "./dtable"
-import { peopleDown, peopleHeld, peopleLabels, peopleMove, peopleNeed, peopleStep, peopleTap, peopleUp, peopleWant } from "./people"
+import { peopleBox, peopleDown, peopleHeld, peopleLabels, peopleMove, peopleNeed, peopleStep, peopleTap, peopleUp, peopleWant } from "./people"
 import { pieDown, pieHeld, pieLabels, pieMove, pieNeed, pieStep, pieTap, pieUp, pieWant } from "./pie"
 
 const up = (p: { vis: { t: number } } | null) => !!p && p.vis.t > 0.5
@@ -41,7 +41,7 @@ export function statPlace(S: Scene, L: Layout, id: string): Vec | null {
   const at = (P: { want?: string } | null, w: string, f: () => { tap?: Vec } | null) => { if (!P) return null; const was = P.want; P.want = w; const r = f(); P.want = was; return r?.tap ?? null }
   return at(S.people, `dot:${id}`, () => peopleWant(S, L)) ?? at(S.people, `box:${id}`, () => peopleWant(S, L)) ?? at(S.dtable, id, () => dtableWant(S, L)) ?? at(S.pie, `s:${id}`, () => pieWant(S, L))
 }
-/** Which answer box of the table a finger is on (-1: none). */
-export const statBox = dtableBox
+/** Which answer box of the table (or of a grid) a finger is on (-1: none). */
+export const statBox = (S: Scene, p: Vec, L: Layout) => { const i = dtableBox(S, p, L); return i >= 0 ? i : peopleBox(S, p, L) }
 /** For the tests: what the pictures ask a finger to do next. */
 export const statWant = (S: Scene, L: Layout): { tap?: Vec; from?: Vec; to?: Vec; path?: Vec[] } | null => peopleWant(S, L) ?? dtableWant(S, L) ?? pieWant(S, L)

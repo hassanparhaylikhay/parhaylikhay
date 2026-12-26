@@ -118,6 +118,7 @@ const LESSONS = [
   ["chance", "probability"],
   ["whole", "probabilities-add-up-to-1"],
   ["trials", "relative-frequency"],
+  ["pairs", "possibility-diagrams"],
   ["speed", "speed-time-graphs"],
   ["graphs", "graphs-of-functions"],
   ["sketch", "sketching-curves"],

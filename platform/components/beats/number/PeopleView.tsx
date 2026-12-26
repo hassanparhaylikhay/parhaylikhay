@@ -1,10 +1,10 @@
 "use client"
 
 import type { Vec } from "../geometry"
-import { type Scene, type Layout, BLUE, CHALK, YELLOW, clamp, smooth, drawnBox } from "./scene"
-import { type People, PGONE, boxAt, canTap, dotAt, gripAt, peopleGeom } from "./people"
+import { type Scene, type Layout, BLUE, CHALK, GREEN, PINK, YELLOW, clamp, smooth, drawnBox } from "./scene"
+import { type People, PGONE, boxAt, canTap, coinNow, dotAt, gripAt, peopleGeom } from "./people"
 
-const LINE = "#888780"
+const LINE = "#888780", RULE = "#6d6b64"
 const breathe = (lo: number, hi: number, dur = "1.7s") => <animate attributeName="opacity" values={`${lo};${hi};${lo}`} dur={dur} repeatCount="indefinite" />
 /** A part of a round symbol as a pictogram has it: three quarters is all but the top right, a half is the left, a quarter the top left. */
 function part(c: Vec, r: number, of: number): string {
@@ -23,6 +23,18 @@ function bag(a: Vec, c: Vec): { body: string; top: string; string: string; folds
     string: `M ${at(-0.185, 0.17)} Q ${at(0, 0.215)} ${at(0.185, 0.17)} M ${at(0.17, 0.18)} C ${at(0.27, 0.15)} ${at(0.27, 0.25)} ${at(0.33, 0.24)} M ${at(0.17, 0.18)} C ${at(0.21, 0.24)} ${at(0.25, 0.27)} ${at(0.23, 0.32)}`,
     folds: `M ${at(-0.12, 0.23)} Q ${at(-0.2, 0.27)} ${at(-0.25, 0.32)} M ${at(-0.02, 0.23)} L ${at(-0.03, 0.29)} M ${at(-0.1, 0.09)} L ${at(-0.08, 0.15)} M ${at(0.06, 0.09)} L ${at(0.05, 0.15)}`,
   }
+}
+
+const SPOTS: Vec[][] = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, 1], [-1, 1], [1, -1]], [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]]]
+/** A dice from above. While it tumbles it turns, hops, and shows one side after another. */
+function dice(k: string, c: Vec, w: number, n: number, col: string, solid: number, roll: number | null) {
+  const u = roll ?? 1, r = w / 2, show = u < 0.86 ? 1 + ((Math.floor(u * 9) * 5 + n) % 6) : n, turn = (1 - u) * (1 - u) * 400, hop = roll === null ? 0 : Math.abs(Math.sin(Math.PI * 2.5 * u)) * (1 - u) * w * 0.5
+  return (
+    <g key={k} transform={`translate(${c[0].toFixed(1)} ${(c[1] - hop).toFixed(1)}) rotate(${turn.toFixed(1)})`}>
+      <rect x={-r} y={-r} width={w} height={w} rx={w * 0.2} fill={col} fillOpacity={0.1 + 0.9 * solid} stroke={col} strokeWidth={1.6} />
+      {SPOTS[show].map((p, i) => <circle key={i} cx={p[0] * r * 0.5} cy={p[1] * r * 0.5} r={w * 0.095} fill={solid > 0.5 ? "#0d1216" : col} />)}
+    </g>
+  )
 }
 
 /** Draws the people: the boxes' shading, the lines, the dots, the boxes' edges, and what the student can take hold of. */
@@ -44,9 +56,34 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
         if (tap || b.lit) over.push(<path key={`bl${b.id}`} d={B.body} fill="none" stroke={YELLOW} strokeWidth={4.5} strokeLinecap="round">{breathe(0.08, 0.5)}</path>)
         continue
       }
+      if (b.die) {
+        const u = b.rt !== undefined && b.roll ? clamp((S.time - b.rt) / b.roll, 0, 1) : null, q = Math.min(w, h)
+        over.push(<g key={`bd${b.id}`} opacity={e}>{dice(`di${b.id}`, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], q, b.die, col, fill, u)}</g>)
+        if (b.breathe) over.push(<rect key={`bl${b.id}`} x={a[0] - 5} y={a[1] - 5} width={w + 10} height={h + 10} rx={q * 0.24} fill="none" stroke={YELLOW} strokeWidth={3.5}>{breathe(0.12, 0.7)}</rect>)
+        continue
+      }
+      if (b.cell) {
+        const inp = b.box !== undefined && S.input?.kind === "multi" ? S.input : null, shade = b.off === undefined ? 0 : live ? S.dl[`po:h-${b.id}`] ?? (b.off ? 1 : 0) : b.off ? 1 : 0
+        if (fill > 0.004) out.push(<rect key={`bf${b.id}`} x={a[0]} y={a[1]} width={w} height={h} fill={col} opacity={fill * e} />)
+        if (shade > 0.01) {
+          const n = 5
+          out.push(<rect key={`bo${b.id}`} x={a[0]} y={a[1]} width={w} height={h} fill="#6f6d66" opacity={0.16 * shade * e} />)
+          for (let i = 1; i < 2 * n; i++) { const t = i / n, x1 = Math.max(0, t - 1), x2 = Math.min(1, t); out.push(<line key={`bh${b.id}${i}`} x1={a[0] + x1 * w} y1={a[1] + (t - x1) * h} x2={a[0] + (x1 + (x2 - x1) * shade) * w} y2={a[1] + (t - x1 - (x2 - x1) * shade) * h} stroke="#a8a59c" strokeWidth={1.1} opacity={0.75 * e} />) }
+        }
+        if (b.edge !== false) out.push(<rect key={`be${b.id}`} x={a[0]} y={a[1]} width={w} height={h} fill="none" stroke={RULE} strokeWidth={1.3} opacity={e} />)
+        if (b.lit) over.push(<rect key={`bl${b.id}`} x={a[0] + 1} y={a[1] + 1} width={w - 2} height={h - 2} fill="none" stroke={YELLOW} strokeWidth={2.6} opacity={e} />)
+        if (b.breathe) over.push(<rect key={`bw${b.id}`} x={a[0] - 3} y={a[1] - 3} width={w + 6} height={h + 6} rx={4} fill="none" stroke={YELLOW} strokeWidth={3}>{breathe(0.1, 0.55)}</rect>)
+        if (inp) {
+          // (a box the student types in: the one the next key goes to is the brightest)
+          const here = inp.focus === b.box && inp.state === "idle", done = inp.state === "right", was = inp.state === "wrong" && !inp.okBox?.[b.box!], t = inp.boxes[b.box!]
+          const sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0, kc = done ? GREEN : was ? "#a8a59c" : here ? YELLOW : PINK
+          over.push(<rect key={`bx${b.id}`} x={a[0] + 2.5 + sway} y={a[1] + 2.5} width={Math.max(0, w - 5)} height={Math.max(0, h - 5)} rx={4} fill={kc} fillOpacity={done ? 0.18 : here ? 0.1 : 0.05} stroke={kc} strokeWidth={here ? 2.2 : 1.5} strokeOpacity={t || here || done ? 1 : 0.6}>{here && !t ? breathe(0.5, 1) : null}</rect>)
+        }
+        continue
+      }
       if (fill > 0) out.push(<rect key={`bf${b.id}`} x={a[0]} y={a[1]} width={w} height={h} rx={b.edge === false ? 0 : rx} fill={col} opacity={fill * e} />)
       if (b.edge !== false) over.push(<rect key={`be${b.id}`} x={a[0]} y={a[1]} width={w} height={h} rx={rx} fill="none" stroke={b.lit ? YELLOW : col} strokeWidth={b.lit ? 2.6 : 1.8} strokeDasharray={b.dash ? "6 6" : undefined} opacity={e * (b.lit ? 1 : 0.75)} />)
-      if (b.lit || (live && P.tap === "box" && !b.id.startsWith("_"))) over.push(<rect key={`bl${b.id}`} x={a[0] - 3} y={a[1] - 3} width={w + 6} height={h + 6} rx={rx + 3} fill="none" stroke={YELLOW} strokeWidth={4}>{breathe(0.08, 0.4)}</rect>)
+      if (b.lit || (live && P.tap === "box" && !P.quiet && !b.id.startsWith("_"))) over.push(<rect key={`bl${b.id}`} x={a[0] - 3} y={a[1] - 3} width={w + 6} height={h + 6} rx={rx + 3} fill="none" stroke={YELLOW} strokeWidth={4}>{breathe(0.08, 0.4)}</rect>)
     }
     for (const l of q.lines) {
       const e = smooth(clamp((S.time - l.t0) / (l.dur ?? 0.9), 0, 1))
@@ -85,6 +122,16 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
           <ellipse cx={0} cy={0.55 * q} rx={0.8 * q} ry={0.24 * q} fill={col} />
           <path d={`M ${-0.32 * q} ${0.5 * q} L ${-0.2 * q} ${0.12 * q} L ${0.2 * q} ${0.12 * q} L ${0.32 * q} ${0.5 * q} Z`} fill={col} stroke="#0d1216" strokeWidth={Math.max(0.6, 0.05 * q)} />
         </g>)
+        continue
+      }
+      if (d.coin) {
+        // (a coin turning over: it gets narrow, and shows its other side)
+        const { w: q, up: hop } = coinNow(S, d), up2 = hop * r
+        out.push(<g key={`d${d.id}`} opacity={o}>
+          <ellipse cx={c[0]} cy={c[1] - up2} rx={Math.max(1.5, r * q)} ry={r} fill={col} />
+          {q > 0.2 && <ellipse cx={c[0]} cy={c[1] - up2} rx={r * q * 0.84} ry={r * 0.84} fill="none" stroke="#0d1216" strokeOpacity={0.35} strokeWidth={Math.max(0.8, r * 0.05)} />}
+        </g>)
+        if (d.ring) out.push(<circle key={`r${d.id}`} cx={c[0]} cy={c[1]} r={r + 4.5} fill="none" stroke={d.ring} strokeWidth={2.6} opacity={e} />)
         continue
       }
       const shape = d.part !== undefined && d.part < 1 ? { d: part(c, r, d.part) } : null
