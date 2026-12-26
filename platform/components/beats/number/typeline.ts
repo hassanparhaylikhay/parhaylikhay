@@ -108,8 +108,8 @@ function down(s: Spot): Spot {
 /** What a key makes of the text before the cursor, in the part it is in (null: it cannot go there). */
 function plain(o: Pad, v: string, key: string): string | null {
   const last = v.slice(-1), has = (k: string) => !!o.ops?.includes(k)
+  if (key === "×") return has("×") && DONE.test(v) && !powerOpen(v) ? `${v}×` : null
   if (o.line) {
-    if (key === "×") return has("×") && DONE.test(v) && !powerOpen(v) ? `${v}×` : null
     if (key === "±") return !has("±") || powerOpen(v) ? null : /[+−±]$/.test(v) ? `${v.slice(0, -1)}±` : last !== "." && !v.includes("±") ? `${v}±` : null
     if ((key === "x²" && !has("x²")) || (key === "xⁿ" && !has("xⁿ"))) return null
     if (key === "x³") return has("x³") && !powerOpen(v) && DONE.test(v) ? `${v}^{3}` : null

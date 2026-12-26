@@ -29,6 +29,8 @@ export interface Pairs {
   op?: "+" | "×" | "tens"
   /** the headings are dice */
   dice?: boolean
+  /** the headings are counters, each given by its colour */
+  balls?: boolean
   /** nothing is paired with itself: those boxes are shaded */
   apart?: boolean
 }
@@ -96,11 +98,11 @@ export const grid = (G: Pairs, o: PairsO = {}) => (S: Scene) => {
       ? { id: `_${G.id}${id}`, x0: at[0] + 0.12, x1: at[0] + 0.88, y0: at[1] + 0.12, y1: at[1] + 0.88, die: Number(h), col, fill: hot ? 1 : 0.06 }
       : { id: `_${G.id}${id}`, x0: at[0], x1: at[0] + 1, y0: at[1], y1: at[1] + 1, cell: true, col, texCol: col, tex: headTex(h), fill: hot ? 0.34 : 0.1 }
   }
+  const ball = (h: Head, id: string, at: Vec) => ({ id: `_${G.id}${id}`, at, col: String(h), r: 0.32, ring: lit.has(id) ? YELLOW : undefined, wait: 0.05 })
   people(S, {
     boxes: [
       ...ks.map(cell),
-      ...G.top.map((h, i) => head(h, `t${i}`, [i, m], YELLOW)),
-      ...G.side.map((h, j) => head(h, `s${j}`, [-1, m - 1 - j], PINK)),
+      ...(G.balls ? [] : [...G.top.map((h, i) => head(h, `t${i}`, [i, m], YELLOW)), ...G.side.map((h, j) => head(h, `s${j}`, [-1, m - 1 - j], PINK))]),
       ...(G.op && G.op !== "tens" && !G.dice ? [{ id: `_${G.id}op`, x0: -1, x1: 0, y0: m, y1: m + 1, cell: true, tex: G.op === "×" ? "\\times" : "+", col: CHALK, fill: 0.03 }] : []),
       ...(G.titles ? [
         { id: `_${G.id}first`, x0: 0, x1: n, y0: m, y1: m + 1, name: G.titles[0], nameAt: "top" as const, tag: YELLOW, edge: false, fill: 0 },
@@ -109,7 +111,7 @@ export const grid = (G: Pairs, o: PairsO = {}) => (S: Scene) => {
       ...(o.tap ? [{ id: `_${G.id}frame`, x0: 0, x1: n, y0: 0, y1: m, cell: true, edge: false, breathe: true, fill: 0 }] : []),
       ...(o.more?.boxes ?? []),
     ],
-    dots: o.more?.dots, labs: o.more?.labs, lines: o.more?.lines,
+    dots: [...(G.balls ? [...G.top.map((h, i) => ball(h, `t${i}`, [i + 0.5, m + 0.5])), ...G.side.map((h, j) => ball(h, `s${j}`, [-0.5, m - 0.5 - j]))] : []), ...(o.more?.dots ?? [])], labs: o.more?.labs, lines: o.more?.lines,
     view: [-1.05, n + 0.05 + (o.right ?? 0), -0.05, m + 1.05 + (o.above ?? 0)],
     r: 0.4, tap: o.tap ? "box" : null, quiet: true, want: o.next === undefined ? undefined : `box:${G.id}${o.next}`,
   })

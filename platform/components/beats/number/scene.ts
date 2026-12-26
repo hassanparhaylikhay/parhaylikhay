@@ -824,6 +824,8 @@ export interface Lab {
   rel?: Vec
   /** when it goes it fades out where it was (never gone in one frame) */
   ghost?: boolean
+  /** it starts at `at` ("left") or ends there, not centred on it */
+  edge?: "left" | "right"
 }
 
 export interface Scene {

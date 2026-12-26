@@ -14,6 +14,7 @@ import type { Vec } from "../geometry"
 import { type Beat, type Walk, boxNode, look, stack } from "./kit"
 import { type Scene, BLUE, CHALK, PINK, YELLOW, ORANGE, GREEN, algTex, algValue, isCompact, later, startInput } from "./scene"
 import { speak } from "./openboard"
+import { type N, parse } from "./openmath"
 import { type PDot, type PeopleSpec, people } from "./people"
 import { type PieSector, pie, spinTo } from "./pie"
 import { pic, tapOn } from "./stat-kit"
@@ -33,6 +34,19 @@ const oneFrac = (t: string): [number, number] | null => { const m = /^(\d+)÷(\d
 /** A single number, a decimal or a percentage. */
 const oneNum = (t: string) => /^\d+(\.\d+)?%?$/.test(t)
 const lowTex = (n: number, d: number) => { const g = gcd(n, d) || 1; return d / g === 1 ? String(n / g) : `\\dfrac{${n / g}}{${d / g}}` }
+/** What a calculation with fractions comes to, worked out as on paper and left as it comes: 3/5 × 3/5 is 9/25, 24/100 + 24/100 is 48/100 (null: there is a decimal in it). */
+export function fracOf(t: string): [number, number] | null {
+  const go = (n: N): [number, number] | null => {
+    if (n.k === "num") return Number.isInteger(n.v) ? [n.v, 1] : null
+    if (n.k === "par") return go(n.n)
+    if (n.k === "mul") return n.fs.map(go).reduce((a, b) => (a && b ? [a[0] * b[0], a[1] * b[1]] : null), [1, 1])
+    if (n.k === "div") { const a = go(n.n), b = go(n.d); return a && b && b[0] ? [a[0] * b[1], a[1] * b[0]] : null }
+    if (n.k === "sum") return n.ts.map(q => { const f = go(q.n); return f && ([f[0] * (q.sg || 1), f[1]] as [number, number]) }).reduce((a, b) => { if (!a || !b) return null; const d = (a[1] * b[1]) / gcd(a[1], b[1]); return [(a[0] * d) / a[1] + (b[0] * d) / b[1], d] })
+    return null
+  }
+  const n = parse(t)
+  return n && go(n)
+}
 /** P(blue), for the line. */
 export const P = (what: string) => `P(\\text{${what}})`
 
@@ -52,6 +66,12 @@ export interface PAsk {
   dec?: boolean
   then?: (S: Scene) => void
   wait?: number
+  /** a value that is right as far as it goes: it is put on the picture, and this is what is said (null: it is not one) */
+  carry?: (S: Scene, typed: string, v: number) => string | null
+  /** what a calculation comes to is shown as it comes, not simplified */
+  raw?: boolean
+  /** what a test types (left out: the answer as a fraction) */
+  typed?: string
 }
 /** A probability typed on one line. A right one that still has to be simplified stays, and the next line finishes it. */
 export function askP(id: string, text: string, board0: (S: Scene) => void, o: PAsk): Beat {
@@ -62,7 +82,7 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
       const slips = typeof o.slips === "function" ? o.slips(S) : o.slips
       board0(S)
       startInput(S, {
-        kind: "alg", vars: [], algOps: ["×", "÷", "%"], pad: P_PAD, answer: want, typed: o.dec ? String(want) : n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`,
+        kind: "alg", vars: [], algOps: ["×", "÷", "%"], under: { number: true }, pad: P_PAD, answer: want, typed: o.typed ?? (o.dec ? String(want) : n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`),
         check: (S2, inp) => {
           const t = inp.value, v = algValue(t, {}), f = oneFrac(t), decimal = /[.%]/.test(t)
           if (v === null || !Number.isFinite(v)) return { v: "notyet", say: "That isn't finished yet." }
@@ -75,6 +95,9 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
             inp.value = ""
             return { v: "notyet", say: "That's right. Now write it in its simplest form.", hold: true }
           }
+          // one part of the way there: it goes on the picture, and the line is free for the next
+          const part = o.carry?.(S2, t, v)
+          if (part) { inp.value = ""; inp.caret = undefined; return { v: "notyet", say: part, hold: true } }
           // a decimal that goes on: three figures are enough
           if (decimal && oneNum(t)) {
             const places = (t.replace("%", "").split(".")[1] ?? "").length + (t.endsWith("%") ? 2 : 0), figures = t.replace(/[.%]/g, "").replace(/^0+/, "").length
@@ -95,11 +118,12 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
         onRight: S2 => o.then?.(S2),
       })
       const lead = o.lead ?? P("it")
+      const rawTex = (t: string) => { const f = fracOf(t); return f && f[1] !== 1 ? `\\dfrac{${f[0]}}{${f[1]}}` : lowTex(n, d) }, calcOut = (t: string) => (o.raw ? rawTex(t) : lowTex(n, d))
       S.eqFn = S2 => {
         const inp = S2.input!, calc = inp.state === "right" && !oneFrac(inp.value) && !oneNum(inp.value)
-        const last = [op("pe", "="), boxNode(S2), ...(calc ? [op("pe2", "="), atom("pv", o.dec || /[.%]/.test(inp.value) ? String(Number(want.toFixed(4))) : lowTex(n, d))] : [])]
+        const last = [op("pe", "="), boxNode(S2), ...(calc ? [op("pe2", "="), atom("pv", o.dec || /[.%]/.test(inp.value) ? String(Number(want.toFixed(4))) : calcOut(inp.value))] : [])]
         if (!S2.algLines.length) return row([atom("pl", lead), ...last])
-        return stack("pw", row([atom("pl", lead), op("pe0", "="), atom("p0", algTex(S2.algLines[0], undefined, true))]), row(last))
+        return stack("pw", row([atom("pl", lead), op("pe0", "="), atom("p0", algTex(S2.algLines[0], undefined, true)), ...(o.raw && !oneFrac(S2.algLines[0]) ? [op("pe3", "="), atom("p1", rawTex(S2.algLines[0]))] : [])]), row(last))
       }
       look(S, ["eq", "keypad"])
     },
@@ -140,30 +164,33 @@ export interface BagO {
   dur?: number
   /** its middle, for a picture with more in it */
   cx?: number
+  /** a counter that lies beside the bag, out of it; `beside`: the room for it is there already */
+  aside?: number
+  beside?: boolean
 }
 /** What the bag and its counters are made of, for a picture of their own or with more in it. */
 export function bagSpec(S: Scene, B: Bag, o: BagO = {}): Pick<PeopleSpec, "dots" | "boxes" | "view"> {
   const cols = colsOf(B), at = places(S, B), { half, top } = bagSize(B), cx = o.cx ?? 0
   const dots: (PDot & { dur?: number })[] = cols.flatMap((col, i) => {
     if (o.gone?.(i, col)) return []
-    const p = placeAt(B, at[i]), q: Vec = o.out?.i === i ? (o.out.neck ? [0, top - 0.75] : [0, top + 0.95]) : p
+    const p = placeAt(B, at[i]), q: Vec = o.aside === i ? [half + 1.3, -0.4] : o.out?.i === i ? (o.out.neck ? [0, top - 0.75] : [0, top + 0.95]) : p
     return [{ id: `k${i}`, at: [q[0] + cx, q[1]] as Vec, col, ring: o.ring?.(i, col) ? YELLOW : undefined, op: o.dim?.(i, col) ? 0.3 : undefined, dur: o.dur }]
   })
   // (the one that comes out is drawn over the others)
   if (o.out) { const k = dots.findIndex(q => q.id === `k${o.out!.i}`); if (k >= 0) dots.push(...dots.splice(k, 1)) }
-  return { dots, boxes: [{ id: "bag", bag: true, x0: cx - half, x1: cx + half, y0: -0.85, y1: top, fill: 0.07 }], view: [cx - half, cx + half, -0.95, top + 1.45] }
+  return { dots, boxes: [{ id: "bag", bag: true, x0: cx - half, x1: cx + half, y0: -0.85, y1: top, fill: 0.07 }], view: [cx - half, cx + half + (o.beside || o.aside !== undefined ? 1.9 : 0), -0.95, top + 1.45] }
 }
 export const bag = (B: Bag, o: BagO = {}) => (S: Scene) => { people(S, { ...bagSpec(S, B, o), r: 0.44, tap: o.tap === "bag" ? "box" : o.tap ?? null, want: o.want }) }
 /** Shake the bag and take one out at random; `then` gets which one. */
-function takeOne(S: Scene, B: Bag, then: (S: Scene, i: number) => void) {
+export function takeOne(S: Scene, B: Bag, then: (S: Scene, i: number) => void, beside = false) {
   const { n } = bagSize(B), mix = Array.from({ length: n }, (_, i) => i)
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]] }
   S.saved[bagKey(B)] = mix
-  bag(B, { dur: 0.7 })(S)
+  bag(B, { dur: 0.7, beside })(S)
   const i = Math.floor(Math.random() * n)
   later(S, 0.8, S2 => {
-    bag(B, { out: { i, neck: true }, dur: 0.5 })(S2)
-    later(S2, 0.5, S3 => { bag(B, { out: { i }, dur: 0.5 })(S3); later(S3, 0.65, S4 => then(S4, i)) })
+    bag(B, { out: { i, neck: true }, dur: 0.5, beside })(S2)
+    later(S2, 0.5, S3 => { bag(B, { out: { i }, dur: 0.5, beside })(S3); later(S3, 0.65, S4 => then(S4, i)) })
   })
 }
 /** Taps on the bag, each taking a counter out and putting it back. `says` gets the colours so far, and is what comes up in the phrase. */

@@ -91,6 +91,7 @@ const PICKS = {
   "relative-frequency": "p-look",
   "possibility-diagrams": "d-p7",
   "probability-from-venn-diagrams": "v-or-tap",
+  "tree-diagrams": "m-big",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -134,7 +135,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1", "relative-frequency", "possibility-diagrams", "probability-from-venn-diagrams",
+  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1", "relative-frequency", "possibility-diagrams", "probability-from-venn-diagrams", "tree-diagrams",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
@@ -189,6 +190,7 @@ const WAIT = {
   "equations-with-fractions": 4800,
   "sequences": 5200,
   "reading-cumulative-frequency": 6600,
+  "tree-diagrams": 16000,
 }
 
 const W = 1280, H = 800, SCALE = 2

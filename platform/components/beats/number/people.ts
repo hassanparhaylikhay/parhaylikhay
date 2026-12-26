@@ -80,7 +80,7 @@ export interface PBox {
   breathe?: boolean
 }
 export interface PLine { id: string; a: Vec; b: Vec; /** not straight: through these points. What is added at its end is drawn on from where it was */ pts?: Vec[]; col?: string; w?: number; dash?: boolean; heads?: "end" | "both" }
-export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: number; phrase?: boolean; pulse?: boolean; /** it is written from `at` to the right (or ends there), no bigger than the dots beside it, not centred on it */ from?: "left" | "right" }
+export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: number; phrase?: boolean; pulse?: boolean; /** it is written from `at` to the right (or ends there), no bigger than the dots beside it, not centred on it */ from?: "left" | "right"; /** never bigger than this many of the picture's units */ fit?: number }
 /** Something to pull along: up and down, or left and right. */
 export interface PGrip { at: Vec; axis: "x" | "y"; lo: number; hi: number; snap: number }
 
@@ -363,7 +363,7 @@ export function peopleLabels(S: Scene, L: Layout, out: Lab[]) {
       }
       if (b.cell) {
         // (as big as the box has room for; a box that is typed in shows what is typed)
-        const w = c[0] - a[0], mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], fit = (t: string) => Math.min(g.sz * 1.3, w * 0.62, ((w - 5) / Math.max(1, plainLen(`$${t}$`))) * 1.75)
+        const w = c[0] - a[0], mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], small = (t: string) => t.includes("\\tfrac"), fit = (t: string) => Math.min(g.sz * (small(t) ? 1.75 : 1.3), small(t) ? (c[1] - a[1]) * 0.74 : w * 0.62, ((w - 5) / Math.max(1, plainLen(`$${t}$`))) * 1.75)
         if (b.box !== undefined && S.input?.kind === "multi") {
           const inp = S.input, tex = boxTex(inp, b.box), was = inp.state === "wrong" && !inp.okBox?.[b.box], sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0
           if (tex) out.push({ key: `${tag}pt-${b.id}-${tex}`, tex, col: was ? QUIET : inp.state === "right" ? GREEN : CHALK, at: [mid[0] + sway, mid[1]], size: fit(tex), op: e, exact: true })
@@ -373,8 +373,8 @@ export function peopleLabels(S: Scene, L: Layout, out: Lab[]) {
       if (b.tex) out.push({ key: `${tag}pt-${b.id}-${b.tex}`, tex: b.tex, col: b.texCol ?? b.col ?? BLUE, at: b.texAt === "in" ? [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] : [(a[0] + c[0]) / 2, a[1] - g.sz * 0.85], size: g.sz * 1.15, op: e, exact: true, fade: 0.4, ghost: true })
     }
     for (const l of set.labs) {
-      const size = (l.from ? Math.min(g.sz, P.r * g.u * 1.25) : g.sz) * (l.size ?? 1), p = g.P(l.at), off = plainLen(l.tex) * size * 0.255
-      out.push({ key: `${tag}pl-${l.id}-${l.tex}`, tex: l.tex, col: l.col ?? CHALK, at: l.from ? [p[0] + (l.from === "left" ? off : -off), p[1]] : p, size, op: f * op * clamp((S.time - l.t0) / 0.5, 0, 1), exact: true, phrase: l.phrase, pulse: l.pulse })
+      const size = (l.from ? Math.min(g.sz, P.r * g.u * 1.25) : g.sz) * (l.size ?? 1), fit = l.fit ? l.fit * g.u : Infinity
+      out.push({ key: `${tag}pl-${l.id}-${l.tex}`, tex: l.tex, col: l.col ?? CHALK, at: g.P(l.at), edge: l.from, size: Math.min(size, fit), op: f * op * clamp((S.time - l.t0) / 0.5, 0, 1), exact: true, phrase: l.phrase, pulse: l.pulse })
     }
   }
   P.going.forEach(q => { const f = 1 - (S.time - q.t) / PGONE; if (f > 0) put(q, f, `x${q.t.toFixed(2)}`) })

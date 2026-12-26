@@ -1635,7 +1635,7 @@ function Links({ S }: { S: Scene }) {
   return <svg className={styles.svg} viewBox={`0 0 ${S.w} ${S.h}`} width={S.w} height={S.h} aria-hidden style={{ opacity: S.vis.eq.v }}>{out}</svg>
 }
 
-const place = (p: Vec): React.CSSProperties => ({ transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)` })
+const place = (p: Vec, edge?: "left" | "right"): React.CSSProperties => ({ transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(${edge === "left" ? 0 : edge ? -100 : -50}%, -50%)` })
 
 /** A piece of the working being carried by the finger. */
 function Carried({ S }: { S: Scene }) {
@@ -1656,7 +1656,7 @@ function Labels({ S }: { S: Scene }) {
         const op = l.op * (l.fade ? clamp((S.time - born) / l.fade, 0, 1) : 1)
         if (op < 0.01 || !l.tex) return null
         return (
-          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: op, whiteSpace: "nowrap", ...(l.col === "#0d1216" ? { textShadow: "none" } : {}), ...(l.words || l.phrase ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
+          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p, l.edge), color: l.col, fontSize: l.size, opacity: op, whiteSpace: "nowrap", ...(l.col === "#0d1216" ? { textShadow: "none" } : {}), ...(l.words || l.phrase ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
             {l.phrase ? <Phrase text={l.tex} /> : l.words ? <span>{l.tex}</span> : <Tex tex={l.tex} />}
           </div>
         )

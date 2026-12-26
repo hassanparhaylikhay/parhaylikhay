@@ -92,6 +92,7 @@ import WholeLesson from "./number/WholeLesson"
 import TrialsLesson from "./number/TrialsLesson"
 import PairsLesson from "./number/PairsLesson"
 import VennPLesson from "./number/VennPLesson"
+import PTreeLesson from "./number/PTreeLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -742,6 +743,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Pick a student at random from a Venn diagram, find the parts a question asks for, and count them. Then pick from one circle only.",
     topicHref: "/dashboard/maths/08/03",
     Lesson: VennPLesson,
+  },
+  "tree-diagrams": {
+    title: "Tree diagrams",
+    description: "Why you multiply along a path and add the paths you want, from a grid of pairs to a tree you fill in yourself. Seven past paper questions.",
+    topicHref: "/dashboard/maths/08/03",
+    Lesson: PTreeLesson,
   },
 }
 

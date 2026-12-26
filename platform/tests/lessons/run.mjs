@@ -120,6 +120,7 @@ const LESSONS = [
   ["trials", "relative-frequency"],
   ["pairs", "possibility-diagrams"],
   ["vennp", "probability-from-venn-diagrams"],
+  ["ptree", "tree-diagrams"],
   ["speed", "speed-time-graphs"],
   ["graphs", "graphs-of-functions"],
   ["sketch", "sketching-curves"],
