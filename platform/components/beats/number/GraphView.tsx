@@ -283,7 +283,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
         if (!q.cross) out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={8 * k} fill={YELLOW} opacity={u} />)
       }
       if (q.cross) out.push(<path key={`pt${q.id}`} d={`M ${px - 6 * k} ${py - 6 * k} L ${px + 6 * k} ${py + 6 * k} M ${px - 6 * k} ${py + 6 * k} L ${px + 6 * k} ${py - 6 * k}`} stroke={gaps.has(q.id) && gaps.get(q.id)!.up < 0 ? ORANGE : q.drag ? YELLOW : q.col} strokeWidth={2.6} strokeLinecap="round" opacity={u} />)
-      else if (!q.drag) out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={(G.square ? 6 : 5.5) * k} fill={q.col} opacity={u}>{q.pulse ? breathe(0.5, 1, "1.4s") : null}</circle>)
+      else if (!q.drag) out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={(q.room ? clamp(0.34 * Math.min(q.room[0] * g.ux, q.room[1] * g.uy), 3.6, 11) : G.square ? 6 : 5.5) * k} fill={q.col} opacity={u}>{q.pulse ? breathe(0.5, 1, "1.4s") : null}</circle>)
     }
   }
   if (!G0.square) out.push(<clipPath key="gclipdef" id="pl-gclip"><rect x={g.X0 - 3} y={g.Y0 - 3} width={g.W + 6} height={g.H + 6} /></clipPath>)

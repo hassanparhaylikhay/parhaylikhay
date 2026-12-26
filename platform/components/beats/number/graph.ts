@@ -57,6 +57,8 @@ export interface GPt {
   glide?: boolean
   /** a ring round it: look here */
   ring?: string
+  /** it is a person with this much room, along and up: drawn as big as that allows */
+  room?: Vec
   /** its label is a phrase (words with $maths$) */
   phrase?: boolean
   /** dashed lines from it down to the bottom axis and across to the side, wherever it is dragged */

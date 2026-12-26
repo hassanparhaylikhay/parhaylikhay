@@ -85,6 +85,7 @@ import GroupedLesson from "./number/GroupedLesson"
 import ScatterLesson from "./number/ScatterLesson"
 import CumFreqLesson from "./number/CumFreqLesson"
 import CumReadLesson from "./number/CumReadLesson"
+import HistLesson from "./number/HistLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -692,6 +693,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Slide a dot along the curve to find how many are below a height, the median, the quartiles and any percentile, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/06",
     Lesson: CumReadLesson,
+  },
+  histograms: {
+    title: "Histograms",
+    description: "Spread the same students over a wider group to see why the bar gets lower, find frequency densities, draw the bars yourself and read them back, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/07",
+    Lesson: HistLesson,
   },
 }
 
