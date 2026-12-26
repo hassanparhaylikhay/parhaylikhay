@@ -2,7 +2,7 @@
 
 import type { Vec } from "../geometry"
 import { type Scene, type Layout, GRID, BLUE, YELLOW, PINK, GREEN, clamp, smooth, drawnBox } from "./scene"
-import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaPts, GONE } from "./graph"
+import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, GONE } from "./graph"
 
 const AXIS = "#888780"
 const MAJOR = "#3b4247"
@@ -145,7 +145,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     for (const a of G.areas) {
       const e = clamp((S.time - a.t0) / 0.6, 0, 1)
       if (e <= 0) continue
-      const ps = areaPts(G, a).map(q => P(q[0], q[1]))
+      const ps = areaNow(S, G, a).map(q => P(q[0], q[1]))
       if (ps.length < 3) continue
       const edge = a.edge !== false
       const fo = G === G0 || G.areas === G0.areas ? S.dl[`ga:${a.id}`] ?? a.op ?? (a.lit ? 0.3 : 0.15) : a.op ?? (a.lit ? 0.3 : 0.15)
@@ -309,7 +309,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
   // the handle: a point to drag up and down, on a faint track
   if (G.handle) {
     const H = G.handle
-    const [hx, hy] = P(H.x, H.y)
+    const [hx, hy] = P(H.x, H.glide ? S.dl["gh:y"] ?? H.y : H.y)
     const t0 = P(H.x, H.lo), t1 = P(H.x, H.hi)
     out.push(<line key="htr" x1={hx} y1={Math.max(g.Y0, t1[1])} x2={hx} y2={Math.min(g.Y1, t0[1])} stroke={H.col} strokeOpacity={0.22} strokeWidth={2} strokeDasharray="3 6" />)
     out.push(<circle key="hhalo" cx={hx} cy={hy} r={16} fill={H.col} fillOpacity={0.16}>{breathe(0.4, 1, "1.6s")}</circle>)

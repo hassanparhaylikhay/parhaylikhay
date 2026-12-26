@@ -5,8 +5,12 @@ import styles from "../beats.module.css"
 import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
 import GraphView from "./GraphView"
+import LensView from "./LensView"
 import FigView from "./FigView"
 import GeoView from "./GeoView"
+import DTableView from "./DTableView"
+import PeopleView from "./PeopleView"
+import PieView from "./PieView"
 import { eqCentre, eqSeen, measure } from "../equation"
 import type { Vec } from "../geometry"
 import {
@@ -68,6 +72,10 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <GraphView S={S} L={L} />
           <FigView S={S} L={L} />
           <GeoView S={S} L={L} />
+          <DTableView S={S} L={L} />
+          <PieView S={S} L={L} />
+          <PeopleView S={S} L={L} />
+          <LensView S={S} L={L} />
           <SeqView S={S} L={L} />
         </g>
       </svg>
@@ -1632,7 +1640,7 @@ function Labels({ S }: { S: Scene }) {
         const op = l.op * (l.fade ? clamp((S.time - born) / l.fade, 0, 1) : 1)
         if (op < 0.01 || !l.tex) return null
         return (
-          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: op, whiteSpace: "nowrap", ...(l.words || l.phrase ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
+          <div key={l.key} data-k={l.key} className={`${styles.label} ${l.pulse ? styles.pulse : ""}`} style={{ ...place(p), color: l.col, fontSize: l.size, opacity: op, whiteSpace: "nowrap", ...(l.col === "#0d1216" ? { textShadow: "none" } : {}), ...(l.words || l.phrase ? { fontWeight: 500, letterSpacing: "0.01em" } : {}) }}>
             {l.phrase ? <Phrase text={l.tex} /> : l.words ? <span>{l.tex}</span> : <Tex tex={l.tex} />}
           </div>
         )

@@ -22,9 +22,11 @@
 import { type Vec, type Rect, clamp } from "../geometry"
 import { type Scene, type Spring, type Lab, type Layout, spring, isCompact, drawnBox, DIM, QUIET } from "./scene"
 
+import { type GLens, lensLabels, lensTap } from "./lens"
+
 const CHALKISH = "#e8e6e0", GREENISH = "#0fee89"
 
-export interface GTick { v: number; tex: string }
+export interface GTick { v: number; tex: string; /** words, not maths */ phrase?: boolean }
 export interface GLine {
   id: string; pts: Vec[]; col: string; t0: number
   /** seconds the pen takes */
@@ -85,7 +87,7 @@ export interface GPen {
   px: Vec
 }
 /** A point dragged up and down at a fixed x (the lesson redraws the curve from it). */
-export interface GHandle { x: number; y: number; lo: number; hi: number; snap: number; col: string }
+export interface GHandle { x: number; y: number; lo: number; hi: number; snap: number; col: string; /** it glides from step to step (with the bar it pulls) */ glide?: boolean }
 export interface GRead {
   id: string; x: number; y: number; col: string; t0: number
   /** "x": up from the x axis to the point, then across to the y axis; "y": the other way */
@@ -118,10 +120,16 @@ export interface GArea {
   id: string; pts: Vec[]; col: string; t0: number; tex?: string; /** where its size is written (else its middle) */ labAt?: Vec; lit?: boolean
   /** a region of a plane: the part (out to its fading edge) where a·x + b·y + c ≥ 0 for every [a, b, c] (its corners are worked out) */
   cut?: [number, number, number][]
+  /** its label is a phrase, written from `labAt` to the right (a key) */
+  labStart?: boolean
   /** how strongly it is filled (else 0.15, lit 0.3) */
   op?: number
   /** its outline (default on) */
   edge?: boolean
+  /** a bar: it grows up from its foot as it comes */
+  rise?: boolean
+  /** the same area while its id is: its corners glide to their new places */
+  glide?: boolean
 }
 export interface GSpan { id: string; x0: number; x1: number; y: number; col: string; tex: string; t0: number; below?: boolean }
 /** A road over the graph: a walker on it moves as `line` is drawn. */
@@ -157,6 +165,9 @@ export interface Graph {
   want?: string[]
   /** a coordinate plane: the same size for a unit both ways, a grid line every unit, the grid fading out past the last numbers */
   square: boolean
+  /** a chart: bigger writing, and (when its small lines are too close to count) a tap to look closer */
+  big: boolean
+  lens: GLens | null
   /** when it was drawn in (its grid lines grow out from the axes) */
   born: number
   /** where a test should drag a point to (id: "x,y") */
@@ -192,6 +203,7 @@ export interface GraphSpec {
   snap?: Vec
   want?: string[]
   square?: boolean
+  big?: boolean
   dragWant?: Record<string, string>
 }
 
@@ -213,6 +225,15 @@ export function areaPts(G: Graph, a: GArea): Vec[] {
   }
   return poly
 }
+/** An area's corners as drawn now: on their way to a new place, or growing up from its foot. */
+export function areaNow(S: Scene, G: Graph, a: GArea): Vec[] {
+  let ps = areaPts(G, a)
+  if (a.glide) ps = ps.map((p, i) => [S.dl[`gac:${a.id}:${i}x`] ?? p[0], S.dl[`gac:${a.id}:${i}y`] ?? p[1]])
+  const u = a.rise ? clamp((S.time - a.t0) / 1.2, 0, 1) : 1
+  if (u >= 1) return ps
+  const e = u * u * (3 - 2 * u), foot = Math.min(...ps.map(p => p[1]))
+  return ps.map(p => [p[0], foot + (p[1] - foot) * e])
+}
 /** A graph. Items already up with the same id (and the same shape) keep their start time, so they are not drawn again. */
 export function graph(S: Scene, o: GraphSpec): Graph {
   // the same graph while its range is; a coordinate plane stays itself over a new range too (it glides there)
@@ -224,7 +245,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
   const samePt = (x: GPt, p: { id: string; x: number; y: number; glide?: boolean; drag?: GDragPt }) => x.id === p.id && ((p.glide || p.drag) ? true : x.x === p.x && x.y === p.y)
   const sameRead = (x: GRead, r: { id: string; x: number; y: number; from: GRead["from"] }) => x.id === r.id && x.x === r.x && x.y === r.y && x.from === r.from
   const sameTri = (x: GTri, r: { id: string; from?: string; to?: string; a: Vec; b: Vec }) => x.id === r.id && (r.from ? x.from === r.from && x.to === r.to : sameVecs([x.a, x.b], [r.a, r.b]))
-  const sameArea = (x: GArea, r: { id: string; pts: Vec[]; cut?: [number, number, number][] }) => x.id === r.id && (r.cut ? JSON.stringify(x.cut) === JSON.stringify(r.cut) : sameVecs(x.pts, r.pts))
+  const sameArea = (x: GArea, r: { id: string; pts: Vec[]; cut?: [number, number, number][]; glide?: boolean }) => x.id === r.id && (r.glide ? x.pts.length === r.pts.length : r.cut ? JSON.stringify(x.cut) === JSON.stringify(r.cut) : sameVecs(x.pts, r.pts))
   const sameSpan = (x: GSpan, r: { id: string; x0: number; x1: number }) => x.id === r.id && x.x0 === r.x0 && x.x1 === r.x1
   // what was up and is not now fades out where it was
   const going: GGoing[] = (old?.going ?? []).filter(b => S.time - b.t < GONE)
@@ -265,7 +286,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
     ruler: o.ruler ? { ...o.ruler, turn: o.ruler.turn ?? true, m: old?.ruler?.turn && old.ruler.at[0] === o.ruler.at[0] && old.ruler.at[1] === o.ruler.at[1] && o.ruler.turn !== false ? old.ruler.m : o.ruler.m, t0: old?.ruler && old.ruler.at[0] === o.ruler.at[0] ? old.ruler.t0 : t(o.ruler.at0) } : null,
     handle: o.handle ? { ...o.handle, col: o.handle.col ?? "#fff067" } : null, pen: null, move: null,
     tap: o.tap ?? null, snap: o.snap ?? [o.xm || o.xs, o.ym || o.ys], want: o.want,
-    square: !!o.square, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
+    square: !!o.square, big: !!o.big, lens: old?.lens ?? null, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
     vis: old ? old.vis : spring(),
     going,
   }
@@ -308,7 +329,7 @@ const letters = (tex: string) => tex.replace(/\\color\{[^}]*\}/g, "").replace(/\
 export function graphGeom(S: Scene, G0: Graph, box: Rect, fit = false) {
   const G = fit ? G0 : viewOf(S, G0)
   const compact = isCompact(S)
-  const sz = compact ? 12.5 : 15
+  const sz = G.big ? (compact ? 14 : clamp((box.y1 - box.y0) / 19, 16, 21)) : compact ? 12.5 : 15
   const tk = graphTicks(G)
   const yLab = Math.max(1, ...tk.y.map(t => letters(t.tex)))
   // a short room (a small phone under a question card): the road and the axes' names go, the margins tighten;
@@ -529,14 +550,14 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
   const both = G.mid && G.x0 <= 0 && G.x1 >= 0 && G.y0 <= 0 && G.y1 >= 0
   const xNumY = G.mid ? ay + sz * 1.0 : g.Y1 + sz * 1.0
   // a sketch's few values are what it is for: written clearly
-  const tickCol = G.sketch ? CHALKISH : DIM, tickSz = G.sketch ? sz * 1.2 : sz
+  const tickCol = G.sketch || G.big ? CHALKISH : DIM, tickSz = G.sketch ? sz * 1.2 : sz
   const yNumX = (w: number) => (G.mid ? ax : g.X0) - sz * (0.45 + 0.31 * w)
   g.ticks.x.forEach((t, i) => {
     const ex = edge(t.v, G.x0, G.x1, G.xs)
     if (ex <= 0.01 || nth(t.v, i, G0.x0, G.xs) % xEvery) return
     if (both && Math.abs(t.v) < 1e-9) return
     if (G.xTicks && crowded(t, g.ticks.x, v => g.P(v, G.y0)[0], plainW(t.tex)))  return
-    out.push({ key: `gx-${t.v}`, tex: t.tex, col: tickCol, at: [g.P(t.v, G.y0)[0] + (G.mid && Math.abs(t.v - xAxV) < 1e-9 ? sz * 0.5 : 0), xNumY + (G.sketch ? sz * 0.25 : 0)], size: tickSz, op: op * 0.95 * ex, exact: true, fade: 0.4 })
+    out.push({ key: `gx-${t.v}`, tex: t.tex, col: tickCol, at: [g.P(t.v, G.y0)[0] + (G.mid && Math.abs(t.v - xAxV) < 1e-9 ? sz * 0.5 : 0), xNumY + (G.sketch ? sz * 0.25 : 0)], size: tickSz, op: op * 0.95 * ex, exact: true, fade: 0.4, phrase: t.phrase })
   })
   g.ticks.y.forEach((t, i) => {
     const ey = edge(t.v, G.y0, G.y1, G.ys)
@@ -708,8 +729,8 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
   }
   for (const a of G.areas) {
     if (!a.tex) continue
-    const c = a.labAt ? g.P(a.labAt[0], a.labAt[1]) : centroid(areaPts(G, a).map(p => g.P(p[0], p[1])))
-    out.push({ key: `ga-${a.id}`, tex: a.tex, col: a.col, at: c, size: sz * 1.15, op: op * fadeIn(a.t0 + 0.4), exact: true })
+    const c = a.labAt ? g.P(a.labAt[0], a.labAt[1]) : centroid(areaNow(S, G, a).map(p => g.P(p[0], p[1])))
+    out.push({ key: `ga-${a.id}`, tex: a.tex, col: a.labStart ? CHALKISH : a.col, at: a.labStart ? [c[0] + letters(a.tex) * sz * 0.26, c[1]] : c, size: a.labStart ? sz : sz * 1.15, op: op * fadeIn(a.t0 + 0.4), exact: true, phrase: a.labStart })
     if (G.square) taken.push(boxOf(c, a.tex, sz * 1.15))
   }
   for (const s of G.spans) {
@@ -763,6 +784,7 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     out.push({ key: "g-r0", tex: G.road.names[0], col: QUIET, at: [g.road.x0, g.road.y - sz * 1.25], size: sz * 1.15, op, phrase: true, exact: true })
     out.push({ key: "g-r1", tex: G.road.names[1], col: QUIET, at: [g.road.x1, g.road.y - sz * 1.25], size: sz * 1.15, op, phrase: true, exact: true })
   }
+  if (G.big) lensLabels(S, G, g, op, out)
 }
 /** Does a segment pass through a box (shrunk a little, so a line only grazing its edge does not count)? */
 function segHitsBox(a: Vec, b: Vec, box: number[]): boolean {
@@ -800,7 +822,9 @@ const centroid = (ps: Vec[]): Vec => [ps.reduce((s, p) => s + p[0], 0) / ps.leng
 /** A tap on the graph, if it is listening: a place on the grid, a section of a line, or an area. */
 export function graphTap(S: Scene, p: Vec, L: Layout): boolean {
   const G = S.graph
-  if (!G || !G.tap || !S.onGraph || G.vis.t < 0.5) return false
+  if (!G || G.vis.t < 0.5) return false
+  if (!G.tap && G.big && !G.handle) return lensTap(S, G, graphGeom(S, G, drawnBox(S, L, "graph")), p)
+  if (!G.tap || !S.onGraph) return false
   const g = graphGeom(S, G, drawnBox(S, L, "graph"))
   if (g.none) return false
   if (G.tap === "grid") {

@@ -76,6 +76,9 @@ import AlgIndicesLesson from "./number/AlgIndicesLesson"
 import FracEqLesson from "./number/FracEqLesson"
 import SeqLesson from "./number/SeqLesson"
 import PropLesson from "./number/PropLesson"
+import SortingLesson from "./number/SortingLesson"
+import BarsLesson from "./number/BarsLesson"
+import PieLesson from "./number/PieLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -629,6 +632,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Draw a shape, cut it into triangles, walk round it, and find out what its angles add up to. Solve past paper questions angle by angle, and check yourself at the end.",
     topicHref: "/dashboard/maths/04/06",
     Lesson: PolygonAnglesLesson,
+  },
+  "sorting-data": {
+    title: "Sorting data",
+    description: "Sort a class of students yourself, one dot at a time, and turn the counts into a table. Tally marks, groups, groups for measurements like 10 < m ≤ 20, and two-way tables, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/01",
+    Lesson: SortingLesson,
+  },
+  "bar-charts": {
+    title: "Bar charts and pictograms",
+    description: "Stack a class of students into bars and pull a chart up round them. Read a scale, draw your own bar chart, compare boys and girls side by side and stacked, and draw a pictogram from its key, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/04",
+    Lesson: BarsLesson,
+  },
+  "pie-charts": {
+    title: "Pie charts",
+    description: "Give everyone an equal slice of a circle and find out where the angles come from. Draw a pie chart with a protractor, go back from an angle to the number of people, and see why two pie charts can fool you, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/04",
+    Lesson: PieLesson,
   },
 }
 

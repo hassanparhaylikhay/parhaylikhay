@@ -75,6 +75,9 @@ const PICKS = {
   "equation-of-a-line": "e-pts",
   "parallel-and-perpendicular": "pe-meet",
   "regions-and-inequalities": "h-R",
+  "sorting-data": "c1",
+  "bar-charts": "fb-stack",
+  "pie-charts": "sl-name",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -118,6 +121,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
+  "sorting-data",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",

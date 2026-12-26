@@ -95,7 +95,8 @@ export function sentencesOf(text: string): string[] {
 
 /**
  * A phrase of plain words with $...$ maths inside it. A word the student
- * should learn is written *like this*: it shows in yellow. With `apart`, a
+ * should learn is written *like this*: it shows in yellow. One in the colour of
+ * its part of the picture is written *b:boys* (blue) or *p:girls* (pink). With `apart`, a
  * line ends between two sentences rather than inside one.
  */
 export function Phrase({ text, apart = false }: { text: string; apart?: boolean }) {
@@ -108,13 +109,16 @@ export function Phrase({ text, apart = false }: { text: string; apart?: boolean 
   )
 }
 
+/** *b:boys*: the word, and its colour when it has one of its own. */
+const toned = (b: string): { t: string; col?: string } => { const m = /^\*([bp]):(.+)\*$/.exec(b); return m ? { t: m[2], col: m[1] === "b" ? "#00abfa" : "#ff4670" } : { t: b.slice(1, -1) } }
+
 function Words({ text }: { text: string }) {
   const bits = text.split(/(\*[^*]+\*)/g).filter(Boolean)
   return (
     <>
       {bits.map((b, i) =>
         b.length > 2 && b.startsWith("*") && b.endsWith("*")
-          ? <span key={i} className={styles.keyword}>{b.slice(1, -1)}</span>
+          ? <span key={i} className={styles.keyword} style={toned(b).col ? { color: toned(b).col } : undefined}>{toned(b).t}</span>
           : <span key={i}>{b}</span>,
       )}
     </>
@@ -125,7 +129,7 @@ function Words({ text }: { text: string }) {
 export function phraseHtml(text: string, apart = false): string {
   if (apart) return sentencesOf(text).map(s => `<span class="${styles.sentence}">${phraseHtml(s)}</span>`).join(" ")
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-  const words = (t: string) => t.split(/(\*[^*]+\*)/g).filter(Boolean).map(b => (b.length > 2 && b.startsWith("*") && b.endsWith("*") ? `<span class="${styles.keyword}">${esc(b.slice(1, -1))}</span>` : `<span>${esc(b)}</span>`)).join("")
+  const words = (t: string) => t.split(/(\*[^*]+\*)/g).filter(Boolean).map(b => (b.length > 2 && b.startsWith("*") && b.endsWith("*") ? `<span class="${styles.keyword}">${esc(toned(b).t)}</span>` : `<span>${esc(b)}</span>`)).join("")
   const bit = (b: Bit) => ("tex" in b ? `<span>${texHtml(b.tex)}</span>` : words(b.words))
   return phrasePieces(text).map(p => (p.length > 1 ? `<span class="${styles.together}">${p.map(bit).join("")}</span>` : bit(p[0]))).join("")
 }

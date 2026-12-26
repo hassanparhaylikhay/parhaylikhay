@@ -232,6 +232,8 @@ async function playNumber(slug, name, special = {}) {
       })(),
       // a part of the figure to drag: from its middle to where it fits
       fdrag: S.onFigDrop && window.__beatApi.figDrag ? window.__beatApi.figDrag(S) : null,
+      // the people, a table of data or a pie chart: a tap, something carried, or a line turned round
+      stat: window.__beatApi.statWant ? window.__beatApi.statWant(S) : null,
       // the end of a tile to drag
       pull: S.onPull && window.__beatApi.pullTo ? window.__beatApi.pullTo(S) : null,
       // a graph tap: "x,y" a place on the grid, "line:seg" the middle of a section, else an area's middle
@@ -307,6 +309,7 @@ async function playNumber(slug, name, special = {}) {
       await path(pts); await sleep(1100); return true
     }
     if (L.fdrag) { await drag(L.fdrag.from, L.fdrag.to, 24); await sleep(1100); return true }
+    if (L.stat) { const w = L.stat; if (w.tap) await tap(w.tap[0], w.tap[1]); else if (w.path) await path(w.path); else await drag(w.from, w.to, 20); await sleep(w.tap ? 600 : 1000); return true }
     if (L.pull) { await drag(L.pull.from, L.pull.to, 24); await sleep(900); return true }
     if (L.mover) {
       // a hand that follows the line to match, in time with the clock
@@ -331,11 +334,14 @@ async function playNumber(slug, name, special = {}) {
   /** Solve a doing beat: act until it moves on (a playing beat: its arrow). */
   const solve = async (id, ms = 60000) => {
     const t0 = now()
+    let shot = false
     while (now() - t0 < ms) {
       if ((await idNow()) !== id) return true
       const did = await act()
       if (!did) {
         // nothing left to do: a playing beat offers its arrow, a doing beat moves on by itself
+        // (SHOTS=dir: a picture of each beat as it stands once it is solved)
+        if (process.env.SHOTS && !shot && (await idNow()) === id) { shot = true; await sleep(700); if ((await idNow()) === id) await page.screenshot({ path: `${process.env.SHOTS}-${id}.png` }) }
         if (await moved(id, 4000)) return true
         const cta = await page.$("[class*=ctaWrap] button")
         if (cta) { await next(); return true }

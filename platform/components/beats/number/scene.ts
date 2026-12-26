@@ -26,6 +26,10 @@ import { phraseHeight, noteHeight, cardTextHeight, choicesHeight } from "../text
 import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
 import { type Geo, geoHeld, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
+import type { People } from "./people"
+import { type DTable, dtableNeed } from "./dtable"
+import type { Pie } from "./pie"
+import { statBox, statDown, statHeld, statLabels, statMove, statNeed, statStep, statTap, statUp } from "./stats"
 import { turnBy } from "./turn"
 import type { Page } from "./openboard"
 import { type Spot, type Under, FC, FN_TEX, FO, canGrow, cutOut, holeAt, loosen, openBr, partAt, powerOpen, tighten } from "./fracline"
@@ -661,7 +665,7 @@ export function seq(S: Scene, o: { rows: Timed<SRow>[]; hops?: Timed<SHop>[]; do
   return Q
 }
 
-export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "graph", "fig", "geo"] as const
+export const PIECES = ["tiles", "grid", "trees", "venn", "lists", "area", "dots", "cubes", "ptable", "bars", "hops", "squares", "ladder", "strip", "nest", "xgrid", "rods", "rect", "mbar", "years", "dline", "sets", "scale", "tbl", "packs", "dcol", "atiles", "abox", "iline", "fmach", "curve", "seq", "people", "dtable", "pie", "graph", "fig", "geo"] as const
 export type PieceKey = typeof PIECES[number]
 
 /** Words or maths at a screen point (a beat puts these where it wants them). */
@@ -792,6 +796,9 @@ export type Drag =
   | { kind: "atile"; start: Vec; was: number; moved: number }
   /** a solid being turned (`at`: where the finger was last, and when it last moved) */
   | { kind: "turn"; p: Vec; at: number; v: Vec; moved: number }
+  /** a person carried (or the grip of a bar), and the line turned round a pie chart */
+  | { kind: "people"; what: string; p: Vec; start: Vec; moved: number }
+  | { kind: "pie"; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab {
@@ -844,6 +851,9 @@ export interface Scene {
   graph: Graph | null
   fig: Fig | null
   geo: Geo | null
+  people: People | null
+  dtable: DTable | null
+  pie: Pie | null
   onGraph: ((S: Scene, hit: GHit) => void) | null
   /** a graph's handle, ruler or trace moved (done: let go) */
   onGraphDrag: ((S: Scene, what: GDrag, v: number, done: boolean) => void) | null
@@ -885,7 +895,7 @@ export interface Scene {
   /** small hops over pieces of the working (the point moving one place a hop), each counted */
   overArcs: { over: string; t0: number; col: string; dir: 1 | -1; label?: string }[]
   /** two pictures side by side on a wide screen (else one over the other) */
-  beside: boolean
+  beside: boolean | number
   /** room kept for the keypad and the working, so the picture never moves when they come; `side` puts the keypad beside the working on a wide screen */
   room: { keys: boolean; eq: number; keyRows?: number; side?: boolean; /** with side: the working goes in the keypad's column, over it */ col?: boolean }
   tags: Tag[]
@@ -992,7 +1002,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, geo: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, geo: null, people: null, dtable: null, pie: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], marks: [], gone: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, dropOn: {}, onAtomDrop: null,
@@ -1628,6 +1638,9 @@ const WEIGHT: Record<PieceKey, (S: Scene) => number> = {
   graph: () => 1.7,
   fig: () => 1.4,
   geo: () => 1.7,
+  people: () => 1.4,
+  dtable: S => dtableNeed(S) / 130,
+  pie: () => 1.7,
 }
 const pieceOf = (S: Scene, k: PieceKey): { vis: Spring } | null => S[k] as { vis: Spring } | null
 
@@ -1663,19 +1676,20 @@ function phraseEnd(w: number, text: string | string[], exact = false): number {
 export const pictured = (S: Scene) => PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5)
 /** The height the picture needs to be read, in px (0: none is up). */
 function pictureNeed(S: Scene): number {
-  const G = S.graph
-  if (G && G.vis.t > 0.5) return (G.table ? 48 : 0) + (G.square ? clamp(13 * ((G.y1 - G.y0) / G.ys + 1) + 56, 150, 216) : G.mid ? 190 : 170)
+  const G = S.graph, stats = statNeed(S)
+  if (G && G.vis.t > 0.5) return stats + (G.table ? 48 : 0) + (G.square ? clamp(13 * ((G.y1 - G.y0) / G.ys + 1) + 56, 150, 216) : G.mid ? 190 : 170)
   if (S.curve && S.curve.vis.t > 0.5) return 170
   if (S.fig && S.fig.vis.t > 0.5) return 138
   if (S.geo && S.geo.vis.t > 0.5) return geoNeed(S)
+  if (stats) return stats
   return PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5) ? 96 : 0
 }
 
 /** Is the graph to be touched (tapped, dragged, traced)? Then it needs all its room. */
-const graphTouched = (S: Scene) => { const G = S.graph; return !!G && G.vis.t > 0.5 && (!!G.tap || !!G.pen?.open || !!G.move?.open || !!G.trace || !!G.handle || !!G.ruler?.turn || G.pts.some(q => q.drag)) }
+const graphTouched = (S: Scene) => { const G = S.graph; return statHeld(S) || !!G && G.vis.t > 0.5 && (!!G.tap || !!G.pen?.open || !!G.move?.open || !!G.trace || !!G.handle || !!G.ruler?.turn || G.pts.some(q => q.drag)) }
 
 /** The height a square plane needs for its squares to be tapped with a finger: about 24 px each, as far as a phone allows. */
-const touchNeed = (S: Scene) => { const G = S.graph!; return G.square ? clamp(24 * ((G.y1 - G.y0) / G.ys + 1) + 56, 200, 300) : 220 }
+const touchNeed = (S: Scene) => { const G = S.graph, stats = statNeed(S); return !G || G.vis.t < 0.5 ? stats * 1.15 : stats + (G.square ? clamp(24 * ((G.y1 - G.y0) / G.ys + 1) + 56, 200, 300) : 220) }
 
 /** The height at which the picture is easy to read: it takes this much where the room would only be blank. */
 const easyNeed = (S: Scene) => { const G = S.graph; return G && G.vis.t > 0.5 && G.square ? clamp(20 * ((G.y1 - G.y0) / G.ys + 1) + 56, 170, 300) : pictureNeed(S) * 1.2 }
@@ -1699,7 +1713,8 @@ export function layout(S: Scene): Layout {
   if (S.page && (isCompact(S) || pictureNeed(S) === 0)) return pageLayout(S, from)
   const L = layoutAs(S, from, 0)
   // the height to read the picture, and (a graph the student taps or drags on) to hit its squares with a finger
-  const read = L.compact ? pictureNeed(S) : 0
+  // (a wide screen has the height, but a long question over a chart, a pie or a table can take too much of it)
+  const read = L.compact ? pictureNeed(S) : statNeed(S) * 1.35
   const touched = read > 0 && graphTouched(S)
   const need = touched ? Math.max(read, touchNeed(S)) : read
   // a card folded in the step before opens again where this step has room for it
@@ -1712,7 +1727,7 @@ export function layout(S: Scene): Layout {
   if (Q?.first && best.picRoom < read) { const l = grown(S, layoutAs(S, best.form, 0, true), need, true); if (l.picRoom > best.picRoom + 4) best = l }
   if ((best.picRoom >= read && best.over <= 0) || !Q || S.time - S.beatStart < FOLD_AFTER) return best
   // (a first frame that already asks something may keep only its own part)
-  const last = !Q.first ? 2 : on(S, "keypad") || on(S, "chips") ? 1 : 0
+  const last = !L.compact ? (Q.first ? 0 : 1) : !Q.first ? 2 : on(S, "keypad") || on(S, "chips") ? 1 : 0
   // (a question the student can see is worth a little of the picture's height)
   const least = touched ? read : read * 0.8
   for (let form = from + 1; form <= last && (best.picRoom < (form === 2 ? least : read) || best.over > 0); form++) {
@@ -1949,7 +1964,8 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   const boxes: Layout["boxes"] = {}
   const gap = compact ? 12 : 22
   if (S.beside && showing.length === 2 && w >= 760) {
-    const mid = (board.x0 + board.x1) / 2
+    // (a part of the width for the first of them, where it needs less than half, or more)
+    const mid = board.x0 + (board.x1 - board.x0) * (S.beside === true ? 0.5 : S.beside)
     boxes[showing[0]] = { x0: board.x0, x1: mid - gap / 2, y0: board.y0, y1: board.y1 }
     boxes[showing[1]] = { x0: mid + gap / 2, x1: board.x1, y0: board.y0, y1: board.y1 }
   } else if (showing.length) {
@@ -2973,12 +2989,12 @@ export function step(S: Scene, dt: number) {
   // every picture's room eases to its place
   const ez = (key: string, v: number, f = 0.06) => { const d = S.dl[key]; S.dl[key] = d === undefined ? v : d + (v - d) * k(f) }
   // (a picture being dragged on holds still: nothing moves under a finger; it glides on once it is let go)
-  const holding = S.drag?.kind === "graph"
+  const holding = S.drag?.kind === "graph" || S.drag?.kind === "people" || S.drag?.kind === "pie"
   // (where each was drawn last frame: the parts of a picture that ease to their places in it go along when it moves itself)
   const was: Record<string, Rect | null> = {}
   for (const kk of Object.keys(L.boxes)) was[kk] = dlBox(S, kk)
   const lastBox = (kk: PieceKey) => was[kk] ?? drawnBox(S, L, kk)
-  for (const [kk, b] of Object.entries(L.boxes)) { if (holding && kk === "graph" && S.dl.graphx0 !== undefined) continue; ez(`${kk}x0`, b.x0); ez(`${kk}x1`, b.x1); ez(`${kk}y0`, b.y0); ez(`${kk}y1`, b.y1) }
+  for (const [kk, b] of Object.entries(L.boxes)) { if (holding && kk === S.drag?.kind && S.dl[`${kk}x0`] !== undefined) continue; ez(`${kk}x0`, b.x0); ez(`${kk}x1`, b.x1); ez(`${kk}y0`, b.y0); ez(`${kk}y1`, b.y1) }
   // (what comes into the room a picture had on a phone waits for it to leave: nothing fades in over it)
   const inWay = (top: number) => PIECES.some(kk => (pieceOf(S, kk)?.vis.v ?? 0) > 0.3 && (S.dl[`${kk}y1`] ?? 0) > top + 26)
   const coming = (key: VisKey) => on(S, key) && S.vis[key].v < 0.3
@@ -3180,6 +3196,10 @@ export function step(S: Scene, dt: number) {
   figStep(S, ez)
   S.geo = fade(S.geo)
   geoStep(S, L, ez)
+  S.people = fade(S.people)
+  S.dtable = fade(S.dtable)
+  S.pie = fade(S.pie)
+  statStep(S, ez)
   // points that glide, or are dragged, ease into each place (a snap glides, never jumps)
   if (S.graph) {
     const held = S.drag?.kind === "graph" ? S.drag.what : ""
@@ -3195,9 +3215,14 @@ export function step(S: Scene, dt: number) {
     for (const key of Object.keys(S.dl)) if ((key.startsWith("gpx:") || key.startsWith("gpy:")) && !live.has(key.slice(4))) delete S.dl[key]
     // an area's shading eases to a new strength (a side lit or dimmed fades, never switches)
     const areas = new Set<string>()
-    for (const a of S.graph.areas) { areas.add(`ga:${a.id}`); ez(`ga:${a.id}`, a.op ?? (a.lit ? 0.3 : 0.15), 0.14) }
-    for (const key of Object.keys(S.dl)) if (key.startsWith("ga:") && !areas.has(key)) delete S.dl[key]
-  } else for (const key of Object.keys(S.dl)) if (key.startsWith("gpx:") || key.startsWith("gpy:") || key.startsWith("ga:")) delete S.dl[key]
+    for (const a of S.graph.areas) {
+      areas.add(`ga:${a.id}`); ez(`ga:${a.id}`, a.op ?? (a.lit ? 0.3 : 0.15), 0.14)
+      // (the corners of a bar on their way to a new height)
+      if (a.glide) a.pts.forEach((p, i) => { areas.add(`gac:${a.id}:${i}x`); areas.add(`gac:${a.id}:${i}y`); ez(`gac:${a.id}:${i}x`, p[0], 0.16); ez(`gac:${a.id}:${i}y`, p[1], 0.16) })
+    }
+    if (S.graph.handle?.glide) ez("gh:y", S.graph.handle.y, 0.16); else delete S.dl["gh:y"]
+    for (const key of Object.keys(S.dl)) if (/^gac?:/.test(key) && !areas.has(key)) delete S.dl[key]
+  } else for (const key of Object.keys(S.dl)) if (key.startsWith("gpx:") || key.startsWith("gpy:") || /^gac?:|^gh:/.test(key)) delete S.dl[key]
   S.seq = fade(S.seq)
   S.packs = fade(S.packs)
   S.dcol = fade(S.dcol)
@@ -3784,6 +3809,7 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
   graphLabels(S, L, out)
   figLabels(S, L, out)
   geoLabels(S, L, out)
+  statLabels(S, L, out)
   for (let i = g0; i < out.length; i++) out[i].ghost = true
   if (S.seq && S.seq.vis.v > 0.01) {
     const Q = S.seq
@@ -4113,7 +4139,7 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
   if (S.page?.onTap?.(S, p)) return false
   // a box of the working: type into it
   if (S.input?.kind === "multi" && S.input.state !== "right") {
-    const id = eqHit(S.eq, p, S.input.boxes.map((_, i) => `b${i}`), touch ? 12 : 6)
+    const cell = statBox(S, p, L), id = cell >= 0 ? `b${cell}` : eqHit(S.eq, p, S.input.boxes.map((_, i) => `b${i}`), touch ? 12 : 6)
     if (id) {
       const inp = S.input, i = Number(id.slice(1))
       inp.focus = i
@@ -4204,6 +4230,10 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     if (what) { S.drag = { kind: "graph", what, moved: 0 }; return true }
   }
   {
+    const d = statDown(S, p, L, touch)
+    if (d) { S.drag = d; return true }
+  }
+  {
     const id = figDown(S, p, L, touch)
     if (id) { S.drag = { kind: "fig", id, start: p, was: S.fig!.shapes.find(s => s.id === id)?.move?.by ?? [0, 0], moved: 0 }; return true }
   }
@@ -4253,6 +4283,7 @@ export function pointerMove(S: Scene, p: Vec) {
     return
   }
   if (d.kind === "graph") { d.moved += 1; graphMove(S, p, layout(S), d.what); return }
+  if (statMove(S, p, layout(S))) return
   if (d.kind === "fig") { d.moved = Math.max(d.moved, dist(p, d.start)); figMove(S, d.id, d.was, [p[0] - d.start[0], p[1] - d.start[1]], layout(S)); return }
   if (d.kind === "atile" && S.atiles?.pull) {
     d.moved = Math.max(d.moved, dist(p, d.start))
@@ -4284,6 +4315,7 @@ export function pointerUp(S: Scene) {
   S.drag = null
   if (!d) return
   if (d.kind === "graph") { graphUp(S, d.what); return }
+  if (statUp(S, d, layout(S))) return
   // (let go while it is turning, a solid carries on a little)
   if (d.kind === "turn") { const T = S.geo?.turn; if (T && d.moved >= 5 && S.time - d.at < 0.08) T.fling = [T.pts ? clamp(d.v[0] * 0.3, -200, 200) : 0, clamp(d.v[1] * 0.3, -140, 140)]; return }
   if (d.kind === "fig") { figUp(S, d.id); return }
@@ -4338,6 +4370,7 @@ function probeTo(S: Scene, l: HopLine, g: ReturnType<typeof hopsGeom>, x: number
 
 function tapAt(S: Scene, p: Vec, L: Layout) {
   if (graphTap(S, p, L)) return
+  if (statTap(S, p, L, S.touch)) return
   {
     const id = geoTapped(S, p, L)
     if (id) { S.geo!.onTap!(S, id); return }
