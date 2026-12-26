@@ -23,6 +23,7 @@ import { type Scene, CHALK, YELLOW, algValue, boxVal, plainLen, startInput } fro
 import { type PBox, type PDot, type PLab, type PLine, people } from "./people"
 import { inTable, keys, pic, speak, tapOn } from "./stat-kit"
 import { type PAsk, askP, fracOf } from "./chance"
+import { parse, small, tex } from "./openmath"
 
 export interface Twig {
   /** the outcome, on one line or two ("Team does\nnot win") */
@@ -85,8 +86,8 @@ const isDec = (T: PTree) => /\./.test(T.twigs[0].p)
 const savedAt = (T: PTree) => `ptree-${T.id}`
 /** A branch's probability as the student wrote it, or as it is given. */
 const pOf = (S: Scene, T: PTree, key: string) => (S.saved[savedAt(T)] as Record<string, string> | undefined)?.[key] ?? twigAt(T, key).p
-/** A number, or a small fraction. */
-export const pTex = (p: string) => { const m = /^(\d+)÷(\d+)$/.exec(p); return m ? `\\tfrac{${m[1]}}{${m[2]}}` : p }
+/** A number, or a small fraction (with a letter in it, too). */
+export const pTex = (p: string) => { const m = /^(\d+)÷(\d+)$/.exec(p), n = !m && /[a-z(]/.test(p) ? parse(p) : null; return m ? `\\tfrac{${m[1]}}{${m[2]}}` : n ? small(tex(n)) : p }
 const clean = (v: number) => String(Number(v.toFixed(6)))
 /** What a calculation comes to, as it is written on the tree: 0.21, or 6/25 as it comes out of 3/5 × 2/5. */
 const worth = (t: string) => { const f = /\./.test(t) ? null : fracOf(t); return f ? (f[1] === 1 ? String(f[0]) : `\\tfrac{${f[0]}}{${f[1]}}`) : clean(val(t)) }
@@ -105,11 +106,16 @@ const bigger = (tex: string) => (tex.startsWith("\\tfrac") ? { size: 1.7, fit: 0
 /** What is left in a bag: small counters, at most five in a line. */
 const LEFT = { r: 0.17, gap: 0.42, per: 5 }
 function plan(T: PTree) {
-  const ends = endsOf(T), n = ends.length, H = 2 * n
-  const yEnd = (e: number) => H - 1 - 2 * e, yTwig = (i: number) => { const mine = ends.filter(q => q.i === i); return mine.reduce((s, q) => s + yEnd(q.e), 0) / mine.length }
+  // (nine paths are closer together and longer, so that they are as big as the board allows)
+  // (a first branch with nothing after it takes the room of one end)
+  const ends = endsOf(T), at: number[] = [], mid: number[] = []
+  let n = 0
+  for (const t of T.twigs) { const k = t.then?.length ?? 0; for (let j = 0; j < k; j++) at.push(n + j); mid.push(n + Math.max(0, k - 1) / 2); n += k || 1 }
+  const many = n > 6, d = many ? 1.6 : 2, H = d * n
+  const yEnd = (e: number) => H - d / 2 - d * at[e], yTwig = (i: number) => H - d / 2 - d * mid[i]
   const n1 = Math.max(...T.twigs.map(t => Math.max(wide(t), Math.min(LEFT.per, t.left?.length ?? 0) * LEFT.gap))), n2 = Math.max(...ends.map(q => wide(q.twigs[1])))
-  const x1 = FIRST, xs = x1 + 2 * GAP + n1, x2 = xs + SECOND, x3 = x2 + GAP + n2 + 0.35
-  return { ends, H, yEnd, yTwig, n1, n2, x1, xs, x2, x3, root: T.twigs.reduce((s, _t, i) => s + yTwig(i), 0) / T.twigs.length }
+  const x1 = many ? 4.3 : FIRST, xs = x1 + 2 * GAP + n1, x2 = xs + (many ? 4.6 : SECOND), x3 = x2 + GAP + n2 + 0.35
+  return { ends, d, H, yEnd, yTwig, n1, n2, x1, xs, x2, x3, root: T.twigs.reduce((s, _t, i) => s + yTwig(i), 0) / T.twigs.length }
 }
 type Plan = ReturnType<typeof plan>
 const lineOf = (T: PTree, q: Plan, key: string): [Vec, Vec] => {
@@ -117,11 +123,13 @@ const lineOf = (T: PTree, q: Plan, key: string): [Vec, Vec] => {
   if (key.length === 1) return [[0.05, q.root], [q.x1, q.yTwig(i)]]
   return [[q.xs, q.yTwig(i)], [q.x2, q.yEnd(q.ends.find(d => d.keys[1] === key)!.e)]]
 }
-/** The middle of what is written by a branch: over one that goes up (or straight on), under one that goes down. */
-function byLine([a, b]: [Vec, Vec]): Vec {
-  // (one that goes straight on has another over it: further along there is more room between them)
-  const s = (b[1] - a[1]) / (b[0] - a[0]), t = Math.abs(s) < 1e-9 ? 0.74 : 0.47, m: Vec = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], off = Math.abs(s) * (BOX[0] / 2) + BOX[1] / 2 + 0.07
-  return [m[0], m[1] + (s < -1e-9 ? -off : off)]
+/** The middle of what is written by a branch: over one that goes up, under one that goes down. One between two others has it on the side with more room (over it, if they are the same), and further along, where there is more room between them. */
+function byLine(T: PTree, q: Plan, key: string): Vec {
+  const [a, b] = lineOf(T, q, key), k = Number(key[key.length - 1]), fan = key.length > 1 ? T.twigs[Number(key[0])].then!.length : T.twigs.length
+  const s = (b[1] - a[1]) / (b[0] - a[0]), yOf = (n: number) => lineOf(T, q, key.slice(0, -1) + n)[1][1], mid = k > 0 && k < fan - 1
+  const up = mid ? yOf(k - 1) - b[1] > b[1] - yOf(k + 1) - 1e-6 : s > -1e-9
+  const t = mid ? 0.74 : 0.47, off = Math.abs(s) * (BOX[0] / 2) + BOX[1] / 2 + 0.07
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + (up ? off : -off)]
 }
 
 export const tree = (T: PTree, o: TreeO = {}) => (S: Scene) => {
@@ -134,7 +142,7 @@ export const tree = (T: PTree, o: TreeO = {}) => (S: Scene) => {
   const lit = new Set((o.lit ?? []).flatMap(e => q.ends[e].keys))
   for (const k of lit) { const [a, b] = lineOf(T, q, k); lines.push({ id: `${T.id}y${k}`, a, b, pts: [a, b], w: 4.6, col: YELLOW, wait: k.length === 1 ? 0 : 0.45, dur: 0.6 }) }
   for (const k of all) {
-    const t = twigAt(T, k), [a, b] = lineOf(T, q, k), wait = up(k) ? 0 : late(k) + 0.6, col = lit.has(k) ? YELLOW : CHALK, text = linesOf(t), room = k.length === 1 ? q.n1 : q.n2
+    const t = twigAt(T, k), [, b] = lineOf(T, q, k), wait = up(k) ? 0 : late(k) + 0.6, col = lit.has(k) ? YELLOW : CHALK, text = linesOf(t), room = k.length === 1 ? q.n1 : q.n2
     // the name: the first ones in the middle of their room, the ends from the left
     const w = wide(t), x = b[0] + GAP + (k.length === 1 ? (room - w) / 2 : 0)
     if (t.col) dots.push({ id: `_${T.id}d${k}`, at: [x + 0.3, b[1]], col: t.col, r: 0.3, wait })
@@ -143,7 +151,7 @@ export const tree = (T: PTree, o: TreeO = {}) => (S: Scene) => {
       const row = Math.floor(i / LEFT.per), n = Math.min(LEFT.per, t.left!.length - row * LEFT.per)
       dots.push({ id: `_${T.id}left${k}-${i}`, at: [b[0] + GAP + room / 2 + ((i % LEFT.per) - (n - 1) / 2) * LEFT.gap, b[1] - 0.72 - row * LEFT.gap], col, r: LEFT.r, wait: wait + 0.3 + i * 0.08 })
     })
-    const c = byLine([a, b]), at = o.typed?.indexOf(k) ?? -1
+    const c = byLine(T, q, k), at = o.typed?.indexOf(k) ?? -1
     if (at >= 0) boxes.push({ id: `${T.id}t${k}`, x0: c[0] - BOX[0] / 2, x1: c[0] + BOX[0] / 2, y0: c[1] - BOX[1] / 2, y1: c[1] + BOX[1] / 2, cell: true, edge: false, fill: 0, box: at })
     else if (o.as?.[k] || (o.has?.(k) ?? true)) { const p = o.as?.[k] ?? pTex(pOf(S, T, k)); labs.push({ id: `${T.id}p${k}`, at: c, tex: p, ...bigger(p), wait: wait ? wait + 0.2 : 0 }) }
   }
@@ -152,7 +160,7 @@ export const tree = (T: PTree, o: TreeO = {}) => (S: Scene) => {
     if (at >= 0) boxes.push({ id: `${T.id}t=${d.e}`, x0: q.x3, x1: q.x3 + 1.9, y0: y - 0.64, y1: y + 0.64, cell: true, edge: false, fill: 0, box: at })
     else if (tex) labs.push({ id: `${T.id}q${d.e}`, at: [q.x3, y], tex, ...bigger(tex), from: "left", col: lit.has(d.keys[1]) ? YELLOW : CHALK, wait: 0.2 })
     if (o.tap) boxes.push(
-      { id: `${T.id}e${d.e}`, x0: q.x2 + 0.06, x1: q.x2 + GAP + q.n2 + 0.2, y0: y - 0.74, y1: y + 0.74, cell: true, edge: false, fill: 0, breathe: !o.lit?.includes(d.e) },
+      { id: `${T.id}e${d.e}`, x0: q.x2 + 0.06, x1: q.x2 + GAP + q.n2 + 0.2, y0: y - q.d * 0.37, y1: y + q.d * 0.37, cell: true, edge: false, fill: 0, breathe: !o.lit?.includes(d.e) },
       { id: `${T.id}f${d.e}`, x0: q.xs, x1: q.x2, y0: Math.min(y, q.yTwig(d.i)), y1: Math.max(y, q.yTwig(d.i)), cell: true, edge: false, fill: 0 },
     )
   }

@@ -38,6 +38,8 @@ export interface Words {
   ops?: string[]
   /** "show that it simplifies to ...": the line to finish with */
   goal?: string
+  /** the equation is there already (the question gives it): the student only solves it */
+  given?: boolean
   /** answers the story allows, and why the other one is no good: "A length can't be negative." */
   only?: { ok: (x: number) => boolean; say: string }
   /** how the answers are wanted (decimal places, the formula's key), and hints and slips on the way */
@@ -67,7 +69,7 @@ export function wordsKind(W: Words): Kind {
   }
 
   return {
-    first: [], vars: [u], ops, keys: padFor([u], ops), cols: u === "x" ? undefined : { [u]: "#00abfa" }, model: model.map(m => m.full),
+    first: W.given ? [model[0].full] : [], vars: [u], ops, keys: padFor([u], ops), cols: u === "x" ? undefined : { [u]: "#00abfa" }, model: model.slice(W.given ? 1 : 0).map(m => m.full),
     longest: ["That doesn't match the words. Read them again."],
     ...(W.more?.formula ? { snips: solve(model[0].full).snips, gaps: "abc" } : {}),
     answers: lines => (lines.length > 1 && !W.only ? solve(lines[0]).answers!(lines) : [lines.length - 1]),

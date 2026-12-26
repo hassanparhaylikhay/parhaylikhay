@@ -95,6 +95,7 @@ import VennPLesson from "./number/VennPLesson"
 import PTreeLesson from "./number/PTreeLesson"
 import NoBackLesson from "./number/NoBackLesson"
 import PicksLesson from "./number/PicksLesson"
+import ProbAlgLesson from "./number/ProbAlgLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -763,6 +764,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Take counters out of a bag to make every way that gives what you want, use the quick way for at least one, and pick three at a time, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/08/03",
     Lesson: PicksLesson,
+  },
+  "probability-with-algebra": {
+    title: "Probability with algebra",
+    description: "Put a letter on a tree diagram, make an equation from a probability, and find how many there are.",
+    topicHref: "/dashboard/maths/08/03",
+    Lesson: ProbAlgLesson,
   },
 }
 

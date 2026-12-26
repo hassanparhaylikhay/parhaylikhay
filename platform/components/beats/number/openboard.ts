@@ -629,7 +629,7 @@ export function askTap(S: Scene, text: string, taps: Page["taps"], got: Page["go
 export const untap = (S: Scene) => { S.page!.taps = []; S.page!.got = null }
 /** The part a hint's question is about, outlined; or a few parts, each on its own. */
 export const ring = (S: Scene, ids: string[]) => rings(S, [ids])
-export const rings = (S: Scene, parts: string[][]) => { S.boxes = parts.filter(ids => ids.length).map((ids, i) => ({ ids, col: YELLOW, pad: 0.12, t0: S.time + i * 0.25 })) }
+export const rings = (S: Scene, parts: string[][]) => { S.boxes = parts.filter((ids, i) => ids.length && parts.findIndex(p => p.join() === ids.join()) === i).map((ids, i) => ({ ids, col: YELLOW, pad: 0.12, t0: S.time + i * 0.25 })) }
 
 /** The parts of a line to ring: parts that touch share a ring. */
 const ringed = (parts: Span[]) => [...parts].sort((a, b) => a[0] - b[0]).reduce<Span[][]>((all, p) => { const last = all[all.length - 1]; if (last && last[last.length - 1][1] >= p[0]) last.push(p); else all.push([p]); return all }, [])

@@ -123,6 +123,7 @@ const LESSONS = [
   ["ptree", "tree-diagrams"],
   ["noback", "without-replacement"],
   ["picks", "picking-two-or-three"],
+  ["probalg", "probability-with-algebra"],
   ["speed", "speed-time-graphs"],
   ["graphs", "graphs-of-functions"],
   ["sketch", "sketching-curves"],
