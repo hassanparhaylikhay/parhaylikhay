@@ -89,3 +89,17 @@ export function choiceRows(options: string[], width: number, gap = 8): { h: numb
   }
   return { h: total + row, last: x }
 }
+
+/** How wide a student's sentence (number/sentence.ts) is written in a column of this width. */
+export const sentenceWide = (width: number) => Math.min(width - 28, 700)
+/** How tall it is, each gap as wide as the longest word for it, with the sentence over it. */
+export function sentenceHeight(T: { parts: (string | number)[]; gaps: string[][]; above?: string }, width: number): number | null {
+  const gap = (g: number) => `<span class="${styles.gap}">${T.gaps[g].map(o => `<span class="${styles.gapOpt}">${phraseHtml(o)}</span>`).join("")}</span>`
+  const html = T.parts.map((p, i) => {
+    if (typeof p === "string") return phraseHtml(p.slice(i && typeof T.parts[i - 1] === "number" ? p.search(/\s|$/) : 0))
+    const after = T.parts[i + 1]
+    return `<span class="${styles.together}">${gap(p)}${typeof after === "string" ? after.slice(0, after.search(/\s|$/)) : ""}</span>`
+  }).join("")
+  const all = `${T.above ? `<div class="${styles.saidPast}">${phraseHtml(T.above)}</div>` : ""}<div>${html}</div>`
+  return sizeOf(`s|${Math.round(width)}|${typeof window === "undefined" ? 0 : window.innerWidth}|${all}`, () => block(styles.said, `width:${width}px`, all))?.h ?? null
+}

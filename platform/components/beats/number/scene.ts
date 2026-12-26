@@ -22,7 +22,8 @@
 
 import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSeen, eqSet, eqStep, eqHit, caretAt, extent, row, measure, type EqBoard, type ENode } from "../equation"
-import { phraseHeight, noteHeight, cardTextHeight, choicesHeight } from "../textsize"
+import { phraseHeight, noteHeight, cardTextHeight, choicesHeight, sentenceHeight, sentenceWide } from "../textsize"
+import type { Sent } from "./sentence"
 import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
 import { type Geo, geoHeld, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
@@ -936,6 +937,8 @@ export interface Scene {
   eqLit: string[]
   eqRoom: Spring
   choice: { options: string[]; answer: number; picked: number | null; state: "idle" | "wrong" | "right" | "guessed"; wrongAt: number; guess?: boolean; onPick?: (S: Scene, k: number, right: boolean) => void } | null
+  /** a comment the student is writing, over the words for its gaps (sentence.ts) */
+  sent: Sent | null
   input: NumInput | null
   keyHint: string[]
 
@@ -1006,7 +1009,7 @@ export function createScene(): Scene {
     w: 0, h: 0, time: 0, beatStart: 0,
     tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, geo: null, people: null, dtable: null, pie: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], marks: [], gone: [], dl: {},
-    eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, input: null, keyHint: [],
+    eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, sent: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, dropOn: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null, onStripTap: null, onNestDrop: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, labO: {}, labGone: {}, walkTex: null,
@@ -1827,7 +1830,10 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   // word chips sit in the room kept for the keypad when it is not up, so the picture does not move
   if (on(S, "chips")) {
     // choices too wide for one row carry on in a second one: its height is kept too
-    const more = Math.max(0, (choicesHeight(S.choice?.options ?? [], (colMode ? 410 : w) - 24) ?? 44) - 44)
+    const chipW = (colMode ? 410 : w) - 24, T = S.sent
+    // (a sentence stands over its words, which keep the room of the tallest set of them from gap to gap)
+    const more = T ? (sentenceHeight(T, sentenceWide(colMode ? 410 : w)) ?? 40) + 14 + Math.max(...T.gaps.map(g => choicesHeight(g, chipW) ?? 44)) - 44
+      : Math.max(0, (choicesHeight(S.choice?.options ?? [], chipW) ?? 44) - 44)
     const inKeys = () => {
       const free = keyRowsOf(S) * keyH + 22 - (44 + more)
       chipsY = keypadTop + 22 + Math.min(18, Math.max(0, free / 2))
@@ -4028,6 +4034,7 @@ export function resetBeat(S: Scene) {
   S.eqLit = []
   S.eq.goneTo = {}
   S.choice = null
+  S.sent = null
   S.input = null
   S.keyHint = []
   S.atomTaps = null

@@ -86,6 +86,7 @@ import ScatterLesson from "./number/ScatterLesson"
 import CumFreqLesson from "./number/CumFreqLesson"
 import CumReadLesson from "./number/CumReadLesson"
 import HistLesson from "./number/HistLesson"
+import CompareLesson from "./number/CompareLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -699,6 +700,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Spread the same students over a wider group to see why the bar gets lower, find frequency densities, draw the bars yourself and read them back, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/07",
     Lesson: HistLesson,
+  },
+  "comparing-data": {
+    title: "Comparing data",
+    description: "Compare two players from their dots, finish comments about the average and the spread in your own choice of words, and see what a table or a chart can't tell you, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/02",
+    Lesson: CompareLesson,
   },
 }
 

@@ -601,6 +601,72 @@
   }
 }
 
+/* a comment the student writes: words with gaps in them, each gap as wide as the longest word for it */
+.said {
+  position: absolute;
+  z-index: 6;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(18px, 0.95rem + 0.55vw, 24px);
+  line-height: 1.86;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f0eeea;
+  animation: ctaIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.said :global(.katex) {
+  white-space: nowrap;
+}
+.saidPast {
+  font-size: 0.86em;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  color: #b9b6ad;
+}
+.gap {
+  display: inline-grid;
+  justify-items: center;
+  max-width: 100%;
+  margin: 0 0.12em;
+  padding: 0 0.42em;
+  border: 0;
+  border-bottom: 2px solid rgba(240, 238, 234, 0.34);
+  border-radius: 7px 7px 0 0;
+  background: rgba(240, 238, 234, 0.045);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.5;
+  vertical-align: baseline;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 240ms, border-color 240ms, color 240ms;
+}
+.gapOpt {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.gapWord {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
+}
+.gapOn {
+  border-bottom-color: #fff067;
+  background: rgba(255, 240, 103, 0.1);
+}
+.gapWrong {
+  color: rgba(240, 238, 234, 0.62);
+  animation: sway 640ms cubic-bezier(0.37, 0, 0.32, 1) both;
+}
+.gapRight {
+  border-bottom-color: #0fee89;
+  background: rgba(15, 238, 137, 0.1);
+  color: #0fee89;
+  cursor: default;
+  animation: pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 /* a worked step during "Show me how": it settles in like the phrase */
 .walkLine {
   animation: phraseIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;

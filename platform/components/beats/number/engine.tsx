@@ -8,6 +8,7 @@ import { statHeld, statPlace, statWant } from "./stats"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
 import { phraseHeight } from "../textsize"
+import SentenceView from "./SentenceView"
 import Stage from "./Stage"
 import { piecesBox, rewrite, written } from "./openboard"
 import { keysOf } from "./fracline"
@@ -287,7 +288,7 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
   },
   onDone: S => { if (S.touched) S.flashGood = Math.max(S.flashGood, 0.8) },
   controls: (S, L) => (
-    S.choice && S.vis.chips.t > 0.5 && !(S.wait && S.vis.chips.v < 0.3) ? <Choices top={L.chipsY - 22} span={L.col} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} answer={S.choice.answer} onPick={k => pick(S, k)} /> : null
+    S.sent ? (S.vis.chips.t > 0.5 && !(S.wait && S.vis.chips.v < 0.3) ? <SentenceView key={S.beatStart} S={S} L={L} /> : null) : S.choice && S.vis.chips.t > 0.5 && !(S.wait && S.vis.chips.v < 0.3) ? <Choices top={L.chipsY - 22} span={L.col} options={S.choice.options} picked={S.choice.picked} state={S.choice.state} wrongAt={S.choice.wrongAt} answer={S.choice.answer} onPick={k => pick(S, k)} /> : null
   ),
 }
 

@@ -85,6 +85,7 @@ const PICKS = {
   "cumulative-frequency": "g-steep",
   "reading-cumulative-frequency": "q-four",
   histograms: "d-same",
+  "comparing-data": "c-small",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -128,17 +129,20 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms",
+  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
 ])
 /** Minimal graphs: no axis numbers or names, no point letters (the shape says it). */
 const NO_AXES = new Set([
-  "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms",
+  "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data",
   "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
 ])
+
+/** Only the shapes: no names, numbers or scale at all. */
+const NO_WORDS = new Set(["comparing-data"])
 
 /** Figures whose lines run to the board's edges are cropped by hand (1280 × 800 page coordinates). */
 const BY_HAND = {
@@ -247,6 +251,7 @@ for (const slug of slugs) {
   await page.evaluate(() => document.querySelectorAll(".pl-eq-atom").forEach(e => { e.style.textShadow = "none" }))
   if (BARE.has(slug)) await page.evaluate(() => document.querySelectorAll("[data-working]").forEach(e => { e.style.visibility = "hidden" }))
   if (NO_AXES.has(slug)) await page.evaluate(() => document.querySelectorAll('[data-k^="gx-"], [data-k^="gy-"], [data-k="g-o"], [data-k="g-xn"], [data-k="g-yn"], [data-k^="gp-"], [data-k^="g-r"]').forEach(e => { e.style.visibility = "hidden" }))
+  if (NO_WORDS.has(slug)) await page.evaluate(() => document.querySelectorAll('[data-k], .pl-eq-atom, line[stroke="#888780"], line[stroke="#3a3f45"]').forEach(e => { e.style.visibility = "hidden" }))
   const png = await page.screenshot()
   const box = BY_HAND[slug] ? BY_HAND[slug].map(v => v * SCALE) : await figureBox(png)
   const file = path.join(OUT, `${slug}.webp`)

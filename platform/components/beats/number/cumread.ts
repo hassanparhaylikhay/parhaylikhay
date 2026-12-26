@@ -177,18 +177,20 @@ export const middleHalf = (C: CF, tex?: string): CO => {
   }
 }
 /** The interquartile range in one line: upper quartile − lower quartile = the answer, each read by the student. */
-export function askIqr(id: string, text: string, C: CF, o: { unit?: string; then?: (S: Scene) => void; wait?: number } = {}): Beat {
+export function askIqr(id: string, text: string, C: CF, o: { unit?: string; keep?: string; then?: (S: Scene) => void; wait?: number } = {}): Beat {
   const N = total(C), q = N / 4, p = 3 * q, L = valueAt(C, q), U = valueAt(C, p), tol = tolX(C), l = toStep(L, C.step[0]), u = toStep(U, C.step[0])
   const at = (v: number, want: number, count: number, name: string) => (near(v, count, 1e-6) && !near(v, want, tol) ? `$${count}$ is the count. Go across to the curve, then down to the bottom.` : `The ${name} quartile is ${name === "upper" ? "three quarters" : "a quarter"} of the way up. That is at $${count}$.`)
   return askBoxes(id, text, S => { keys(S); diagram(C, { on: [], curve: true, pts: [reader(C, waits(C), "y")] })(S) }, {
     n: 3, shape: "split", typed: [u, l, num(u - l)].join("\n"), answer: num(u - l), boxDec: [true, true, true],
     form: S => row([multiBox(S, 0), op("im", "-"), multiBox(S, 1), op("ie", "="), multiBox(S, 2), ...(o.unit ? [atom("iu", words(` ${o.unit}`))] : [])]),
-    check: (_S, [a, b, d]) => {
+    check: (S, [a, b, d]) => {
       const A = near(a, U, tol), B = near(b, L, tol)
       if (!A && !B && near(a, L, tol) && near(b, U, tol)) return { v: "wrong", say: "Start with the bigger one, the upper quartile." }
       if (!A) return { v: "wrong", say: at(a, U, p, "upper") }
       if (!B) return { v: "wrong", say: at(b, L, q, "lower") }
-      return near(d, a - b, 1e-6) ? { v: "right" } : { v: "wrong", say: `Work out $${a} - ${b}$ again.` }
+      if (!near(d, a - b, 1e-6)) return { v: "wrong", say: `Work out $${a} - ${b}$ again.` }
+      if (o.keep) S.saved[o.keep] = d
+      return { v: "right" }
     },
     walk: [
       { say: `The upper quartile is three quarters of the way up. That is at $${p}$.` }, { say: `Slide the dot until it is level with $${p}$. Then look down to the bottom.` },
