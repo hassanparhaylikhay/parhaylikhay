@@ -684,6 +684,8 @@ export interface NumInput {
   vars?: string[]
   /** an algebra pad's extra keys: ÷ and √ for a formula (in place of the square) */
   algOps?: string[]
+  /** a pad of its own */
+  pad?: string[][]
   value: string
   /** multi boxes that take a decimal point, and ones that take a minus in front (a power of ten) */
   boxDec?: boolean[]
@@ -5014,7 +5016,7 @@ function typeMulti(S: Scene, inp: NumInput, key: string) {
 /** The value of an algebra answer at given letters (null while unfinished). */
 export function algValue(v0: string, env: Record<string, number>): number | null {
   if (!v0 || /[+−(.÷√∛{]$/.test(v0) || powerOpen(v0)) return null
-  const v = v0.replace(/\^\{/g, "^(").replace(/\}/g, ")")
+  const v = v0.replace(/\^\{/g, "^(").replace(/\}/g, ")").replace(/(\d+\.?\d*)%/g, "($1÷100)")
   // letters become their values in brackets, with a × wherever two things touch
   let out = ""
   for (let i = 0; i < v.length; i++) {
@@ -5075,7 +5077,8 @@ export function algTex(v: string, tag: TypedMark = bare, big = false): string {
     // (a power, a × or a ÷ with nothing before it any more: a box waits there)
     if (!m) return ends() || /[²³^÷×]/.test(ch) ? { tex: hole(i) } : { tex: tag(i++, ch) }
     i += m[0].length
-    return { tex: [...m[0]].map((c, k) => tag(from + k, c === "π" ? "\\pi" : c)).join("") }
+    const num = [...m[0]].map((c, k) => tag(from + k, c === "π" ? "\\pi" : c)).join("")
+    return { tex: v[i] === "%" ? `${num}${tag(i++, "\\%")}` : num }
   }
   const postfix = (): N => {
     let p = primary()
@@ -5400,7 +5403,7 @@ export function numKeyOf(key: string): string | null {
   if (key === "p" || key === "P") return "π"
   if (key === "-" || key === "−") return "−"
   if (key === "+") return "+"
-  if (key === "(" || key === ")") return key
+  if (key === "(" || key === ")" || key === "%") return key
   if (/^[a-z]$/.test(key)) return key
   return null
 }

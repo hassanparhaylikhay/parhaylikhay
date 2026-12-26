@@ -37,7 +37,7 @@ const REL = /^[=<>≤≥]$/
 /** Where the last = or < or "or" is (−1: there is none). */
 const lastRel = (v: string) => v.search(/[=<>≤≥∨](?=[^=<>≤≥∨]*$)/)
 /** A digit cannot follow one of these. */
-const SHUT = /[πa-zA-Z)²³}⟯]$/
+const SHUT = /[πa-zA-Z)²³}⟯%]$/
 
 /** The part the cursor is in (a top, a bottom, or all of the line): what is before the cursor in it, and after it. */
 function around(s: Spot) {
@@ -142,6 +142,9 @@ function plain(o: Pad, v: string, key: string): string | null {
   if (key === "x²" || key === "xⁿ") return (o.line ? /[\dπa-zA-Z)]$/ : /[πa-zA-Z)]$/).test(v) ? `${v}²` : null
   if (key === "sqrt" || key === "√") return last === "." || !(has("sqrt") || (key === "sqrt" && !o.line)) ? null : `${v}√(`
   if (key === "cbrt" || key === "∛") return last === "." || !has("cbrt") ? null : `${v}∛(`
+  // (a pad for probabilities: 30%, and .3 is typed as 0.3)
+  if (key === "%") return has("%") && /\d$/.test(v) ? `${v}%` : null
+  if (key === "." && has("%") && !/[\d.)%⟯]$/.test(v)) return `${v}0.`
   return key === "." && pointed(v) ? `${v}.` : null
 }
 /** A point can follow: the number just typed has none yet. */

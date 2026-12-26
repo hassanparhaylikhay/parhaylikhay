@@ -87,6 +87,7 @@ import CumFreqLesson from "./number/CumFreqLesson"
 import CumReadLesson from "./number/CumReadLesson"
 import HistLesson from "./number/HistLesson"
 import CompareLesson from "./number/CompareLesson"
+import ChanceLesson from "./number/ChanceLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -706,6 +707,13 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Compare two players from their dots, finish comments about the average and the spread in your own choice of words, and see what a table or a chart can't tell you, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/02",
     Lesson: CompareLesson,
+  },
+  // Unit 8
+  probability: {
+    title: "Probability",
+    description: "Take counters out of a bag at random, pull a mark from impossible to certain, spin a spinner and pick out cards, and write each chance as a fraction, a decimal or a percentage, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/08/01",
+    Lesson: ChanceLesson,
   },
 }
 

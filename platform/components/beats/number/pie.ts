@@ -37,9 +37,14 @@ export interface Pie {
   rays: { at: number; col?: string; t0: number }[]
   /** the protractor, its 0 along this line */
   pro: { at: number; t0: number } | null
+  /** a spinner: its arrow turns from one angle to another and slows down as it gets there */
+  arrow: { from: number; to: number; t0: number; dur: number } | null
+  /** its edge is straight from one line to the next (an 8-sided spinner) */
+  poly?: boolean
   /** the line the student turns: from `at`, to the nearest degree */
   hand: { at: number; lo: number; hi: number; snap: number } | null
-  tap: boolean
+  /** a sector can be tapped, or all of it to spin the arrow (the tap is "spin") */
+  tap: boolean | "spin"
   want?: string
   onTap?: (S: Scene, id: string) => void
   onHand?: (S: Scene, at: number, done: boolean) => void
@@ -50,7 +55,7 @@ export interface Pie {
   /** sectors a later beat took off, fading where they were */
   going: { t: number; sectors: Pie["sectors"] }[]
 }
-export interface PieSpec { titles?: Pie["titles"]; sectors?: PieSector[]; rays?: { at: number; col?: string }[]; pro?: number; hand?: Pie["hand"]; tap?: boolean; want?: string; onTap?: Pie["onTap"]; onHand?: Pie["onHand"] }
+export interface PieSpec { titles?: Pie["titles"]; sectors?: PieSector[]; rays?: { at: number; col?: string }[]; pro?: number; hand?: Pie["hand"]; arrow?: boolean; poly?: boolean; tap?: Pie["tap"]; want?: string; onTap?: Pie["onTap"]; onHand?: Pie["onHand"] }
 
 /** Put a pie chart up. A sector that is up already turns and opens to its new angles. */
 export function pie(S: Scene, o: PieSpec): Pie {
@@ -65,7 +70,8 @@ export function pie(S: Scene, o: PieSpec): Pie {
     }),
     rays: (o.rays ?? []).map(r => ({ ...r, t0: old?.rays.find(q => q.at === r.at)?.t0 ?? S.time + 0.3 })),
     pro: o.pro === undefined ? null : { at: o.pro, t0: old?.pro?.at === o.pro ? old.pro.t0 : S.time + 0.5 },
-    hand: o.hand ?? null, tap: !!o.tap, want: o.want, onTap: o.onTap, onHand: o.onHand,
+    arrow: o.arrow ? old?.arrow ?? { from: 68, to: 68, t0: 0, dur: 0.01 } : null, poly: o.poly,
+    hand: o.hand ?? null, tap: o.tap ?? false, want: o.want, onTap: o.onTap, onHand: o.onHand,
     vis: old ? old.vis : spring(), titles: o.titles ?? null,
     going: (old?.going ?? []).filter(g => S.time - g.t < 0.45),
   }
@@ -74,6 +80,15 @@ export function pie(S: Scene, o: PieSpec): Pie {
   S.pie = P
   return P
 }
+
+/** Spin the arrow to an angle, some full turns on from where it is. It takes `dur` seconds. */
+export function spinTo(S: Scene, to: number, dur = 2.6) {
+  const A = S.pie?.arrow
+  if (!A) return
+  const now = ((arrowAt(S, A) % 360) + 360) % 360
+  S.pie!.arrow = { from: now, to: now + 720 + ((to - now) % 360 + 360) % 360, t0: S.time, dur }
+}
+export const arrowAt = (S: Scene, A: NonNullable<Pie["arrow"]>) => A.from + (A.to - A.from) * (1 - (1 - clamp((S.time - A.t0) / A.dur, 0, 1)) ** 3)
 
 interface Name { at: Vec; lines: string[] }
 /** A name on two lines, broken at the space nearest its middle (never inside $maths$). */
@@ -85,7 +100,7 @@ function broken(t: string): string[] | null {
 /** How far from the centre a sector's angle is written: a wide one near it, a narrow one further out. */
 const angleAt = (w: number, R: number, sz: number) => (w >= 90 ? sz * 2.5 : Math.min(R * 0.62, (sz * 1.35) / Math.max(0.2, Math.sin((w * Math.PI) / 360)) + sz * 0.4))
 /** Where a sector's name goes, from the centre: in the sector, clear of its lines and its angle; else outside the pie by it. null: no room at this radius. */
-function nameAt(s: PieSector, sz: number, R: number, W: number, H: number, rim: number): Name | null {
+function nameAt(s: PieSector, sz: number, R: number, W: number, H: number, rim: number, arrow = false): Name | null {
   const w = s.to - s.from, m = (((s.from + s.to) / 2) * Math.PI) / 180, dir: Vec = [Math.sin(m), -Math.cos(m)]
   const half = (ls: string[]): Vec => [Math.max(...ls.map(plainLen)) * sz * 0.27 + 2, sz * (ls.length > 1 ? 1.15 : 0.6)]
   const one = [s.name!], two = broken(s.name!)
@@ -99,7 +114,7 @@ function nameAt(s: PieSector, sz: number, R: number, W: number, H: number, rim: 
     }
     return true
   }
-  for (const ls of two ? [one, two] : [one]) for (const k of [...(s.tex ? [0.7] : w > 200 ? [0.5, 0.62] : [0.62, 0.7]), 0.66, 0.74, 0.58, 0.78, 0.54, 0.82, 0.5]) {
+  for (const ls of two ? [one, two] : [one]) for (const k of [...(arrow ? [0.68, 0.72, 0.64] : s.tex ? [0.7] : w > 200 ? [0.5, 0.62] : [0.62, 0.7]), 0.66, 0.74, 0.58, 0.78, 0.54, 0.82, 0.5]) {
     const p: Vec = [dir[0] * k * R, dir[1] * k * R]
     if (clear(p, half(ls))) return { at: p, lines: ls }
   }
@@ -115,10 +130,10 @@ export function pieGeom(S: Scene, P: Pie, box0: Rect, second = false) {
   const half = (box0.x0 + box0.x1) / 2, box: Rect = P.titles ? { x0: second ? half + 6 : box0.x0, x1: second ? box0.x1 : half - 6, y0: box0.y0, y1: box0.y1 - (isCompact(S) ? 26 : 34) } : box0
   const compact = isCompact(S), W = box.x1 - box.x0, H = box.y1 - box.y0
   const rim = P.sectors.some(s => s.people) ? 14 : 0, most = Math.max(20, Math.min(compact ? 150 : 215, H / 2 - 8 - rim, W / 2 - 8 - rim))
-  const sz = compact ? (most < 62 ? 12.5 : 14) : 18, named = P.sectors.filter(s => s.name)
+  const sz = P.arrow ? clamp(most * 0.15, 14, 30) : compact ? (most < 62 ? 12.5 : 14) : 18, named = P.sectors.filter(s => s.name)
   let R = most, names: Record<string, Name> = {}
   for (let r = most; r > Math.max(24, most * 0.6); r -= 2) {
-    const got = named.map(s => nameAt(s, sz, r, W, H, rim))
+    const got = named.map(s => nameAt(s, sz, r, W, H, rim, !!P.arrow))
     if (got.every(Boolean)) { R = r; names = Object.fromEntries(got.map((q, i) => [named[i].id, q!])); break }
   }
   const c: Vec = [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2]
@@ -161,7 +176,8 @@ export function pieTap(S: Scene, p: Vec, L: Layout): boolean {
   if (!P?.tap || !P.onTap || P.vis.t < 0.5) return false
   const g = pieGeom(S, P, drawnBox(S, L, "pie"))
   if (Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) > g.R + 24) return false
-  const a = turnOf(g.c, p), s = P.sectors.find(q => [a, a + 360].some(v => v >= q.from && v < q.to))
+  if (P.tap === "spin") { P.onTap(S, "spin"); return true }
+  const a = turnOf(g.c, p), s = P.sectors.find(q => [a - 360, a, a + 360].some(v => v >= q.from && v < q.to))
   if (!s) return false
   P.onTap(S, s.id)
   return true
@@ -173,6 +189,7 @@ export function pieWant(S: Scene, L: Layout): { tap?: Vec; path?: Vec[] } | null
   const P = S.pie
   if (!P?.want || P.vis.t < 0.5) return null
   const g = pieGeom(S, P, drawnBox(S, L, "pie")), v = P.want.slice(2)
+  if (P.want === "spin") return { tap: g.at(200, g.R * 0.5) }
   if (P.want.startsWith("h:") && P.hand) { const a = P.hand.at, b = Number(v), n = 24; return { path: Array.from({ length: n + 1 }, (_, i) => g.at(a + ((b - a) * i) / n, g.R * 0.95)) } }
   const s = P.sectors.find(q => q.id === v)
   return s ? { tap: g.at((s.from + s.to) / 2, g.R * 0.6) } : null

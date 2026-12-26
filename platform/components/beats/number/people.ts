@@ -54,6 +54,8 @@ export interface PBox {
   dash?: boolean
   /** the student should look at it */
   lit?: boolean
+  /** drawn as a bag, open at the top */
+  bag?: boolean
   /** its name in this colour, full size however narrow it is (a mark on a scale) */
   tag?: string
 }
@@ -63,7 +65,7 @@ export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: n
 export interface PGrip { at: Vec; axis: "x" | "y"; lo: number; hi: number; snap: number }
 
 type Timing = { /** seconds until it comes, or starts to move */ wait?: number; /** seconds it takes to get there */ dur?: number }
-interface DotR extends PDot { t0: number; from: Vec; m0: number; md: number }
+interface DotR extends PDot { t0: number; from: Vec; m0: number; md: number; /** the colour it had before, and when it changed */ was?: string; wt?: number }
 interface BoxR extends PBox { t0: number; from: [number, number, number, number]; m0: number; md: number }
 interface LineR extends PLine { t0: number }
 interface LabR extends PLab { t0: number }
@@ -121,7 +123,7 @@ export function people(S: Scene, o: PeopleSpec): People {
     const w = old?.dots.find(q => q.id === d.id)
     if (!w) return { ...d, t0: T + (d.wait ?? (d.start ? 0 : 0.25)), ...(d.start ? { from: d.start, m0: T + (d.wait ?? 0) + 0.1, md: d.dur ?? 0.8 } : { from: d.at, m0: 0, md: 0.01 }) }
     const still = w.at[0] === d.at[0] && w.at[1] === d.at[1]
-    return { ...d, t0: w.t0, ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: dotAt(S, w), m0: T + (d.wait ?? 0), md: d.dur ?? 0.9 }) }
+    return { ...d, t0: w.t0, ...(w.col !== d.col ? { was: w.col, wt: T } : { was: w.was, wt: w.wt }), ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: dotAt(S, w), m0: T + (d.wait ?? 0), md: d.dur ?? 0.9 }) }
   })
   const boxes = (o.boxes ?? []).map((b): BoxR => {
     const w = old?.boxes.find(q => q.id === b.id), own = [b.x0, b.x1, b.y0, b.y1] as [number, number, number, number]

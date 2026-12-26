@@ -39,7 +39,7 @@ export interface Spot { v: string; at: number }
 
 const REL = /[=<>≤≥∨]/
 /** A line can stop, or go on with a sign, after one of these. */
-export const DONE = /[\dπa-zA-Z)²³}⟯]$/
+export const DONE = /[\dπa-zA-Z)²³}⟯%]$/
 
 /** Is a power still open (xⁿ pressed, not yet closed)? */
 export const powerOpen = (v: string) => (v.match(/\^\{/g) ?? []).length > (v.match(/\}/g) ?? []).length
@@ -253,7 +253,7 @@ export function loosen(v: string): Moved {
       if (c === FO && v.startsWith(`÷${FO}`, i)) { i += 2; line(FC); if (v[i] === FC) i++ }
       return
     }
-    if (/\d/.test(c)) { while (/[\d.]/.test(v[i] ?? "")) i++; return }
+    if (/\d/.test(c)) { while (/[\d.%]/.test(v[i] ?? "")) i++; return }
     if (/[πa-zA-Z]/.test(c)) i++
   }
   const factor = () => {
@@ -312,7 +312,7 @@ function oneFactor(t: string): boolean {
   if (t[i] === "(") {
     let d = 0
     for (; i < t.length; i++) if (t[i] === "(") d++; else if (t[i] === ")" && --d === 0) { i++; break }
-  } else if (/\d/.test(t[i] ?? "")) { while (/[\d.]/.test(t[i] ?? "")) i++ } else if (/[πa-zA-Z]/.test(t[i] ?? "")) i++
+  } else if (/\d/.test(t[i] ?? "")) { while (/[\d.%]/.test(t[i] ?? "")) i++ } else if (/[πa-zA-Z]/.test(t[i] ?? "")) i++
   else return false
   for (;;) {
     if (t[i] === "²" || t[i] === "³") i++

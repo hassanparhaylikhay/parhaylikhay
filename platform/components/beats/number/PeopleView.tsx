@@ -13,6 +13,18 @@ function part(c: Vec, r: number, of: number): string {
 }
 const head = (p: Vec, d: Vec, k: string, col: string, s = 8) => <path key={k} d={`M ${p[0] - d[0] * s - d[1] * s * 0.55} ${p[1] - d[1] * s + d[0] * s * 0.55} L ${p[0]} ${p[1]} L ${p[0] - d[0] * s + d[1] * s * 0.55} ${p[1] - d[1] * s - d[0] * s * 0.55}`} fill="none" stroke={col} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
 
+/** A cloth bag in a box of the picture: an open, frilled top, a string round its neck, and a body that sits on the table. */
+function bag(a: Vec, c: Vec): { body: string; top: string; string: string; folds: string } {
+  const w = c[0] - a[0], h = c[1] - a[1], cx = (a[0] + c[0]) / 2, at = (x: number, y: number) => `${(cx + x * w).toFixed(1)} ${(a[1] + y * h).toFixed(1)}`
+  const top = `M ${at(-0.29, 0.02)} Q ${at(-0.2, 0.075)} ${at(-0.13, 0.03)} T ${at(0.02, 0.035)} T ${at(0.16, 0.03)} T ${at(0.29, 0.02)}`
+  return {
+    top,
+    body: `M ${at(-0.29, 0.02)} C ${at(-0.25, 0.1)} ${at(-0.19, 0.13)} ${at(-0.18, 0.18)} C ${at(-0.24, 0.26)} ${at(-0.47, 0.34)} ${at(-0.49, 0.66)} C ${at(-0.5, 0.88)} ${at(-0.49, 1)} ${at(-0.38, 1)} L ${at(0.38, 1)} C ${at(0.49, 1)} ${at(0.5, 0.88)} ${at(0.49, 0.66)} C ${at(0.47, 0.34)} ${at(0.24, 0.26)} ${at(0.18, 0.18)} C ${at(0.19, 0.13)} ${at(0.25, 0.1)} ${at(0.29, 0.02)}`,
+    string: `M ${at(-0.185, 0.17)} Q ${at(0, 0.215)} ${at(0.185, 0.17)} M ${at(0.17, 0.18)} C ${at(0.27, 0.15)} ${at(0.27, 0.25)} ${at(0.33, 0.24)} M ${at(0.17, 0.18)} C ${at(0.21, 0.24)} ${at(0.25, 0.27)} ${at(0.23, 0.32)}`,
+    folds: `M ${at(-0.12, 0.23)} Q ${at(-0.2, 0.27)} ${at(-0.25, 0.32)} M ${at(-0.02, 0.23)} L ${at(-0.03, 0.29)} M ${at(-0.1, 0.09)} L ${at(-0.08, 0.15)} M ${at(0.06, 0.09)} L ${at(0.05, 0.15)}`,
+  }
+}
+
 /** Draws the people: the boxes' shading, the lines, the dots, the boxes' edges, and what the student can take hold of. */
 export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
   const P = S.people
@@ -25,6 +37,13 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
       if (e <= 0) continue
       const [x0, x1, y0, y1] = boxAt(S, b), a = g.P([x0, y1]), c = g.P([x1, y0]), col = b.col ?? CHALK, w = Math.max(0, c[0] - a[0]), h = Math.max(0, c[1] - a[1]), rx = Math.min(8, w / 4, h / 4)
       const fill = live ? S.dl[`po:b-${b.id}`] ?? b.fill ?? 0.08 : b.fill ?? 0.08
+      if (b.bag) {
+        const B = bag(a, c), tap = live && P.tap === "box"
+        out.push(<path key={`bf${b.id}`} d={`${B.body} Z`} fill={col} opacity={fill * e} />, <path key={`br${b.id}`} d={B.top} fill="none" stroke={col} strokeWidth={2.2} strokeLinecap="round" opacity={0.8 * e} />, <path key={`bc${b.id}`} d={B.folds} fill="none" stroke={col} strokeWidth={1.4} strokeLinecap="round" opacity={0.35 * e} />, <path key={`bs${b.id}`} d={B.string} fill="none" stroke="#c9a873" strokeWidth={2.4} strokeLinecap="round" opacity={0.95 * e} />)
+        over.push(<path key={`be${b.id}`} d={B.body} fill="none" stroke={b.lit ? YELLOW : col} strokeWidth={2.2} strokeLinecap="round" opacity={0.8 * e} />)
+        if (tap || b.lit) over.push(<path key={`bl${b.id}`} d={B.body} fill="none" stroke={YELLOW} strokeWidth={4.5} strokeLinecap="round">{breathe(0.08, 0.5)}</path>)
+        continue
+      }
       if (fill > 0) out.push(<rect key={`bf${b.id}`} x={a[0]} y={a[1]} width={w} height={h} rx={b.edge === false ? 0 : rx} fill={col} opacity={fill * e} />)
       if (b.edge !== false) over.push(<rect key={`be${b.id}`} x={a[0]} y={a[1]} width={w} height={h} rx={rx} fill="none" stroke={b.lit ? YELLOW : col} strokeWidth={b.lit ? 2.6 : 1.8} strokeDasharray={b.dash ? "6 6" : undefined} opacity={e * (b.lit ? 1 : 0.75)} />)
       if (b.lit || (live && P.tap === "box" && !b.id.startsWith("_"))) over.push(<rect key={`bl${b.id}`} x={a[0] - 3} y={a[1] - 3} width={w + 6} height={h + 6} rx={rx + 3} fill="none" stroke={YELLOW} strokeWidth={4}>{breathe(0.08, 0.4)}</rect>)
@@ -58,6 +77,9 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
       const paint = d.empty ? { fill: col, fillOpacity: 0.16, stroke: col, strokeWidth: 2.2, strokeLinejoin: "round" as const } : { fill: col }
       const dot = shape ? <path key={`d${d.id}`} d={shape.d} {...paint} opacity={o} /> : <circle key={`d${d.id}`} cx={c[0]} cy={c[1]} r={r} {...paint} opacity={o} />
       if (up) over.push(dot); else out.push(dot)
+      // (a counter that changes colour does it softly)
+      const fade = d.was && d.wt !== undefined ? 1 - (S.time - d.wt) / 0.35 : 0
+      if (fade > 0 && !shape && !d.empty) out.push(<circle key={`dw${d.id}`} cx={c[0]} cy={c[1]} r={r} fill={d.was} opacity={o * fade} />)
       if (d.ring) out.push(<circle key={`r${d.id}`} cx={c[0]} cy={c[1]} r={r + 4.5} fill="none" stroke={d.ring} strokeWidth={2.6} opacity={e} />)
       if (d.cross) over.push(<line key={`x${d.id}`} x1={c[0] - r * 0.95} y1={c[1] + r * 0.95} x2={c[0] + r * 0.95} y2={c[1] - r * 0.95} stroke={CHALK} strokeWidth={2.4} strokeLinecap="round" />)
     }
