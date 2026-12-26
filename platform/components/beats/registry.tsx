@@ -83,6 +83,7 @@ import AveragesLesson from "./number/AveragesLesson"
 import TablesLesson from "./number/TablesLesson"
 import GroupedLesson from "./number/GroupedLesson"
 import ScatterLesson from "./number/ScatterLesson"
+import CumFreqLesson from "./number/CumFreqLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -678,6 +679,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Plot two numbers for each person as one cross, see positive, negative and no correlation, draw your own line of best fit and estimate from it, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/05",
     Lesson: ScatterLesson,
+  },
+  "cumulative-frequency": {
+    title: "Drawing a cumulative frequency curve",
+    description: "Count everyone up to a height, turn the count so far into crosses at the end of each group, and draw the curve through them yourself, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/06",
+    Lesson: CumFreqLesson,
   },
 }
 

@@ -253,7 +253,7 @@ const nearTo = (p: Vec, line: Vec[], px: Vec) => Math.min(...line.slice(1).map((
   return Math.hypot(ax + dx * u, ay + dy * u)
 }))
 /** What is wrong with a curve drawn through plotted crosses (at `xs`), or null: every cross on it, smooth between them, and never point to point with a ruler. */
-export function readJoin(f: (x: number) => number, win: Drawn["win"], xs: number[], st0: Vec[], px: Vec): { say: string; at?: Vec } | null {
+export function readJoin(f: (x: number) => number, win: Drawn["win"], xs: number[], st0: Vec[], px: Vec, at: (x: number) => string = x => `$x = ${x}$`): { say: string; at?: Vec } | null {
   const a = xs[0], z = xs[xs.length - 1], W = z - a, all = "Draw it in one go, from the first cross to the last."
   if (st0.length < 4) return { say: all }
   const st = st0[0][0] <= st0[st0.length - 1][0] ? st0 : [...st0].reverse()
@@ -263,7 +263,7 @@ export function readJoin(f: (x: number) => number, win: Drawn["win"], xs: number
   if (back > 0.05 * W) return { say: NOTE.back }
   if (on.length < 4 || on[on.length - 1][0] - on[0][0] < 0.6 * W) return { say: all }
   const miss = xs.find(x => nearTo([x, f(x)], on, px) > 19)
-  if (miss !== undefined) return miss === a || miss === z ? { say: "Go all the way, from the first cross to the last.", at: [miss, f(miss)] } : { say: `Your curve misses the cross at $x = ${miss}$.`, at: [miss, f(miss)] }
+  if (miss !== undefined) return miss === a || miss === z ? { say: "Go all the way, from the first cross to the last.", at: [miss, f(miss)] } : { say: `Your curve misses the cross at ${at(miss)}.`, at: [miss, f(miss)] }
   const true1 = curveLines("j", f, { x0: a, x1: z, y0: win[2], y1: win[3], col: "" }).flatMap(l => l.pts)
   let bends = 0, ruled = 0
   for (let i = 0; i + 1 < xs.length; i++) {
@@ -280,5 +280,5 @@ export function readJoin(f: (x: number) => number, win: Drawn["win"], xs: number
   return bends && ruled >= Math.max(1, Math.ceil(0.6 * bends)) ? { say: "Those are straight lines. A curve bends smoothly all the way." } : null
 }
 /** The student joins plotted crosses with one smooth curve. */
-export const joinUp = (id: string, text: string, board0: (S: Scene) => void, o: { f: (x: number) => number; win: Drawn["win"]; xs: number[]; yes?: string; wait?: number }): Beat =>
-  drawCurve(id, text, board0, { f: o.f, win: [o.xs[0], o.xs[o.xs.length - 1], o.win[2], o.win[3]], yes: o.yes, wait: o.wait, hints: ["Start at the first cross on the left.", "Go through every cross without lifting off, bending all the way."], read: (st, px) => readJoin(o.f, o.win, o.xs, st, px) })
+export const joinUp = (id: string, text: string, board0: (S: Scene) => void, o: { f: (x: number) => number; win: Drawn["win"]; xs: number[]; yes?: string; wait?: number; /** how a cross's place is said */ at?: (x: number) => string }): Beat =>
+  drawCurve(id, text, board0, { f: o.f, win: [o.xs[0], o.xs[o.xs.length - 1], o.win[2], o.win[3]], yes: o.yes, wait: o.wait, hints: ["Start at the first cross on the left.", "Go through every cross without lifting off, bending all the way."], read: (st, px) => readJoin(o.f, o.win, o.xs, st, px, o.at) })
