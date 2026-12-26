@@ -78,7 +78,7 @@ const lampWork = (r: number, H: number, name: string): Work => {
 }
 const lampFig = (r: number, H: number, t: [string, string], tall = 1) => tower([{ kind: "cylinder", r, h: (H - r) * tall }, { kind: "dome", r, h: r }], { high: [[0, 2, t[1]]], rad: [0, t[0]] })
 const LAMP = worked("ex-lamp", "", "The diagram shows lamp $A$. It is made in the shape of a cylinder with a hemisphere on top. The radius of the hemisphere and the radius of the cylinder are both $3$ cm. The total height of the lamp is $24$ cm. (ii) Calculate the curved surface area of lamp $A$.", lampWork(3, 24, "the curved surface area"), lampFig(3, 24, ["3", "24"], 0.6), { short: "The lamp is a cylinder with a hemisphere on top, both of radius $3$ cm. (ii) Calculate the curved surface area of lamp $A$." })
-const LAMP2 = worked("ex-lamp-2", "", "A bollard is a cylinder with a hemisphere on top, both of radius $6$ cm. The total height is $40$ cm. Calculate its curved surface area.", lampWork(6, 40, "the curved surface area"), lampFig(6, 40, ["6", "40"], 0.7))
+const LAMP2 = worked("ex-lamp-2", "Now one like it.", "A bollard is a cylinder with a hemisphere on top, both of radius $6$ cm. The total height is $40$ cm. Calculate its curved surface area.", lampWork(6, 40, "the curved surface area"), lampFig(6, 40, ["6", "40"], 0.7))
 
 /** 2016 June, Paper 11, question 14: a cone cut out of a hemisphere. */
 const scooped = (r: number, h: number): Work => {
@@ -101,7 +101,7 @@ const scoopFig = (r: number, deep: number): GeoSpec => tipped(({ flat: FLAT, tal
   }
 }, coneTip(r, deep))
 const SCOOP = worked("ex-scoop", "", "A cone is removed from a solid wooden hemisphere of radius $3$ cm. The cone has radius $3$ cm and height $2$ cm. The volume of wood remaining is $k\\pi$ cm$^3$. Find $k$.", scooped(3, 2), scoopFig(3, 2))
-const SCOOP2 = worked("ex-scoop-2", "", "A cone is removed from a solid hemisphere of radius $6$ cm. The cone has radius $6$ cm and height $4$ cm. The volume remaining is $k\\pi$ cm$^3$. Find $k$.", scooped(6, 4), scoopFig(6, 4))
+const SCOOP2 = worked("ex-scoop-2", "Now one like it.", "A cone is removed from a solid hemisphere of radius $6$ cm. The cone has radius $6$ cm and height $4$ cm. The volume remaining is $k\\pi$ cm$^3$. Find $k$.", scooped(6, 4), scoopFig(6, 4))
 
 /** 2023 November, Paper 22, question 10(a)(i): a small cone removed from a similar big one. */
 const nested = (d: number, H: number, h: number): Work => {
@@ -126,7 +126,7 @@ const nestFig = (d: number, big: number, small: number): GeoSpec => tipped(({ fl
   }
 }, coneTip(d / 2, big))
 const NEST = worked("ex-nest", "This one is from a past paper. It's yours.", "A solid is formed from a large cone with a small cone removed from the centre. The small cone is mathematically similar to the large cone. The height of the large cone is $21$ cm and the diameter of the top is $18$ cm. The height of the small cone is $14$ cm. (i) Show that the volume of the solid is $399\\pi$ cm$^3$.", nested(18, 21, 14), nestFig(18, 21, 14), { read: "Here's a longer one. Read it first.", short: "A small similar cone, $14$ cm high, is removed from the large cone. (i) Show that the volume of the solid is $399\\pi$ cm$^3$." })
-const NEST2 = worked("ex-nest-2", "", "A small cone is removed from a similar large cone. The large cone is $15$ cm high and $20$ cm across the top. The small cone is $6$ cm high. Work out the volume of the solid in terms of $\\pi$.", nested(20, 15, 6), nestFig(20, 15, 6))
+const NEST2 = worked("ex-nest-2", "Now one like it.", "A small cone is removed from a similar large cone. The large cone is $15$ cm high and $20$ cm across the top. The small cone is $6$ cm high. Work out the volume of the solid in terms of $\\pi$.", nested(20, 15, 6), nestFig(20, 15, 6))
 
 // ── the check ────────────────────────────────────────────────────────────
 

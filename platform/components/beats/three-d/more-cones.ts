@@ -61,7 +61,7 @@ const N14 = "The diagram shows a solid cone of height $15$ cm and base radius $6
 const CONE_ALL = worked("ex-cone", "Now the whole surface of a solid cone. Let's do it together.", `${N14} (b) Calculate the *total* surface area of the cone.`, whole(6, 15), C14, { guide: true })
 const volume = (r: number, h: number, name = "the volume"): Work => mens({ ways: [[coneVol(r, h)], [{ v: Math.PI * r * r, name: "the base", unit: CM2, as: `π×${r}²` }, coneVol(r, h, { as: `${(Math.PI * r * r).toFixed(2)}×${h}÷3` })]], also: [{ v: Math.PI * r * r * h, name: "the cylinder round it" }], ops: VOL, unit: CM3, end: ending((Math.PI * r * r * h) / 3, name, " cm$^3$"), slips: coneVolSlips(r, h) })
 const CONE_VOL = worked("ex-cone-vol", "Part (c) of the same question is yours.", `${N14} (c) Calculate the volume of the cone.`, volume(6, 15), C14)
-const CONE_VOL2 = worked("ex-cone-vol-2", "", "A solid cone has height $18$ cm and base radius $5$ cm. Calculate the volume of the cone.", volume(5, 18), cone(5, 18, { rad: "5", high: "18" }))
+const CONE_VOL2 = worked("ex-cone-vol-2", "Now one like it.", "A solid cone has height $18$ cm and base radius $5$ cm. Calculate the volume of the cone.", volume(5, 18), cone(5, 18, { rad: "5", high: "18" }))
 
 /** 2021 June, Paper 22, question 9(b): the volume from the slant height. */
 const fromSlant = (r: number, l: number): Work => {
@@ -73,7 +73,7 @@ const fromSlant = (r: number, l: number): Work => {
   })
 }
 const SLANTED = worked("ex-slant", "", "A cone has radius $6$ cm and slant height $l$ cm. The *total* surface area of the cone is $84\\pi$ cm$^2$. (a) Show that $l = 8$. (b) Calculate the volume of the cone.", fromSlant(6, 8), cone(6, Math.sqrt(28), { rad: "6", slant: "l" }), { short: "A cone has radius $6$ cm and slant height $l$ cm. In (a), $l = 8$. (b) Calculate the volume of the cone." })
-const SLANTED2 = worked("ex-slant-2", "", "A cone has radius $5$ cm and slant height $13$ cm. Calculate the volume of the cone.", fromSlant(5, 13), cone(5, 12, { rad: "5", slant: "13" }))
+const SLANTED2 = worked("ex-slant-2", "Now one like it.", "A cone has radius $5$ cm and slant height $13$ cm. Calculate the volume of the cone.", fromSlant(5, 13), cone(5, 12, { rad: "5", slant: "13" }))
 
 /** 2018 November, Paper 22, question 9(b): a pyramid on a rectangle. */
 const pyrWork = (l: number, w: number, h: number, edge?: number): Work => {
@@ -86,7 +86,7 @@ const pyrWork = (l: number, w: number, h: number, edge?: number): Work => {
 }
 const TENT: Q = worked("ex-pyr", "Now a pyramid, on your own.", "The diagram shows a pyramid with a rectangular, horizontal base. Vertex $F$ of the pyramid is vertically above the centre of the base, $E$. $AB = 6.2$ cm and $BC = 4.3$ cm. The length of each sloping edge of the pyramid is $9.5$ cm. (a) Show that the height, $EF$, of the pyramid is $8.72$ cm, correct to $3$ significant figures. (b) Calculate the volume of the pyramid.", pyrWork(6.2, 4.3, 8.72, 9.5), pyramid(6.2, 4.3, 8.72, { l: "6.2", w: "4.3", edge: "9.5" }),
   { read: "Here's a pyramid. Read the question first.", short: "$AB = 6.2$ cm, $BC = 4.3$ cm and, from (a), the height $EF = 8.72$ cm. (b) Calculate the volume of the pyramid." })
-const TENT2 = worked("ex-pyr-2", "", "A pyramid has a rectangular base, $8$ cm by $5$ cm. Its height is $10.5$ cm. Calculate the volume of the pyramid.", pyrWork(8, 5, 10.5), pyramid(8, 5, 10.5, { l: "8", w: "5", h: "10.5", names: {} }))
+const TENT2 = worked("ex-pyr-2", "Now one like it.", "A pyramid has a rectangular base, $8$ cm by $5$ cm. Its height is $10.5$ cm. Calculate the volume of the pyramid.", pyrWork(8, 5, 10.5), pyramid(8, 5, 10.5, { l: "8", w: "5", h: "10.5", names: {} }))
 
 /** 2022 June, Paper 22, question 4(b): the radius of a sphere, from its volume. */
 const sphereBack = (V: number): Work => {
@@ -98,7 +98,7 @@ const sphereBack = (V: number): Work => {
   })
 }
 const BALL = worked("ex-sphere", "", "A sphere has a volume of $2572$ cm$^3$. Find the radius of the sphere.", sphereBack(2572), ball(8.5, { rad: "r" }))
-const BALL2 = worked("ex-sphere-2", "", "A sphere has a volume of $1500$ cm$^3$. Find the radius of the sphere.", sphereBack(1500), ball(7.1, { rad: "r" }))
+const BALL2 = worked("ex-sphere-2", "Now one like it.", "A sphere has a volume of $1500$ cm$^3$. Find the radius of the sphere.", sphereBack(1500), ball(7.1, { rad: "r" }))
 
 // ── the check ────────────────────────────────────────────────────────────
 

@@ -53,12 +53,12 @@ const shedWork = (w: number, a: number, b: number, len: number, unit: "m" | "cm"
 const shedFig = (w: number, a: number, b: number, len: number, names: string) => prism([[0, 0], [w, 0], [w, b], [0, a]], len, { front: { 0: String(w), 1: String(b), 3: String(a) }, deep: [1, String(len)], names, sq: 0 })
 const SHED = worked("ex-shed", "Let's do this one together. Drag the shed to turn it.", "The diagram shows a garden shed positioned on horizontal ground. It is in the shape of a prism with trapezium $ABCD$ as its cross-section. The base of the shed, $ABFE$, is a rectangle. $AB = 1.55$ m, $AD = 2.25$ m, $BC = 1.85$ m and $BF = 2.10$ m. (a) Calculate the volume of the shed.",
   shedWork(1.55, 2.25, 1.85, 2.1, "m"), shedFig(1.55, 2.25, 1.85, 2.1, "ABCD"), { guide: true, short: "The shed is a prism with trapezium $ABCD$ as its cross-section. (a) Calculate the volume of the shed." })
-const SHED2 = worked("ex-shed-2", "", "A prism has a trapezium as its cross-section. Its parallel sides are $9$ cm and $5$ cm, and they are $6$ cm apart. The prism is $12$ cm long. Calculate its volume.", shedWork(6, 9, 5, 12, "cm"), shedFig(6, 9, 5, 12, ""))
+const SHED2 = worked("ex-shed-2", "Now one like it.", "A prism has a trapezium as its cross-section. Its parallel sides are $9$ cm and $5$ cm, and they are $6$ cm apart. The prism is $12$ cm long. Calculate its volume.", shedWork(6, 9, 5, 12, "cm"), shedFig(6, 9, 5, 12, ""))
 
 /** 2014 June, Paper 21, question 6(a)(i): a candle. */
 const cylWork = (r: number, h: number, name = "the volume"): Work => mens({ ways: [[cylVol(r, h)], [{ ...areaOf(r), name: "the circle", unit: CM2 }, cylVol(r, h, { as: `${three(Math.PI * r * r)}×${h}` })]], unit: CM3, end: ending(Math.PI * r * r * h, name, " cm$^3$"), slips: cylVolSlips(r, h) })
 const CANDLE = worked("ex-candle", "This one is yours.", "A candle is in the shape of a cylinder of radius $1.6$ cm and height $7.5$ cm. (i) Calculate the volume of the candle.", cylWork(1.6, 7.5, "the volume of the candle"), cylinder(1.6, 7.5, { rad: "1.6", high: "7.5" }))
-const CANDLE2 = worked("ex-candle-2", "", "A can is in the shape of a cylinder of radius $3.2$ cm and height $12$ cm. Calculate the volume of the can.", cylWork(3.2, 12, "the volume of the can"), cylinder(3.2, 12, { rad: "3.2", high: "12" }))
+const CANDLE2 = worked("ex-candle-2", "Now one like it.", "A can is in the shape of a cylinder of radius $3.2$ cm and height $12$ cm. Calculate the volume of the can.", cylWork(3.2, 12, "the volume of the can"), cylinder(3.2, 12, { rad: "3.2", high: "12" }))
 
 /** 2024 June, Paper 21, question 7(a): a side of a cuboid from its volume. */
 const sideBack = (a: number, b: number, V: number): Work => mens({
@@ -67,7 +67,7 @@ const sideBack = (a: number, b: number, V: number): Work => mens({
   slips: [{ v: V - a * b, say: "It's multiplying the $h$, so it comes across dividing.", what: "moving it across" }, { v: V / (a + b), say: `Multiply $${a}$ and $${b}$, don't add them.`, what: "the base" }, { v: V - a - b, say: "They multiply $h$, so they come across dividing.", what: "moving it across" }, { v: a + b, say: "The base is an area, so multiply its sides.", what: "the base" }, { v: V * a * b, say: "It's multiplying the $h$, so it comes across dividing.", what: "moving it across" }, { v: (3 * V) / (a * b), say: "That's for a pyramid. A cuboid has no third in it.", what: "which formula" }],
 })
 const BOX = worked("ex-box", "Now a side is missing.", "A cuboid has dimensions $5$ cm by $12$ cm by $h$ cm. The volume of the cuboid is $480$ cm$^3$. Calculate the value of $h$.", sideBack(5, 12, 480), cuboid(12, 5, 8, ["12", "5", "h"]))
-const BOX2 = worked("ex-box-2", "", "A cuboid has dimensions $4$ cm by $15$ cm by $h$ cm. The volume of the cuboid is $390$ cm$^3$. Calculate the value of $h$.", sideBack(4, 15, 390), cuboid(15, 4, 6.5, ["15", "4", "h"]))
+const BOX2 = worked("ex-box-2", "Now one like it.", "A cuboid has dimensions $4$ cm by $15$ cm by $h$ cm. The volume of the cuboid is $390$ cm$^3$. Calculate the value of $h$.", sideBack(4, 15, 390), cuboid(15, 4, 6.5, ["15", "4", "h"]))
 
 /** 2015 November, Paper 21, question 9(b): a cylinder's radius from its volume, in other units. */
 const radiusBack = (h: number, m3: number): Work => {
@@ -87,7 +87,7 @@ const radiusBack = (h: number, m3: number): Work => {
   })
 }
 const DRUM = worked("ex-drum", "", "A cylinder has a height of $70$ cm and a volume of $0.1$ m$^3$. Calculate the radius of the cylinder, giving your answer in centimetres.", radiusBack(70, 0.1), cylinder(21, 70, { high: "70", rad: "r" }))
-const DRUM2 = worked("ex-drum-2", "", "A cylinder has a height of $50$ cm and a volume of $0.2$ m$^3$. Calculate the radius of the cylinder, giving your answer in centimetres.", radiusBack(50, 0.2), cylinder(35.7, 50, { high: "50", rad: "r" }))
+const DRUM2 = worked("ex-drum-2", "Now one like it.", "A cylinder has a height of $50$ cm and a volume of $0.2$ m$^3$. Calculate the radius of the cylinder, giving your answer in centimetres.", radiusBack(50, 0.2), cylinder(35.7, 50, { high: "50", rad: "r" }))
 
 // ── the check ────────────────────────────────────────────────────────────
 
@@ -116,7 +116,7 @@ const high = (id: string, r: number, h: number) => {
 const CHECK: CheckQ[] = [
   { ...wedge("c-wedge", 6, 5, 10), what: "A triangular prism", like: wedge("c-wedge-2", 8, 3, 9) },
   { ...inPi("c-pi", 5, 8), what: "A cylinder", like: inPi("c-pi-2", 4, 10) },
-  { ...worked("c-back", "Write your working, then I'll mark it.", "A cuboid has dimensions $6$ cm by $7$ cm by $h$ cm. Its volume is $210$ cm$^3$. Work out the value of $h$.", sideBack(6, 7, 210), cuboid(7, 6, 5, ["7", "6", "h"]), { made: true }), what: "A side from the volume", like: worked("c-back-2", "", "A cuboid has dimensions $8$ cm by $3$ cm by $h$ cm. Its volume is $108$ cm$^3$. Work out the value of $h$.", sideBack(8, 3, 108), cuboid(8, 3, 4.5, ["8", "3", "h"]), { made: true }) },
+  { ...worked("c-back", "Write your working, then I'll mark it.", "A cuboid has dimensions $6$ cm by $7$ cm by $h$ cm. Its volume is $210$ cm$^3$. Work out the value of $h$.", sideBack(6, 7, 210), cuboid(7, 6, 5, ["7", "6", "h"]), { made: true }), what: "A side from the volume", like: worked("c-back-2", "Now one like it.", "A cuboid has dimensions $8$ cm by $3$ cm by $h$ cm. Its volume is $108$ cm$^3$. Work out the value of $h$.", sideBack(8, 3, 108), cuboid(8, 3, 4.5, ["8", "3", "h"]), { made: true }) },
   { ...wide("c-wide", 9, 14), what: "A cylinder from its diameter", like: wide("c-wide-2", 11, 6) },
   { ...high("c-high", 3, 12), what: "The height of a cylinder", like: high("c-high-2", 5, 6) },
 ]

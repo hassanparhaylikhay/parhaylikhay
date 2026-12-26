@@ -85,7 +85,8 @@ module.exports = T => {
     await expect(w.ready && w.n === s.n && w.typed === s.typed, `${id}: turning the solid disturbed the line being written`)
   }
   /** The line with one thing changed that makes it wrong. */
-  const spoilt = v => { const i = v.search(/[+−](?=[^+−]*$)/); return i > 0 && /[\da-zA-Z)²]/.test(v[i - 1]) ? v.slice(0, i) + (v[i] === "+" ? "−" : "+") + v.slice(i + 1) : (/\d/.test(v) ? v.replace(/\d(?=\D*$)/, d => (d === "9" ? "8" : String(Number(d) + 1))) : /k/.test(v) ? v.replace(/k[÷×]?/, "") : `${v}+1`) }
+  // (a digit more on 540, or 6 × 7 for 6 × 6, can still be a right step: a calculation is made 97 times too big)
+  const spoilt = v => { if (/[×÷√∛ⓢⓒⓣⓈⒸⓉπ]/.test(v) && !/[a-zA-Z=+−:]/.test(v)) return `${v}×97`; const i = v.search(/[+−](?=[^+−]*$)/); return i > 0 && /[\da-zA-Z)²]/.test(v[i - 1]) ? v.slice(0, i) + (v[i] === "+" ? "−" : "+") + v.slice(i + 1) : (/\d/.test(v) ? v.replace(/\d(?=\D*$)/, d => (d === "9" ? "8" : String(Number(d) + 1))) : /k/.test(v) ? v.replace(/k[÷×]?/, "") : `${v}+1`) }
   /** A line a student wrote and can mend is emptied, so a whole new one can be written. */
   const clear = async typed => { await startOver(page); await sleep(60); if ((await board()).typed) for (let i = 0; i < typed.length; i++) await page.keyboard.press("Backspace") }
   /** What is written of a model line: all of it, or an angle's size. */

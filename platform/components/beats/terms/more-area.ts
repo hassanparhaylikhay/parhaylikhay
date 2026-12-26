@@ -77,8 +77,8 @@ const gapFig = (w: number, h: number, g: number): GeoSpec => {
     segs: [{ a: "a", b: "b" }, { a: "b", b: "c", id: "bc" }, { a: "c", b: "d", id: "cd" }, { a: "d", b: "e", id: "de" }, { a: "e", b: "f" }, { a: "f", b: "g" }, { a: "g", b: "i" }, { a: "i", b: "j" }, { a: "j", b: "k" }, { a: "k", b: "a" }, { a: "a", b: "f", tex: String(w), dim: 14, left: true, only: true, id: "wide" }, { a: "f", b: "g", tex: String(h), dim: 14, left: true, only: true, id: "high" }, { a: "e", b: "d", tex: String(g), dim: 12, left: true, only: true, id: "gap" }],
   }
 }
-const GAP = worked("ex-gap", "", "Find the perimeter of the shape below. All the angles are right angles. All the lengths are in centimetres.", gapWork(6, 4, 1), gapFig(6, 4, 1))
-const GAP2 = worked("ex-gap-2", "", "Find the perimeter of this shape. All the angles are right angles. All the lengths are in centimetres.", gapWork(9, 6, 2), gapFig(9, 6, 2))
+const GAP = worked("ex-gap", "Now a perimeter.", "Find the perimeter of the shape below. All the angles are right angles. All the lengths are in centimetres.", gapWork(6, 4, 1), gapFig(6, 4, 1))
+const GAP2 = worked("ex-gap-2", "Now one like it.", "Find the perimeter of this shape. All the angles are right angles. All the lengths are in centimetres.", gapWork(9, 6, 2), gapFig(9, 6, 2))
 
 /** 2021 June, Paper 11, question 7: the height of a trapezium from its area. */
 const trapBack = (a: number, b: number, A: number): Work => {
@@ -100,8 +100,8 @@ const trapFig = (a: number, b: number, h: number, t: string, names = ""): GeoSpe
     angs: [{ id: "mnC", right: true }],
   }
 }
-const HIGH = worked("ex-high", "", "The diagram shows trapezium $ABCD$. $AB = 7$ cm and $DC = 10$ cm. The area of $ABCD$ is $85$ cm$^2$. The perpendicular height of the trapezium is $h$ cm. Find the value of $h$.", trapBack(7, 10, 85), trapFig(7, 10, 4.6, "h", "ABCD"))
-const HIGH2 = worked("ex-high-2", "", "The diagram shows a trapezium with an area of $90$ cm$^2$. Its height is $h$ cm. All the lengths are in centimetres. Find the value of $h$.", trapBack(6, 14, 90), trapFig(6, 14, 6, "h"))
+const HIGH = worked("ex-high", "Here the area is given.", "The diagram shows trapezium $ABCD$. $AB = 7$ cm and $DC = 10$ cm. The area of $ABCD$ is $85$ cm$^2$. The perpendicular height of the trapezium is $h$ cm. Find the value of $h$.", trapBack(7, 10, 85), trapFig(7, 10, 4.6, "h", "ABCD"))
+const HIGH2 = worked("ex-high-2", "Now one like it.", "The diagram shows a trapezium with an area of $90$ cm$^2$. Its height is $h$ cm. All the lengths are in centimetres. Find the value of $h$.", trapBack(6, 14, 90), trapFig(6, 14, 6, "h"))
 
 /** 2020 June, Paper 11, question 8: a square and a rectangle with the same area, side by side. */
 const twin = (q: number, w: number): Work => {
@@ -123,7 +123,7 @@ const twinFig = (q: number, w: number, tall = (q * q) / w): GeoSpec => ({
   fills: [{ id: "sq", pts: ["V", "U", "Q", "P"], col: BLUE, op: 0 }, { id: "rec", pts: ["T", "S", "R", "Q"], col: YELLOW, op: 0 }],
 })
 const TWIN = worked("ex-twin", "", "$PQUV$ is a square with side $6$ cm. $QRST$ is a rectangle with width $4$ cm. The area of the square is equal to the area of the rectangle. Work out the perimeter of the shape $PRSTUV$.", twin(6, 4), twinFig(6, 4))
-const TWIN2 = worked("ex-twin-2", "", "$PQUV$ is a square with side $6$ cm. $QRST$ is a rectangle with width $3$ cm. Their areas are equal. Work out the perimeter of the shape $PRSTUV$.", twin(6, 3), twinFig(6, 3, 10.4))
+const TWIN2 = worked("ex-twin-2", "Now one like it.", "$PQUV$ is a square with side $6$ cm. $QRST$ is a rectangle with width $3$ cm. Their areas are equal. Work out the perimeter of the shape $PRSTUV$.", twin(6, 3), twinFig(6, 3, 10.4))
 
 /** 2014 June, Paper 12, question 22(b): two squares and a right-angled triangle between them. */
 const patch = (a: number, b: number, c: number): Work => {
@@ -145,7 +145,7 @@ const patchFig = (a: number, b: number, c: number): GeoSpec => ({
   fills: [{ id: "big", pts: ["E", "D", "C", "B"], col: BLUE, op: 0 }, { id: "small", pts: ["G", "F", "E", "A"], col: YELLOW, op: 0 }, { id: "tri", pts: ["A", "E", "B"], col: PINK, op: 0 }],
 })
 const PATCH = worked("ex-patch", "", "Shape $ABCDEFG$ is made from two squares and a right-angled triangle. $AB = 15$ cm and $BC = 12$ cm. (b) Find the total area of the shape.", patch(9, 12, 15), patchFig(9, 12, 15))
-const PATCH2 = worked("ex-patch-2", "", "Shape $ABCDEFG$ is made from two squares and a right-angled triangle. $AB = 10$ cm, $BC = 8$ cm and $AG = 6$ cm. Find the total area of the shape.", patch(6, 8, 10), patchFig(6, 8, 10))
+const PATCH2 = worked("ex-patch-2", "Now one like it.", "Shape $ABCDEFG$ is made from two squares and a right-angled triangle. $AB = 10$ cm, $BC = 8$ cm and $AG = 6$ cm. Find the total area of the shape.", patch(6, 8, 10), patchFig(6, 8, 10))
 
 // ── the check ────────────────────────────────────────────────────────────
 

@@ -158,6 +158,8 @@ for (const name of files) {
       checks++
       if (made ? letters || /past paper/i.test(b.say) : /new numbers/.test(b.say)) note(where, `its card says it is ${made ? "ours" : "from a past paper"}`)
     }
+    checks++
+    if (!b.say.trim()) note(where, "nothing is said over its card")
     words(where, b.say); words(where, b.open.ask)
     print(`   say: ${b.say}${b.open.ask ? `  ${b.open.ask}` : ""}`)
     if (b.open.card) for (const l of b.open.card.split("\n")) for (const m of l.matchAll(/\$([^$]*)\$/g)) { try { katex.renderToString(m[1], { throwOnError: true, strict: false }) } catch { note(where, `card cannot be drawn: ${m[1]}`) } }

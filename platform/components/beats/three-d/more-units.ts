@@ -48,10 +48,10 @@ const convert = (v: number, by: number, down: boolean, unit: string, names: [fro
   })
 }
 const SQ = "A cm$^2$ is $10$ by $10$ mm, which is $100$ mm$^2$."
-const KM = worked("ex-km", "", "Write $0.06$ km in metres.", convert(0.06, 1000, true, M, ["km", "metres"], "There are $1000$ m in a km.", [100, 10]))
-const KM2 = worked("ex-km-2", "", "Write $0.45$ km in metres.", convert(0.45, 1000, true, M, ["km", "metres"], "There are $1000$ m in a km.", [100, 10]))
-const SQUARE = worked("ex-sq", "", "Convert $41.6$ cm$^2$ to mm$^2$.", convert(41.6, 100, true, MM2, ["cm$^2$", "mm$^2$"], SQ, [10, 1000]))
-const SQUARE2 = worked("ex-sq-2", "", "Convert $7.25$ cm$^2$ to mm$^2$.", convert(7.25, 100, true, MM2, ["cm$^2$", "mm$^2$"], SQ, [10, 1000]))
+const KM = worked("ex-km", "This one is yours.", "Write $0.06$ km in metres.", convert(0.06, 1000, true, M, ["km", "metres"], "There are $1000$ m in a km.", [100, 10]))
+const KM2 = worked("ex-km-2", "Now one like it.", "Write $0.45$ km in metres.", convert(0.45, 1000, true, M, ["km", "metres"], "There are $1000$ m in a km.", [100, 10]))
+const SQUARE = worked("ex-sq", "Now one with areas.", "Convert $41.6$ cm$^2$ to mm$^2$.", convert(41.6, 100, true, MM2, ["cm$^2$", "mm$^2$"], SQ, [10, 1000]))
+const SQUARE2 = worked("ex-sq-2", "Now one like it.", "Convert $7.25$ cm$^2$ to mm$^2$.", convert(7.25, 100, true, MM2, ["cm$^2$", "mm$^2$"], SQ, [10, 1000]))
 
 /** 2022 June, Paper 12, question 7: a triangle cut from a rectangle, one in cm² and the other in mm². */
 const shaded = (A: number, t: number): Work => {
@@ -71,7 +71,7 @@ const shadeFig = (): GeoSpec => ({
   fills: [{ id: "part", pts: ["q", "b", "c", "d", "p"], col: BLUE, op: 0.2 }],
 })
 const SHADE = worked("ex-shade", "", "The area of the rectangle is $9$ cm$^2$. The area of the triangle is $85$ mm$^2$. Calculate the shaded area. Give your answer in cm$^2$.", shaded(9, 85), shadeFig())
-const SHADE2 = worked("ex-shade-2", "", "The area of the rectangle is $14$ cm$^2$. The area of the triangle is $260$ mm$^2$. Calculate the shaded area. Give your answer in cm$^2$.", shaded(14, 260), shadeFig())
+const SHADE2 = worked("ex-shade-2", "Now one like it.", "The area of the rectangle is $14$ cm$^2$. The area of the triangle is $260$ mm$^2$. Calculate the shaded area. Give your answer in cm$^2$.", shaded(14, 260), shadeFig())
 
 /** 2013 June, Paper 11, question 3(a): kilograms take away grams. */
 const fruit = (k: number, g: number, bag = "bag", inside = "fruit"): Work => {
@@ -85,8 +85,8 @@ const fruit = (k: number, g: number, bag = "bag", inside = "fruit"): Work => {
     slips: [{ v: g / 100, say: KGS, what: MANY }, { v: k - g / 100, say: KGS, what: MANY }, { v: g / 10, say: KGS, what: MANY }, { v: k + b, say: `The ${bag} is in there too, so take it away.`, what: "adding or taking away" }, { v: g * 1000, say: "Kilograms are bigger, so there are fewer of them. Divide.", what: WAY }],
   })
 }
-const FRUIT = worked("ex-fruit", "", "A bag containing fruit has mass $3.813$ kilograms. When the bag is empty its mass is $257$ grams. (a) Find, in kilograms, the mass of the fruit.", fruit(3.813, 257))
-const FRUIT2 = worked("ex-fruit-2", "", "A box of books has a mass of $6.45$ kilograms. When it is empty its mass is $380$ grams. Find, in kilograms, the mass of the books.", fruit(6.45, 380, "box", "books"))
+const FRUIT = worked("ex-fruit", "Now one with masses.", "A bag containing fruit has mass $3.813$ kilograms. When the bag is empty its mass is $257$ grams. (a) Find, in kilograms, the mass of the fruit.", fruit(3.813, 257))
+const FRUIT2 = worked("ex-fruit-2", "Now one like it.", "A box of books has a mass of $6.45$ kilograms. When it is empty its mass is $380$ grams. Find, in kilograms, the mass of the books.", fruit(6.45, 380, "box", "books"))
 
 /** 2019 June, Paper 11, question 5(b): how many glasses, from litres and millilitres. */
 const glasses = (l: number, m: number, one = "glass", many = "glasses", juice = "juice"): Work => {
@@ -100,8 +100,8 @@ const glasses = (l: number, m: number, one = "glass", many = "glasses", juice = 
     slips: [{ v: l * 100, say: LT, what: MANY }, { v: (l * 100) / m, say: LT, what: MANY }, { v: l / m, say: "Change the litres to ml first.", what: "the units" }, { v: l * m, say: `Change the litres to ml, then see how many ${many} it fills.`, what: "the units" }, { v: ml * m, say: `Divide, to see how many lots of $${m}$ there are.`, what: WAY }],
   })
 }
-const GLASS = worked("ex-glass", "", "A glass of drink is made by adding water to $20$ millilitres of orange juice. (b) Tariq has a bottle containing $2$ litres of orange juice. He uses all of the orange juice to make glasses of this drink. Work out the number of glasses that he makes.", glasses(2, 20))
-const GLASS2 = worked("ex-glass-2", "", "A spoon holds $15$ millilitres of medicine. A bottle holds $0.6$ litres. Work out the number of spoonfuls in the bottle.", glasses(0.6, 15, "spoonful", "spoonfuls", "medicine"))
+const GLASS = worked("ex-glass", "Now one with litres.", "A glass of drink is made by adding water to $20$ millilitres of orange juice. (b) Tariq has a bottle containing $2$ litres of orange juice. He uses all of the orange juice to make glasses of this drink. Work out the number of glasses that he makes.", glasses(2, 20))
+const GLASS2 = worked("ex-glass-2", "Now one like it.", "A spoon holds $15$ millilitres of medicine. A bottle holds $0.6$ litres. Work out the number of spoonfuls in the bottle.", glasses(0.6, 15, "spoonful", "spoonfuls", "medicine"))
 
 // ── the check ────────────────────────────────────────────────────────────
 

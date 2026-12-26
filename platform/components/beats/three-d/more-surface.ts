@@ -59,7 +59,7 @@ const cubeBack = (A: number): Work => ({
 })
 const cubeFig = (x: number) => cuboid(x, x, x, ["x", "x", "x"])
 const CUBE = worked("ex-cube", "Part (ii) of the same question is yours.", "The surface area of the cuboid is $384$ cm$^2$. (ii) A cube of edge $x$ cm has the same surface area as the cuboid. Form an equation in $x$ and solve it to find the length of the edge of the cube.", cubeBack(384), cubeFig(8))
-const CUBE2 = worked("ex-cube-2", "", "A cube of edge $x$ cm has a surface area of $294$ cm$^2$. Find the length of the edge of the cube.", cubeBack(294), cubeFig(7))
+const CUBE2 = worked("ex-cube-2", "Now one like it.", "A cube of edge $x$ cm has a surface area of $294$ cm$^2$. Find the length of the edge of the cube.", cubeBack(294), cubeFig(7))
 
 /** 2016 June, Paper 22, question 11(b): a prism whose ends are equilateral triangles. */
 const equi = (a: number, len: number): Work => {
@@ -82,7 +82,7 @@ const equi = (a: number, len: number): Work => {
 }
 const tent = (a: number, len: number): GeoSpec => prism([[0, 0], [a, 0], [a / 2, (a * Math.sqrt(3)) / 2]], len, { front: { 0: String(a) }, deep: [1, String(len)], more: { m: [a / 2, 0, 0] } })
 const TENT = worked("ex-tent", "", "The diagram shows a triangular prism of length $24$ cm. Its cross-section is an equilateral triangle with sides $8$ cm. Calculate the *total* surface area of the prism.", equi(8, 24), tent(8, 24))
-const TENT2 = worked("ex-tent-2", "", "A triangular prism has length $15$ cm. Its cross-section is an equilateral triangle with sides $6$ cm. Calculate its total surface area.", equi(6, 15), tent(6, 15))
+const TENT2 = worked("ex-tent-2", "Now one like it.", "A triangular prism has length $15$ cm. Its cross-section is an equilateral triangle with sides $6$ cm. Calculate its total surface area.", equi(6, 15), tent(6, 15))
 
 /** One circle and the curved face: 2012 November, Paper 22, question 7(a)(i), and 2020 June, Paper 22, question 8(b). */
 const open = (r: number, h: number, whole: string, circle: string, given: string, bothSay: string): Work => {
@@ -94,7 +94,7 @@ const open = (r: number, h: number, whole: string, circle: string, given: string
   })
 }
 const TUB = worked("ex-tub", "", "A cylindrical, open container has a diameter of $21$ cm and height of $8$ cm. (i) Calculate the total external surface area of this container.", open(10.5, 8, "the external surface area", "the base", "The diameter is $21$. The radius is half of it, $10.5$.", "The container is open, so it has no top."), cylinder(10.5, 8, { dia: "21", high: "8" }))
-const CAKE = worked("ex-cake", "", "A birthday cake is in the shape of a cylinder with radius $10$ cm and height $7.2$ cm. Its top and its curved surface are covered with chocolate. Calculate the area that is covered with chocolate.", open(10, 7.2, "the area covered with chocolate", "the top", "The radius is $10$ already.", "The bottom has no chocolate on it."), cylinder(10, 7.2, { rad: "10", high: "7.2" }), { made: true })
+const CAKE = worked("ex-cake", "This one is yours.", "A birthday cake is in the shape of a cylinder with radius $10$ cm and height $7.2$ cm. Its top and its curved surface are covered with chocolate. Calculate the area that is covered with chocolate.", open(10, 7.2, "the area covered with chocolate", "the top", "The radius is $10$ already.", "The bottom has no chocolate on it."), cylinder(10, 7.2, { rad: "10", high: "7.2" }), { made: true })
 
 // ── the check ────────────────────────────────────────────────────────────
 
