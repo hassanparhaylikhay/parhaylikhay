@@ -1,9 +1,9 @@
 // Scripted play-through of "The sine rule", beat by beat, the way a student
 // would do it, with a wrong attempt at each kind of task.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("sine-rule", "play-sine-rule")
+  const T = await openLesson("sine-rule", "play-sine-rule")
   const { page, next, tap, tapSel, drag, path, shot, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -12,18 +12,6 @@ const { open, sleep } = require("./trig-lib.cjs")
     return { note: s.note && s.note.text, input: s.input && s.input.state, locked: s.locked, got: [...s.got], mode: s.mode, chips: s.chips.map(c => c.id),
       solve: s.solve && { done: s.solve.done, busy: s.solve.busy, pulse: s.solve.pulse ? [...s.solve.pulse] : [] }, fill: s.fill && Object.keys(s.fill.filled) }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  /** Wait until the beat with this id is on (and its title, if any, has gone). */
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(150) } return false }
 
   // ── doing things on the board ──
@@ -93,10 +81,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     "ex2-sin": ["6.4*s79/9.5"], "ex3-sin": ["75*s125/124.3"], "ex4-sin": ["11*s30/6.5"], "ex5-sin": ["12*s52/10"],
   }
 
-  // FROM=n starts at beat n (open the page with &beat=n too, which trig-lib does when FROM is set)
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  for await (const id of T.walk()) {
     const pre = id.split("-")[0]
     const Q = QS[pre] ?? (id.startsWith("fill-") ? QS.x : undefined)
     // ── part 1 and 2 ──

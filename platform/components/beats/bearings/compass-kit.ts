@@ -38,8 +38,8 @@ export function keepArcs(S: Scene, specs: ArcSpec[]) {
     const wins = sp.through.map(b => [b - KEEP, b + KEEP] as const)
     const mine = S.arcMem.filter(a => same(a, c, sp.r))
     if (mine.length) {
-      const parts = mine.flatMap(a => wins.map(([w0, w1], i) => trimArc({ ...a, id: `${a.id}-${i}`, pulse: false }, w0, w1)).filter((x): x is PenArc => !!x))
-      S.penArcs.push(...(parts.length ? parts : mine.map(a => ({ ...a, pulse: false }))))
+      const parts = mine.flatMap(a => wins.map(([w0, w1], i) => trimArc({ ...a, id: `${sp.at}${sp.r}-${a.id}-${i}`, pulse: false }, w0, w1)).filter((x): x is PenArc => !!x))
+      S.penArcs.push(...(parts.length ? parts : mine.map(a => ({ ...a, id: `${sp.at}${sp.r}-${a.id}`, pulse: false }))))
       continue
     }
     wins.forEach(([w0, w1], i) => S.penArcs.push({ id: `k${sp.at}${sp.r}${S.penArcs.length}-${i}`, at: [...c] as Vec, r: sp.r, from: norm(w0), sweep: w1 - w0 }))
@@ -239,3 +239,97 @@ export function joinTo(S: Scene, c: string, ends: [string, string?][], grow = fa
 /** The bearing of a crossing from a place (for arcs that must pass through it). */
 export const brgTo = (from: Vec, to: Vec) => brgOf(from, to)
 export { along, PINK }
+
+/** An arc of a construction done alone: from which end, how wide, the side it stands for, and the bearing of each crossing that would do (in the same order for both arcs). */
+export interface ArcAsk { at: string; r: number; side: string; through: number[] }
+
+/**
+ * Both arcs of a construction, done alone: the compasses lie on the ruler, and
+ * the student opens them to one of the lengths, carries them to the end it
+ * belongs to and draws, then does the other. Either can come first. A length
+ * taken to the wrong end gets a word about which side goes from there.
+ */
+export function arcsAlone(id: string, say0: string, M: MapSpec, ends: ArcAsk[], o: { given: string; more?: (S: Scene) => void }): Beat {
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+  const left = (S: Scene) => ends.filter(e => !S.got.has(`arc-${e.at}`))
+  const start = (S: Scene) => { compOnRuler(S, M, 1.2); S.comp!.canOpen = true }
+  return {
+    id, say: say0,
+    enter: S => {
+      mapBoard(S, M)
+      o.more?.(S)
+      for (const e of ends) { const c = S.P[e.at]; if (c) S.arcMem = S.arcMem.filter(a => !same(a, c, e.r)) }
+      start(S)
+      let stage: "open" | "place" | "draw" | "wait" = "open", cur: ArcAsk | null = null, before = 0, saidAt = "", saidOpen = 1.2
+      S.tick = S2 => {
+        const K = S2.comp
+        if (!K || stage === "wait" || S2.got.has("done")) return
+        const rest = left(S2)
+        if (stage === "open") {
+          // the pencil clicks onto whichever length is nearer
+          K.openAt = [...rest].sort((a, b) => Math.abs(a.r - K.open) - Math.abs(b.r - K.open))[0]?.r
+          if (S2.drag) return
+          if (!rest.some(e => near(e.r, K.open))) {
+            if (near(K.open, saidOpen)) return
+            saidOpen = K.open
+            const drawn = ends.find(e => near(e.r, K.open))
+            say(S2, drawn ? `The arc for $${drawn.side}$ is drawn already. Which side is left?` : `That's $${K.open.toFixed(1)}$ cm. Which side of the triangle do you want?`, "calm", 4)
+            return
+          }
+          stage = "place"
+          K.canOpen = false
+          K.move = true
+          return
+        }
+        if (stage === "place") {
+          if (S2.drag || !K.on) return
+          const e = rest.find(x => x.at === K.on && near(x.r, K.open))
+          if (!e) {
+            if (saidAt === K.on) return
+            saidAt = K.on
+            const w = ends.find(x => x.at === K.on)
+            say(S2, w ? `From $${w.at}$ we need $${w.side}$, which is $${w.r}$ cm.` : "Put the point on an end of the line that has been drawn.", "wrong", 4.5)
+            return
+          }
+          S2.keep[dirKey(e.at, e.r)] = K.dir
+          cur = e
+          stage = "draw"
+          K.move = false
+          K.draw = true
+          onScreen(S2)
+          S2.ruler = null
+          before = S2.penArcs.length
+          return
+        }
+        if (S2.drag || !cur) return
+        const P = S2.P[cur.at], r = cur.r, mine = S2.penArcs.slice(before)
+        if (!mine.length) return
+        // it has to pass over a crossing that the other arc (if it is drawn) passes over too: above the line or below it, as the student likes
+        const over = (e: ArcAsk, arcs: PenArc[]) => e.through.map(b => arcsCover(arcs, S2.P[e.at], e.r, b))
+        const others = ends.filter(e => e !== cur && S2.got.has(`arc-${e.at}`)).map(e => over(e, S2.penArcs))
+        if (!over(cur, mine).some((ok, k) => ok && others.every(x => x[k]))) {
+          if (!S2.got.has(`short-${cur.at}${mine.length}`)) { S2.got.add(`short-${cur.at}${mine.length}`); say(S2, "Draw it further round, over where the corner could be.", "wrong", 3.4) }
+          return
+        }
+        S2.got.add(`arc-${cur.at}`)
+        S2.arcMem = [...S2.arcMem.filter(a => !same(a, P, r)), ...mine.map(a => ({ ...a }))]
+        S2.note = null
+        if (!left(S2).length) { S2.got.add("done"); return }
+        // the first is done: a moment to see it, and the compasses go back to the ruler
+        stage = "wait"
+        saidAt = ""
+        saidOpen = 1.2
+        S2.timers.push({ at: S2.time + 1.1, fn: S3 => { start(S3); stage = "open" } })
+      }
+      S.eqFn = () => atom("given", o.given)
+      look(S, ["eq"])
+    },
+    done: S => S.got.has("done"),
+    advanceAfter: 1400,
+    walk: [
+      { say: `Open the compasses to $${ends[0].r}$ cm on the ruler. That's $${ends[0].side}$.` },
+      { say: `Put the point on $${ends[0].at}$, and turn the pencil round to draw an arc.` },
+      { say: `Then do the same from $${ends[1].at}$, with $${ends[1].side} = ${ends[1].r}$ cm.` },
+    ],
+  }
+}

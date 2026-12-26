@@ -362,6 +362,8 @@ export interface CrossState { pulse: Set<string>; grab: Set<string>; crossed: bo
 export interface Lab { key: string; tex: string; col: string; at: Vec; size: number; op: number; pulse?: boolean; words?: boolean; enter?: Vec; fade?: number; ease?: number; exact?: boolean }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -595,7 +597,7 @@ export function layout(S: Scene): Layout {
   const phraseBottom = compact ? 112 : 136
   const eqSize = compact ? (w < 400 ? 24 : 27) : 34
   const lineSize = compact ? 20 : 24
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom ?? 0)
   let keypadTop = y
   const side = compact ? 16 : 28
   if (on(S, "keypad")) { y -= KEY_ROWS * 46 + 8 + 14; keypadTop = y }

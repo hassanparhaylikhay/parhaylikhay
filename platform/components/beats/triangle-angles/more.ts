@@ -11,21 +11,21 @@ import type { Beat as NumberBeat } from "../number/kit"
 import { type RuleId, cornerOf, meetOf, polar } from "../number/chase"
 import { OUR, X, made } from "../number/chase-kit"
 import { type ChaseQ, chase } from "../number/openchase"
-import { type CheckQ, checkUp, practise } from "../number/open-kit"
+import { type CheckQ, checkUp, led, practise } from "../number/open-kit"
 import { BEATS } from "./beats"
 
 const D = "^\\circ"
 const slip = (v: number, say: string) => ({ v, say })
 
 export const OWN = rework(BEATS, {
-  drop: ["angles", "sizes", "iso-marks", "iso-angles", "iso-sum", "p1-a", "p1-b", "cannot-exist", "always-180"],
   joins: { tear: "line", "iso-make": "iso-name", "equi-make": "equi-name" },
   words: {
-    "iso-make": "Two equal sides make it *isosceles*. The marks show which.",
+    "iso-make": "Two equal sides make it *isosceles*.",
     "equi-make": "Three equal sides make it *equilateral*.",
   },
   says: {
     again: "Move the corners again. Watch the total.",
+    "cannot-exist": "So a triangle like this can't exist.",
     "iso-move": "Move the glowing corner. Watch the other two angles.",
     "equi-move": "Move any corner. Do the angles change?",
   },
@@ -161,6 +161,6 @@ const CHECK: CheckQ[] = [
   { ...made("c-chain", chain(60), `$ABC$ is an equilateral triangle. $ACD$ is a straight line and $BC = CD$. ${X}`), what: "Equal sides, twice", like: made("c-chain-2", chain(52), `$ACD$ is a straight line. $AB = BC = CD$. ${X}`) },
 ]
 export const PAGE: NumberBeat[] = [
-  ...titled("Exam questions", [...practise(S25), ...practise(W25[0], W25[1]), ...practise(S24[0], S24[1]), ...practise(J25[0], J25[1]), ...practise(N24[0], N24[1])]),
+  ...titled("Exam questions", [...practise(S25), ...led(W25[0]), ...practise({ ...S24[0], say: "This one is yours." }, S24[1]), ...practise(J25[0], J25[1]), ...practise(N24[0], N24[1])]),
   ...titled("Check yourself", checkUp("c", CHECK)),
 ]

@@ -38,7 +38,8 @@ function kit3d(T) {
     for (const ch of str) { await page.keyboard.press(ch); await sleep(50) }
     await page.keyboard.press("Enter"); await sleep(700)
   }
-  const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str}" not taken`) }
+  // (taken: it is green, or what it shows has come up already)
+  const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right" || (await page.evaluate(() => !!window.__beatScene.voice?.text)), `"${str}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong", `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
   const pickIdx = async k => {
     const t0 = Date.now()

@@ -1,9 +1,9 @@
 // Scripted play-through of "Trigonometry: finding an angle", the way a student
 // would do it, with a wrong attempt at each kind of task.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("trigonometry-angles", "play-trig-angles")
+  const T = await openLesson("trigonometry-angles", "play-trig-angles")
   const { page, want, next, tap, tapSel, drag, path, shot, expect, S, api, corner, turnTo, dropLine, tapCard, atomAt, tapAtom, dropChip, TOUCH } = T
 
   /** Type on the angle calculator: S C T for sin⁻¹ cos⁻¹ tan⁻¹ (SHIFT, then the key), s c t, / for ÷. */
@@ -81,14 +81,11 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("Now the opposite is 5"); await next()
   await want("Which rule uses O and H"); await tapCard("cos"); await expect((await A()).note, "no note on a wrong card"); await sleep(400); await tapCard("sin")
   await want("Put the numbers"); await next()
-  await want("To get"); await next()
-  await want("sin−1 undoes"); await sleep(4200); await shot("chain"); await next()
   await want("Drag sin−1"); await dropChip("inv-sin"); await expect((await A()).solve.stage === "wrapped", "sin⁻¹ did not land on both sides")
   await want("Tap sin−1 and sin"); await sleep(300); await tapAtom("invL"); await expect(await solved(), "they did not cancel")
   await want("Now θ is on its own"); await next()
   await want("Type the right side"); await typeA("s5/11"); await expect(/SHIFT/.test((await A()).note || ""), "no SHIFT note for sin(5/11)"); await typeA("S5/11"); await expect((await A()).input === "right", "sin⁻¹ 5/11 not right")
   await want("Angles are given"); await sleep(4600); await shot("rounding"); await next()
-  await want("Write 27.0"); await next()
   // ── 4. which rule ──
   await want("Now we know the adjacent"); await next()
   await question("cos", "56.9", { wrongChip: "inv-sin", slip: "S6/11" })
@@ -106,10 +103,8 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("A common mistake"); await next()
   await want("Try it"); await typeA("S5/11"); await expect((await A()).input === "wrong", "the right way up counted as the mistake"); await typeA("S11/5")
   await expect((await A()).input === "guessed", "Math ERROR not shown")
-  await want("That would make"); await sleep(3800); await shot("reach"); await next()
   await want("No angle can do that"); await next()
   await want("Another mistake"); await next()
-  await want("An answer this small"); await next()
   // ── 6. looking up and looking down ──
   await want("Imagine standing at P"); await next()
   await want("Now look up at the top")
@@ -129,9 +124,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   await sightTo([top[0] + 11 * Math.cos(a24), top[1] + 11 * Math.sin(a24)]); await expect(/Close/.test((await A()).note || ""), "no 'Close' looking short of P")
   await sightTo([0, 0]); await expect((await A()).locked, "the line of sight did not reach P")
   await want("This is the"); await next()
-  await want("Look at the two angles"); await next()
   await want("The two horizontal lines"); await next()
-  await want("So these are alternate"); await sleep(2000); await shot("alternate"); await next()
   await want("Be careful not to measure"); await next()
   // ── 7. exam questions ──
   await want("A light L"); await next()
@@ -140,10 +133,8 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("AB is vertical"); await next()
   await want("We want the angle of depression"); await tap(...(await corner("P")))
   await want("Tap the angle of depression"); await tapAng("vert"); await expect((await A()).note, "no note tapping the angle from the vertical"); await sleep(300); await tapAng("dep")
-  await want("It is the same as angle ACB"); await sleep(2200); await shot("alternate-ex2"); await next()
   await question("tan", "15.1", { slip: "74.9" })
   await want("The cliff is"); await next()
-  await want("These two lengths"); await next()
   await want("How many metres"); await typeA("200"); await expect((await A()).note, "no note for 200"); await typeA("2000"); await expect((await A()).input === "right", "2000 not right")
   await question("tan", "3.0", { cross: true, slip: "105/2000", slipNote: /fraction/ })
   await want("ABCDE is a pentagon"); await next()
@@ -165,6 +156,8 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("Work it out"); await typeA("14.0"); await expect((await A()).note, "no note for one part only"); await typeA("104.0"); await expect((await A()).input === "right", "104.0 not right")
   await sleep(1200); await shot("ex5-done")
   // ── 8. play ──
+  // ── exam questions alone, and the check ──
+  await T.playPages()
   await want("These five steps"); await sleep(3500); await shot("end"); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish")
   await T.finish()
 })()

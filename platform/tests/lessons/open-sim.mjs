@@ -15,7 +15,7 @@
  *   SHOW=1 node tests/lessons/open-sim.mjs equations     what is said, to read through (SHOW=2: the wrong lines too)
  *   PHRASES=file.json node tests/lessons/open-sim.mjs     everything said, for phrases.cjs to measure on a phone
  */
-import { existsSync, readdirSync, writeFileSync } from "node:fs"
+import { readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { NUMBER, katex, numberFile, fileAt } from "./lesson-loader.mjs"
 
@@ -25,7 +25,9 @@ const { keysOf: keysFor } = await import(numberFile("fracline"))
 
 const only = process.argv.slice(2), SHOW = Number(process.env.SHOW ?? 0)
 // (the older lessons on other boards keep their questions for the open board in a file beside their own)
-const BOARDS = path.dirname(NUMBER), PAGES = readdirSync(BOARDS).filter(d => existsSync(path.join(BOARDS, d, "more.ts")))
+// (pythagoras/more.ts is "pythagoras", terms/more-circles.ts is "circles")
+const BOARDS = path.dirname(NUMBER), PAGE_FILES = Object.fromEntries(readdirSync(BOARDS, { withFileTypes: true }).filter(d => d.isDirectory()).flatMap(({ name: d }) => readdirSync(path.join(BOARDS, d)).flatMap(f => { const m = /^more(?:-(.+))?\.ts$/.exec(f); return m ? [[m[1] ?? d, path.join(BOARDS, d, f)]] : [] })))
+const PAGES = Object.keys(PAGE_FILES)
 const files = [...readdirSync(NUMBER).filter(f => /^beats-.*\.ts$/.test(f)).map(f => f.slice(6, -3)), ...PAGES].filter(n => !only.length || only.includes(n))
 
 let checks = 0
@@ -74,10 +76,13 @@ const until = (S, ok, secs = 12) => { for (let t = 0; t < secs && !ok(); t += 0.
 const said = S => S.voice?.text ?? null
 
 /** The keys a line needs. */
-const keysOf = v => [...v.split("|").at(-1).replace(/√\(/g, "√").replace(/∛\(/g, "∛").replace(/\^/g, "")].map(c => ({ "{": "xⁿ", "}": "xⁿ", "³": "xⁿ", "²": "x²", "√": "sqrt", "∛": "cbrt" }[c] ?? c))
+// (a pad for volumes has a key of its own for a cube)
+const cubed = (v, ops) => (ops?.includes("x³") ? v.replace(/\^\{3\}/g, "³") : v)
+const keysOf = (v, cube) => [...cubed(v, cube ? ["x³"] : []).split("|").at(-1).replace(/([√∛ⓢⓒⓣⓈⒸⓉ])\(/g, "$1").replace(/\^/g, "")].map(c => ({ ...FN_KEY, "{": "xⁿ", "}": "xⁿ", "³": cube ? "x³" : "xⁿ", "²": "x²", "√": "sqrt", "∛": "cbrt" }[c] ?? c))
+const FN_KEY = { "ⓢ": "sin", "ⓒ": "cos", "ⓣ": "tan", "Ⓢ": "sin⁻¹", "Ⓒ": "cos⁻¹", "Ⓣ": "tan⁻¹" }
 /** A line on the keypad: x² and powers, a root opens its own bracket, ÷ again comes out from under a line. */
 function typeLine(S, line) {
-  const inp = S.input, v = keysFor(line)
+  const inp = S.input, v = keysFor(cubed(line, S.input?.algOps))
   if (!inp) return
   for (let i = 0; i < v.length; i++) {
     const ch = v[i]
@@ -85,8 +90,10 @@ function typeLine(S, line) {
     if (ch === "^") continue
     if (ch === "{" || ch === "}") k = "xⁿ"
     if (ch === "√" || ch === "∛") { k = ch === "√" ? "sqrt" : "cbrt"; if (v[i + 1] === "(") i++ }
+    if (FN_KEY[ch]) { k = FN_KEY[ch]; if (v[i + 1] === "(") i++ }
     if (ch === "²") k = "x²"
-    if (ch === "³") { S.typedAt = S.time; typeKey(S, "xⁿ"); typeKey(S, "3"); k = "xⁿ" }
+    if (ch === "³" && inp.algOps?.includes("x³")) k = "x³"
+    else if (ch === "³") { S.typedAt = S.time; typeKey(S, "xⁿ"); typeKey(S, "3"); k = "xⁿ" }
     S.typedAt = S.time
     typeKey(S, k)
   }
@@ -139,7 +146,7 @@ function play(S, v) {
 
 for (const name of files) {
   let beats
-  try { beats = PAGES.includes(name) ? (await import(fileAt(path.join(BOARDS, name, "more.ts")))).PAGE : (await import(numberFile(`beats-${name}`))).BEATS } catch (e) { if (/BEATS|requested module/.test(String(e))) continue; throw e }
+  try { beats = PAGES.includes(name) ? (await import(fileAt(PAGE_FILES[name]))).PAGE : (await import(numberFile(`beats-${name}`))).BEATS } catch (e) { if (/BEATS|requested module/.test(String(e))) continue; throw e }
   for (const b of beats ?? []) {
     if (!b.open) continue
     const K = b.open.kind, where = `${name}/${b.id}`, model = K.model.map(m => modelLine(m).full)
@@ -157,7 +164,7 @@ for (const name of files) {
 
     // ── the pad has every key the model needs (and a point, so that a pad never says what the answer is made of)
     const pad = new Set(K.keys.flat().flatMap(k => (k === "( )" ? ["(", ")"] : [k])))
-    for (const k of new Set([".", ...model.flatMap(keysOf)])) { checks++; if (!pad.has(k)) note(where, `its pad has no ${k} key`) }
+    for (const k of new Set([".", ...model.flatMap(m => keysOf(m, pad.has("x³")))])) { checks++; if (!pad.has(k)) note(where, `its pad has no ${k} key`) }
     // (beside a picture the pad has a column of its own: no row can be longer than eight keys, and the arrow is as wide as two)
     if (b.open.scene) for (const r of K.keys) { checks++; if (r.length + (r.includes("go") ? 1 : 0) > 8) note(where, `a row of its pad is too long: ${r.join(" ")}`) }
 

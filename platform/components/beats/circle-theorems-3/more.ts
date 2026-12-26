@@ -12,7 +12,7 @@ import { X, made } from "../number/chase-kit"
 import { round } from "../number/circ-kit"
 import { type GeoSpec, geoAng, geoSeg } from "../number/geo"
 import type { Beat as NumberBeat } from "../number/kit"
-import { type CheckQ, checkUp, practise } from "../number/open-kit"
+import { type CheckQ, checkUp, led, practise } from "../number/open-kit"
 import type { ChaseQ } from "../number/openchase"
 import type { Work } from "../number/openwork"
 import { addSlips, lone, ownWork, pyth, root, takeOff, takeSlips, worked } from "../number/pyth-kit"
@@ -23,7 +23,6 @@ const D = "^\\circ"
 const slip = (v: number, say: string) => ({ v, say })
 
 export const OWN = rework(BEATS, {
-  drop: ["turning", "always-equal"],
   joins: { "slide-X": "middle", shortest: "shortest-is", longest: "diameter", "slide-round": "never-changes", "turn-onto": "fits", "q-sym": "sym-why" },
   words: { "slide-round": "However far it goes, its distance never changes." },
   says: { equidistant: "They're *equidistant* from the centre. That means the same distance." },
@@ -144,6 +143,6 @@ const CHECK: CheckQ[] = [
   { ...made("c-mids", twoMids(116), MIDS), what: "Two chords together", like: made("c-mids-2", twoMids(104), MIDS) },
 ]
 export const PAGE: NumberBeat[] = [
-  ...titled("Exam questions", [...practise(CHORD), ...practise(N14[0], N14[1])]),
+  ...titled("Exam questions", [...practise(CHORD), ...led(N14[0], N14[1])]),
   ...titled("Check yourself", checkUp("c", CHECK)),
 ]

@@ -40,6 +40,7 @@ async function install(p) {
       want = null
       if (w) realTimeout(w, 0)
     }
+    window.addEventListener("click", () => { window.__clicks = (window.__clicks ?? 0) + 1 }, true)
     window.__tick = ms => new Promise(done => { left = ms; want = done; kick() })
     document.addEventListener("DOMContentLoaded", () => { const e = document.createElement("style"); e.textContent = "*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important }"; document.head.append(e) })
   })
@@ -59,4 +60,17 @@ async function appears(p, selector, ms) {
   return false
 }
 
-module.exports = { FAST, install, sleep, now, appears, real }
+/**
+ * Presses a button, and waits (in real time) until the page has had the click:
+ * a finger's tap becomes one a little later, by the machine's own clock. False
+ * if none came.
+ */
+async function clicked(p, press) {
+  if (!page) { await press(); return true }
+  const count = () => p.evaluate(() => window.__clicks ?? 0).catch(() => -1), before = await count()
+  await press()
+  for (let i = 0; i < 150; i++) { if ((await count()) !== before) return true; await real(10) }
+  return false
+}
+
+module.exports = { FAST, install, sleep, now, appears, real, clicked }

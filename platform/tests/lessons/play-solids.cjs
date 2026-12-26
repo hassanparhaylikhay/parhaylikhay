@@ -2,11 +2,12 @@
 // and its faces, edges and vertices tapped (turning it to reach the hidden
 // ones, and one tapped twice for the note), counts typed with a slip each,
 // solids named (a wrong word first), and nets unfolded and folded by their
-// handle. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// handle. Then the questions done alone and the check. FROM=n starts at beat
+// n; SLIPS=1 gets every one of those wrong first, so the ones like it come up too.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("solids-and-nets", "play-solids")
+  const T = await openLesson("solids-and-nets", "play-solids")
   const { page, next, tap, path, expect, fail, TOUCH, tapSel } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -14,17 +15,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     const s = window.__beatScene
     return { note: s.note && s.note.text, got: [...s.got], count: s.vals.count || 0, input: s.input && s.input.state, typed: s.input && s.input.typed, regions: (s.regions || []).map(r => r.id), segs: s.tapSegs || [], pts: s.tapPoints || [], lit: Object.keys(s.faceLit), edgeCol: Object.keys(s.edgeCol), glow: s.glowPts, t: s.net && s.net.t, w: s.w, h: s.h }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100) } return false }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const line = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n])
@@ -101,10 +92,24 @@ const { open, sleep } = require("./trig-lib.cjs")
     await expect((await st()).got.includes("done") || (await idNow()) !== id0, "the net did not click")
   }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  /** The questions done alone: a slip first where there is to be one, then the right answer. */
+  const PICKS = { k2: [0, 2], k2b: [1, 0], k3: [0, 2], k3b: [0, 1] }
+  const TYPED = { k1: ["12", /run along/], k1b: ["10", /run along/], k5: ["14", /join/], k5b: ["10", /join/] }
+  const CELLS = { a2c: ["c1_1", "c2_1"], k4: ["c2_1", "c1_1"], k4b: ["c3_1", "c4_1"] }
+  const NETS = { a1: ["F", "A", "C", "E"], a1b: ["D", "B", "C"] }
+  const slipAll = !!process.env.SLIPS, first = new Set(["a1", "k1", "k3", "k4"]), seen = []
+  /** Tap the middle of a face of the net on the board. */
+  const face = async id => { const p = await page.evaluate(id => { const s = window.__beatScene, f = s.net.def.faces.find(f => f.id === id).flat; return window.__beatApi.projAt(s, [f.reduce((t, q) => t + q[0], 0) / f.length, f.reduce((t, q) => t + q[1], 0) / f.length, 0]) }, id); await tap(...p); await sleep(450) }
+  const drawing = async l => face(await page.evaluate(l => window.__beatScene.net.def.faces.find(f => f.id.startsWith(l + ":")).id, l))
+  for await (const id of T.walk()) {
+    if (/^(a\d|k)/.test(id)) seen.push(id)
+    const slipNow = slipAll || first.has(id)
+    if (PICKS[id]) { const [no, yes] = PICKS[id]; await sleep(300); if (slipNow) await reason(no, yes); else await pickIdx(yes); continue }
+    if (TYPED[id]) { if (slipNow) await slip(...TYPED[id]); await right(); continue }
+    if (CELLS[id]) { const [no, yes] = CELLS[id]; if (slipNow) { await face(no); await noted("tapping " + no) } await face(yes); continue }
+    if (NETS[id]) { const [no, ...yes] = NETS[id]; if (slipNow) { await drawing(no); await noted("tapping " + no) } for (const l of yes) await drawing(l); continue }
+    if (id === "a2-a") { if (slipAll) { await tap(...await api("ptS", "K")); await sleep(400); await noted("tapping K") } for (const n of ["G", "E"]) { await tap(...await api("ptS", n)); await sleep(400) } continue }
+    if (id === "a2-b") { if (slipAll) { await tap(...await api("segMid", "J", "K")); await sleep(400); await noted("tapping JK") } await tap(...await api("segMid", "A", "B")); continue }
     if (["cube", "cuboid", "prism", "pyr", "cyl", "cone", "hemi", "frustum"].includes(id)) { await orbit(320); await orbit(-200); await next(); continue }
     if (id === "faces-tap") { await tapFaces(id); continue }
     if (id === "edges-tap") { await tapAll(id, "edges"); continue }
@@ -130,7 +135,11 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "w21-3n") { await reason(0, 1); continue }
     if (id === "unfold") { await fold(false); continue }
     if (["fold", "w21-1", "w21-2", "w21-3", "w19-fold"].includes(id)) { await fold(true); continue }
-    if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (id === "end") {
+      const got = seen.filter(x => /^(a1b|a2c|k\db)$/.test(x)), like = slipAll ? ["a1b", "a2c", "k1b", "k2b", "k3b", "k4b", "k5b"] : ["a1b", "k1b", "k3b", "k4b"]
+      await expect(got.join() === like.join(), `the ones like a slip: ${got.join()} came up, not ${like.join()}`)
+      await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break
+    }
     // a watching beat
     await next()
   }

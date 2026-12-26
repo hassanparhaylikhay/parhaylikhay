@@ -9,7 +9,7 @@ import { titled } from "../chapter"
 import type { Vec } from "../geometry"
 import { type GeoSpec, geoAng, geoSeg } from "../number/geo"
 import type { Beat as NumberBeat } from "../number/kit"
-import { type CheckQ, checkUp, practise } from "../number/open-kit"
+import { type CheckQ, checkUp, led, practise } from "../number/open-kit"
 import type { Work } from "../number/openwork"
 import { addSlips, addUp, lone, longest, ownWork, pyth, root, shorter, takeOff, takeSlips, worked } from "../number/pyth-kit"
 import { CHALK, GREEN, ORANGE, PINK } from "../number/scene"
@@ -27,7 +27,6 @@ const shortWrong = (h: number, p: number) => {
 }
 
 export const OWN = rework(BEATS, {
-  drop: ["same", "root", "grid-points", "must"],
   joins: { join: "rt-name", guess: "add", again: "always", bigger: "too-big", smaller: "too-small" },
   words: { guess: "They add up to $25$, the same as the big one." },
   asks: {
@@ -35,10 +34,10 @@ export const OWN = rework(BEATS, {
     "big-square": { say: "How long is each side of the big square?", options: ["$a + b$", "$a \\times b$", "$c$"], no: "Go along one side from corner to corner.", yes: "Each side of the big square is $a + b$." },
     "gap-c": { say: "The gap in the middle is a square. What is its area?", options: ["$c^2$", "$a^2$", "$4c$"], no: "What is the length of its side?", yes: "Its side is the hypotenuse $c$, so its area is $c^2$." },
     "gaps-ab": { say: "What are the areas of the gaps now?", options: ["$a^2$ and $b^2$", "$c^2$ and $c^2$"], no: "Look at the side of each one.", yes: "Now the gaps are two squares, $a^2$ and $b^2$." },
-    "so-equal": { say: "Same big square, same four triangles. What about the gaps?", options: ["They're equal", "The first is bigger"], no: "Take the same four triangles out of the same square.", hide: S => { S.lineTex = null } },
+    "so-equal": { say: "So what do you know about the gaps?", options: ["They're equal", "The first is bigger"], no: "Take the same four triangles out of the same square.", hide: S => { S.lineTex = null } },
     "only-right": { say: "When do the two small squares make the big one?", options: ["Only at $90^\\circ$", "At any angle"], no: "You've just moved $C$. Did they always match?", yes: "Pythagoras only works in right-angled triangles." },
     "add-squares": { say: "What is the area of the big square?", options: ["$100$", "$14$", "$28$"], no: "Add the two small areas, $36$ and $64$.", yes: "$36 + 64 = 100$. That's the big square.", hide: S => { S.sumVals = null; S.sumFly = null; S.areaText = { AB: () => "?" } } },
-    "root-10": { say: "Its area is $100$. So how long is its side?", options: ["$10$", "$50$", "$25$"], no: "What times itself makes $100$?", yes: "It's the *square root* of $100$, because $10 \\times 10 = 100$.", hide: S => { S.segText.AB = () => "?"; S.lineTex = null; S.note = null }, lit: S => { S.note = null } },
+    "root-10": { say: "So how long is the hypotenuse?", options: ["$10$", "$50$", "$25$"], no: "What times itself makes $100$?", yes: "It's the *square root* of $100$, because $10 \\times 10 = 100$.", hide: S => { S.segText.AB = () => "?"; S.lineTex = null; S.note = null }, lit: S => { S.note = null } },
     "take-away": { say: "How do you find the area of the missing square?", options: ["Take $36$ from $100$", "Add $36$ and $100$"], no: "The big square is the two small ones together.", yes: "Take the small square from the big one. $100 - 36 = 64$.", hide: S => { S.lineTex = null; S.areaText = { CB: () => "?" } } },
     "root-8": { say: "Its area is $64$. So how long is the missing side?", options: ["$8$", "$32$", "$16$"], no: "What times itself makes $64$?", yes: "It's $\\sqrt{64}$, which is $8$.", hide: S => { S.lineTex = null; S.segText.CB = () => "?" } },
     "grid-legs": { say: "How far across and how far up is it from $A$ to $B$?", options: ["$6$ across, $8$ up", "$7$ across, $10$ up"], no: "Start counting the squares at $A$.", yes: "$6$ across and $8$ up. That makes a right-angled triangle.", hide: S => { S.segs = S.segs.filter(s => s.id === "AB"); S.showPts = ["A", "B"]; S.angles = []; S.segText = {} } },
@@ -148,6 +147,6 @@ const CHECK: CheckQ[] = [
   { ...isos("c-height", 17, 16), what: "The height of a triangle", like: isos("c-height-2", 25, 14) },
 ]
 export const PAGE: NumberBeat[] = [
-  ...titled("Exam questions on your own", [...practise(J21), ...practise(J25[0], J25[1]), ...practise(S14[0], S14[1]), ...practise(S14b[0], S14b[1])]),
+  ...titled("Exam questions on your own", [...practise(J21), ...led(J25[0], J25[1]), ...practise(S14[0], S14[1]), ...practise(S14b[0], S14b[1])]),
   ...titled("Check yourself", checkUp("c", CHECK)),
 ]

@@ -2,18 +2,14 @@
 // built by pulling its edges (two different ones), pieces moved across the
 // = (a wrong pick first), and every typed answer with a slip, some typed as
 // a calculation. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 const { kit3d } = require("./kit3d.cjs")
 
 ;(async () => {
-  const T = await open("volume-of-prisms", "play-volume")
+  const T = await openLesson("volume-of-prisms", "play-volume")
   const { page, next, expect } = T
   const K = kit3d(T)
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await K.at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "build") {
       await K.pull("len", 0.5); await K.pull("wid", 0.5); await K.pull("hgt", 1)
       let b = (await K.st()).box

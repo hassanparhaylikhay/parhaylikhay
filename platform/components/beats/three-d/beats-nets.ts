@@ -20,15 +20,15 @@ import { type Net, netFromCells, clashes, w25Net, foldNet } from "./solids"
 import { type NetLab, netBoard, glowFaces, glowEdges, tagFaces, addLab, unfold } from "./netkit"
 
 /** The floor seen from straight above (the net as a drawing on squared paper), and leaning back to watch it fold. */
-const TOP: [number, number] = [0, 89]
-const SIDE: [number, number] = [-30, 32]
+export const TOP: [number, number] = [0, 89]
+export const SIDE: [number, number] = [-30, 32]
 
-type Cell = [number, number]
+export type Cell = [number, number]
 /** A cross: the net of a cube most people draw first. */
 const CROSS: Cell[] = [[1, 1], [0, 1], [2, 1], [3, 1], [1, 0], [1, 2]]
 
 /** A net on the floor: the view fits round `area` (cells of `k` cm, as [i0, j0, i1, j1]), so it holds still while faces come and go. */
-function netBoard0(S: Scene, net: Net, o: { k: number; area: [number, number, number, number]; t?: number; view?: [number, number]; cols?: Record<string, string> }) {
+export function netBoard0(S: Scene, net: Net, o: { k: number; area: [number, number, number, number]; t?: number; view?: [number, number]; cols?: Record<string, string> }) {
   resetBeat(S)
   S.box = null
   S.pyr = null
@@ -44,7 +44,7 @@ function netBoard0(S: Scene, net: Net, o: { k: number; area: [number, number, nu
 }
 
 /** The view eases in to fit the net folded up (a solid is small on the sheet it was cut from). */
-function fitFolded(S: Scene, net: Net) {
+export function fitFolded(S: Scene, net: Net) {
   const P = Object.values(foldNet(net, 1)).flat()
   const lo = [0, 1, 2].map(i => Math.min(...P.map(p => p[i]))), hi = [0, 1, 2].map(i => Math.max(...P.map(p => p[i])))
   const m = 0.6 * Math.max(hi[0] - lo[0], hi[1] - lo[1])
@@ -85,11 +85,11 @@ function joinedUp(cells: Cell[]): boolean {
  * itself: faces that land on the same side turn pink and it opens out again.
  * Done when it folds into a cube. Kept: the student's net, for the next beat.
  */
-function makeBeat(id: string, text: string, o: { k: number; area: [number, number, number, number]; start: Cell }): Beat {
+export function makeBeat(id: string, text: string, o: { k: number; area: [number, number, number, number]; start: Cell; /** squares that are there already, and stay */ given?: Cell[] }): Beat {
   return {
     id, say: text,
     enter: S => {
-      let cells: Cell[] = [o.start]
+      let cells: Cell[] = o.given ?? [o.start]
       let folding = false
       const show = (S2: Scene) => {
         netBoard0(S2, netFromCells(cells, o.k), { k: o.k, area: o.area })
@@ -129,6 +129,7 @@ function makeBeat(id: string, text: string, o: { k: number; area: [number, numbe
         const c: Cell = [Math.floor(w[0] / o.k), Math.floor(w[1] / o.k)]
         const at = cells.findIndex(x => x[0] === c[0] && x[1] === c[1])
         if (at >= 0) {
+          if (o.given?.some(x => x[0] === c[0] && x[1] === c[1])) { say(S2, "That square is part of the question. Tap a yellow one.", "calm", 3.2); return }
           const rest = cells.filter((_, i) => i !== at)
           if (!rest.length) return
           if (!joinedUp(rest)) { say(S2, "That would split the net in two. Take off a face at an end.", "wrong", 3.6); return }

@@ -4,11 +4,12 @@
 // read with the other row's number first, angles marked with the pencil
 // (on the other row first), the crossing tapped, a length marked with the
 // ruler's pencil, sides measured with the ruler laid from either end.
-// FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// Then the questions done alone and the check. FROM=n starts at beat n; SLIPS=1 gets
+// every one of those wrong first, so the ones like it come up too.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("measuring-angles", "play-measure")
+  const T = await openLesson("measuring-angles", "play-measure")
   const { page, next, tap, tapSel, path, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -18,17 +19,7 @@ const { open, sleep } = require("./trig-lib.cjs")
       ruler: s.ruler && { on: s.ruler.on, along: s.ruler.along, dir: s.ruler.dir, len: s.ruler.len, pen: s.ruler.pen },
       prot: s.prot && { on: s.prot.on, rot: s.prot.rot, pen: s.prot.pen }, P: s.P }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const D = b => [Math.sin(b * Math.PI / 180), -Math.cos(b * Math.PI / 180)]
   const brg = (p, q) => ((Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI) % 360 + 360) % 360
@@ -129,10 +120,36 @@ const { open, sleep } = require("./trig-lib.cjs")
   }
   const said = async (re, what) => expect(re.test((await st()).note || ""), `no note like ${re} ${what}: ${(await st()).note}`)
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  const norm = b => ((b % 360) + 360) % 360, bw = (p, q) => norm(Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI)
+  /** The two ways a protractor can lie over an angle (its first line clockwise, then its second). */
+  const waysOf = (b1, b2) => { let a = b1, b = b2; if (norm(b2 - b1) > 180) [a, b] = [b2, b1]; return { first: a, second: b, rots: [a, norm(b - 180)], over: [norm(a + 180), b] } }
+  /** An angle measured alone: over the wrong side and the other row's number first, if `wrong`; `k` says which line its 0 lies along. */
+  const angleAlone = async (id, [at, a, b, other], wrong, k) => {
+    const P = (await st()).P, W = waysOf(bw(P[at], P[a]), bw(P[at], P[b])), v = +(await st()).typed
+    if (other && wrong) { await putProt(other); await sleep(300); await said(/middle letter/, "on the wrong corner") }
+    await putProt(at)
+    if (wrong) { await turnProt(W.over[k]); await sleep(300); await said(/covers the angle/, "over the wrong side") }
+    await turnProt(W.rots[k])
+    if (wrong) await slip(String(180 - v), /other row/)
+    await right(String(v))
+  }
+  const ANGLES = { "a1-ang": ["B", "A", "C"], "a1-like": ["Q", "P", "R"], "a2-ang": ["B", "A", "C"], "a2-like": ["Q", "P", "R"], k1: ["E", "D", "F"], "k1-2": ["E", "D", "F"], k2: ["K", "J", "L"], "k2-2": ["K", "J", "L"], k5: ["Y", "X", "Z", "X"], "k5-2": ["X", "Y", "Z", "Z"] }
+  const DRAWN = { k3: ["P", 65], "k3-2": ["P", 25], k4: ["S", 115], "k4-2": ["S", 150] }
+  const slipAll = !!process.env.SLIPS, seen = []
+  let turn = 0
+  for await (const id of T.walk()) {
+    if (/^(a\d|k)/.test(id)) seen.push(id)
+    if (ANGLES[id]) { await angleAlone(id, ANGLES[id], slipAll || id === "a2-ang" || id === "k5", turn++ % 2); continue }
+    if (DRAWN[id]) {
+      const [at, v] = DRAWN[id], wrong = slipAll || id === "k3"
+      // the line runs along the page to the right, and the angle is drawn above it
+      await putProt(at)
+      if (wrong) { await turnProt(90); await sleep(300); await said(/above/, "on the wrong side") }
+      await turnProt(270)
+      if (wrong) { await markProt(norm(270 + v)); await said(/angle of/, "at the other row's number") }
+      await markProt(norm(90 - v))
+      continue
+    }
     if (id === "guess-a") { await pickIdx(1); await expect(/Let's see/.test((await st()).note || ""), "no Let's see"); continue }
     if (id === "guess-b") { await pickIdx(1); await expect(/Spot on/.test((await st()).note || ""), "no Spot on"); continue }
     if (id === "on-a" || id === "s23-on") { await putProt("A"); if (id === "s23-on") { await turnProt(90); await said(/above/, "on the wrong side"); await turnProt(270) } continue }
@@ -160,7 +177,10 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "s23-lay-bc") { await layRuler("B", "C"); continue }
     if (id === "s23-bc") { await right("13.7"); continue }
     if (id === "s23-per") { await slip("30", null); await right("31"); continue }
-    if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (id === "end") {
+      const got = seen.filter(x => /like$|-2$/.test(x)), like = slipAll ? ["a1-like", "a2-like", "k1-2", "k2-2", "k3-2", "k4-2", "k5-2"] : ["a2-like", "k3-2", "k5-2"]
+      await expect(process.env.FROM || got.join() === like.join(), `the ones like it that came up: ${got}`)
+      await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     // a watching beat
     await next()
   }

@@ -23,7 +23,7 @@ const LIT = [BLUE, YELLOW, PINK, GREEN, YELLOW, "#c9c7bf", "#97958e"]
 
 // ── the solids ───────────────────────────────────────────────────────────
 
-type Def = { pts: Record<string, V3>; faces: string[][] }
+export type Def = { pts: Record<string, V3>; faces: string[][] }
 const CUBE: Def = { pts: boxPts(2, 2, 2), faces: BOX_FACES }
 const CUBOID: Def = { pts: boxPts(3.2, 2, 1.4), faces: BOX_FACES }
 const PRISM: Def = {
@@ -35,13 +35,13 @@ const PYRAMID: Def = { pts: (() => { const p = pyramidPts(2.4, 2.4, 2.2); delete
 const vertsOf = (d: Def) => [...new Set(d.faces.flat())]
 
 /** A solid on the board, no letters; turned to a good view. */
-function board(S: Scene, d: Def) {
+export function board(S: Scene, d: Def) {
   solidBoard(S, d.pts, d.faces, {})
   S.keyRows = 4
 }
 
 /** A curved solid on the board, with points round it for the view to fit. */
-function curvedBoard(S: Scene, c: Curved) {
+export function curvedBoard(S: Scene, c: Curved) {
   resetBeat(S)
   S.box = null
   S.pyr = null
@@ -152,8 +152,8 @@ function askCount(id: string, text: string, d: Def, what: What, o: { answer: num
   }
 }
 const lightFaces = (idx: number[], col: string) => (S: Scene) => { for (const i of idx) S.faceLit[i] = col }
-const lightEdges = (pairs: [string, string][], col: string) => (S: Scene) => { for (const [a, b] of pairs) S.edgeCol[segKey(a, b)] = col }
-const lightPts = (pts: string[]) => (S: Scene) => { S.glowPts = [...new Set([...S.glowPts, ...pts])] }
+export const lightEdges = (pairs: [string, string][], col: string) => (S: Scene) => { for (const [a, b] of pairs) S.edgeCol[segKey(a, b)] = col }
+export const lightPts = (pts: string[]) => (S: Scene) => { S.glowPts = [...new Set([...S.glowPts, ...pts])] }
 
 // ── picking a name ───────────────────────────────────────────────────────
 

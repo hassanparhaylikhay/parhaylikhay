@@ -123,6 +123,8 @@ export type Drag =
   | { kind: "atom"; id: string; p: Vec }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -254,7 +256,7 @@ export function layout(S: Scene): Layout {
   const phraseBottom = compact ? 112 : 136
   const eqSize = compact ? (w < 400 ? 22 : 24) : 30
   const lineSize = compact ? 20 : 24
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom ?? 0)
   let keypadTop = y
   const side = compact ? 16 : 28
   // on a wide screen the calculator sits beside the figure, so a tall figure keeps its height

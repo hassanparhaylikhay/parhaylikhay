@@ -40,6 +40,8 @@ export interface MapSpec {
   ruler: { zero: Vec; len: number }
   /** where the protractor lies before it is picked up (inside the page, on a map) */
   prot: Vec
+  /** which way it is turned while it lies there, in a question done alone (clear of the drawing) */
+  rest?: number
   /** more room on the page: where lines the student will rule end */
   room?: Vec[]
 }
@@ -188,7 +190,7 @@ export function askNum(id: string, say0: string, enter: (S: Scene) => void, o: {
       })
       S.eqFn = S2 => {
         // a measured answer shows the student's own reading once it is right
-        const got = o.tol !== undefined && S2.input ? `${S2.input.value}${o.deg ? "^\\circ" : o.unit ? `\\text{ ${o.unit}}` : ""}` : shown
+        const got = o.tol !== undefined && S2.input ? `${S2.input.value}${o.deg || o.three ? "^\\circ" : o.unit ? `\\text{ ${o.unit}}` : ""}` : shown
         const line = row(S2.input?.state === "right" ? [...lead(), atom("ans", got, { col: GREEN })] : [...lead(), boxNode(S2), ...tail])
         return o.above ? frac("work", o.above(), line, "rgba(0,0,0,0)") : line
       }

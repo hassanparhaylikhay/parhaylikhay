@@ -1,18 +1,14 @@
 // Scripted play-through of "Surface area": the box, the prism and the tank
 // opened out, the cylinder unrolled, and every typed answer with a slip
 // (the tank's total with its top on first). FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 const { kit3d } = require("./kit3d.cjs")
 
 ;(async () => {
-  const T = await open("surface-area", "play-surface")
+  const T = await openLesson("surface-area", "play-surface")
   const { page, next, expect } = T
   const K = kit3d(T)
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await K.at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "top") { await K.slip("7", /adds/); await K.right("4*3"); continue }
     if (id === "front") { await K.slip("12", /top/); await K.right("8"); continue }
     if (id === "end-face") { await K.slip("5", /adds/); await K.right("6"); continue }

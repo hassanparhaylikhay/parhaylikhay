@@ -12,7 +12,7 @@ import { type RuleId, polar } from "../number/chase"
 import { X, XY, made } from "../number/chase-kit"
 import { along, round } from "../number/circ-kit"
 import { type ChaseQ, chase } from "../number/openchase"
-import { type CheckQ, checkUp, practise } from "../number/open-kit"
+import { type CheckQ, checkUp, led, practise } from "../number/open-kit"
 import { BLUE, ORANGE } from "./scene"
 import { BEATS } from "./beats"
 
@@ -21,7 +21,6 @@ const c = (col: string, tex: string) => `\\textcolor{${col}}{${tex}}`
 const slip = (v: number, say: string) => ({ v, say })
 
 export const OWN = rework(BEATS, {
-  drop: ["corners", "two-segments", "share-OP", "alt-name", "never-changed", "equal-rule", "always-180"],
   joins: {
     "join-quad": "cyclic", "guess-180": "add-AC", "pull-D": "off", "slide-on": "cuts", "just-touch": "tangent", tilt: "cuts-again",
     "join-TA": "tc-angle", "slide-C": "becomes",
@@ -30,10 +29,6 @@ export const OWN = rework(BEATS, {
     "join-quad": "All four corners are on the circle. It's a *cyclic quadrilateral*.",
     "guess-180": `They add up to $180${D}$.`,
     tilt: "Any tilt at all, and it cuts the circle again.",
-  },
-  says: {
-    "alt-rule": "The angle between tangent and chord equals the one in the alternate segment.",
-    alternate: "$C$ is in the *alternate segment*, on the other side of the chord.",
   },
   asks: {
     opposite: {
@@ -66,7 +61,7 @@ export const OWN = rework(BEATS, {
     },
     equal: {
       say: "What do you notice about the two lengths?", options: ["They're equal", "One is longer"], no: "Move $P$ and read them both.",
-      yes: "Tangents from a point are always equal.", hide: S => { S.ticks = [] },
+      yes: "They're always equal.", hide: S => { S.ticks = [] },
     },
     "why-equal": {
       say: "Why? First, what do you know about $OA$ and $OB$?", options: ["They're equal", "$OA$ is longer"], no: "Both go from the centre to the circle.",
@@ -84,9 +79,9 @@ export const OWN = rework(BEATS, {
       say: "What do you notice about the two angles?", options: ["They're equal", `They add up to $180${D}$`], no: "Move $C$ and read them both.",
       yes: "They're always equal.", hide: S => { S.pulse = new Set() },
     },
-    "all-along": {
+    "never-changed": {
       say: "Did the angle at $C$ change on the way?", options: ["No", "Yes"], no: "$C$ stayed in the same segment the whole time.",
-      yes: "It never changed. So it's the tangent angle too.", hide: S => { S.pulse = new Set() },
+      yes: "It never changed, because $C$ stayed in the same segment.", hide: S => { S.pulse = new Set() },
     },
     "why-not": {
       say: "Why couldn't you do it?", options: [`They'd add up to $200${D}$`, `$100${D}$ is too big`], no: `One of them can be $100${D}$. What would the other one be?`,
@@ -206,6 +201,6 @@ const CHECK: CheckQ[] = [
   { ...made("c-mixed", mixed(134), `$A$, $B$, $C$ and $D$ are points on a circle, centre $O$. ${X}`), what: "Two rules together", like: made("c-mixed-2", mixed(116), `$A$, $B$, $C$ and $D$ are points on a circle, centre $O$. ${X}`) },
 ]
 export const PAGE: NumberBeat[] = [
-  ...titled("Exam questions", [...practise(S24), ...practise(J24[0], J24[1]), ...practise(N21[0], N21[1]), ...practise(N25[0], N25[1]), ...practise(J25[0], J25[1]), ...practise(O25[0], O25[1])]),
+  ...titled("Exam questions", [...practise(S24), ...practise(J24[0], J24[1]), ...led(N21[0], undefined, "Now a tangent. We'll do this one together too."), ...practise(N25[0], N25[1]), ...led(J25[0], undefined, "A new kind, so let's do it together."), ...practise(O25[0], O25[1])]),
   ...titled("Check yourself", checkUp("c", CHECK)),
 ]

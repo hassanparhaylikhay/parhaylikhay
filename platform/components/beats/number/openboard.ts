@@ -771,7 +771,7 @@ export function handIn(S: Scene) {
       return
     }
     const J = P.kind.judge(P.lines[k], P.lines.slice(0, k))
-    if (J.k !== "wrong") { P.ticks[k] = S2.time; after(S2, 0.75, next(k + 1, J.k === "right" && J.done)); return }
+    if (J.k !== "wrong") { P.ticks[k] = S2.time; P.kind.kept?.(S2, P.lines.slice(0, k + 1)); after(S2, 0.75, next(k + 1, J.k === "right" && J.done)); return }
     // the first wrong line comes back to be mended, and what was built on it goes
     R.first = false
     P.marking = P.mark = false
@@ -844,7 +844,7 @@ export function openPage(S: Scene, o: { key: string; kind: Kind; card?: boolean;
   S.eqFn = pageNode
   // (on a wide screen the keypad has one place, whatever came before: on the right, clear of the lines)
   const beside = pictured(S) && !!S.room.col
-  S.room = { keys: true, eq: beside ? S.room.eq : 0, keyRows: 3, side: true, ...(beside ? { col: true } : {}) }
+  S.room = { keys: true, eq: beside ? S.room.eq : 0, keyRows: Math.max(3, K.keys.length), side: true, ...(beside ? { col: true } : {}) }
   show(S, ["board", "eq", ...S.keepUp ?? []])
   if (mine && !marked) K.kept?.(S, P.lines)
   if (R.done) {

@@ -37,16 +37,19 @@ module.exports = T => {
     await tap(r.x + r.width / 2, r.y + r.height / 2)
     await sleep(600)
   }
-  const ON = { "²": "x²", "^": "xⁿ", "}": "xⁿ", "√": "sqrt", "∛": "cbrt", "∨": "or", "±": "±", "\n": "Check" }, REAL = { "−": "-", "÷": "/", "×": "*", "\n": "Enter" }
+  const ON = { "²": "x²", "³": "x³", "^": "xⁿ", "}": "xⁿ", "√": "sqrt", "∛": "cbrt", "∨": "or", "±": "±", "ⓢ": "sin", "ⓒ": "cos", "ⓣ": "tan", "Ⓢ": "sin⁻¹", "Ⓒ": "cos⁻¹", "Ⓣ": "tan⁻¹", "\n": "Check" }, REAL = { "−": "-", "÷": "/", "×": "*", "π": "p", "\n": "Enter" }
   /** Writes a line in the empty outline and sends it: real keys, and the keypad on a phone (and for what a keyboard has no key for). */
   const writeLine = async line => {
     const ks = [], v = await keysFor(page, line)
+    // (a pad with a key for a cube has no need of the power key)
+    const cube = !!(await page.$(keyOn("x³")))
     for (let i = 0; i < v.length; i++) {
+      if (cube && v.startsWith("^{3}", i)) { ks.push("³"); i += 3; continue }
       if (v[i] === "{") continue
-      if (v[i] === "³") { ks.push("^", "3", "}"); continue }
+      if (v[i] === "³" && !cube) { ks.push("^", "3", "}"); continue }
       ks.push(v[i])
-      // (a root opens its own bracket)
-      if ((v[i] === "√" || v[i] === "∛") && v[i + 1] === "(") i++
+      // (a root opens its own bracket, and so does sin)
+      if (/[√∛ⓢⓒⓣⓈⒸⓉ]/.test(v[i]) && v[i + 1] === "(") i++
     }
     for (const k of [...ks, "\n"]) {
       if (TOUCH || (ON[k] && k !== "\n")) await tapSel(keyOn(ON[k] || k))
@@ -66,8 +69,21 @@ module.exports = T => {
       angle: !!(S.geo && S.geo.onTap && P.kind.wait && !P.open && !P.settle && !P.asking && !P.marking && !P.done && !P.hinting && !P.slip && S.time - S.beatStart > 1.5),
       answer: S.choice && S.choice.state === "idle" && S.vis.chips.v > 0.9 ? S.choice.answer : null, picks: S.choice ? S.choice.options.length : 0, taps: P.taps.map(t => t.ids),
       says: S.voice ? S.voice.text : "",
+      solid: S.geo && S.geo.turn && S.geo.vis.v > 0.9 && !S.geo.turn.glide ? { ids: Object.keys(S.geo.at), at: [...S.geo.turn.drawn] } : null,
     }
   })
+  /** A solid turns under the finger while its question is being answered, and the line waiting to be written is still there after. */
+  const turnIt = async (id, s) => {
+    const ps = (await Promise.all(s.solid.ids.map(k => api("geoAt", k)))).filter(Boolean)
+    if (!ps.length) return
+    const c = [0, 1].map(k => ps.reduce((t, p) => t + p[k], 0) / ps.length)
+    await T.drag(c, [c[0] + 60, c[1] + 24], 10)
+    await sleep(500)
+    const w = await board()
+    if (!w.solid) return
+    await expect(Math.hypot(w.solid.at[0] - s.solid.at[0], w.solid.at[1] - s.solid.at[1]) > 5, `${id}: the solid does not turn when it is dragged`)
+    await expect(w.ready && w.n === s.n && w.typed === s.typed, `${id}: turning the solid disturbed the line being written`)
+  }
   /** The line with one thing changed that makes it wrong. */
   const spoilt = v => { const i = v.search(/[+−](?=[^+−]*$)/); return i > 0 && /[\da-zA-Z)²]/.test(v[i - 1]) ? v.slice(0, i) + (v[i] === "+" ? "−" : "+") + v.slice(i + 1) : (/\d/.test(v) ? v.replace(/\d(?=\D*$)/, d => (d === "9" ? "8" : String(Number(d) + 1))) : /k/.test(v) ? v.replace(/k[÷×]?/, "") : `${v}+1`) }
   /** A line a student wrote and can mend is emptied, so a whole new one can be written. */
@@ -77,7 +93,7 @@ module.exports = T => {
   /** A question on the open board, from its first line to its arrow. */
   const playOpen = async (id, ms = 150000) => {
     const t0 = now(), slips = !!process.env.SLIPS
-    let tapped = 0, taps = "", opened = 0, slipped = !slips, picked = false, angles = 0
+    let tapped = 0, taps = "", opened = 0, slipped = !slips, picked = false, angles = 0, turned = false
     while (now() - t0 < ms) {
       const s = await board()
       if (!s) { await sleep(150); continue }
@@ -112,6 +128,7 @@ module.exports = T => {
       if (!s.ready) { if (!s.angle) opened = 0; await sleep(120); continue }
       await ownPress()
       if (await together()) continue
+      if (!turned && s.solid) { turned = true; await turnIt(id, s) }
       if (s.mark && s.n >= s.model.length) { await tapSel('[class*=ctaWrap] button[aria-label="Mark my working"]'); await sleep(600); continue }
       if (s.typed) await clear(s.typed)
       if (!slipped && !s.guide) {

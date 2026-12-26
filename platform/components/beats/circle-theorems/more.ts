@@ -11,7 +11,7 @@ import { type RuleId, meetOf, polar } from "../number/chase"
 import { X, made } from "../number/chase-kit"
 import { round } from "../number/circ-kit"
 import { type ChaseQ, chase } from "../number/openchase"
-import { type CheckQ, checkUp, practise } from "../number/open-kit"
+import { type CheckQ, checkUp, led, practise } from "../number/open-kit"
 import { BLUE, ORANGE } from "./scene"
 import { BEATS } from "./beats"
 
@@ -21,7 +21,6 @@ const slip = (v: number, say: string) => ({ v, say })
 const TAKE = `That's the two you know. Now take it from $180${D}$.`
 
 export const OWN = rework(BEATS, {
-  drop: ["two-parts", "ends", "arms", "same-seg", "same-two-rule", "centre-same-two", "share", "not-twice", "always-twice"],
   joins: {
     compass: "centre", "draw-diameter": "diameter", "draw-chord": "chord",
     "join-P": "angle-P", "tap-Q-points": "same-two", "join-centre": "centre-angle", "tap-O-points": "both-from", "guess-twice": "twice", "into-minor": "reflex",
@@ -34,9 +33,6 @@ export const OWN = rework(BEATS, {
     "make-diameter": `The angle at the centre is now $180${D}$.`,
   },
   says: {
-    segment: "A chord cuts the circle into two *segments*.",
-    "put-P": "$AB$ is your diameter. Tap the circle to put $P$ on it.",
-    "made-from": "Its lines go to $A$ and $B$. It's *made from* $A$ and $B$.",
     end: "In summary, the angle at the centre is twice the angle at the circumference. The other circle rules come from this one.",
   },
   asks: {
@@ -57,7 +53,7 @@ export const OWN = rework(BEATS, {
       yes: "It stays the same, wherever you put $P$.", hide: S => { S.pulse = new Set() },
     },
     "same-seg-rule": {
-      say: "$P$ and $Q$ are in the same segment. What do you notice?", options: ["Their angles are equal", `They add up to $180${D}$`], no: "Read both angles again.",
+      say: "What do you notice about their two angles?", options: ["Their angles are equal", `They add up to $180${D}$`], no: "Read both angles again.",
       yes: "Angles in the same segment are equal.", hide: S => { S.pulse = new Set() },
     },
     "other-seg": {
@@ -84,7 +80,7 @@ export const OWN = rework(BEATS, {
       yes: `Half of $180${D}$ is $90${D}$. That's the angle in a semicircle.`, hide: S => { S.label = { ...S.label, P: "?" } },
     },
     halves: {
-      say: "$P$ and $Q$ share one angle at the centre. What follows?", options: ["They're equal", `They add up to $180${D}$`], no: "Each one is half of that angle.",
+      say: "So how do the angles at $P$ and $Q$ compare?", options: ["They're equal", `They add up to $180${D}$`], no: "Each one is half of that angle.",
       yes: "Each is half of the same angle, so they're equal.", hide: S => { S.label = { ...S.label, P: "", Q: "" }; S.lineFn = null },
     },
     "why-not": {
@@ -184,6 +180,6 @@ const CHECK: CheckQ[] = [
   { ...made("c-mixed", mixed(57), `${ON("$A$, $B$, $C$ and $D$")} $AB$ is a diameter. ${X}`), what: "Two rules together", like: made("c-mixed-2", mixed(64), `${ON("$A$, $B$, $C$ and $D$")} $AB$ is a diameter. ${X}`) },
 ]
 export const PAGE: NumberBeat[] = [
-  ...titled("Exam questions", [...practise(W19), ...practise(W20[0], W20[1]), ...practise(S21[0], S21[1]), ...practise(S14[0], S14[1])]),
+  ...titled("Exam questions", [...practise(W19), ...led(W20[0]), ...practise({ ...S21[0], say: "This one is yours." }, S21[1]), ...practise(S14[0], S14[1])]),
   ...titled("Check yourself", checkUp("c", CHECK)),
 ]

@@ -82,6 +82,8 @@ export function practise(q: Q, ...like: Q[]): Beat[] {
   const all = [q, ...like.map(ours)]
   return all.flatMap((x, i) => (i === 0 ? asked(x) : asked(x, moreOf(all[i - 1].id, i === 1 ? undefined : "One more like it."))))
 }
+/** A question of a new kind: done together (the board asks about each line before it is written), and then, where there is one like it, that one alone. */
+export const led = (q: Q, like?: Q, say = "We'll do this one together too."): Beat[] => [...asked({ ...q, say, guide: true }), ...(like ? asked(ours({ ...like, say: "Now one like it, on your own." })) : [])]
 const moreOf = (of: string, one = "Now try one like it."): How => ({ hello: S => again(recOf(S, of), one), skip: S => !needsMore(recOf(S, of)) })
 /** One more like the question `of`, for a student who slipped on it or needed a hint. */
 export const oneMore = (q: Q, of: string, one?: string): Beat => solve(ours(q), moreOf(of, one))
@@ -133,6 +135,23 @@ const isPic = (q: CheckQ | CheckPic): q is CheckPic => "beat" in q
 const partsOf = (q: CheckQ | CheckPic) => (isPic(q) ? [q.beat.id] : [q.id, ...(q.then ? [q.then.id] : [])])
 const asBeats = (like: Q | Beat | (Q | Beat)[], skip: (S: Scene) => boolean): Beat[] => (Array.isArray(like) ? like : [like]).flatMap(x => ("kind" in x ? asked(ours(x), { skip }) : [{ ...x, skip }]))
 
+/** The frame after a check: how many were right first time, and which. */
+export const marksOf = (id: string, whats: string[], firsts: (S: Scene) => boolean[]): Beat => ({
+  id: `${id}-marks`,
+  say: "How you did.",
+  enter: S => {
+    resetBeat(S)
+    room(S, false, 0)
+    const ok = firsts(S), of = whats.length, n = ok.filter(Boolean).length
+    speak(S, n === of ? `All $${of}$ right first time.` : n === 0 ? `You put all $${of}$ right in the end.` : `You got $${n}$ of $${of}$ right first time.`)
+    S.card = { numbered: true, lit: null, marks: ok, lines: whats, foot: n === of ? undefined : of - n === 1 ? "Next, one more like the one you missed." : "Next, one more like each of the others." }
+    look(S)
+    keepResult(lessonHere(), n, of)
+  },
+  cta: "",
+  ctaAfter: 2.4,
+})
+
 /**
  * The check at the end of a lesson: a few mixed questions, done alone. The
  * student writes their lines and hands them in; each line is marked, and a
@@ -159,21 +178,7 @@ export function checkUp(id: string, qs: (CheckQ | CheckPic)[]): Beat[] {
       act: S => (markReady(S) ? handIn(S) : hint(S)),
     },
   }, ...(q.then ? [asCheck(q.then, q.what)] : [])]))
-  const marks: Beat = {
-    id: `${id}-marks`,
-    say: "How you did.",
-    enter: S => {
-      resetBeat(S)
-      room(S, false, 0)
-      const ok = firsts(S), n = ok.filter(Boolean).length
-      speak(S, n === of ? `All $${of}$ right first time.` : n === 0 ? `You put all $${of}$ right in the end.` : `You got $${n}$ of $${of}$ right first time.`)
-      S.card = { numbered: true, lit: null, marks: ok, lines: qs.map(q => q.what), foot: n === of ? undefined : of - n === 1 ? "Next, one more like the one you missed." : "Next, one more like each of the others." }
-      look(S)
-      keepResult(lessonHere(), n, of)
-    },
-    cta: "",
-    ctaAfter: 2.4,
-  }
+  const marks = marksOf(id, qs.map(q => q.what), firsts)
   // (one more like it only for a student who has done the question and got something in it wrong)
   const more: Beat[] = qs.flatMap(q => asBeats(q.like, S => !partsOf(q).some(p => recOf(S, p)?.first === false)))
   return [...asks, marks, ...more]

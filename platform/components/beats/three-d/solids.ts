@@ -442,6 +442,35 @@ export function clashes(net: Net): string[] {
   return [...out]
 }
 
+/** The sides left open when a net is folded, face by face: sides that lie along no other face's side. */
+export function openSides(net: Net): Record<string, number> {
+  const F = foldNet(net, 1), d = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const E = Object.entries(F).flatMap(([id, P]) => P.map((p, i) => ({ id, a: p, b: P[(i + 1) % P.length] })))
+  const out: Record<string, number> = {}
+  for (const e of E) if (!E.some(x => x.id !== e.id && Math.min(Math.max(d(x.a, e.a), d(x.b, e.b)), Math.max(d(x.a, e.b), d(x.b, e.a))) < 1e-6)) out[e.id] = (out[e.id] ?? 0) + 1
+  return out
+}
+
+export interface NetRect { id: string; at: Vec; w: number; h: number }
+/** The side two rectangles share from end to end, as the second one's corners (null: they don't). */
+function sharedSide(a: NetRect, b: NetRect): [number, number] | null {
+  const eq = (x: number, y: number) => Math.abs(x - y) < 1e-6
+  if (eq(a.at[1], b.at[1]) && eq(a.h, b.h)) { if (eq(a.at[0] + a.w, b.at[0])) return [0, 3]; if (eq(b.at[0] + b.w, a.at[0])) return [1, 2] }
+  if (eq(a.at[0], b.at[0]) && eq(a.w, b.w)) { if (eq(a.at[1] + a.h, b.at[1])) return [0, 1]; if (eq(b.at[1] + b.h, a.at[1])) return [3, 2] }
+  return null
+}
+export const joins = (a: NetRect, b: NetRect) => sharedSide(a, b) !== null
+/** A net of rectangles that join along whole sides, each hanging from the one it joins (the first stays on the floor). */
+export function netFromRects(rs: NetRect[]): Net {
+  const faces: NetFace[] = [], left = [...rs], queue: { r: NetRect; parent?: NetRect }[] = [{ r: left.shift()! }]
+  while (queue.length) {
+    const { r, parent } = queue.shift()!
+    faces.push({ id: r.id, flat: rect(r.at[0], r.at[1], r.w, r.h), parent: parent?.id, hinge: parent ? sharedSide(parent, r)! : undefined, angle: 90 })
+    for (const n of left.filter(x => joins(r, x))) { left.splice(left.indexOf(n), 1); queue.push({ r: n, parent: r }) }
+  }
+  return { faces }
+}
+
 /**
  * The net from 4024/21/O/N/25 Q3: a row of four faces (3, 5.2, 3 and 5.2
  * wide, 4.7 tall) with a 3 by 5.2 face above and below the third. Folded on

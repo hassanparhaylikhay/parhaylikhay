@@ -123,7 +123,7 @@ const LESSONS = [
 const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq", "factor2", "algfrac", "algind", "prop", "funcs", "sketch", "seq", "travel", "speed", "graphs", "perp", "regions", "length", "lineeq"]
 
 /** Lessons with a board of their own and the open board for their exam questions and check. */
-const TWO = ["angles", "triangle", "polygons", "circle-1", "circle-2", "circle-3", "pythagoras"]
+const TWO = ["angles", "triangle", "polygons", "circle-1", "circle-2", "circle-3", "pythagoras", "units", "perimeter", "circles", "sectors", "volume", "surface", "cones", "compound", "trig", "trig-angles", "sine-rule", "cosine-rule", "triangle-area", "bearings-triangles", "pythagoras-3d", "angles-3d", "similar", "similar-vol", "bearings", "scale-drawings", "drawing-bearings", "measure", "construct", "terms", "solids", "planes", "sym", "nets"]
 
 const noPageErrors = out => !/PAGEERROR/.test(out)
 const PASS = {
@@ -269,6 +269,13 @@ for (const n of names) {
     if (!j) { console.error(`No job or suite called ${n}. Try: node tests/lessons/run.mjs list`); process.exit(2) }
     chosen.push(j)
   }
+}
+
+// --part=2/4: the second of four shares, each with as many jobs of every kind (GitHub runs them side by side)
+const part = args.find(a => a.startsWith("--part="))?.slice(7).split("/").map(Number)
+if (part) {
+  const seen = {}, kind = j => j.name.split(":")[0]
+  chosen.splice(0, chosen.length, ...chosen.filter(j => { const k = names.includes("full") || /:/.test(j.name) ? kind(j) : "one"; seen[k] = (seen[k] ?? -1) + 1; return seen[k] % part[1] === part[0] - 1 }))
 }
 
 let server = null

@@ -2,20 +2,16 @@
 // poured three times (a tap off the cone first), the slant height tapped
 // (the height first), and every typed answer with a slip first, typed as a
 // calculation where the paper would have one. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 const { kit3d } = require("./kit3d.cjs")
 
 ;(async () => {
-  const T = await open("pyramids-cones-spheres", "play-cones")
+  const T = await openLesson("pyramids-cones-spheres", "play-cones")
   const { page, next, expect, tap } = T
   const K = kit3d(T)
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const busy = () => page.evaluate(() => !!window.__beatScene.vals.busy)
   const moved = async (id, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await K.idNow()) !== id) return true; await sleep(150) } return false }
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await K.at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "cone-guess") { await K.pickIdx(0); await expect(await moved(id), "the guess did not move on"); continue }
     if (id === "cone-pour") {
       // a tap on the cylinder first

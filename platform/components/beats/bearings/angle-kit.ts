@@ -14,12 +14,12 @@ import { type Beat, type MapSpec, look, askNum, mapBoard } from "./scale-kit"
 export type Fig = MapSpec
 
 /** A figure on a page: its places, its lines, and where the protractor (and the ruler) rest before they are picked up. */
-export function fig(o: { pts: Record<string, Vec>; names?: Record<string, string>; segs: [string, string][]; prot: Vec; up?: boolean; noProt?: boolean; ruler?: { zero: Vec; len: number }; room?: Vec[] }): Fig {
+export function fig(o: { pts: Record<string, Vec>; names?: Record<string, string>; segs: [string, string][]; prot: Vec; up?: boolean; noProt?: boolean; rest?: number; ruler?: { zero: Vec; len: number }; room?: Vec[] }): Fig {
   // the protractor rests with its half circle hanging below its centre (or standing up, `up`): room for it on the page
   const p = o.prot, k = o.up ? -2.9 : 2.9
   return {
     pts: o.pts, names: o.names ?? Object.fromEntries(Object.keys(o.pts).map(n => [n, n])), norths: [], segs: o.segs, scale: "",
-    ruler: o.ruler ?? { zero: [p[0] - 4, p[1] - 3.2], len: 10 }, prot: p,
+    ruler: o.ruler ?? { zero: [p[0] - 4, p[1] - 3.2], len: 10 }, prot: p, rest: o.rest,
     room: [...(o.room ?? []), ...(o.noProt ? [] : [[p[0] - Math.abs(k), p[1]], [p[0] + Math.abs(k), p[1]], [p[0], p[1] - k]] as Vec[])],
   }
 }

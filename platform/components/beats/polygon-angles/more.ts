@@ -16,7 +16,7 @@ import { type GeoSpec, geo, geoAng } from "../number/geo"
 import { type ChaseQ } from "../number/openchase"
 import { type Step, type Work, workKind } from "../number/openwork"
 import type { Part } from "../number/openwords"
-import { type CheckQ, type Q, checkUp, practise } from "../number/open-kit"
+import { type CheckQ, type Q, checkUp, led, practise } from "../number/open-kit"
 import { type Scene, GREEN, PINK } from "../number/scene"
 import { BEATS } from "./beats"
 
@@ -24,7 +24,6 @@ const D = "^\\circ"
 const slip = (v: number, say: string) => ({ v, say })
 
 export const OWN = rework(BEATS, {
-  drop: ["angles", "sizes", "add", "check-540", "equal-sides", "any-pentagon", "interior", "all-five", "cannot-exist"],
   joins: { draw: "quad-name", diagonal: "two-triangles", "add-5": "pentagon", "add-6": "hexagon", stretch: "exterior", "walk-round": "once-round" },
   words: { draw: "Four straight sides make a *quadrilateral*.", "add-5": "It has five sides, so it's a *pentagon*.", "add-6": "It has six sides, so it's a *hexagon*." },
   says: { again: "Move the corners again. Watch the total.", end: `In summary, in any polygon the turns add up to $360${D}$.` },
@@ -58,7 +57,7 @@ export const OWN = rework(BEATS, {
       hide: S => { S.lineTex = null },
     },
     "equal-angles": {
-      say: "Its six sides are equal now. What about its angles?", options: ["They're equal too", "They're all different"], no: "Look at the corners. Can you tell two of them apart?",
+      say: "What about its six angles?", options: ["They're equal too", "They're all different"], no: "Look at the corners. Can you tell two of them apart?",
       yes: "*Regular* means equal sides and equal angles.", hide: S => { S.vis.arcs.t = 0 },
     },
     "share-720": {
@@ -66,7 +65,7 @@ export const OWN = rework(BEATS, {
       hide: S => { S.lineTex = null },
     },
     "straight-line": {
-      say: "The *interior* angle is inside. What do the two make?", options: [`$180${D}$`, `$360${D}$`, `$90${D}$`], no: "They sit side by side on a straight line.",
+      say: "What do the interior and exterior angles make together?", options: [`$180${D}$`, `$360${D}$`, `$90${D}$`], no: "They sit side by side on a straight line.",
       hide: S => { S.lineTex = null },
     },
     "outside-rule": {
@@ -250,6 +249,6 @@ const CHECK: CheckQ[] = [
   { ...own("c-two", "An equilateral triangle and a regular octagon are joined along one edge. Work out the value of $x$.", C5.W, C5.spec), what: "Two polygons at a point", like: own("c-two-2", "A square and a regular decagon are joined along one edge. Work out the value of $x$.", C5b.W, C5b.spec) },
 ]
 export const PAGE: NumberBeat[] = [
-  ...titled("Exam questions", [...practise(N23[0], N23[1]), ...practise(J25[0], J25[1]), ...practise(N24[0], N24[1]), ...practise(N18[0], N18[1]), ...practise(J24[0], J24[1]), ...practise(J23[0], J23[1]), ...practise(J23ii[0], J23ii[1])]),
+  ...titled("Exam questions", [...practise(N23[0], N23[1]), ...led(J25[0]), ...led(N24[0], N24[1], "Now backwards. We'll do this one together too."), ...practise(N18[0], N18[1]), ...led(J24[0], J24[1], "A new kind, so let's do it together."), ...practise(J23[0], J23[1]), ...practise(J23ii[0], J23ii[1])]),
   ...titled("Check yourself", checkUp("c", CHECK)),
 ]

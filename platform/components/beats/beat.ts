@@ -98,7 +98,7 @@ export function rework<S>(beats: BeatOf<S>[], R: Rework<S>): BeatOf<S>[] {
   // (a part's title goes to its next beat when its first one goes)
   const title = new Map<string, string>()
   let held: string | undefined
-  for (const b of beats) { const t = b.chapter ?? held; held = gone.has(b.id) ? t : undefined; if (t && !gone.has(b.id)) title.set(b.id, t) }
+  for (const b of beats) { const t = b.chapter ?? (b.close ? undefined : held); held = gone.has(b.id) ? t : undefined; if (t && !gone.has(b.id)) title.set(b.id, t) }
   return beats.filter(b => !gone.has(b.id)).map(b => {
     const out = { ...b, chapter: title.get(b.id) }, a = R.asks?.[b.id], j = R.joins?.[b.id]
     if (R.slips?.[b.id]) out.slips = R.slips[b.id]

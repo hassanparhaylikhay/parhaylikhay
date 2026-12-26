@@ -4,11 +4,12 @@
 // quadrilateral corners moved on the grid into each special shape, sides
 // and shapes tapped, words picked, sides added, a corner pulled out, and
 // lines drawn on the circle (with a wrong one first where there can be
-// one). FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// one). Then the questions done alone and the check. FROM=n starts at beat n;
+// SLIPS=1 gets every one of those wrong first, so the ones like it come up too.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("naming-shapes", "play-terms")
+  const T = await openLesson("naming-shapes", "play-terms")
   const { page, next, tap, tapSel, path, expect, fail } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -16,17 +17,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     const s = window.__beatScene
     return { note: s.note && s.note.text, got: [...s.got], locked: [...s.locked], pts: Object.fromEntries(Object.entries(s.pts).map(([k, v]) => [k, v.p])), n: s.stepper && s.stepper.n }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100) } return false }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const line = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n])
@@ -66,25 +57,16 @@ const { open, sleep } = require("./trig-lib.cjs")
   const reason = async (wrong, right) => { await pickIdx(wrong); await noted("picking " + wrong); await sleep(500); await pickIdx(right) }
   const plus = async n => { for (let i = 0; i < n; i++) { await tapSel('button[aria-label="More sides"]'); await sleep(450) } }
 
-  // WATCH=1: if the page stops answering, pause it and print where it is stuck
-  if (process.env.WATCH) {
-    const cdp = await page.target().createCDPSession()
-    await cdp.send("Debugger.enable")
-    setInterval(async () => {
-      const r = await Promise.race([page.evaluate(() => 1), sleep(6000).then(() => "STUCK")])
-      if (r !== "STUCK") return
-      const paused = new Promise(res => cdp.once("Debugger.paused", e => res(e)))
-      await cdp.send("Debugger.pause")
-      const e = await Promise.race([paused, sleep(5000).then(() => null)])
-      console.log("STUCK in", e ? e.callFrames.slice(0, 10).map(f => `${f.functionName}@${f.url.split("/").pop()}:${f.location.lineNumber}:${f.location.columnNumber}`).join(" < ") : "(no pause)")
-      process.exit(1)
-    }, 8000)
-  }
-
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  /** The questions done alone: the wrong pick (or tap) first where there is to be one, then the right one. */
+  const PICKS = { "a1-name": [0, 1], a1b: [0, 2], "a2-name": [1, 2], a2b: [0, 1], k2: [2, 1], k2b: [0, 2], k4: [1, 2], k4b: [2, 0] }
+  const TAPS = { k1: ["slant", "perp"], k1b: ["near", "par"], k5: ["radius", "chord"], k5b: ["chord", "tangent"] }
+  const slipAll = !!process.env.SLIPS, first = new Set(["a1-name", "k1", "k4"]), seen = []
+  for await (const id of T.walk()) {
+    if (/^(a\d|k\d)/.test(id)) seen.push(id)
+    const slip = slipAll || first.has(id)
+    if (PICKS[id]) { const [no, yes] = PICKS[id]; if (slip) { await pickIdx(no); await noted("picking " + no); await sleep(400) } await pickIdx(yes); continue }
+    if (TAPS[id]) { const [no, yes] = TAPS[id]; if (slip) { await tapId(no); await noted("tapping " + no); await sleep(400) } await tapId(yes); continue }
+    if (id === "k3") { await corners(id, [["Q1", [0, -3]], ["Q2", [2, 1]], ["Q3", [0, 3]], ["Q4", [-2, 1]]]); continue }
     if (id === "par-turn") { await turnTo("L2", "M", 0); await expect((await st()).locked.includes("turn"), "not parallel"); continue }
     if (id === "perp-turn") {
       // short of a right angle it does not click on
@@ -122,7 +104,10 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "tan") { await dragTo("Tt", [0, 3]); await expect((await st()).locked.includes("slide"), "not touching"); continue }
     if (id === "s23-shade") { await reason(0, 1); continue }
     if (id === "s23-line") { await reason(0, 3); continue }
-    if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (id === "end") {
+      const got = seen.filter(x => /^(a\db|k\db)$/.test(x)), like = slipAll ? ["a1b", "a2b", "k1b", "k2b", "k4b", "k5b"] : ["a1b", "k1b", "k4b"]
+      await expect(got.join() === like.join(), `the ones like a slip: ${got.join()} came up, not ${like.join()}`)
+      await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     // a watching beat
     await next()
   }

@@ -14,7 +14,7 @@ import { type Spot, type Under, DONE, FC, FN, FO, bracketed, comeOut, divide, ho
 /** The pad a line is typed on, and what may go in the line. */
 export interface Pad {
   vars: string[]
-  /** its extra keys: "x²", "xⁿ", "÷", "×", "±", "∨" (or), "sqrt", "cbrt", "π", "sin", "cos", "tan", "sin⁻¹", "cos⁻¹", "tan⁻¹" */
+  /** its extra keys: "x²", "x³", "xⁿ", "÷", "×", "±", "∨" (or), "sqrt", "cbrt", "π", "sin", "cos", "tan", "sin⁻¹", "cos⁻¹", "tan⁻¹" */
   ops?: string[]
   /** a whole line of working: only the keys its pad has, and signs that join two sides (`rels`; `two` of them: −3 ≤ 3x − 2 < 7) */
   line?: boolean
@@ -60,7 +60,7 @@ export function keyIn(o: Pad, s0: Spot, key: string): Typed | null {
   if (key === "÷" && !powerOpen(head)) { const d = divide(s, o.onTop); return d && { ...d, stay: filled(d) } }
   if (p?.where === "bottom" && (key === ")" || !o.stay) && leaves(s, key, o.under)) go(comeOut(s))
   // a power on a fraction is on all of it
-  if (/^x[²ⁿ]$/.test(key) && s.v[s.at - 1] === FC && plain(o, ")", key) !== null) go(bracketed(s) ?? s)
+  if (/^x[²³ⁿ]$/.test(key) && s.v[s.at - 1] === FC && plain(o, ")", key) !== null) go(bracketed(s) ?? s)
   if (s.v.replace(/[⟮⟯]/g, "").length >= o.room && !(/^[+−]$/.test(key) && /[+−]$/.test(head))) return null
   const now = plain(o, head, key)
   if (now === null) return null
@@ -112,6 +112,7 @@ function plain(o: Pad, v: string, key: string): string | null {
     if (key === "×") return has("×") && DONE.test(v) && !powerOpen(v) ? `${v}×` : null
     if (key === "±") return !has("±") || powerOpen(v) ? null : /[+−±]$/.test(v) ? `${v.slice(0, -1)}±` : last !== "." && !v.includes("±") ? `${v}±` : null
     if ((key === "x²" && !has("x²")) || (key === "xⁿ" && !has("xⁿ"))) return null
+    if (key === "x³") return has("x³") && !powerOpen(v) && DONE.test(v) ? `${v}^{3}` : null
   }
   // a power (a pad with xⁿ): ÷ inside it makes a fraction power
   if (key === "xⁿ" && has("xⁿ")) return !powerOpen(v) && DONE.test(v) ? `${v}^{` : null

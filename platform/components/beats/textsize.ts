@@ -76,7 +76,9 @@ export const cardTextHeight = (text: string, width: number, size: number): numbe
  * The rows a set of choices takes in a column `width` wide: how tall they are
  * together, with the gaps between the rows.
  */
-export function choicesHeight(options: string[], width: number, gap = 8): number | null {
+export const choicesHeight = (options: string[], width: number, gap = 8): number | null => choiceRows(options, width, gap)?.h ?? null
+/** The same, and how wide the bottom row is. */
+export function choiceRows(options: string[], width: number, gap = 8): { h: number; last: number } | null {
   let x = 0, row = 0, total = 0
   for (const o of options) {
     const s = sizeOf(`o|${Math.round(width)}|${typeof window === "undefined" ? 0 : window.innerWidth}|${o}`, () => block(styles.choice, `display:inline-block;max-width:${width}px`, phraseHtml(o)))
@@ -85,5 +87,5 @@ export function choicesHeight(options: string[], width: number, gap = 8): number
     x += (x > 0 ? gap : 0) + s.w
     row = Math.max(row, s.h)
   }
-  return total + row
+  return { h: total + row, last: x }
 }

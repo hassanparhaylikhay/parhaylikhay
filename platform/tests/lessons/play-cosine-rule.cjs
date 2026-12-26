@@ -1,9 +1,9 @@
 // Scripted play-through of "The cosine rule", beat by beat, the way a student
-// would do it, with a wrong attempt at each kind of task. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// would do it, with a wrong attempt at each kind of task.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("cosine-rule", "play-cosine-rule")
+  const T = await openLesson("cosine-rule", "play-cosine-rule")
   const { page, next, tap, tapSel, drag, shot, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -12,17 +12,6 @@ const { open, sleep } = require("./trig-lib.cjs")
     return { note: s.note && s.note.text, input: s.input && s.input.state, typed: s.input && s.input.typed, locked: s.locked, got: [...s.got], mode: s.mode, chips: s.chips.map(c => c.id),
       solve: s.solve && { done: s.solve.done, crossed: s.solve.crossed }, fill: s.fill && Object.keys(s.fill.filled), choice: s.choice && s.choice.options }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(150) } return false }
   const noted = async what => expect((await st()).note, "no note after " + what)
 
@@ -103,9 +92,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   const SIDEQ = { x: 1, y: 1, ex1: 1, ex2: 1 }
   const ANGQ = { t: 1, u: 1, ex3: 1, ex4: 1, ex5: 1 }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  for await (const id of T.walk()) {
     const pre = id.split("-")[0]
     // ── part 1: no full pair ──
     if (id === "no-pair" || id === "no-pair-2") { await tapSide("A"); await noted("a side with no angle"); await sleep(300); await pickText("No pair"); continue }

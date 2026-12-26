@@ -1,9 +1,9 @@
 // Scripted play-through of "Angles in 3D", beat by beat, the way a student
-// would do it, with a wrong attempt at each kind of task. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// would do it, with a wrong attempt at each kind of task.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("angles-3d", "play-angles-3d")
+  const T = await openLesson("angles-3d", "play-angles-3d")
   const { page, next, tap, tapSel, drag, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -12,17 +12,6 @@ const { open, sleep } = require("./trig-lib.cjs")
     return { note: s.note && s.note.text, input: s.input && s.input.state, typed: s.input && s.input.typed, got: [...s.got], mode: s.mode,
       stick: s.stick && { th: s.stick.th * 180 / Math.PI, moved: s.stick.moved }, choice: s.choice && s.choice.state, turned: s.turned }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(150) } return false }
   const noted = async what => expect((await st()).note, "no note after " + what)
 
@@ -80,9 +69,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str ?? "typed"}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong" || /Nearly/.test(s.note || ""), `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  for await (const id of T.walk()) {
     // ── the stick ──
     if (id === "tilt" || id === "tilt-shadow" || id === "between") { await wave(); await wave(); await next(); continue }
     if (id === "flat") { await tipTo(0); await expect(Math.abs((await st()).stick.th) < 1e-6, "the stick is not flat"); continue }

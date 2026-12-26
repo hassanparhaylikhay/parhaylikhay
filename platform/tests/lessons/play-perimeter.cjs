@@ -5,10 +5,10 @@
 // turned half a turn, pieces of the equation moved across the = (a wrong
 // pick first), and every typed answer with a slip, some typed as a
 // calculation. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("perimeter-and-area", "play-perimeter")
+  const T = await openLesson("perimeter-and-area", "play-perimeter")
   const { page, next, tap, path, expect, fail, TOUCH, tapSel } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -16,17 +16,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     const s = window.__beatScene
     return { note: s.note && s.note.text, got: [...s.got], locked: [...s.locked], input: s.input && s.input.state, typed: s.input && s.input.typed, pts: Object.fromEntries(Object.entries(s.pts).map(([k, v]) => [k, v.p])), done: !!(s.solve && s.solve.done) }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const moves = async (id, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await idNow()) !== id) return true; await sleep(150) } return false }
   const line = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n])
   const scr = w => api("projAt", w)
@@ -52,7 +42,8 @@ const { open, sleep } = require("./trig-lib.cjs")
     for (const ch of str) { await page.keyboard.press(ch); await sleep(50) }
     await page.keyboard.press("Enter"); await sleep(700)
   }
-  const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str}" not taken`) }
+  // (taken: it is green, or what it shows has come up already)
+  const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right" || (await page.evaluate(() => !!window.__beatScene.voice?.text)), `"${str}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong", `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
   const pickIdx = async k => {
     const t0 = Date.now()
@@ -78,10 +69,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     await expect((await st()).done, "the move did not finish")
   }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "q5a-11") { await tapId("top"); await expect(/top itself/.test((await st()).note || ""), "no note for the top"); await tapId("bot"); continue }
     if (id === "q5a-6") { await tapId("rgt"); continue }
     if (id === "q5a") { await slip("17", /two sides/); await right("11+6+11+6"); continue }

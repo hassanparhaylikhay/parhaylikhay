@@ -7,7 +7,7 @@ const puppeteer = require("puppeteer-core")
 const fs = require("fs")
 const { CHROME, HOST, outDir, close } = require("./lib.cjs")
 const overlaps = require("./overlaps.cjs")
-const { install, sleep, now, appears } = require("./clock.cjs")
+const { install, sleep, now, appears, clicked } = require("./clock.cjs")
 
 async function open(slug, name) {
   const OUT = outDir(name)
@@ -17,6 +17,8 @@ async function open(slug, name) {
   const TOUCH = !!process.env.TOUCH
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] })
   const page = await browser.newPage()
+  // (SLOW=6: a machine six times slower, as GitHub's can be)
+  if (process.env.SLOW) await page.emulateCPUThrottling(+process.env.SLOW)
   await page.setViewport({ width: W, height: H, isMobile: TOUCH, hasTouch: TOUCH, deviceScaleFactor: TOUCH ? 2 : 1 })
   const logs = []
   page.on("pageerror", e => logs.push("PAGEERROR " + (e.stack || e.message).split("\n").slice(0, 4).join(" / ")))
@@ -52,10 +54,13 @@ async function open(slug, name) {
   const path = async pts => { await press(...pts[0]); for (const p of pts.slice(1)) { await moveTo(...p); await sleep(14) } await release(); await sleep(350) }
   const drag = async (a, b, steps = 20) => { const pts = []; for (let i = 0; i <= steps; i++) pts.push([a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps]); await path(pts) }
   const tap = async (x, y) => { if (TOUCH) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await sleep(350) }
-  const tapSel = async sel => { const el = await page.$(sel); if (!el) return fail("no element " + sel); const b = await el.boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2) }
+  const tapSel = async sel => { const el = await page.$(sel); if (!el) return fail("no element " + sel); const b = await el.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; const had = TOUCH ? await clicked(page, () => page.touchscreen.tap(x, y)) : (await page.mouse.click(x, y), true); await sleep(350); return had }
   const next = async (ms = 26000) => {
     if (!(await appears(page, "[class*=ctaWrap] button", ms))) return fail("no continue button on " + JSON.stringify(await phrase()))
-    await sleep(250); await tapSel("[class*=ctaWrap] button"); await sleep(300)
+    await sleep(250)
+    // (on a busy machine a tap is now and then lost: it is made again)
+    if (!(await tapSel("[class*=ctaWrap] button")) && (await page.$("[class*=ctaWrap] button"))) await tapSel("[class*=ctaWrap] button")
+    await sleep(300)
   }
   const expect = async (cond, msg) => { if (!cond) fail(msg + " on " + JSON.stringify(await phrase())) }
   const S = () => page.evaluate(() => {

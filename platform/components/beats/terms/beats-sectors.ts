@@ -116,7 +116,7 @@ function circleBoard(S: Scene) {
  * `th` from wherever it was (never straight across), and everything is drawn
  * from where B is drawn, so the slice follows it.
  */
-function sectorBoard(S: Scene, th: number, o: Look | ((S: Scene) => Look) = {}) {
+export function sectorBoard(S: Scene, th: number, o: Look | ((S: Scene) => Look) = {}) {
   circleBoard(S)
   const was = S.pts.B ? angOf(S) : th
   if (!S.pts.B) S.pts.B = { p: at(SR, th), D: at(SR, th) }
@@ -141,7 +141,7 @@ function cuts(S: Scene, angles: number[], t0: number, per = 0.45) {
  * each counted, until `n` go all the way round. From `t0`; the original is
  * counted 1 first. Drawn over a board by its `more`.
  */
-function goRound(S: Scene, kind: "arc" | "sec", a0: number, th: number, n: number, t0: number, r = SR, per = 0.85) {
+export function goRound(S: Scene, kind: "arc" | "sec", a0: number, th: number, n: number, t0: number, r = SR, per = 0.85) {
   const count = (k: number, a: number): FreeLab => {
     const m = a + th / 2
     // (an arc's number goes just inside it: outside is where the arc's own name or length is written)
@@ -191,7 +191,8 @@ function q20Frame(S: Scene) {
   S.pts.O = { p: [0, 0], D: [0, 0] }
   for (const [n, r, a] of [["A", 6, Q20.a2], ["B", 6, Q20.a1], ["C", 9, Q20.a2], ["D", 9, Q20.a1]] as const) S.pts[n] = { p: at(r, a), D: at(r, a) }
   S.names = { O: "O", A: "A", B: "B", C: "C", D: "D" }
-  S.nameFrom = { A: [0, 0], B: [0, 0], C: [0, 0], D: [0, 0], O: at(3, 140) }
+  // (A and B beside their lines, on the outside, not on them)
+  S.nameFrom = { A: at(1, Q20.a2 - 90, at(6, Q20.a2)), B: at(1, Q20.a1 + 90, at(6, Q20.a1)), C: [0, 0], D: [0, 0], O: at(3, 140) }
 }
 /** What the figure shows (it only draws: safe every frame, and in a Show me how step). */
 function q20Paint(S: Scene, o: Q20Look = {}) {
@@ -220,7 +221,7 @@ function q20Paint(S: Scene, o: Q20Look = {}) {
   if (o.cd) S.freeLabs.push({ key: "cdl", at: at(9, 140), tex: "3\\pi", col: ARC, dx: -22, dy: -14, pulse: L.has("cd") })
   if (o.whole && o.wholeLab) S.freeLabs.push({ key: "whole", at: at(o.whole, 300), tex: o.wholeLab, col: CHALK, dx: 26, dy: 20 })
 }
-const q20Board = (S: Scene, o: Q20Look = {}) => { q20Frame(S); q20Paint(S, o) }
+export const q20Board = (S: Scene, o: Q20Look = {}) => { q20Frame(S); q20Paint(S, o) }
 /** The figure redrawn every frame from what `o` says now (animations, steps). */
 const q20Live = (S: Scene, o: (S: Scene) => Q20Look) => { S.tick = S2 => q20Paint(S2, o(S2)); q20Paint(S, o(S)) }
 /** A Show me how step's look (draws only). */
@@ -255,7 +256,7 @@ function w24Look(S: Scene, o: W24Look = {}) {
   }
   S.tick(S)
 }
-const w24Board = (S: Scene, o: W24Look = {}) => { w24Frame(S); w24Look(S, o) }
+export const w24Board = (S: Scene, o: W24Look = {}) => { w24Frame(S); w24Look(S, o) }
 
 // ── 4024/12/M/J/25 Q23: minor sector OAB (radius 9), major sector OCD (radius 6) ──
 

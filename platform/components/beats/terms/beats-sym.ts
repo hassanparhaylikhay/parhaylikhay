@@ -27,17 +27,17 @@ const LOOK: VisKey[] = ["board", "grid", "shapes", "letters", "marks", "labels"]
 const look = (S: Scene, more: VisKey[] = []) => show(S, [...LOOK, ...more])
 const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 2.0): Beat => ({ id, say: say0, enter, cta: "", ctaAfter: after })
 const dirOf = (deg: number): Vec => [Math.cos(deg * RAD), Math.sin(deg * RAD)]
-const reg = (n: number, r: number, start: number, c: Vec = [0, 0]): Vec[] => Array.from({ length: n }, (_, i) => add(c, mul(dirOf(start + (360 * i) / n), r)))
+export const reg = (n: number, r: number, start: number, c: Vec = [0, 0]): Vec[] => Array.from({ length: n }, (_, i) => add(c, mul(dirOf(start + (360 * i) / n), r)))
 const tall = (S: Scene) => S.h > S.w * 1.25
 const SHADE = 0.55
 
 // ── figures ──────────────────────────────────────────────────────────────
 
 /** A figure: its parts (for drawing and for checking), its middle, and how far it reaches from it. */
-interface Fig { items: Item[]; c: Vec; R: number }
-const poly = (pts: Vec[], fill = false): Item => ({ kind: "poly", pts, fill })
-const seg = (a: Vec, b: Vec): Item => ({ kind: "seg", a, b })
-const one = (pts: Vec[]): Fig => ({ items: [poly(pts)], c: [0, 0], R: Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) })
+export interface Fig { items: Item[]; c: Vec; R: number }
+export const poly = (pts: Vec[], fill = false): Item => ({ kind: "poly", pts, fill })
+export const seg = (a: Vec, b: Vec): Item => ({ kind: "seg", a, b })
+export const one = (pts: Vec[]): Fig => ({ items: [poly(pts)], c: [0, 0], R: Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) })
 
 const HOUSE: Vec[] = [[-1.5, -1.5], [1.5, -1.5], [1.5, 0.8], [0, 2.3], [-1.5, 0.8]]
 const RECT = one([[-2, -1.2], [2, -1.2], [2, 1.2], [-2, 1.2]])
@@ -57,7 +57,7 @@ const S21H: Fig = (() => { const v = reg(6, 2, 90); return { items: [poly(v), ..
 const S21S: Fig = { items: [poly([[0, 0], [4, 0], [4, 4], [0, 4]]), poly([[2, 2], [4, 2], [4, 4], [2, 4]], true), poly([[0, 0], [2, 0], [2, 2], [0, 2]], true), poly([[0, 4], [1, 4], [1, 3]], true), poly([[4, 0], [3, 0], [3, 1]], true), seg([0, 4], [4, 0])], c: [2, 2], R: 2.9 }
 
 /** Draw a figure on the board: its shapes and lines, as named points (`key` keeps two figures apart). */
-function drawFig(S: Scene, f: Fig, key = "f", o: { at?: Vec; ghost?: boolean } = {}) {
+export function drawFig(S: Scene, f: Fig, key = "f", o: { at?: Vec; ghost?: boolean } = {}) {
   const at = o.at ?? [0, 0]
   const pts: Record<string, Vec> = {}
   f.items.forEach((it, i) => {
@@ -74,7 +74,7 @@ function drawFig(S: Scene, f: Fig, key = "f", o: { at?: Vec; ghost?: boolean } =
 /** The names of a drawn figure's points. */
 const figNames = (f: Fig, key: string) => f.items.flatMap((it, i) => (it.kind === "poly" ? it.pts.map((_, j) => `${key}${i}_${j}`) : [`${key}${i}_a`, `${key}${i}_b`]))
 /** Where every point of a drawn figure is, moved by f (set at once, drawn there too). */
-function moveFig(S: Scene, fg: Fig, key: string, f: (p: Vec) => Vec, at: Vec = [0, 0]) {
+export function moveFig(S: Scene, fg: Fig, key: string, f: (p: Vec) => Vec, at: Vec = [0, 0]) {
   fg.items.forEach((it, i) => {
     const set = (n: string, p: Vec) => { const q = add(f(p), at); if (S.pts[n]) { S.pts[n].p = q; S.pts[n].D = q } }
     if (it.kind === "poly") it.pts.forEach((p, j) => set(`${key}${i}_${j}`, p))
@@ -82,18 +82,18 @@ function moveFig(S: Scene, fg: Fig, key: string, f: (p: Vec) => Vec, at: Vec = [
   })
 }
 /** A line of symmetry drawn through the figure (dashed blue; a fold that fails is drawn in another colour). */
-function axisLine(S: Scene, id: string, c: Vec, deg: number, R: number, col = BLUE) {
+export function axisLine(S: Scene, id: string, c: Vec, deg: number, R: number, col = BLUE) {
   const d = dirOf(deg)
   place(S, { [`${id}a`]: add(c, mul(d, R + 0.7)), [`${id}b`]: sub(c, mul(d, R + 0.7)) })
   S.segs.push({ id, a: `${id}a`, b: `${id}b`, col, w: 2.4, dash: true })
 }
 /** Take a drawn figure (or line) off the board, so a step can draw it again. */
-function clearKey(S: Scene, key: string) {
+export function clearKey(S: Scene, key: string) {
   S.polys = S.polys.filter(pl => !pl.id.startsWith(key))
   S.segs = S.segs.filter(sg => !sg.id.startsWith(key))
 }
 
-const figBoard = (S: Scene, f: Fig) => {
+export const figBoard = (S: Scene, f: Fig) => {
   resetBeat(S)
   const m = f.R + 1.1
   S.frame = { x0: f.c[0] - m, y0: f.c[1] - m, x1: f.c[0] + m, y1: f.c[1] + m }
@@ -299,7 +299,7 @@ const gridItems = (g: Grid): Item[] => g.flatMap((row, r) => row.flatMap((v, c) 
  * symmetry asked for with `add` more squares shaded. The line of symmetry
  * (or the turn) shows once it has it.
  */
-function shadeBeat(id: string, text: string, grid: Grid, o: { add: number; want: { lines?: number; order?: number } }): Beat {
+export function shadeBeat(id: string, text: string, grid: Grid, o: { add: number; want: { lines?: number; order?: number } }): Beat {
   const n = grid.length, c: Vec = [n / 2, n / 2]
   return {
     id, say: text,
@@ -331,7 +331,12 @@ function shadeBeat(id: string, text: string, grid: Grid, o: { add: number; want:
         const items = gridItems(on.map(row => row.map(v => (v ? 1 : 0))))
         const lines = axesOf(items, c), order = orderOf(items, c)
         const ok = (o.want.lines === undefined || lines.length === o.want.lines) && (o.want.order === undefined || order === o.want.order)
-        if (!ok) { say(S2, "Not with that one. Tap it again to take it off, and try another.", "wrong", 4); return }
+        if (!ok) {
+          const why = o.want.lines !== undefined ? (lines.length ? `That gives it $${lines.length}$ lines of symmetry.` : "No fold matches with that one.")
+            : o.want.order! > 2 && order > 1 ? "It fits half way round now, but not a quarter of the way." : o.want.order! > 2 ? "Turned a quarter of the way, it doesn't fit." : "Turned half way round, it doesn't fit."
+          say(S2, `${why} Tap it again to take it off.`, "wrong", 4.5)
+          return
+        }
         S2.got.add("done")
         S2.flashGood = 1
         if (o.want.lines) lines.forEach((a, k) => axisLine(S2, `ans${k}`, c, a, n / 2))

@@ -43,7 +43,7 @@ export function pyth(W: Work): Work {
   return { ops: OPS, unit: CM, half: [6.4, 5.6], ...W, slips }
 }
 const three = (v: number) => (Math.abs(v - Math.round(v * 10) / 10) < 1e-9 ? String(Math.round(v * 10) / 10) : v.toPrecision(3))
-const ending = (v: number, name: string, unit: string) => `Yes, ${name} is $${three(v)}$${unit}${Math.abs(v - Number(three(v))) < 1e-9 ? "" : " to $3$ significant figures"}.`
+const ending = (v: number, name: string, unit: string) => `Yes${name.length > 19 ? ". It" : `, ${name}`} is $${three(v)}$${unit}${Math.abs(v - Number(three(v))) < 1e-9 ? "" : " to $3$ significant figures"}.`
 
 /** The longest side from the other two. */
 export const longest = (a: number, b: number, tag: string, name = `$${tag}$`, unit = "cm"): Work => {

@@ -3,19 +3,15 @@
 // 90°), the 2π moved across (a wrong pick first), and every typed answer with
 // a slip (one in terms of π left as a bare number first). FROM=n starts at
 // beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 const { termsKit } = require("./terms-lib.cjs")
 
 ;(async () => {
-  const T = await open("arcs-and-sectors", "play-sectors")
+  const T = await openLesson("arcs-and-sectors", "play-sectors")
   const { page, next, expect } = T
   const K = termsKit(T)
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const FROM = +(process.env.FROM || 1)
   const locked = () => page.evaluate(() => window.__beatScene.locked.has("B"))
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await K.at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "turn") {
       await K.turnBy("B", "O", 90)
       await K.turnBy("B", "O", -40)

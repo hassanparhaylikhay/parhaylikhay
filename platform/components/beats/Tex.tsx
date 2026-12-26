@@ -66,9 +66,11 @@ export function phrasePieces(text: string): Bit[][] {
     if (!isTex(p)) { if (p) out.push([{ words: p }]); return }
     const piece: Bit[] = [{ tex: p.slice(1, -1) }]
     const before = out.at(-1)?.[0]
-    if (before && out.at(-1)!.length === 1 && "words" in before && HEAD.test(before.words)) {
-      piece.unshift({ words: before.words.slice(-1) })
-      before.words = before.words.slice(0, -1)
+    // (a bracket before it, or the unit it is a power of: m²)
+    const h = before && out.at(-1)!.length === 1 && "words" in before ? (p[1] === "^" ? /\S+$/ : HEAD).exec(before.words) : null
+    if (h && before && "words" in before) {
+      piece.unshift({ words: h[0] })
+      before.words = before.words.slice(0, h.index)
       if (!before.words) out.pop()
     }
     const after = parts[i + 1]

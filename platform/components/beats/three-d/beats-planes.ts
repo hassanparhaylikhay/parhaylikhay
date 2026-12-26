@@ -23,10 +23,10 @@ import { type Sheet, makeSheet, sheetHandles, anglesOf, angGap, samePlane, curve
 
 // ── the solids ───────────────────────────────────────────────────────────
 
-type Def = { pts: Record<string, V3>; faces: string[][]; names?: Partial<Record<string, string>>; lens?: Record<string, string>; rights?: { at: string; a: string; b: string }[] }
+export type Def = { pts: Record<string, V3>; faces: string[][]; names?: Partial<Record<string, string>>; lens?: Record<string, string>; rights?: { at: string; a: string; b: string }[] }
 
-const CUBOID: Def = { pts: boxPts(3.4, 2.2, 1.6), faces: BOX_FACES }
-const CUBE: Def = { pts: boxPts(2.4, 2.4, 2.4), faces: BOX_FACES }
+export const CUBOID: Def = { pts: boxPts(3.4, 2.2, 1.6), faces: BOX_FACES }
+export const CUBE: Def = { pts: boxPts(2.4, 2.4, 2.4), faces: BOX_FACES }
 /** 4024/21/O/N/25 Q3: the cuboid its net folds into (all lengths in centimetres). */
 const W25: Def = { pts: boxPts(3, 4.7, 5.2), faces: BOX_FACES, lens: { "E-H": "3", "G-H": "4.7", "C-G": "5.2" } }
 /** 4024/12/M/J/23 Q9: a prism whose cross-section is a right-angled isosceles triangle, lying on one of its short sides. */
@@ -54,13 +54,13 @@ const CYL: Curved = { kind: "cylinder", r: 1.4, h: 3 }
 const CONE: Curved = { kind: "cone", r: 1.5, h: 3.2 }
 
 /** The turn at which an upright sheet faces the student from the usual view (goodView): a turn beat starts near it, so the sheet is never seen edge on and its knob sits out to the left. */
-const FACING = 124
+export const FACING = 124
 
 // planes by their normals
-const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0], Z: V3 = [0, 0, 1]
+export const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0], Z: V3 = [0, 0, 1]
 const unit = (a: number, b: number, c: number): V3 => { const l = Math.hypot(a, b, c); return [a / l, b / l, c / l] }
 /** The cuboid's corner-to-corner cuts: upright, through two opposite upright edges. */
-const diagsOf = (l: number, w: number): V3[] => [unit(w, -l, 0), unit(w, l, 0)]
+export const diagsOf = (l: number, w: number): V3[] => [unit(w, -l, 0), unit(w, l, 0)]
 /** The cube's other four corner-to-corner cuts, tipped over, through two opposite level edges. */
 const CUBE_TIPPED: V3[] = [unit(0, 1, 1), unit(0, 1, -1), unit(1, 0, 1), unit(1, 0, -1)]
 /** The prism's second plane: through the right-angled edge and the middle of the sloping face. */
@@ -78,7 +78,7 @@ function roomFor(S: Scene, sh: Sheet) {
 }
 
 /** A solid with flat faces on the board, and a sheet through it (hidden until a beat shows it). */
-function planeBoard(S: Scene, d: Def, o: { phi?: number; tau?: number; hidden?: boolean; found?: V3[] } = {}) {
+export function planeBoard(S: Scene, d: Def, o: { phi?: number; tau?: number; hidden?: boolean; found?: V3[] } = {}) {
   solidBoard(S, d.pts, d.faces, d.names ?? {})
   S.keyRows = 4
   for (const [k, tex] of Object.entries(d.lens ?? {})) { const [a, b] = k.split("-"); S.lens[segKey(a, b)] = lens(tex) }
@@ -91,7 +91,7 @@ function planeBoard(S: Scene, d: Def, o: { phi?: number; tau?: number; hidden?: 
 }
 
 /** A curved solid on the board, with a sheet through its axis that is green wherever the halves match. */
-function curvedPlaneBoard(S: Scene, c: Curved, phi = 20) {
+export function curvedPlaneBoard(S: Scene, c: Curved, phi = 20) {
   resetBeat(S)
   S.box = null
   S.pyr = null
@@ -115,7 +115,7 @@ function goTo(sh: Sheet, n: V3) {
 }
 
 /** The sheet goes to each plane in turn and clicks in; each one that matches stays, blue. */
-function showPlanes(S: Scene, list: V3[], each = 1.9) {
+export function showPlanes(S: Scene, list: V3[], each = 1.9) {
   for (const n of list) S.acts.push({
     dur: each,
     begin: S2 => { const sh = S2.sheet!; sh.hidden = false; goTo(sh, n); sh.snaps = [n] },

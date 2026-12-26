@@ -194,6 +194,8 @@ export type Drag =
 export interface Lab { key: string; tex: string; col: string; at: Vec; anchor: Vec; size: number; op: number; pulse?: boolean; word?: boolean }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -283,6 +285,8 @@ export interface Scene {
   squares: { at: string; from: number; col: string }[]
   /** where the protractor rests before it is picked up (the view keeps room for it there, even while it is carried) */
   protRest: Vec | null
+  /** which way it is turned while it rests: room is kept for its half circle only (left out: all round it) */
+  protRestRot: number | null
   /** a sheet of paper under the drawing (world rect), and what is written at its corner */
   page: { x0?: number; y0?: number; x1?: number; y1?: number; caption?: string } | null
   along: Along | null
@@ -310,7 +314,7 @@ export function createScene(): Scene {
     eq: createBoard(), eqFn: null, eqRoom: { v: 0, t: 0 }, input: null, choice: null,
     acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labOff: {}, labSide: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, keep: {}, touched: null, flashGood: 0, note: null,
-    ruler: null, prot: null, protRest: null, page: null, along: null, holdFit: false, keyRows: null, walkLit: null, squares: [], comp: null, penArcs: [], arcMem: [],
+    ruler: null, prot: null, protRest: null, protRestRot: null, page: null, along: null, holdFit: false, keyRows: null, walkLit: null, squares: [], comp: null, penArcs: [], arcMem: [],
   }
 }
 
@@ -346,7 +350,7 @@ export function layout(S: Scene): Layout {
   const eqSize = compact ? (w < 400 ? 22 : 24) : 30
   const lineSize = compact ? 20 : 24
   const readSize = compact ? 30 : 38
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom ?? 0)
   let keypadTop = y
   const rows = S.keyRows?.length ?? 2
   const cols = S.keyRows ? Math.max(...S.keyRows.map(r => r.length)) : 6
@@ -418,6 +422,11 @@ function fitFor(S: Scene, L: Layout) {
     for (let k = 0; k < 2; k++) {
       const m = (protPx(S) + 10 - edge) / u
       if (m <= 0) break
+      if (c === S.protRest && S.protRestRot !== null) {
+        for (let q = 0; q <= 180; q += 30) { const d = dirW(S.protRestRot + q); x0 = Math.min(x0, c[0] + d[0] * m); x1 = Math.max(x1, c[0] + d[0] * m); y0 = Math.min(y0, c[1] + d[1] * m); y1 = Math.max(y1, c[1] + d[1] * m) }
+        u = scale()
+        continue
+      }
       x0 = Math.min(x0, c[0] - m); x1 = Math.max(x1, c[0] + m)
       y0 = Math.min(y0, c[1] - m); y1 = Math.max(y1, c[1] + m)
       u = scale()
@@ -730,10 +739,13 @@ function toolLabels(S: Scene, L: Layout, all: Lab[]) {
     if (pl) {
       for (let k = 0; k <= 180; k += 10) {
         if (Math.abs(diff(P.rot + k, P.spot!)) > 16) continue
-        const d = dirS(P.rot + k), outer = P.lit === "outer"
-        const q = inLens(pl, add(G.C, mul(d, G.R - small * (outer ? 1.55 : 3.0))))
-        if (dist(q, pl.c) > pl.r - small * 0.9) continue
-        out.push({ key: `PL-${k}`, tex: String(outer ? k : 180 - k), col: BLUE, at: q, anchor: q, size: small + 6, op: 1 })
+        const d = dirS(P.rot + k)
+        // (no row chosen: both are shown, for the student to say which one counts)
+        for (const outer of P.lit ? [P.lit === "outer"] : [true, false]) {
+          const q = inLens(pl, add(G.C, mul(d, G.R - small * (outer ? 1.55 : 3.0))))
+          if (dist(q, pl.c) > pl.r - small * 0.9) continue
+          out.push({ key: `PL-${k}${outer ? "" : "i"}`, tex: String(outer ? k : 180 - k), col: P.lit ? BLUE : CHALK, at: q, anchor: q, size: small + (P.lit ? 6 : outer ? 5 : 3), op: 1 })
+        }
       }
     }
   }
@@ -933,6 +945,7 @@ export function resetBeat(S: Scene) {
   S.ruler = null
   S.prot = null
   S.protRest = null
+  S.protRestRot = null
   S.page = null
   S.along = null
   S.holdFit = false
@@ -1114,7 +1127,7 @@ export function protGeom(S: Scene, L = layout(S)) {
  */
 export function protLensGeom(S: Scene, L = layout(S)) {
   const P = S.prot
-  if (!P || !P.lens || P.spot === undefined || !P.lit || !P.on) return null
+  if (!P || !P.lens || P.spot === undefined || !P.on) return null
   if (S.drag?.kind === "prot" || S.drag?.kind === "protTurn") return null
   const G = protGeom(S, L)
   const r = L.compact ? 46 : 58
@@ -1451,6 +1464,7 @@ function check(S: Scene) {
   if (!Number.isFinite(v)) return
   // a measured answer: right to the nearest tenth (the drawing is exact), close a little further off
   if (inp.tol !== undefined && v !== inp.answer && Math.abs(v - inp.answer) <= inp.tol + 1e-9) {
+    if (inp.three && inp.value.length < 3) { inp.fresh = true; say(S, `Nearly. A bearing has three figures: $${inp.value.padStart(3, "0")}^\\circ$.`, "calm", 4); return }
     inp.state = "right"; S.note = null; S.touched = "eq"; S.flashGood = 1; inp.onRight?.(S); return
   }
   if (inp.near !== undefined && Math.abs(v - inp.answer) <= inp.near + 1e-9 && v !== inp.answer) {

@@ -23,16 +23,16 @@ import { applyParts } from "../chapter"
 import { atom } from "../equation"
 import { type Scene, type VisKey, type Tap, BLUE, PINK, YELLOW, GREEN, CHALK, P, PD, place, resetBeat, show, later, say, choose, onCircle, angleOn, onArc, ptS, toScreen, unitPx, quadName, triName, simpleShape, numText, distToSeg, inPoly, add, sub, mul, dot, cross, dist, lerpV, unit, len, RAD, DEG } from "./scene"
 
-type Beat = BeatOf<Scene>
+export type Beat = BeatOf<Scene>
 
 const LOOK: VisKey[] = ["board", "grid", "shapes", "letters", "marks", "labels"]
-const look = (S: Scene, more: VisKey[] = []) => show(S, [...LOOK, ...more])
-const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 2.0): Beat => ({ id, say: say0, enter, cta: "", ctaAfter: after })
+export const look = (S: Scene, more: VisKey[] = []) => show(S, [...LOOK, ...more])
+export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 2.0): Beat => ({ id, say: say0, enter, cta: "", ctaAfter: after })
 const dirOf = (deg: number): Vec => [Math.cos(deg * RAD), Math.sin(deg * RAD)]
 const tall = (S: Scene) => S.h > S.w * 1.25
 
 /** A dashed example after a while, for a student who is stuck making a shape. */
-function hintAfter(S: Scene, seconds: number, pts: Vec[], text = "Try one like this.") {
+export function hintAfter(S: Scene, seconds: number, pts: Vec[], text = "Try one like this.") {
   later(S, seconds, S2 => {
     if (S2.got.has("done")) return
     place(S2, Object.fromEntries(pts.map((p, i) => [`hint${i}`, p])))
@@ -60,7 +60,7 @@ function pickBeat(id: string, text: string, board: (S: Scene) => void, o: { opti
 }
 
 /** Tap one of the board's tap targets; the others get their notes. */
-function tapBeat(id: string, text: string, board: (S: Scene) => void, o: { want: string; notes: Record<string, string>; wrong: string; then?: (S: Scene) => void }): Beat {
+export function tapBeat(id: string, text: string, board: (S: Scene) => void, o: { want: string; notes: Record<string, string>; wrong: string; then?: (S: Scene) => void }): Beat {
   return {
     id, say: text,
     enter: S => {
@@ -346,10 +346,10 @@ const PART_2: Beat[] = [
 // ── 3. Quadrilaterals ────────────────────────────────────────────────────
 
 const QUAD0: Record<string, Vec> = { Q1: [-3, -2], Q2: [3, -3], Q3: [2, 2], Q4: [-1, 3] }
-const QN = ["Q1", "Q2", "Q3", "Q4"]
-const quadNow = (S: Scene) => quadName(QN.map(n => P(S, n)))
+export const QN = ["Q1", "Q2", "Q3", "Q4"]
+export const quadNow = (S: Scene) => quadName(QN.map(n => P(S, n)))
 
-function quadBoard(S: Scene, o: { drag?: boolean; to?: Record<string, Vec> } = {}) {
+export function quadBoard(S: Scene, o: { drag?: boolean; to?: Record<string, Vec> } = {}) {
   resetBeat(S)
   if (o.to) place(S, o.to)
   else if (!S.pts.Q1) place(S, QUAD0)
@@ -654,7 +654,7 @@ const RAD_AT = 35, DIA_AT = 205, CHORD_AT = 150
 const near = (S: Scene, w: Vec) => Math.abs(dist(w, [0, 0]) - R) * unitPx(S) < (S.touch ? 34 : 24)
 
 /** The circle with centre O; what the student has drawn stays (its points stay on the board). */
-function circBoard(S: Scene, o: { radius?: boolean; diameter?: boolean; chord?: boolean; frame?: { x0: number; y0: number; x1: number; y1: number } } = {}) {
+export function circBoard(S: Scene, o: { radius?: boolean; diameter?: boolean; chord?: boolean; frame?: { x0: number; y0: number; x1: number; y1: number } } = {}) {
   resetBeat(S)
   place(S, { O: [0, 0] })
   S.circle = { c: "O", r: R }
@@ -697,7 +697,7 @@ function drawBeat(id: string, text: string, board: (S: Scene) => void, from: str
         },
         then: (S2, to) => { then?.(S2, to); S2.got.add("done") },
       }]
-      S.dots.push({ pt: from, col: CHALK })
+      if (!S.dots.some(d => d.pt === from)) S.dots.push({ pt: from, col: CHALK })
       look(S)
     },
     done: S => S.got.has("done"),

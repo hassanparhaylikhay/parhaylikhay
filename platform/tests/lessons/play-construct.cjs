@@ -4,11 +4,13 @@
 // first, once), C dragged round 4 cm from A, crossings tapped (the wrong
 // one first where there is one), angles measured with the protractor laid
 // along the other line from the one Show me how uses, sides measured, and
-// lengths converted with the scale. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// lengths converted with the scale. Then the questions done
+// alone and the check. FROM=n starts at beat n; SLIPS=1 gets every one of those
+// wrong first, so the ones like it come up too.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("constructing-triangles", "play-construct")
+  const T = await openLesson("constructing-triangles", "play-construct")
   const { page, next, tap, tapSel, path, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -18,17 +20,7 @@ const { open, sleep } = require("./trig-lib.cjs")
       ruler: s.ruler && { on: s.ruler.on, along: s.ruler.along, dir: s.ruler.dir, len: s.ruler.len, pen: s.ruler.pen },
       prot: s.prot && { on: s.prot.on, rot: s.prot.rot, pen: s.prot.pen }, P: s.P }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const D = b => [Math.sin(b * Math.PI / 180), -Math.cos(b * Math.PI / 180)]
   const brg = (p, q) => ((Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI) % 360 + 360) % 360
@@ -152,7 +144,11 @@ const { open, sleep } = require("./trig-lib.cjs")
   /** Draw: turn the pencil round the point from where it is to a bearing, the way `sign` says (+1 clockwise). */
   const drawTo = async (to, sign) => {
     await sleep(400)
+    // put down, they may still be turning slowly onto the screen
+    for (let i = 0, was = null; i < 30; i++) { const d = (await cst())?.dir; if (d === was) break; was = d; await sleep(150) }
     const g = await comp(), c = await cst()
+    // one long arc can be all that was needed
+    if (!g || !c) return
     const R = Math.hypot(g.Q[0] - g.P[0], g.Q[1] - g.P[1])
     let span = ((to - c.dir) % 360 + 360) % 360
     if (sign < 0) span = span - 360
@@ -199,10 +195,55 @@ const { open, sleep } = require("./trig-lib.cjs")
   const S21A = [0, 10], S21C = [0, 0], [S21B, S21Bb] = circles(S21A, 8, S21C, 6), S21D = along(S21A, 230, 4.5)
   const FA = [0, -4], FC = along([0, 0], 70, 7.07), FD = circles(FC, 5, FA, 6)[0]
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  const norm = b => ((b % 360) + 360) % 360, bw = (p, q) => norm(Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI)
+  /** The two ways a protractor can lie over an angle (its first line clockwise, then its second). */
+  const waysOf = (b1, b2) => { let a = b1, b = b2; if (norm(b2 - b1) > 180) [a, b] = [b2, b1]; return { first: a, second: b, rots: [a, norm(b - 180)], over: [norm(a + 180), b] } }
+  /** An angle measured alone: over the wrong side and the other row's number first, if `wrong`; `k` says which line its 0 lies along. */
+  const angleAlone = async (id, [at, a, b, other], wrong, k) => {
+    const P = (await st()).P, W = waysOf(bw(P[at], P[a]), bw(P[at], P[b])), v = +(await st()).typed
+    if (other && wrong) { await putProt(other); await sleep(300); await said(/middle letter/, "on the wrong corner") }
+    await putProt(at)
+    if (wrong) { await turnProt(W.over[k]); await sleep(300); await said(/covers the angle/, "over the wrong side") }
+    await turnProt(W.rots[k])
+    if (wrong) await slip(String(180 - v), /other row/)
+    await right(String(v))
+  }
+  /** Both arcs of a construction done alone, one end and then the other, over the crossing `C`; the first length is taken to the wrong end first, if `wrong`. */
+  const arcsAlone = async ([a, ra], [b, rb], k, wrong) => {
+    const P = (await st()).P, C = circles(P[a], ra, P[b], rb)[k]
+    await openComp(ra)
+    if (wrong) { await carryComp(b); await sleep(300); await said(/we need/, "for a length taken to the wrong end") }
+    await carryComp(a)
+    await arcThrough(brgW(P[a], C))
+    await sleep(1900)
+    await openComp(rb)
+    await carryComp(b)
+    await arcThrough(brgW(P[b], C))
+  }
+  // (the two ends the other way round, and the crossing on the other side, count just as well)
+  const ARCS = { "a1-arcs": [["A", 5], ["B", 7], 0], "a1b-arcs": [["Q", 4], ["P", 6], 0], "a2-arcs": [["A", 6], ["B", 9], 1], "a3-arcs": [["A", 5], ["C", 6.5]], "k1-arcs": [["B", 6], ["A", 4.5], 1], "k1b-arcs": [["A", 5.5], ["B", 4], 0], "k5-arcs": [["A", 5], ["C", 6]], "k5b-arcs": [["C", 4.5], ["A", 6]] }
+  /** Which crossing: the one asked for, or (for a quadrilateral) the one across AC from B. */
+  const which = async ([a, b, k]) => {
+    if (k !== undefined) return k
+    const P = (await st()).P, side = q => Math.sign((P.C[0] - P.A[0]) * (q[1] - P.A[1]) - (P.C[1] - P.A[1]) * (q[0] - P.A[0]))
+    return circles(P[a[0]], a[1], P[b[0]], b[1]).findIndex(q => side(q) !== side(P.B))
+  }
+  const slipAll = !!process.env.SLIPS, seen = []
+  for await (const id of T.walk()) {
+    if (/^(a\d|k)/.test(id)) seen.push(id)
+    if (ARCS[id]) { const [a, b] = ARCS[id]; await arcsAlone(a, b, await which(ARCS[id]), slipAll || id === "a1-arcs" || id === "k5-arcs"); continue }
+    if (id.endsWith("-tap") && ARCS[id.replace("tap", "arcs")]) {
+      const A = ARCS[id.replace("tap", "arcs")], P = (await st()).P, two = circles(P[A[0][0]], A[0][1], P[A[1][0]], A[1][1]), k = await which(A)
+      if (slipAll && A[2] === undefined) { await tapW([(P.A[0] + P.C[0]) / 2, (P.A[1] + P.C[1]) / 2]); await noted("a tap away from the crossing") }
+      await tapW(two[k])
+      continue
+    }
+    if (id === "a2-ang") { await angleAlone(id, ["A", "B", "C"], slipAll, 0); continue }
+    if (id === "k4") { await angleAlone(id, ["B", "A", "C"], slipAll, 1); continue }
+    if (id === "k4b") { await angleAlone(id, ["A", "B", "C"], slipAll, 0); continue }
+    if (id === "k2" || id === "k2b") { if (slipAll || id === "k2") { await pickIdx(2); await said(/do cross/, "for two sides that reach") } await pickIdx(id === "k2" ? 0 : 1); await sleep(1800); await expect(/never meet/.test((await T.phrase()) || ""), id + ": nothing is said for the right pair"); continue }
+    if (id === "k3") { if (slipAll) await slip("50", /lots/); await right("7"); continue }
+    if (id === "k3b") { await right("4.5"); continue }
     if (id === "open-3") { await openComp(3); continue }
     if (id === "put-a" || id === "c-put") { await carryComp("A"); continue }
     if (id === "turn-a") { await drawTo(150, 1); await said(/Keep going/, "after a short arc"); await drawTo(20, -1); await drawTo(359, 1); continue }
@@ -259,7 +300,10 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "field-c") { await compAll("C", 5, brgW(FC, FD)); continue }
     if (id === "field-a") { await compAll("A", 6, brgW(FA, FD)); continue }
     if (id === "field-d") { await tapW(FD); continue }
-    if (id === "end") { await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (id === "end") {
+      const got = seen.filter(x => /^(a1b|k\db)/.test(x)), like = slipAll ? ["a1b-arcs", "a1b-tap", "k1b-arcs", "k1b-tap", "k2b", "k3b", "k4b", "k5b-arcs", "k5b-tap"] : ["a1b-arcs", "a1b-tap", "k2b", "k5b-arcs", "k5b-tap"]
+      await expect(process.env.FROM || got.join() === like.join(), `the ones like it that came up: ${got}`)
+      await sleep(3400); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
     // a watching beat
     await next()
   }

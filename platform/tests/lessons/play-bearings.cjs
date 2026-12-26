@@ -1,9 +1,10 @@
 // Scripted play-through of "Bearings", beat by beat, the way a student would
-// do it, with a wrong attempt at each kind of task. FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// do it, with a wrong attempt at each kind of task, then the exam questions and
+// the check on the open board. FROM=n starts at beat n.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("bearings", "play-bearings")
+  const T = await openLesson("bearings", "play-bearings")
   const { page, next, tap, tapSel, drag, path, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -12,17 +13,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     return { note: s.note && s.note.text, input: s.input && s.input.state, typed: s.input && s.input.typed, got: [...s.got], mode: s.mode,
       choice: s.choice && s.choice.state, rays: s.rays.map(r => ({ id: r.id, at: r.at, brg: r.brg })), turned: s.turned, B: s.P.B, A: s.P.A }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(150) } return false }
   const noted = async what => expect((await st()).note, "no note after " + what)
 
@@ -67,9 +58,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str ?? "typed"}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong", `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  for await (const id of T.walk()) {
     // ── turning the line ──
     if (id === "turn") { await aim("r", 160); await aim("r", 300); await expect((await st()).turned >= 150, "not turned enough"); await next(); continue }
     if (id === "left") { await aim("r", 345); continue }

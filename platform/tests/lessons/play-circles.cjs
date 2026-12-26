@@ -3,18 +3,14 @@
 // wrong pick first), and every typed answer with a slip; answers in terms
 // of π also get a bare number first, which must be sent back for π.
 // FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 const { termsKit } = require("./terms-lib.cjs")
 
 ;(async () => {
-  const T = await open("circles", "play-circles")
+  const T = await openLesson("circles", "play-circles")
   const { page, next, expect } = T
   const K = termsKit(T)
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await K.at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "roll") {
       await K.dragTo("O", [3, 1])
       await expect(!(await K.st()).locked.includes("roll"), "half a turn counted as a full one")

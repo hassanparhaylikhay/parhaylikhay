@@ -81,6 +81,9 @@ const close = async browser => {
   const p = browser.process()
   if (!p) return
   await new Promise(done => { p.once("exit", done); p.kill("SIGKILL"); setTimeout(done, 2000) })
+  // (from version 159 a helper of its own lives on, holding these open: the test would wait for it for ever)
+  for (const io of [p.stdin, p.stdout, p.stderr]) if (io) io.destroy()
+  try { process.kill(-p.pid, "SIGKILL") } catch { /* all of it has gone */ }
   // (its throw-away profile folder is cleared as it goes)
   await new Promise(done => setTimeout(done, 300))
 }

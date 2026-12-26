@@ -1,12 +1,11 @@
 // Scripted play-through of "Areas and volumes of similar shapes", beat by
 // beat: the square, the triangle and the cube grown by a corner to 2 and 3
 // times their size, what fits inside counted, a side tapped, and answers
-// typed with a slip at each (sums, a fraction, a square root). FROM=n
-// starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// typed with a slip at each (sums, a fraction, a square root).
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("similar-areas-volumes", "play-similar-vol")
+  const T = await openLesson("similar-areas-volumes", "play-similar-vol")
   const { page, next, tap, tapSel, path, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -18,16 +17,6 @@ const { open, sleep } = require("./trig-lib.cjs")
     }
   })
   const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100) } return false }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const line = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n])
@@ -92,8 +81,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   const reason = async (wrong, rightOne) => { await pickIdx(wrong); await noted("picking " + wrong); await sleep(400); await pickIdx(rightOne) }
 
   const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  for await (const id of T.walk()) {
     if (id === "sq-2" || id === "cube-2") {
       // dropped short of 2 it does not click on; at 2 it does
       await scaleTo("grow", 1.6, "G")

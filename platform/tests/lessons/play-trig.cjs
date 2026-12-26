@@ -1,9 +1,9 @@
 // Scripted play-through of the main trigonometry lesson (from Pythagoras to finding any side), the way a student would do it.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("trigonometry", "play-trig")
-  const { want, next, tap, shot, expect, S, turnTo, slideTo, dropLine, tapCard, tapAtom, dropChip, solveIt, type, page, atomAt, drag, corner } = T
+  const T = await openLesson("trigonometry", "play-trig")
+  const { want, next, tap, shot, expect, S, turnTo, slideTo, dropLine, tapCard, tapAtom, dropChip, solveIt, calc: type, page, atomAt, drag, corner } = T
 
   /** One question: which rule, get x on its own, work it out. */
   const question = async (ruleWant, fn, wrongFn, calc, o = {}) => {
@@ -25,7 +25,6 @@ const { open, sleep } = require("./trig-lib.cjs")
   // ── 1. sides and angles ──
   await want("Pythagoras finds"); await sleep(1400); await shot("pythagoras"); await next()
   await want("But what if"); await next()
-  await want("Pythagoras can't"); await next()
   await want("Trigonometry uses"); await next()
   await want("Let's make one"); await turnTo(85); await expect((await S()).tri.th > 84, "the arm stopped short of 85°"); await turnTo(36); await expect(/Close/.test((await S()).note || ""), "no 'Close' at 36"); await turnTo(30.5)
   await want("Pull a line"); await dropLine(1.2)
@@ -35,8 +34,6 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("The side across"); await T.tapSide("VF"); await expect((await S()).note, "no note tapping the adjacent"); await T.tapSide("FP")
   await want("The side next to"); await T.tapSide("VP"); await expect((await S()).note, "no note tapping the hypotenuse"); await T.tapSide("VF")
   await want("Now look from"); await next()
-  await want("The opposite and the adjacent"); await next()
-  await want("The hypotenuse stays"); await next()
   for (const [w, role] of [["Tap the opposite", "O"], ["Tap the adjacent", "A"], ["Tap the hypotenuse", "H"], ["Tap the opposite", "O"]]) {
     await want(w)
     const wrong = role === "H" ? "O" : "H"
@@ -62,13 +59,11 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("Put the numbers"); await sleep(1800); await shot("numbers-in"); await next()
   await want("Now we get"); await next()
   await want("What is dividing"); await tapAtom("x"); await expect((await S()).note, "no note tapping x"); await sleep(300); await tapAtom("k")
-  await want("Multiplying by"); await next()
   await want("An equation is like"); await next()
   await want("If only one side"); await sleep(1600); await shot("tipped"); await next()
   await want("Drag"); await dropChip("mul-k"); await shot("both-sides")
   await want("Why do the two"); await next()
   await want("10x"); await shot("tenth"); await next()
-  await want("Ten tenths"); await sleep(2600); await next()
   await want("Tap the two"); await tapAtom("m1R.k"); await sleep(2400); await shot("cancelled")
   await want("Now x is on its own"); await next()
   await want("Type the right side"); await type("10/s30"); await expect((await S()).input === "wrong", "10 ÷ sin 30 accepted"); await expect((await S()).note, "no slip note for ÷"); await type("10*s30")
@@ -92,9 +87,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("What is multiplying"); await tapAtom("k"); await expect((await S()).note, "no note tapping 9"); await sleep(300); await tapAtom("fn")
   await want("Now undo it"); await solveIt({ wrongFirst: true })
   await want("Work it out"); await type("9*s65"); await expect((await S()).input === "wrong", "9 × sin 65 accepted"); await type("9/s65")
-  await want("9.93 is longer"); await next()
   await want("A common mistake"); await next()
-  await want("A hypotenuse of"); await shot("too-short"); await next()
   await want("Here is a shortcut"); await next()
   await want("x and"); await next()
   await want("It gives the same"); await next()
@@ -129,6 +122,8 @@ const { open, sleep } = require("./trig-lib.cjs")
   await want("Say θ is 40"); await next()
   await want("Work out the hypotenuse"); await type("6*s40"); await expect((await S()).input === "wrong", "6 × sin 40 accepted"); await type("6/s40")
   await want("Now slide"); await slideTo(9.4); await expect((await S()).locked, "the opposite did not lock at 6"); await shot("made")
+  // ── exam questions alone, and the check ──
+  await T.playPages()
   await want("These five steps"); await sleep(3500); await shot("end"); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish")
   void page
   await T.finish()

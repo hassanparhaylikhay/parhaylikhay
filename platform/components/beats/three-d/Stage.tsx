@@ -354,9 +354,16 @@ function NetView({ S, op }: { S: Scene; op: number }) {
   const F = foldNet(n.def, n.tD)
   const depth = (P: V3[]) => P.reduce((s, p) => s + toCam(S, p)[2], 0) / P.length
   const order = Object.entries(F).sort((a, b) => depth(a[1]) - depth(b[1]))
-  const E = S.netEdit
+  const E = S.netEdit, N = S.netDraw, flat = (Q: Vec[]) => poly(Q.map(q => proj(S, [q[0], q[1], 0])))
+  const box = (a: Vec, b: Vec): Vec[] => [a, [b[0], a[1]], b, [a[0], b[1]]]
+  const dr = S.drag?.kind === "rect" ? S.drag : null, from = dr?.from ?? N?.from
   return (
     <g opacity={op}>
+      {/* squared paper */}
+      {N && [0, 1].flatMap(k => Array.from({ length: N.size[k] + 1 }, (_, i) => {
+        const a = proj(S, k ? [0, i, 0] : [i, 0, 0]), b = proj(S, k ? [N.size[0], i, 0] : [i, N.size[1], 0])
+        return <line key={`paper${k}_${i}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#2a2e31" strokeOpacity={1 - 0.7 * n.tD} strokeWidth={1} />
+      }))}
       {order.map(([id, P]) => {
         const col = n.cols?.[id]
         // orange, pink and yellow go muddy over the dark board when filled strongly: their edges carry the colour
@@ -384,6 +391,14 @@ function NetView({ S, op }: { S: Scene; op: number }) {
           </polygon>
         )
       })}
+      {/* a face being drawn: where it goes (breathing), then the face itself, corner to corner */}
+      {N?.guide && !dr && n.tD < 0.02 && (
+        <polygon points={flat(box(N.guide.at, [N.guide.at[0] + N.guide.w, N.guide.at[1] + N.guide.h]))} fill={YELLOW} fillOpacity={0.05} stroke={YELLOW} strokeWidth={1.8} strokeDasharray="6 6" strokeLinejoin="round">
+          <animate attributeName="stroke-opacity" values="0.25;0.95;0.25" dur="1.8s" repeatCount="indefinite" />
+        </polygon>
+      )}
+      {dr && <polygon points={flat(box(dr.from, dr.to))} fill={YELLOW} fillOpacity={0.12} stroke={YELLOW} strokeWidth={2.4} strokeLinejoin="round" />}
+      {from && [from, ...(dr ? [dr.to] : [])].map((c, i) => { const q = proj(S, [c[0], c[1], 0]); return <circle key={`corner${i}`} cx={q[0]} cy={q[1]} r={6} fill={YELLOW} /> })}
     </g>
   )
 }

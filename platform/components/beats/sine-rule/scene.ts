@@ -143,6 +143,8 @@ export type Drag =
 export interface View { cx: number; cy: number; wx: number; wy: number; u: number }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -427,7 +429,7 @@ export function layout(S: Scene): Layout {
   const phraseBottom = compact ? 112 : 136
   const eqSize = compact ? (w < 400 ? 22 : 24) : 30
   const lineSize = compact ? 20 : 24
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom ?? 0)
   let keypadTop = y
   const padH = S.keyRows * 46 + (S.keyRows - 1) * 8
   // a wide screen: the keypad beside the working, so the figure keeps its height

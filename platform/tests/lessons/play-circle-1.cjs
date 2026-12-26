@@ -100,7 +100,7 @@ const D2R = Math.PI / 180
   { await want("Tap the diameter"); const g = await geo(); await tap(...lerp(g.O, g.pts.A.p, 0.6)) }
   // ── 3. semicircle ──
   {
-    await want("")
+    await want("Tap the circle to put")
     const g = await geo()
     await tap(g.O[0] + g.R * 0.3, g.O[1]); await expect((await geo()).note, "no note tapping inside the circle")
     const aA = g.pts.A.a / D2R
@@ -115,7 +115,7 @@ const D2R = Math.PI / 180
     await sleep(300)
     await drag(g.pts.P.p, g.pts.B.p); await shot("joined")
   }
-  await want("Its lines go"); await next()
+  await want("Its two lines go"); await next()
   await want("Move")
   {
     for (const by of [40, -70, 50]) { await slide("P", by); const v = await vals(); await expect(v.P === 90, "semicircle angle " + v.P) }

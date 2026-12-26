@@ -13,7 +13,8 @@ import type { BeatEngine, RunnerScene } from "./BeatRunner"
 import type { BeatOf } from "./beat"
 import type { Vec } from "./geometry"
 import { algebraEngine } from "./number/engine"
-import { rewrite, written } from "./number/openboard"
+import { marksOf } from "./number/open-kit"
+import { keepRec, recOf, rewrite, written } from "./number/openboard"
 import type { Scene } from "./number/scene"
 import type { Beat } from "./number/kit"
 
@@ -52,8 +53,14 @@ function turnTo<A extends RunnerScene>(D: Duo<A>, on: "a" | "n") {
   }
   T.on = on
   T.since = was.time
-  Object.assign(T[on], { time: was.time, beatStart: was.beatStart, voice: null, walkSay: null, note: null, drag: null, typedAt: undefined })
+  Object.assign(T[on], { time: was.time, beatStart: was.beatStart, voice: null, walkSay: null, note: null, drag: null, typedAt: undefined, pickRoom: was.pickRoom })
 }
+
+/** A question of a check that is done with the lesson's own tools: its steps, and those of one more like it for a student who slipped. */
+export interface ToolQ<B> { what: string; beats: BeatOf<B>[]; like: BeatOf<B>[] }
+/** What a board says of itself while a student works on it. */
+type Going = { got?: Set<string>; note?: { tone?: string } | null; input?: { state?: string } | null; choice?: { state?: string } | null; walkSay?: unknown }
+const slippedNow = (s: Going) => !!s.got?.has("slipped") || s.note?.tone === "wrong" || s.input?.state === "wrong" || s.choice?.state === "wrong" || !!s.walkSay
 
 type Lay<LA> = { keypadTop: number; keypadCx?: number; a: LA; n: ReturnType<typeof N.layout> }
 
@@ -119,6 +126,34 @@ export function twoBoards<A extends RunnerScene, LA extends { keypadTop: number 
     // the student's own lines, and how each question went, come back with them
     place: { keep: S => written(S[DUO].n), restore: (S, kept) => rewrite(S[DUO].n, kept) },
   }
-  return { engine, own: (beats: BeatOf<A>[]) => wrap("a", beats), page: (beats: Beat[]) => wrap("n", beats) }
+  /** One step of the check, on the lesson's own board: right first time only if nothing went wrong on the way and Show me how was not asked for. How it went is kept with the student's other work. */
+  const kept = (b: BeatOf<D>, what: string): BeatOf<D> => {
+    let slipped = false
+    return {
+      ...b,
+      enter: S => { slipped = false; b.enter(S) },
+      done: S => {
+        if (S[DUO].on !== "a") return false
+        slipped ||= slippedNow(S[DUO].a as unknown as Going)
+        const ok = b.done?.(S) ?? false, n = S[DUO].n
+        if (ok && !recOf(n, b.id)) keepRec(n, b.id, { lines: [], slips: slipped ? [{ kind: "picture", tex: "", what }] : [], hints: 0, done: true, first: !slipped })
+        return ok
+      },
+    }
+  }
+  /** One more like a question, for a student who slipped on it. */
+  const more = (q: ToolQ<A>) => wrap("a", q.like).map(b => ({ ...b, skip: (S: D) => !q.beats.some(x => recOf(S[DUO].n, x.id)?.first === false) }))
+  /** Questions done alone with the lesson's own tools, each with one more like it for a student who slipped (frames that are only read are not marked). */
+  const alone = (qs: ToolQ<A>[]): BeatOf<D>[] => qs.flatMap(q => [...wrap("a", q.beats).map(b => (b.done ? kept(b, q.what) : b)), ...more(q)])
+  /** The check of a lesson whose questions are done with its own tools: each done alone, then how many were right first time, and one more like each of the others. */
+  const check = (id: string, qs: ToolQ<A>[]): BeatOf<D>[] => {
+    const first = (n: Scene, q: ToolQ<A>) => q.beats.every(b => recOf(n, b.id)?.first === true)
+    return [
+      ...qs.flatMap((q, i) => wrap("a", q.beats).map((b, k) => kept({ ...b, say: k ? b.say : `Question $${i + 1}$ of $${qs.length}$. ${b.say}` }, q.what))),
+      ...wrap("n", [marksOf(id, qs.map(q => q.what), n => qs.map(q => first(n, q)))]),
+      ...qs.flatMap(more),
+    ].map((b, i) => (i ? b : { ...b, chapter: "Check yourself" }))
+  }
+  return { engine, own: (beats: BeatOf<A>[]) => wrap("a", beats), page: (beats: Beat[]) => wrap("n", beats), alone, check }
 }
 export type { Vec }

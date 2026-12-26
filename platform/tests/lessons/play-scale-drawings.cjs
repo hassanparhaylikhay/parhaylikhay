@@ -1,11 +1,11 @@
 // Scripted play-through of "Scale drawings", beat by beat: the ruler laid
 // along a line, the protractor put on a place and turned, pencil marks, the
-// crossing tapped, answers typed (with a wrong one at each kind of task).
-// FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// crossing tapped, answers typed (with a wrong one at each kind of task), then
+// the exam questions and the check on the open board. FROM=n starts at beat n.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("scale-drawings", "play-scale-drawings")
+  const T = await openLesson("scale-drawings", "play-scale-drawings")
   const { page, next, tap, tapSel, path, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -15,17 +15,6 @@ const { open, sleep } = require("./trig-lib.cjs")
       ruler: s.ruler && { on: s.ruler.on, along: s.ruler.along, dir: s.ruler.dir, len: s.ruler.len, pen: s.ruler.pen },
       prot: s.prot && { on: s.prot.on, rot: s.prot.rot, pen: s.prot.pen }, P: s.P }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
-  const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const D = b => [Math.sin(b * Math.PI / 180), -Math.cos(b * Math.PI / 180)]
   const brg = (p, q) => ((Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI) % 360 + 360) % 360
@@ -105,9 +94,7 @@ const { open, sleep } = require("./trig-lib.cjs")
   const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str ?? "typed"}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong", `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  for await (const id of T.walk()) {
     if (id === "lay" || id === "x1-lay") { await layRuler("A", "B"); continue }
     // a line measures the same from either end: this one is laid from B
     if (id === "x2-lay") { await layRuler("B", "A"); continue }

@@ -1,11 +1,13 @@
 // Scripted play-through of "Measuring and drawing bearings", beat by beat:
 // the protractor put on a place and turned, pencil marks, the crossing
-// tapped, answers typed (with a wrong one at each kind of task).
-// FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+// tapped, answers typed (with a wrong one at each kind of task). Then the
+// questions done alone: the protractor carried, turned the wrong way round and
+// back, and read or drawn with; and the check. FROM=n starts at beat n; SLIPS=1
+// gets every one of those wrong first, so the ones like it come up too.
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("drawing-bearings", "play-drawing-bearings")
+  const T = await openLesson("drawing-bearings", "play-drawing-bearings")
   const { page, next, tap, tapSel, path, expect, fail, TOUCH } = T
 
   const api = (fn, ...args) => page.evaluate((fn, args) => window.__beatApi[fn](window.__beatScene, ...args), fn, args)
@@ -15,17 +17,7 @@ const { open, sleep } = require("./trig-lib.cjs")
       ruler: s.ruler && { on: s.ruler.on, along: s.ruler.along, dir: s.ruler.dir, len: s.ruler.len, pen: s.ruler.pen },
       prot: s.prot && { on: s.prot.on, rot: s.prot.rot, pen: s.prot.pen }, P: s.P }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const noted = async what => expect((await st()).note, "no note after " + what)
   const D = b => [Math.sin(b * Math.PI / 180), -Math.cos(b * Math.PI / 180)]
   const brg = (p, q) => ((Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI) % 360 + 360) % 360
@@ -74,7 +66,9 @@ const { open, sleep } = require("./trig-lib.cjs")
   const turnProt = async rot => {
     await sleep(500)
     const p = await api("protAt"), s = await st()
-    await path(arc(p.c, p.R + 14, s.prot.rot, rot))
+    // (its knob is at the 0 end, or the other end if that one is off the screen)
+    const off = Math.round((Math.atan2(p.turn[0] - p.c[0], p.c[1] - p.turn[1]) * 180 / Math.PI - s.prot.rot) / 90) * 90
+    await path(arc(p.c, p.R + 14, s.prot.rot + off, rot + off))
     await sleep(400)
     await expect((await st()).prot.rot === rot, `protractor not turned to ${rot} (is ${(await st()).prot.rot})`)
   }
@@ -105,9 +99,39 @@ const { open, sleep } = require("./trig-lib.cjs")
   const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str ?? "typed"}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong", `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
+  // ── alone ──
+  const three = b => String(b).padStart(3, "0")
+  const MEASURE = { "a1-brg": ["A", 128], "a1-like": ["P", 72], "a2-brg": ["A", 330], "a2-like": ["P", 255], k1: ["P", 64], "k1-2": ["P", 143], k2: ["R", 285], "k2-2": ["R", 220] }
+  const LINE = { "a3-1": ["A", 140], "a3-2": ["B", 235], "a3b-1": ["A", 125], "a3b-2": ["B", 240], k4: ["T", 125], "k4-2": ["T", 48], "k5-1": ["A", 55], "k5-2": ["B", 315], "k5b-1": ["A", 130], "k5b-2": ["B", 230] }
+  const CROSS = { "a3-3": ["A", 140, "B", 235], "a3b-3": ["A", 125, "B", 240], "k5-3": ["A", 55, "B", 315], "k5b-3": ["A", 130, "B", 230] }
+  const LEFT = { k3: 295, "k3-2": 218 }
+  const wrongFirst = new Set(process.env.SLIPS ? [...Object.keys(MEASURE), ...Object.keys(LINE), ...Object.keys(CROSS), ...Object.keys(LEFT)] : ["a1-brg", "k2", "k5-1"])
+  const seen = []
+  for await (const id of T.walk()) {
+    if (/^(a\d|k)/.test(id)) seen.push(id)
+    if (MEASURE[id]) {
+      const [on, brg] = MEASURE[id], rot = brg <= 180 ? 0 : 180, other = brg <= 180 ? 180 - brg : brg - 180
+      await putProt(on)
+      if (wrongFirst.has(id)) {
+        await turnProt(180 - rot)
+        await sleep(300)
+        await expect(/Turn the protractor round/.test((await st()).note || ""), `no word about the wrong side on ${id}`)
+        await turnProt(rot)
+        await slip(three(other), /other row/)
+      } else await turnProt(rot)
+      // a degree off is right too, as the mark scheme has it
+      await right(three(id === "a1-brg" ? brg + 1 : brg))
+      continue
+    }
+    if (LINE[id]) {
+      const [at, brg] = LINE[id], rot = brg <= 180 ? 0 : 180
+      await placeProt(at, rot)
+      if (wrongFirst.has(id)) { await markProt(rot ? 540 - brg : 180 - brg); await noted("a mark at the other row's number") }
+      await markProt(brg)
+      continue
+    }
+    if (CROSS[id]) { const c = await crossAt(...CROSS[id]); if (wrongFirst.has(id)) { await tap(c[0] - 80, c[1] + 60); await noted("a tap away from the crossing") } await tap(...c); continue }
+    if (LEFT[id]) { if (wrongFirst.has(id)) await slip(String(LEFT[id] - 180), /180/); await right(); continue }
     // the centre dropped 22 px off A still clicks on, and the beat needs no turn
     if (id === "prot-on") { await putProt("A", 22); continue }
     if (id === "prot-turn") {
@@ -135,7 +159,14 @@ const { open, sleep } = require("./trig-lib.cjs")
     if (id === "c-tap") { const c = await crossAt("A", 60, "B", 320); await tap(c[0] - 80, c[1] + 70); await noted("a tap away from the crossing"); await sleep(300); await tap(...c); continue }
     if (id === "x1-ctap") { await tap(...(await crossAt("A", 164, "B", 252))); continue }
     if (["x1-brg", "x3-brg"].includes(id)) { await right(); continue }
-    if (id === "end-brg") { await sleep(3200); await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish"); break }
+    if (id === "end-brg") {
+      const want = process.env.SLIPS ? ["a1-like", "a2-like", "a3b-1", "k1-2", "k2-2", "k3-2", "k4-2", "k5b-1"] : ["a1-like", "k2-2", "k5b-1"]
+      const got = seen.filter(x => /like$|b-1$|-2$/.test(x) && !/^(a3|k5)b?-2$/.test(x))
+      await expect(process.env.FROM || want.join() === got.join(), `the ones like it that came up: ${got}`)
+      await sleep(3200)
+      await expect(!!(await page.$("[class*=ctaWrap] button")), "no Finish")
+      break
+    }
     // a watching beat
     await next()
   }

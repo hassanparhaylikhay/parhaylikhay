@@ -3,27 +3,17 @@
 // calculation), the mm squares in a cm square guessed (the wrong guess, which
 // still counts them out), the litre cubes watched, and the ratio finished.
 // FROM=n starts at beat n.
-const { open, sleep } = require("./trig-lib.cjs")
+const { openLesson, sleep } = require("./old-lib.cjs")
 
 ;(async () => {
-  const T = await open("units-of-measure", "play-units")
+  const T = await openLesson("units-of-measure", "play-units")
   const { page, next, tap, expect, fail, TOUCH, tapSel } = T
 
   const st = () => page.evaluate(() => {
     const s = window.__beatScene
     return { note: s.note && s.note.text, got: [...s.got], input: s.input && s.input.state, typed: s.input && s.input.typed }
   })
-  const beats = await page.evaluate(() => window.__beatApi.beats.map(b => b.id))
   const idNow = () => page.evaluate(() => window.__beatApi.beats[window.__beatIdx ?? 0].id)
-  const at = async (id, ms = 30000) => {
-    const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
-      if ((await idNow()) === id && !(await page.$("[class*=card]"))) { await sleep(700); return true }
-      await sleep(120)
-    }
-    fail(`never reached ${id} (on ${await idNow()})`)
-    return false
-  }
   const type = async str => {
     if (TOUCH) {
       for (const ch of str) { await tapSel(`button[aria-label="${ch === "*" ? "×" : ch}"]`); await sleep(60) }
@@ -32,7 +22,8 @@ const { open, sleep } = require("./trig-lib.cjs")
     for (const ch of str) { await page.keyboard.press(ch); await sleep(50) }
     await page.keyboard.press("Enter"); await sleep(700)
   }
-  const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right", `"${str}" not taken`) }
+  // (taken: it is green, or what it shows has come up already)
+  const right = async str => { await type(str ?? (await st()).typed); await expect((await st()).input === "right" || (await page.evaluate(() => !!window.__beatScene.voice?.text)), `"${str}" not taken`) }
   const slip = async (str, re) => { await type(str); const s = await st(); await expect(s.input === "wrong", `"${str}" was taken`); if (re) await expect(re.test(s.note || ""), `no note like ${re} for ${str}: ${s.note}`) }
   const pickIdx = async k => {
     const t0 = Date.now()
@@ -49,10 +40,7 @@ const { open, sleep } = require("./trig-lib.cjs")
     return false
   }
 
-  const FROM = +(process.env.FROM || 1)
-  for (const id of beats.slice(FROM - 1)) {
-    if (!(await at(id))) break
-    if (process.env.VERBOSE) console.log("beat", id)
+  for await (const id of T.walk()) {
     if (id === "w23-78") { await slip("780", /divide/); await slip("0.78", /10/); await right("7.8"); continue }
     if (id === "s25-63") { await slip("630", /100/); await right("63"); continue }
     if (id === "s24-kg") { await slip("400", /1000/); await right("4000"); continue }

@@ -4,7 +4,7 @@ import "katex/dist/katex.min.css"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 import styles from "./beats.module.css"
 import Shell, { Choices, Keypad } from "./Shell"
-import { choicesHeight } from "./textsize"
+import { choiceRows } from "./textsize"
 import type { BeatOf } from "./beat"
 import { offerShowMe, applyStep, endWalk, SHOW_ME_LABEL, TYPE_IT_IN, STEP_READ, type WalkScene } from "./walk"
 import { cardFor, cardView, CARD_HOLD, CARD_OUT, type Card } from "./chapter"
@@ -19,6 +19,8 @@ export interface RunnerScene extends WalkScene {
   wait?: boolean
   /** what the teacher says now, in place of the beat's phrase (a new key brings it in as a new phrase) */
   voice?: { text: string; key: string } | null
+  /** answers to choose from stand where the arrow would be: how much more room they take than one row of them (left out: none are there) */
+  pickRoom?: number
 }
 
 type Point = [number, number]
@@ -104,6 +106,14 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   // the answer chosen on a beat that asks (beat.ts, pick)
   const picked = useRef<Picked>(NOT_PICKED)
 
+  const frame = useRef(0)
+  // What is on screen: the scene, and the beat it belongs to. It is taken again the moment the beat changes, so the words of the old beat never stand over the new one.
+  const paint = useCallback(() => {
+    const S = sceneRef.current!
+    frame.current = (frame.current + 1) % 1_000_000
+    setView({ S, idx: idxRef.current, frame: frame.current, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1), pick: picked.current, furthest: furthest.current, walks: walks.current[idxRef.current] ?? 0 })
+  }, [])
+
   const go = useCallback((n: number, titled = false) => {
     const S = sceneRef.current!
     if (advanceTimer.current) { clearTimeout(advanceTimer.current); advanceTimer.current = null }
@@ -121,10 +131,11 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     card.current = titled ? cardFor(beats, next, S.time) : null
     S.voice = null
     S.walkSay = null
-    if (card.current) { S.note = null; return }
-    S.beatStart = S.time
-    beats[next].enter(S)
-  }, [beats])
+    S.pickRoom = roomFor(beats[next].pick?.options)
+    if (card.current) S.note = null
+    else { S.beatStart = S.time; beats[next].enter(S) }
+    paint()
+  }, [beats, paint])
 
   // Where the student is, kept on their device, so a lesson left halfway can be carried on with. (In a test's window only with &place.)
   const mark = useCallback(() => {
@@ -174,12 +185,12 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
   useLayoutEffect(() => {
     const el = rootRef.current
     if (!el) return
-    const measure = () => engine.resize(sceneRef.current!, el.clientWidth, el.clientHeight)
+    const measure = () => { const S = sceneRef.current!; engine.resize(S, el.clientWidth, el.clientHeight); S.pickRoom = roomFor(beats[idxRef.current].pick?.options) }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [engine])
+  }, [engine, beats])
 
   // The animation loop. Opens the first beat, and notices when a doing
   // beat is done.
@@ -195,7 +206,6 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
     let raf = 0
     let last = performance.now()
     let started = false
-    let frame = 0
     const loop = (t: number) => {
       if (!started) {
         started = true
@@ -236,8 +246,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       }
       const due = laterRef.current
       if (due && S.time >= due.t) { laterRef.current = null; if (due.at === idxRef.current) due.run() }
-      frame = (frame + 1) % 1_000_000
-      setView({ S, idx: idxRef.current, frame, doneAt: doneAt.current, walk: walkAt.current, walkSince: walkSince.current, card: cardView(card.current), fx: tapFx.current.filter(t => S.time - t.at < 1.1), pick: picked.current, furthest: furthest.current, walks: walks.current[idxRef.current] ?? 0 })
+      paint()
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -245,7 +254,7 @@ export default function BeatRunner<S extends RunnerScene, L extends { keypadTop:
       cancelAnimationFrame(raf)
       if (advanceTimer.current) clearTimeout(advanceTimer.current)
     }
-  }, [go, beside, liftCard, mark, beats, engine])
+  }, [go, beside, liftCard, mark, paint, beats, engine])
 
   const fallback = engine.freeFallback === undefined ? 14 : engine.freeFallback
 
@@ -433,10 +442,17 @@ interface Picked { k: number | null; state: "idle" | "wrong" | "right"; at: numb
 const NOT_PICKED: Picked = { k: null, state: "idle", at: -9 }
 const plainLength = (t: string) => t.replace(/\$[^$]*\$/g, "xxxx").replace(/\*/g, "").length
 
+/** How tall the rows of answers are, and how far they are lifted when the bottom one is wide enough to reach the arrows in the corners. */
+function rowsOf(options: string[]) {
+  const w = window.innerWidth, R = choiceRows(options, w - 24)
+  return { h: Math.max(44, R?.h ?? 44), lift: R && (w - R.last) / 2 < 54 ? 38 : 0 }
+}
+const roomFor = (options?: string[]) => { if (!options) return undefined; const R = rowsOf(options); return R.h - 44 + R.lift }
+
 /** The answers to choose from, where the arrow would be. */
 function PickRow({ options, P, onPick }: { options: string[]; P: Picked; onPick: (k: number) => void }) {
   const w = window.innerWidth, h = window.innerHeight
-  const top = h - (h < 700 || w < 560 ? 30 : 44) - Math.max(44, choicesHeight(options, w - 24) ?? 44)
+  const R = rowsOf(options), top = h - (h < 700 || w < 560 ? 30 : 44) - R.lift - R.h
   return <Choices top={top} options={options} picked={P.k} state={P.state} wrongAt={P.at} onPick={onPick} />
 }
 

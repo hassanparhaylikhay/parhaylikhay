@@ -177,15 +177,19 @@ export interface CalcInput {
   help?: (S: Scene, tries: number) => void
 }
 
-export type Mode = "none" | "tapPoint" | "join" | "tapSeg" | "tapArc" | "tapRegion" | "tapFlatSide" | "tapFloor" | "solve"
+export type Mode = "none" | "tapPoint" | "join" | "tapSeg" | "tapArc" | "tapRegion" | "tapFlatSide" | "tapFloor" | "drawRect" | "solve"
 
 export type Drag =
   | { kind: "orbit"; start: Vec; last: Vec; moved: number }
   | { kind: "handle"; id: string; start: Vec; moved: number; at0: V3; off: Vec }
   | { kind: "join"; from: string; start: Vec; p: Vec; moved: number }
   | { kind: "atom"; id: string; p: Vec }
+  /** a face being drawn on squared paper, corner to corner (world, on the grid); `raw` is where it was pressed */
+  | { kind: "rect"; start: Vec; raw: Vec; from: Vec; to: Vec; moved: number }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -221,6 +225,12 @@ export interface Scene {
   unroll: { r: number; h: number; u: number; cap: number; cols?: { side?: string; ends?: string }; glow?: ("side" | "top" | "bottom")[] } | null
   /** a net being made on the floor's grid: faces `k` cm square, and the squares where one can be added (they breathe) */
   netEdit: { k: number; cand: [number, number][] } | null
+  /**
+   * squared paper `size` cm wide and tall, its corner at the origin, to draw faces on (in drawRect mode): pressed at one
+   * corner and pulled to the opposite one, or the two corners tapped one after the other. `from` is a corner waiting
+   * for the other one, `guide` a dashed face showing where.
+   */
+  netDraw: { size: Vec; from: Vec | null; guide: { at: Vec; w: number; h: number } | null; onRect: (S: Scene, at: Vec, w: number, h: number) => void; onFace: (S: Scene, p: Vec) => boolean } | null
   /** a tap on the floor (world x, y), in tapFloor mode */
   onFloor: ((S: Scene, w: [number, number]) => void) | null
   /** mensuration: a metre stick, squares split into grids, unit cubes, water in a box, a ladder of units */
@@ -370,7 +380,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = { v: 0, t: 0 }
   return {
     w: 0, h: 0, time: 0, beatStart: 0, mode: "none",
-    P3: {}, D3: {}, names: {}, letterDir: {}, faces: null, faceLit: {}, curved: null, curveds: [], stream: null, onTapAny: null, unroll: null, net: null, netEdit: null, onFloor: null, meter: null, sqGrids: [], cubes: [], water: null, ladder: null, ladders: [], splitBelow: false, ladderOn: false, sheet: null, edgeCol: {}, segs: {}, lens: {}, tris: [], rights: [], arcs: [], dots: [], ticks: [], vals: {}, keep: {}, glowPts: [], faceGlow: [], edgeGlow: {}, tags: [],
+    P3: {}, D3: {}, names: {}, letterDir: {}, faces: null, faceLit: {}, curved: null, curveds: [], stream: null, onTapAny: null, unroll: null, net: null, netEdit: null, netDraw: null, onFloor: null, meter: null, sqGrids: [], cubes: [], water: null, ladder: null, ladders: [], splitBelow: false, ladderOn: false, sheet: null, edgeCol: {}, segs: {}, lens: {}, tris: [], rights: [], arcs: [], dots: [], ticks: [], vals: {}, keep: {}, glowPts: [], faceGlow: [], edgeGlow: {}, tags: [],
     stick: null, light: [], box: null, pyr: null, handles: [], floorGrid: 1,
     yaw: -32, pitch: 22, yawD: -32, pitchD: 22, spin: 0, fling: { yaw: 0, pitch: 0 }, lastTouch: -9, turned: 0, fitPts: null, fitRect: null, fitLeft: false, fit: null, fitD: null,
     flats: [], flatMem: {}, acts: [], act: null, split: { v: 0, t: 0 }, dim: { v: 0, t: 0 }, dimMax: 0.62, liftLit: null, picked: {}, hands: {}, regions: null, onRegion: null, regionLit: null, tapPoints: null, onPoint: null, joinFrom: null, onJoin: null,
@@ -612,7 +622,7 @@ export function layout(S: Scene): Layout {
   const phraseBottom = compact ? 112 : 136
   const eqSize = compact ? (w < 400 ? 22 : 24) : 30
   const lineSize = compact ? 20 : 24
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom ?? 0)
   let keypadTop = y
   const padH = S.keyRows * 46 + (S.keyRows - 1) * 8
   const beside = on(S, "keypad") && w >= 960
@@ -1249,6 +1259,7 @@ export function resetBeat(S: Scene) {
   S.net = null
   S.unroll = null
   S.netEdit = null
+  S.netDraw = null
   S.onFloor = null
   S.meter = null
   S.sqGrids = []
@@ -1516,6 +1527,15 @@ function pointAt(S: Scene, p: Vec, names: string[]): string | null {
 
 let lastMove = { t: 0, dx: 0, dy: 0 }
 
+/** The corner of the squared paper nearest a place on the floor (a net's own corner wins when it is about as near); null when it is off the paper, unless `held`. */
+function onPaper(S: Scene, w: Vec, held = false): Vec | null {
+  const [W, H] = S.netDraw!.size
+  if (!held && (w[0] < -0.8 || w[1] < -0.8 || w[0] > W + 0.8 || w[1] > H + 0.8)) return null
+  const at: Vec = [clamp(Math.round(w[0]), 0, W), clamp(Math.round(w[1]), 0, H)], near = dist(w, at)
+  const own = held ? undefined : S.net?.def.faces.flatMap(f => f.flat).filter(c => dist(c, w) < near + 0.3).sort((a, b) => dist(a, w) - dist(b, w))[0]
+  return own ? [own[0], own[1]] : at
+}
+
 export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
   S.touch = touch
   S.lastTouch = S.time
@@ -1536,6 +1556,11 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const n = pointAt(S, p, S.tapPoints)
     if (n) { S.drag = { kind: "join", from: n, start: p, p, moved: 0 }; return true }
   }
+  if (S.mode === "drawRect" && S.netDraw) {
+    const w = floorAt(S, p), at = w && onPaper(S, w)
+    if (w && at) S.drag = { kind: "rect", start: p, raw: w, from: S.netDraw.from ?? at, to: at, moved: 0 }
+    return true
+  }
   // anything else turns the figure; a tap without moving is a tap. A turn the
   // lesson is playing gives way to the student's hand, unless it is mid-lift.
   if (S.act && !S.act.a.lock) { const a = S.act.a; S.act = null; a.end?.(S) }
@@ -1549,6 +1574,7 @@ export function pointerMove(S: Scene, p: Vec) {
   S.lastTouch = S.time
   if (d.kind === "atom") { d.p = p; return }
   if (d.kind === "join") { d.moved += dist(p, d.p); d.p = p; return }
+  if (d.kind === "rect") { d.moved = Math.max(d.moved, dist(p, d.start)); const w = floorAt(S, p), at = w && onPaper(S, w, true); if (at) d.to = at; return }
   if (d.kind === "handle") {
     const h = S.handles.find(x => x.id === d.id)
     if (!h) return
@@ -1586,6 +1612,16 @@ export function pointerUp(S: Scene) {
     return
   }
   if (d.kind === "handle") return
+  if (d.kind === "rect") {
+    const N = S.netDraw
+    if (!N) return
+    const w = Math.abs(d.to[0] - d.from[0]), h = Math.abs(d.to[1] - d.from[1]), waiting = N.from
+    N.from = null
+    if (w && h) N.onRect(S, [Math.min(d.from[0], d.to[0]), Math.min(d.from[1], d.to[1])], w, h)
+    // (a tap: on a face, or the first corner of one)
+    else if (d.moved < 8 && !waiting && !N.onFace(S, d.raw)) N.from = d.to
+    return
+  }
   if (d.kind === "join") {
     // let go on another point: joined; a tap: that point is picked, waiting for the other end
     const to = d.moved > 10 && S.tapPoints ? pointAt(S, d.p, S.tapPoints.filter(n => n !== d.from)) : null

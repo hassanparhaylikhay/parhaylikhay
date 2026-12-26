@@ -25,7 +25,8 @@ import { createBoard, eqSeen, eqSet, eqStep, eqHit, caretAt, extent, row, measur
 import { phraseHeight, noteHeight, cardTextHeight, choicesHeight } from "../textsize"
 import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
-import { type Geo, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
+import { type Geo, geoHeld, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
+import { turnBy } from "./turn"
 import type { Page } from "./openboard"
 import { type Spot, type Under, FC, FN_TEX, FO, canGrow, cutOut, holeAt, loosen, openBr, partAt, powerOpen, tighten } from "./fracline"
 import { type Pad, type Typed, closed, keyIn, placeAt } from "./typeline"
@@ -789,6 +790,8 @@ export type Drag =
   | { kind: "iline"; i: number; start: Vec; moved: number }
   /** the end of a tile, taken hold of at `start` when it was `was` units long */
   | { kind: "atile"; start: Vec; was: number; moved: number }
+  /** a solid being turned (`at`: where the finger was last, and when it last moved) */
+  | { kind: "turn"; p: Vec; at: number; v: Vec; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab {
@@ -1736,6 +1739,11 @@ function pageLayout(S: Scene, from: number): Layout {
     if (S.geo && whole.spare > 0 && !P.lines.length) {
       const l = layoutAs(S, from, Math.min(whole.spare, Math.max(0, Math.min(S.w - 60, 300) - whole.picRoom)))
       if (l.picRoom >= pic) return l
+    }
+    // (and once the answer is in: it goes on the figure, which is easier to read bigger)
+    if (S.geo && whole.spare > 0 && P.finished) for (let form = from; form <= 2; form++) {
+      const l = layoutAs(S, form, whole.spare)
+      if (l.picRoom >= read || form === 2) return l
     }
     if (!pageBegun(S) && !pic) return whole
     // (once their first line is in, all of their lines are worth more than the words it came from)
@@ -3171,7 +3179,7 @@ export function step(S: Scene, dt: number) {
   S.fig = fade(S.fig)
   figStep(S, ez)
   S.geo = fade(S.geo)
-  geoStep(S, ez)
+  geoStep(S, L, ez)
   // points that glide, or are dragged, ease into each place (a snap glides, never jumps)
   if (S.graph) {
     const held = S.drag?.kind === "graph" ? S.drag.what : ""
@@ -4213,6 +4221,8 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const g = ilineGeom(S, S.iline, drawnBox(S, L, "iline")), near0 = S.iline.ends.map((e, i) => ({ i, d: dist(p, g.P(e.v)) })).sort((a, b) => a.d - b.d)[0]
     if (near0 && near0.d < Math.max(16, Math.min(tol(S), g.unit * 0.62))) { S.drag = { kind: "iline", i: near0.i, start: p, moved: 0 }; return true }
   }
+  // a solid is taken hold of anywhere on it, and turned
+  if (geoHeld(S, p, L) && !geoTapped(S, p, L)) { S.drag = { kind: "turn", p, at: S.time, v: [0, 0], moved: 0 }; return true }
   tapAt(S, p, L)
   S.drag = { kind: "none", moved: 0 }
   return false
@@ -4234,6 +4244,12 @@ export function pointerMove(S: Scene, p: Vec) {
   if (d.kind === "probe" && S.hops) {
     const l = S.hops.lines.find(x => x.id === d.line)
     if (l?.probe) { d.moved += 1; probeTo(S, l, hopsGeom(S, S.hops, drawnBox(S, layout(S), "hops")), p[0]) }
+    return
+  }
+  if (d.kind === "turn") {
+    const dx = p[0] - d.p[0], dy = p[1] - d.p[1], dt = Math.max(1 / 120, S.time - d.at)
+    d.moved += Math.hypot(dx, dy); d.p = p; d.at = S.time; d.v = [dx / dt, dy / dt]
+    if (d.moved >= 5 && S.geo?.turn) turnBy(S.geo.turn, dx, dy)
     return
   }
   if (d.kind === "graph") { d.moved += 1; graphMove(S, p, layout(S), d.what); return }
@@ -4268,6 +4284,8 @@ export function pointerUp(S: Scene) {
   S.drag = null
   if (!d) return
   if (d.kind === "graph") { graphUp(S, d.what); return }
+  // (let go while it is turning, a solid carries on a little)
+  if (d.kind === "turn") { const T = S.geo?.turn; if (T && d.moved >= 5 && S.time - d.at < 0.08) T.fling = [T.pts ? clamp(d.v[0] * 0.3, -200, 200) : 0, clamp(d.v[1] * 0.3, -140, 140)]; return }
   if (d.kind === "fig") { figUp(S, d.id); return }
   if (d.kind === "atile") { const P = S.atiles?.pull, v = P?.rows ?? S.atiles?.tiles.find(t => t.id === P?.id)?.fill; if (v !== undefined && v !== d.was) S.onPull?.(S, v, true); return }
   if (d.kind === "iline") { const e = S.iline?.ends[d.i]; if (e && d.moved < 9) S.onILineTap?.(S, { v: e.v, x: d.start[0] }); return }

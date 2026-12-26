@@ -194,6 +194,8 @@ export type Drag =
 export interface View { cx: number; cy: number; wx: number; wy: number; u: number }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -537,7 +539,7 @@ export function layout(S: Scene): Layout {
   const eqSize = compact ? (w < 400 ? 22 : 24) : 30
   const cardSize = compact ? 17 : 21
   const lineSize = compact ? 20 : 24
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom === undefined ? 0 : S.pickRoom + (on(S, "chips") || S.calcScreen ? 12 : 0))
   let keypadTop = y
   if (on(S, "keypad")) { y -= 3 * 46 + 2 * 8 + 14; keypadTop = y }
   let lineY = y

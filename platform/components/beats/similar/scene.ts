@@ -126,6 +126,8 @@ export interface Lab { key: string; tex: string; col: string; at: Vec; size: num
 export interface Act { dur: number; begin?: (S: Scene) => void; run?: (S: Scene, e: number, t: number) => void; end?: (S: Scene) => void }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -289,7 +291,7 @@ export function layout(S: Scene): Layout {
   const phraseBottom = compact ? 112 : 136
   const eqSize = compact ? (w < 400 ? 22 : 24) : 30
   const lineSize = compact ? 20 : 24
-  let y = h - (compact ? 80 : 94)
+  let y = h - (compact ? 80 : 94) - (S.pickRoom ?? 0)
   let keypadTop = y
   const rows = S.keyRows?.length ?? 2
   const cols = S.keyRows ? Math.max(...S.keyRows.map(r => r.length)) : 6

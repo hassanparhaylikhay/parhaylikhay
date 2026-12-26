@@ -52,6 +52,8 @@ export interface InputState {
 }
 
 export interface Scene {
+  /** answers to choose from stand under the board: the room they take beyond one row (BeatRunner) */
+  pickRoom?: number
   w: number
   h: number
   time: number
@@ -178,7 +180,7 @@ export function layout(S: Scene): Layout {
   const { w, h } = S
   const compact = h < 700 || w < 560
   const phraseBottom = compact ? 112 : 132
-  let y = h - (compact ? 84 : 96)                       // continue button
+  let y = h - (compact ? 84 : 96) - (S.pickRoom ?? 0)                       // continue button
   let keypadTop = y
   if (on(S, "keypad")) { y -= 112; keypadTop = y }
   const lineSize = compact ? 22 : 27
