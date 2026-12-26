@@ -39,6 +39,8 @@ export interface DTable {
   onTap?: (S: Scene, row: string, head: string) => void
   /** when each tally mark was made: "row:head" */
   marks: Record<string, number[]>
+  /** the way round it is drawn (across the page: true), as its room allows */
+  way?: boolean
   vis: Spring
 }
 export interface DTableSpec { heads: DHead[]; rows: DRow[]; across?: boolean; lit?: string[]; tap?: DTable["tap"]; want?: string; onTap?: DTable["onTap"] }
@@ -60,7 +62,7 @@ export function dtable(S: Scene, o: DTableSpec): DTable {
   const T: DTable = {
     heads: o.heads.map(h => ({ ...h, t0: old?.heads.find(q => q.id === h.id)?.t0 ?? S.time })),
     rows: rows.map(r => ({ ...r, t0: old?.rows.find(q => q.id === r.id)?.t0 ?? S.time })),
-    across: !!o.across, lit: o.lit ?? [], tap: o.tap ?? null, want: o.want, onTap: o.onTap, marks, vis: old ? old.vis : spring(),
+    across: !!o.across, lit: o.lit ?? [], tap: o.tap ?? null, want: o.want, onTap: o.onTap, marks, way: old?.way, vis: old ? old.vis : spring(),
   }
   // (a column or a row that joins a table opens up from nothing)
   if (old) {
@@ -87,7 +89,8 @@ const wide = (c: DCell | null): number => {
   return c.phrase ? plainLen(t) : plainLen(`$${t}$`) + (t.match(/<|\\le|=|\+|\\times|\\div/g)?.length ?? 0) * 1.3
 }
 const RATIO = 0.53
-export function dtableGeom(S: Scene, T: DTable, box: Rect) {
+/** Where the table is drawn. `plan`: as it will stand in this box, for working out how much room it needs. */
+export function dtableGeom(S: Scene, T: DTable, box: Rect, plan = false) {
   const compact = isCompact(S), W = box.x1 - box.x0 - 4, H = box.y1 - box.y0 - 4
   const big = compact ? 17 : 26
   const lines = T.heads.map(h => h.head.split("\n")), headW = lines.map(l => Math.max(...l.map(plainLen)))
@@ -105,22 +108,32 @@ export function dtableGeom(S: Scene, T: DTable, box: Rect) {
   const least = compact ? 12 : 14
   // (the paper's way round, unless that would be too small to read and the other way is not)
   const across = T.across && (fit(true) >= least || fit(true) >= fit(false))
-  const sz = Math.max(8, fit(across)), d = as(across, sz)
-  const x0 = box.x0 + 2 + (W - d.w) / 2, y0 = box.y0 + 2 + (H - d.h) / 2
+  if (!plan) T.way = across
   const sum = (xs: number[], n: number) => xs.slice(0, n).reduce((a, b) => a + b, 0)
-  /** a cell's edges: head -1 is the first column (or the top row) of a table, where the heads are */
-  const rect = (r: number, h: number): Rect => across
-    ? { x0: r < 0 ? x0 : x0 + d.first + sum(d.col, r), x1: r < 0 ? x0 + d.first : x0 + d.first + sum(d.col, r + 1), y0: y0 + sum(d.row, h), y1: y0 + sum(d.row, h + 1) }
-    : { x0: x0 + sum(d.col, h), x1: x0 + sum(d.col, h + 1), y0: r < 0 ? y0 : y0 + d.top + sum(d.row, r), y1: r < 0 ? y0 + d.top : y0 + d.top + sum(d.row, r + 1) }
-  return { across, sz, x0, y0, x1: x0 + d.w, y1: y0 + d.h, rect, lines, hOf, rOf }
+  /** the whole table one way round. A cell's edges: head -1 is the first column (or the top row), where the heads are */
+  const drawn = (across: boolean) => {
+    const sz = Math.max(8, fit(across)), d = as(across, sz)
+    const x0 = box.x0 + 2 + (W - d.w) / 2, y0 = box.y0 + 2 + (H - d.h) / 2
+    const rect = (r: number, h: number): Rect => across
+      ? { x0: r < 0 ? x0 : x0 + d.first + sum(d.col, r), x1: r < 0 ? x0 + d.first : x0 + d.first + sum(d.col, r + 1), y0: y0 + sum(d.row, h), y1: y0 + sum(d.row, h + 1) }
+      : { x0: x0 + sum(d.col, h), x1: x0 + sum(d.col, h + 1), y0: r < 0 ? y0 : y0 + d.top + sum(d.row, r), y1: r < 0 ? y0 + d.top : y0 + d.top + sum(d.row, r + 1) }
+    return { across, sz, x0, y0, x1: x0 + d.w, y1: y0 + d.h, rect }
+  }
+  const u = plan ? (across ? 1 : 0) : S.dl["dt:turn"] ?? (across ? 1 : 0)
+  if (Math.abs(u - (across ? 1 : 0)) < 0.004) return { ...drawn(across), lines, hOf, rOf, ruled: 1 }
+  // being turned: each number glides from its place one way round to its place the other way, and the ruled lines come back once it is there
+  const a = drawn(false), b = drawn(true), mix = (p: number, q: number) => p + (q - p) * u
+  const rect = (r: number, h: number): Rect => { const p = a.rect(r, h), q = b.rect(r, h); return { x0: mix(p.x0, q.x0), x1: mix(p.x1, q.x1), y0: mix(p.y0, q.y0), y1: mix(p.y1, q.y1) } }
+  return { across: u > 0.5, sz: mix(a.sz, b.sz), x0: mix(a.x0, b.x0), y0: mix(a.y0, b.y0), x1: mix(a.x1, b.x1), y1: mix(a.y1, b.y1), rect, lines, hOf, rOf, ruled: clamp(Math.abs(2 * u - 1) * 5 - 4, 0, 1) }
 }
 /** The height a phone needs for it. */
 export function dtableNeed(S: Scene): number {
-  const T = S.dtable!, g = dtableGeom(S, T, { x0: 16, x1: S.w - 16, y0: 0, y1: 9999 })
+  const T = S.dtable!, g = dtableGeom(S, T, { x0: 16, x1: S.w - 16, y0: 0, y1: 9999 }, true)
   return clamp((g.y1 - g.y0) * 0.86, 44, 210)
 }
 export function dtableStep(S: Scene, ez: (key: string, to: number, f?: number) => void) {
   if (!S.dtable) { for (const k of Object.keys(S.dl)) if (k.startsWith("dt:")) delete S.dl[k]; return }
+  if (S.dtable.way !== undefined) ez("dt:turn", S.dtable.way ? 1 : 0, 0.075)
   for (const h of S.dtable.heads) ez(`dt:h:${h.id}`, 1, 0.09)
   for (const r of S.dtable.rows) ez(`dt:r:${r.id}`, 1, 0.09)
 }

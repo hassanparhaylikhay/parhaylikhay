@@ -82,6 +82,7 @@ import PieLesson from "./number/PieLesson"
 import AveragesLesson from "./number/AveragesLesson"
 import TablesLesson from "./number/TablesLesson"
 import GroupedLesson from "./number/GroupedLesson"
+import ScatterLesson from "./number/ScatterLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -671,6 +672,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "See what a grouped table hides, use the middle of each group to estimate the mean, and find the modal class and the group with the median, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/03",
     Lesson: GroupedLesson,
+  },
+  "scatter-diagrams": {
+    title: "Scatter diagrams",
+    description: "Plot two numbers for each person as one cross, see positive, negative and no correlation, draw your own line of best fit and estimate from it, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/05",
+    Lesson: ScatterLesson,
   },
 }
 

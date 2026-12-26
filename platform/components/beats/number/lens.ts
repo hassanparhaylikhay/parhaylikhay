@@ -48,11 +48,14 @@ export function lensTap(S: Scene, G: Graph, g: GGeom, p: Vec): boolean {
   return true
 }
 
+/** About how many letters the name over the chart has (a line over it is free where it would touch "look closer"). */
+const nameLen = (G: Graph) => G.yName.replace(/\\[a-zA-Z]+|[{}$]/g, "").length
+
 /** What is written: "look closer" over a chart that needs it, and the numbers at the ends of the part that is open. */
 export function lensLabels(S: Scene, G: Graph, g: GGeom, op: number, out: Lab[]) {
   if (!needsLens(G, g)) { return }
   const L = G.lens
-  if (!L) { if (S.input?.state === "right") return; out.push({ key: "lens-ask", tex: "Tap to look closer", phrase: true, col: "#fff067", at: [g.X1 - g.sz * 4.3, g.Y0 - g.sz * 0.95], size: g.sz * 0.9, op: op * clamp((S.time - G.born - 0.8) / 0.6, 0, 1), exact: true }); return }
+  if (!L) { if (S.input?.state === "right") return; out.push({ key: "lens-ask", tex: "Tap to look closer", phrase: true, col: "#fff067", at: [g.X1 - g.sz * 4.3, g.Y0 - g.sz * (nameLen(G) * 0.8 + 9 > g.W / g.sz && !g.tight ? 2.1 : 0.95)], size: g.sz * 0.9, op: op * clamp((S.time - G.born - 0.8) / 0.6, 0, 1), exact: true }); return }
   const { box, cell, P } = lensGeom(G, g, L.at), e = op * clamp((S.time - L.t0) / 0.35, 0, 1)
   // nothing of the chart is written over the lens
   for (const l of out) if (/^g/.test(l.key) && l.at[0] > box.x0 - 4 && l.at[0] < box.x1 + 4 && l.at[1] > box.y0 - 4 && l.at[1] < box.y1 + g.sz * 0.8) l.op = 0

@@ -51,5 +51,5 @@ export default function DTableView({ S, L }: { S: Scene; L: Layout }) {
     const q = g.rect(i, 0), at = g.across ? q.x0 : q.y0, w = i === 0 || T.rows[i].total ? 2 : 1.2
     for (const o of i === 0 ? [-1.8, 1.8] : [0]) { if (g.across) line(`r${i}${o}`, at + o, g.y0, at + o, g.y1, i === 0 ? 1.2 : w); else line(`r${i}${o}`, g.x0, at + o, g.x1, at + o, i === 0 ? 1.2 : w) }
   }
-  return <g opacity={T.vis.v}>{out}</g>
+  return <g opacity={T.vis.v * g.ruled}>{out}</g>
 }

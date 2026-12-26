@@ -174,6 +174,8 @@ export interface Graph {
   gaps: { ends: [string, string]; up: boolean } | null
   /** nothing to look closer at now (something is being placed on it) */
   noLens: boolean
+  /** the height it needs to be worked on (px): a question's card gives way until it has it */
+  need?: number
   /** when it was drawn in (its grid lines grow out from the axes) */
   born: number
   /** where a test should drag a point to (id: "x,y") */
@@ -213,6 +215,7 @@ export interface GraphSpec {
   dragWant?: Record<string, string>
   gaps?: Graph["gaps"]
   noLens?: boolean
+  need?: number
 }
 
 const sameVecs = (a: Vec[], b: Vec[]) => a.length === b.length && a.every((p, i) => Math.abs(p[0] - b[i][0]) < 1e-9 && Math.abs(p[1] - b[i][1]) < 1e-9)
@@ -294,7 +297,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
     ruler: o.ruler ? { ...o.ruler, turn: o.ruler.turn ?? true, m: old?.ruler?.turn && old.ruler.at[0] === o.ruler.at[0] && old.ruler.at[1] === o.ruler.at[1] && o.ruler.turn !== false ? old.ruler.m : o.ruler.m, t0: old?.ruler && old.ruler.at[0] === o.ruler.at[0] ? old.ruler.t0 : t(o.ruler.at0) } : null,
     handle: o.handle ? { ...o.handle, col: o.handle.col ?? "#fff067" } : null, pen: null, move: null,
     tap: o.tap ?? null, snap: o.snap ?? [o.xm || o.xs, o.ym || o.ys], want: o.want,
-    square: !!o.square, big: !!o.big, lens: o.noLens ? null : old?.lens ?? null, gaps: o.gaps ?? null, noLens: !!o.noLens, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
+    square: !!o.square, big: !!o.big, lens: o.noLens ? null : old?.lens ?? null, gaps: o.gaps ?? null, noLens: !!o.noLens, need: o.need, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
     vis: old ? old.vis : spring(),
     going,
   }
@@ -597,7 +600,7 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [ax + sz * 1.0 * g.snug, g.Y0 - past - sz * (0.9 - 1.15 * g.snug)], size: sz * 1.15, op, exact: true, fade: 0.4 })
   } else {
     if (!g.tight) out.push({ key: "g-xn", tex: G.xName, col: QUIET, at: [(g.X0 + g.X1) / 2, g.Y1 + sz * 2.4], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
-    if (!g.tight) out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [g.X0 + Math.min(sz * 0.4 * G.yName.length, (g.X1 - g.X0) / 2), g.Y0 - sz * 1.15], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
+    if (!g.tight) out.push({ key: "g-yn", tex: G.yName, col: QUIET, at: [g.X0 + Math.min(sz * 0.4 * letters(G.yName), (g.X1 - g.X0) / 2), g.Y0 - sz * 1.15], size: sz * 1.05, op, phrase: true, exact: true, fade: 0.4 })
   }
   tableLabels(S, G, g, op, out)
   for (const r of G.reads) {

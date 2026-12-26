@@ -1679,6 +1679,7 @@ export const pictured = (S: Scene) => PIECES.some(k => (pieceOf(S, k)?.vis.t ?? 
 /** The height the picture needs to be read, in px (0: none is up). */
 function pictureNeed(S: Scene): number {
   const G = S.graph, stats = statNeed(S)
+  if (G?.need && G.vis.t > 0.5) return S.beside && !isCompact(S) ? Math.max(stats, G.need) : stats + G.need
   if (G && G.vis.t > 0.5) return stats + (G.table ? 48 : 0) + (G.square ? clamp(13 * ((G.y1 - G.y0) / G.ys + 1) + 56, 150, 216) : G.mid ? 190 : 170)
   if (S.curve && S.curve.vis.t > 0.5) return 170
   if (S.fig && S.fig.vis.t > 0.5) return 138
@@ -1716,7 +1717,7 @@ export function layout(S: Scene): Layout {
   const L = layoutAs(S, from, 0)
   // the height to read the picture, and (a graph the student taps or drags on) to hit its squares with a finger
   // (a wide screen has the height, but a long question over a chart, a pie or a table can take too much of it)
-  const read = L.compact ? pictureNeed(S) : statNeed(S) * 1.35
+  const read = L.compact || (S.graph?.need && S.graph.vis.t > 0.5) ? pictureNeed(S) : statNeed(S) * 1.35
   const touched = read > 0 && graphTouched(S)
   const need = touched ? Math.max(read, touchNeed(S)) : read
   // a card folded in the step before opens again where this step has room for it
