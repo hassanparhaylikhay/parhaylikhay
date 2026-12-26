@@ -84,6 +84,7 @@ import TablesLesson from "./number/TablesLesson"
 import GroupedLesson from "./number/GroupedLesson"
 import ScatterLesson from "./number/ScatterLesson"
 import CumFreqLesson from "./number/CumFreqLesson"
+import CumReadLesson from "./number/CumReadLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -685,6 +686,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Count everyone up to a height, turn the count so far into crosses at the end of each group, and draw the curve through them yourself, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/06",
     Lesson: CumFreqLesson,
+  },
+  "reading-cumulative-frequency": {
+    title: "Reading a cumulative frequency curve",
+    description: "Slide a dot along the curve to find how many are below a height, the median, the quartiles and any percentile, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/06",
+    Lesson: CumReadLesson,
   },
 }
 

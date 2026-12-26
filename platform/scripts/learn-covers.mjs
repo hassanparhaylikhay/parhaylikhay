@@ -83,6 +83,7 @@ const PICKS = {
   "estimating-the-mean": "m-15",
   "scatter-diagrams": "l-paper",
   "cumulative-frequency": "g-steep",
+  "reading-cumulative-frequency": "q-four",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -126,14 +127,14 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency",
+  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
 ])
 /** Minimal graphs: no axis numbers or names, no point letters (the shape says it). */
 const NO_AXES = new Set([
-  "scatter-diagrams", "cumulative-frequency",
+  "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency",
   "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
 ])
@@ -177,6 +178,7 @@ const WAIT = {
   "indices-in-algebra": 4600,
   "equations-with-fractions": 4800,
   "sequences": 5200,
+  "reading-cumulative-frequency": 6600,
 }
 
 const W = 1280, H = 800, SCALE = 2
