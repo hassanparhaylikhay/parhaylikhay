@@ -38,11 +38,11 @@ export const P = (what: string) => `P(\\text{${what}})`
 
 export interface PAsk {
   /** how many are wanted, out of how many */
-  answer: [number, number]
+  answer: [number, number] | ((S: Scene) => [number, number])
   /** what stands before the = ("P(\\text{blue})") */
   lead?: string
   /** wrong answers a student gives, as they would type them ("7÷3"), each with its note */
-  slips?: { v: string; say: string }[]
+  slips?: { v: string; say: string }[] | ((S: Scene) => { v: string; say: string }[])
   /** said for any other wrong answer */
   other: string
   walk: Walk
@@ -55,10 +55,11 @@ export interface PAsk {
 }
 /** A probability typed on one line. A right one that still has to be simplified stays, and the next line finishes it. */
 export function askP(id: string, text: string, board0: (S: Scene) => void, o: PAsk): Beat {
-  const [n, d] = o.answer, want = Number((n / d).toFixed(9)), g = o.dec ? 1 : gcd(n, d) || 1
   return {
     id, say: text,
     enter: S => {
+      const [n, d] = typeof o.answer === "function" ? o.answer(S) : o.answer, want = Number((n / d).toFixed(9)), g = o.dec ? 1 : gcd(n, d) || 1
+      const slips = typeof o.slips === "function" ? o.slips(S) : o.slips
       board0(S)
       startInput(S, {
         kind: "alg", vars: [], algOps: ["×", "÷", "%"], pad: P_PAD, answer: want, typed: o.dec ? String(want) : n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`,
@@ -84,7 +85,7 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
               return { v: "notyet", say: "That's close, but it is rounded. Write the fraction, because that is exact." }
             }
           }
-          const hit = o.slips?.find(s => { const w = algValue(s.v, {}); return w !== null && near(v, w, decimal ? 0.005 : 1e-9) })
+          const hit = slips?.find(s => { const w = algValue(s.v, {}); return w !== null && near(v, w, decimal ? 0.005 : 1e-9) })
           if (hit) return { v: "wrong", say: hit.say }
           if (near(v, want * 100)) return { v: "wrong", say: "If you mean a percentage, put the $\\%$ sign after it." }
           if (!o.dec && near(v, n) && n > 0) return { v: "wrong", say: `There are $${n}$ of them. Now write that out of $${d}$.` }

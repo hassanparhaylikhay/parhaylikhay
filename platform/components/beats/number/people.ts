@@ -37,6 +37,8 @@ export interface PDot {
   wide?: number
   /** it comes in here, then glides to its place (a number copied from a list) */
   start?: Vec
+  /** drawn as a drawing pin that landed point up, or on its side (it turns over as it falls) */
+  pin?: "up" | "side"
 }
 export interface PBox {
   id: string
@@ -61,7 +63,7 @@ export interface PBox {
   /** its name in this colour, full size however narrow it is (a mark on a scale) */
   tag?: string
 }
-export interface PLine { id: string; a: Vec; b: Vec; col?: string; w?: number; dash?: boolean; heads?: "end" | "both" }
+export interface PLine { id: string; a: Vec; b: Vec; /** not straight: through these points. What is added at its end is drawn on from where it was */ pts?: Vec[]; col?: string; w?: number; dash?: boolean; heads?: "end" | "both" }
 export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: number; phrase?: boolean; pulse?: boolean; /** it is written from `at` to the right (or ends there), no bigger than the dots beside it, not centred on it */ from?: "left" | "right" }
 /** Something to pull along: up and down, or left and right. */
 export interface PGrip { at: Vec; axis: "x" | "y"; lo: number; hi: number; snap: number }
@@ -69,7 +71,7 @@ export interface PGrip { at: Vec; axis: "x" | "y"; lo: number; hi: number; snap:
 type Timing = { /** seconds until it comes, or starts to move */ wait?: number; /** seconds it takes to get there */ dur?: number }
 interface DotR extends PDot { t0: number; from: Vec; m0: number; md: number; /** the colour it had before, and when it changed */ was?: string; wt?: number }
 interface BoxR extends PBox { t0: number; from: [number, number, number, number]; m0: number; md: number }
-interface LineR extends PLine { t0: number }
+interface LineR extends PLine { t0: number; /** how many of its points were there before */ was?: number; dur?: number }
 interface LabR extends PLab { t0: number }
 interface Gone { t: number; dots: DotR[]; boxes: BoxR[]; lines: LineR[]; labs: LabR[] }
 
@@ -133,7 +135,10 @@ export function people(S: Scene, o: PeopleSpec): People {
     const still = w.x0 === b.x0 && w.x1 === b.x1 && w.y0 === b.y0 && w.y1 === b.y1
     return { ...b, t0: w.t0, ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: boxAt(S, w), m0: T + (b.wait ?? 0), md: b.dur ?? 0.9 }) }
   })
-  const lines = (o.lines ?? []).map((l): LineR => ({ ...l, t0: old?.lines.find(q => q.id === l.id && q.a.join() === l.a.join() && q.b.join() === l.b.join())?.t0 ?? T + (l.wait ?? 0.25) }))
+  const lines = (o.lines ?? []).map((l): LineR => {
+    const w = l.pts ? old?.lines.find(q => q.id === l.id && q.pts) : undefined
+    return w && w.pts!.length === l.pts!.length ? { ...l, t0: w.t0, was: w.was } : w ? { ...l, t0: T + (l.wait ?? 0), was: w.pts!.length } : { ...l, t0: old?.lines.find(q => q.id === l.id && q.a.join() === l.a.join() && q.b.join() === l.b.join())?.t0 ?? T + (l.wait ?? 0.25) }
+  })
   const labs = (o.labs ?? []).map((l): LabR => ({ ...l, t0: old?.labs.find(q => q.id === l.id)?.t0 ?? T + (l.wait ?? 0.4) }))
   const going = (old?.going ?? []).filter(g => T - g.t < PGONE)
   if (old) {

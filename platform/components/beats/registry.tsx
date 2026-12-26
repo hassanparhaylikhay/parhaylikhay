@@ -89,6 +89,7 @@ import HistLesson from "./number/HistLesson"
 import CompareLesson from "./number/CompareLesson"
 import ChanceLesson from "./number/ChanceLesson"
 import WholeLesson from "./number/WholeLesson"
+import TrialsLesson from "./number/TrialsLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -721,6 +722,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Line up the counters from a bag into a bar that is 1 long, then use it to find the probability that something doesn't happen, a probability missing from a table, and how many counters are in the bag, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/08/01",
     Lesson: WholeLesson,
+  },
+  "relative-frequency": {
+    title: "Relative frequency",
+    description: "Drop a drawing pin again and again and watch its relative frequency settle, then use it to work out how many to expect and to tell a fair dice from a biased one, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/08/02",
+    Lesson: TrialsLesson,
   },
 }
 

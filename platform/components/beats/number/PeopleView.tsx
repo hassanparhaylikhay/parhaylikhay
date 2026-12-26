@@ -49,7 +49,14 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
       if (b.lit || (live && P.tap === "box" && !b.id.startsWith("_"))) over.push(<rect key={`bl${b.id}`} x={a[0] - 3} y={a[1] - 3} width={w + 6} height={h + 6} rx={rx + 3} fill="none" stroke={YELLOW} strokeWidth={4}>{breathe(0.08, 0.4)}</rect>)
     }
     for (const l of q.lines) {
-      const e = smooth(clamp((S.time - l.t0) / 0.9, 0, 1))
+      const e = smooth(clamp((S.time - l.t0) / (l.dur ?? 0.9), 0, 1))
+      if (l.pts) {
+        // (drawn with a pen: as far as it has got along its points)
+        const n0 = l.was ?? 1, k = n0 - 1 + (l.pts.length - n0) * e, i = Math.floor(k), P0 = l.pts.slice(0, i + 1).map(g.P), next = l.pts[i + 1]
+        if (next && P0.length) { const a = P0[P0.length - 1], b = g.P(next); P0.push([a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)]) }
+        if (P0.length > 1) out.push(<polyline key={`l${l.id}`} points={P0.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ")} fill="none" stroke={l.col ?? LINE} strokeWidth={l.w ?? 2} strokeLinecap="round" strokeLinejoin="round" />)
+        continue
+      }
       if (e <= 0) continue
       const a = g.P(l.a), b0 = g.P(l.b), b: Vec = [a[0] + (b0[0] - a[0]) * e, a[1] + (b0[1] - a[1]) * e], d = Math.hypot(b0[0] - a[0], b0[1] - a[1]) || 1, u: Vec = [(b0[0] - a[0]) / d, (b0[1] - a[1]) / d], col = l.col ?? LINE
       out.push(<line key={`l${l.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={col} strokeWidth={l.w ?? 2} strokeLinecap="round" strokeDasharray={l.dash ? "6 6" : undefined} />)
@@ -71,6 +78,15 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
       const can = live && !held && P.drag.includes(d.id), tap = live && P.tap === "dot" && !d.cross && canTap(P, d) && (d.op ?? 1) >= 0.99
       if (can || up) over.push(<circle key={`hh${d.id}`} cx={c[0]} cy={c[1]} r={r + 5} fill="none" stroke={YELLOW} strokeWidth={3} opacity={up ? 0.8 : undefined}>{up ? null : breathe(0.25, 0.85, "1.6s")}</circle>)
       else if (tap) out.push(<circle key={`ht${d.id}`} cx={c[0]} cy={c[1]} r={r + 3.5} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.05, 0.5)}</circle>)
+      if (d.pin) {
+        const u = clamp((S.time - d.m0) / Math.max(0.01, d.md), 0, 1), turn = (d.pin === "side" ? 112 : 0) + (d.start && u < 1 ? (1 - u) * 540 : 0), q = r * 1.05
+        out.push(<g key={`d${d.id}`} transform={`translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${turn.toFixed(1)})`} opacity={o}>
+          <line x1={0} y1={0.45 * q} x2={0} y2={-0.95 * q} stroke="#c9c6bd" strokeWidth={Math.max(1.6, 0.11 * q)} strokeLinecap="round" />
+          <ellipse cx={0} cy={0.55 * q} rx={0.8 * q} ry={0.24 * q} fill={col} />
+          <path d={`M ${-0.32 * q} ${0.5 * q} L ${-0.2 * q} ${0.12 * q} L ${0.2 * q} ${0.12 * q} L ${0.32 * q} ${0.5 * q} Z`} fill={col} stroke="#0d1216" strokeWidth={Math.max(0.6, 0.05 * q)} />
+        </g>)
+        continue
+      }
       const shape = d.part !== undefined && d.part < 1 ? { d: part(c, r, d.part) } : null
       // (an empty one is hollow: nothing under it shows through)
       if (d.empty) (up ? over : out).push(shape ? <path key={`dh${d.id}`} d={shape.d} fill="#0d1216" opacity={o} /> : <circle key={`dh${d.id}`} cx={c[0]} cy={c[1]} r={r} fill="#0d1216" opacity={o} />)

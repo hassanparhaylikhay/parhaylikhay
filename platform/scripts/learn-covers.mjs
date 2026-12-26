@@ -88,6 +88,7 @@ const PICKS = {
   "comparing-data": "c-small",
   probability: "b-look",
   "probabilities-add-up-to-1": "w-one",
+  "relative-frequency": "p-look",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -131,7 +132,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1",
+  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1", "relative-frequency",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
