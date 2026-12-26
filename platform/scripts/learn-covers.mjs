@@ -92,6 +92,8 @@ const PICKS = {
   "possibility-diagrams": "d-p7",
   "probability-from-venn-diagrams": "v-or-tap",
   "tree-diagrams": "m-big",
+  "without-replacement": "a-n",
+  "picking-two-or-three": "t-f1",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -135,7 +137,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1", "relative-frequency", "possibility-diagrams", "probability-from-venn-diagrams", "tree-diagrams",
+  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1", "relative-frequency", "possibility-diagrams", "probability-from-venn-diagrams", "tree-diagrams", "without-replacement", "picking-two-or-three",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
@@ -149,6 +151,8 @@ const NO_AXES = new Set([
 
 /** Only the shapes: no names, numbers or scale at all. */
 const NO_WORDS = new Set(["comparing-data"])
+/** Only the counters: no boxes to type in. */
+const NO_BOXES = new Set(["picking-two-or-three"])
 
 /** Figures whose lines run to the board's edges are cropped by hand (1280 × 800 page coordinates). */
 const BY_HAND = {
@@ -165,6 +169,7 @@ const BY_HAND = {
   "length-and-midpoint": [197, 308, 633, 580],
   "parallel-and-perpendicular": [408, 368, 744, 578],
   "equation-of-a-line": [228, 128, 1012, 618],
+  "picking-two-or-three": [70, 143, 566, 453],
 }
 
 /** Beats that play out slowly get longer before the picture is taken (ms; 3200 otherwise). */
@@ -259,6 +264,7 @@ for (const slug of slugs) {
   if (BARE.has(slug)) await page.evaluate(() => document.querySelectorAll("[data-working]").forEach(e => { e.style.visibility = "hidden" }))
   if (NO_AXES.has(slug)) await page.evaluate(() => document.querySelectorAll('[data-k^="gx-"], [data-k^="gy-"], [data-k="g-o"], [data-k="g-xn"], [data-k="g-yn"], [data-k^="gp-"], [data-k^="g-r"]').forEach(e => { e.style.visibility = "hidden" }))
   if (NO_WORDS.has(slug)) await page.evaluate(() => document.querySelectorAll('[data-k], .pl-eq-atom, line[stroke="#888780"], line[stroke="#3a3f45"]').forEach(e => { e.style.visibility = "hidden" }))
+  if (NO_BOXES.has(slug)) await page.evaluate(() => document.querySelectorAll("svg rect, [data-k]").forEach(e => { e.style.visibility = "hidden" }))
   const png = await page.screenshot()
   const box = BY_HAND[slug] ? BY_HAND[slug].map(v => v * SCALE) : await figureBox(png)
   const file = path.join(OUT, `${slug}.webp`)

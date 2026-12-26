@@ -93,6 +93,8 @@ import TrialsLesson from "./number/TrialsLesson"
 import PairsLesson from "./number/PairsLesson"
 import VennPLesson from "./number/VennPLesson"
 import PTreeLesson from "./number/PTreeLesson"
+import NoBackLesson from "./number/NoBackLesson"
+import PicksLesson from "./number/PicksLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -749,6 +751,18 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Why you multiply along a path and add the paths you want, from a grid of pairs to a tree you fill in yourself. Seven past paper questions.",
     topicHref: "/dashboard/maths/08/03",
     Lesson: PTreeLesson,
+  },
+  "without-replacement": {
+    title: "Without replacement",
+    description: "Take a counter out of the bag and leave it out. Count what is left, fill in the second branches of the tree, and learn the words that tell you whether something goes back, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/08/03",
+    Lesson: NoBackLesson,
+  },
+  "picking-two-or-three": {
+    title: "Picking two or three",
+    description: "Take counters out of a bag to make every way that gives what you want, use the quick way for at least one, and pick three at a time, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/08/03",
+    Lesson: PicksLesson,
   },
 }
 

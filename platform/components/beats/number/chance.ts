@@ -82,7 +82,7 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
       const slips = typeof o.slips === "function" ? o.slips(S) : o.slips
       board0(S)
       startInput(S, {
-        kind: "alg", vars: [], algOps: ["×", "÷", "%"], under: { number: true }, pad: P_PAD, answer: want, typed: o.typed ?? (o.dec ? String(want) : n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`),
+        kind: "alg", vars: [], algOps: ["×", "÷", "%"], under: { number: true }, pad: P_PAD, max: 62, answer: want, typed: o.typed ?? (o.dec ? String(want) : n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`),
         check: (S2, inp) => {
           const t = inp.value, v = algValue(t, {}), f = oneFrac(t), decimal = /[.%]/.test(t)
           if (v === null || !Number.isFinite(v)) return { v: "notyet", say: "That isn't finished yet." }
@@ -122,6 +122,8 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
       S.eqFn = S2 => {
         const inp = S2.input!, calc = inp.state === "right" && !oneFrac(inp.value) && !oneNum(inp.value)
         const last = [op("pe", "="), boxNode(S2), ...(calc ? [op("pe2", "="), atom("pv", o.dec || /[.%]/.test(inp.value) ? String(Number(want.toFixed(4))) : calcOut(inp.value))] : [])]
+        // (a long sum on a phone has a line of its own, and what it comes to is under it)
+        if (!S2.algLines.length && S2.w < 560 && inp.value.length > 23) { const top = stack("pw", row([atom("pl", lead), op("pe", "=")]), row([boxNode(S2)])); return calc ? stack("pw2", top, row(last.slice(2))) : top }
         if (!S2.algLines.length) return row([atom("pl", lead), ...last])
         return stack("pw", row([atom("pl", lead), op("pe0", "="), atom("p0", algTex(S2.algLines[0], undefined, true)), ...(o.raw && !oneFrac(S2.algLines[0]) ? [op("pe3", "="), atom("p1", rawTex(S2.algLines[0]))] : [])]), row(last))
       }

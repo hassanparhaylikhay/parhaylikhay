@@ -3359,7 +3359,7 @@ export function step(S: Scene, dt: number) {
   const roomW = eqWide(S, L)
   const fits = (n: ENode, sz: number) => extent(n, sz).w <= roomW
   // (a student's own line can be as long as they like: it goes smaller before it leaves the screen)
-  if (node) while (size > (S.page ? 11 : 14) && !fits(node, size)) size -= 1
+  if (node) while (size > (S.page ? 11 : (S.input?.max ?? 0) > 40 ? 10 : 14) && !fits(node, size)) size -= 1
   if (node && !fits(node, size)) node = row([node])
   const shown = S.vis.eq.v > 0.05
   // (then what is new in it goes straight to where it will stay)
@@ -4648,7 +4648,7 @@ export function startInput(S: Scene, spec: Pick<NumInput, "answer"> & Partial<Nu
 
 /** The most characters an entry may hold. */
 // (a line on the open board: as long as the narrowest phone can show)
-const roomOf = (inp: NumInput) => (inp.line ? 42 : inp.kind === "alg" ? 32 : inp.full ? 22 : inp.max ?? 6)
+const roomOf = (inp: NumInput) => (inp.line ? 42 : inp.kind === "alg" ? Math.max(32, inp.max ?? 0) : inp.full ? 22 : inp.max ?? 6)
 /** Does a checked answer stay to be mended? A line of algebra or a long calculation does; a short number starts again, as on a calculator. */
 const mends = (inp: NumInput) => inp.kind === "alg" || (inp.kind === "num" && !!inp.calc && inp.value.length > 6 && /[×÷+−^∛√(]/.test(inp.value))
 

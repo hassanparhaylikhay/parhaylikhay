@@ -119,7 +119,8 @@ const lineOf = (T: PTree, q: Plan, key: string): [Vec, Vec] => {
 }
 /** The middle of what is written by a branch: over one that goes up (or straight on), under one that goes down. */
 function byLine([a, b]: [Vec, Vec]): Vec {
-  const m: Vec = [a[0] + (b[0] - a[0]) * 0.47, a[1] + (b[1] - a[1]) * 0.47], s = (b[1] - a[1]) / (b[0] - a[0]), off = Math.abs(s) * (BOX[0] / 2) + BOX[1] / 2 + 0.07
+  // (one that goes straight on has another over it: further along there is more room between them)
+  const s = (b[1] - a[1]) / (b[0] - a[0]), t = Math.abs(s) < 1e-9 ? 0.74 : 0.47, m: Vec = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], off = Math.abs(s) * (BOX[0] / 2) + BOX[1] / 2 + 0.07
   return [m[0], m[1] + (s < -1e-9 ? -off : off)]
 }
 
@@ -137,7 +138,7 @@ export const tree = (T: PTree, o: TreeO = {}) => (S: Scene) => {
     // the name: the first ones in the middle of their room, the ends from the left
     const w = wide(t), x = b[0] + GAP + (k.length === 1 ? (room - w) / 2 : 0)
     if (t.col) dots.push({ id: `_${T.id}d${k}`, at: [x + 0.3, b[1]], col: t.col, r: 0.3, wait })
-    text.forEach((s, i) => { const y = b[1] + ((text.length - 1) / 2 - i) * 0.74; labs.push({ id: `${T.id}n${k}-${i}`, at: k.length === 1 && !t.col ? [x + w / 2, y] : [x + (t.col ? DOT : 0), y], tex: s, phrase: true, col, wait, ...(k.length === 1 && !t.col ? {} : { from: "left" as const }) }) })
+    text.forEach((s, i) => { const y = b[1] + ((text.length - 1) / 2 - i) * 0.74; labs.push({ id: `${T.id}n${k}-${i}`, at: k.length === 1 && !t.col ? [x + w / 2, y] : [x + (t.col ? DOT : 0), y], tex: s, phrase: true, fit: 0.58, col, wait, ...(k.length === 1 && !t.col ? {} : { from: "left" as const }) }) })
     if (k.length === 1 && t.left && o.left?.includes(Number(k))) t.left.forEach((col, i) => {
       const row = Math.floor(i / LEFT.per), n = Math.min(LEFT.per, t.left!.length - row * LEFT.per)
       dots.push({ id: `_${T.id}left${k}-${i}`, at: [b[0] + GAP + room / 2 + ((i % LEFT.per) - (n - 1) / 2) * LEFT.gap, b[1] - 0.72 - row * LEFT.gap], col, r: LEFT.r, wait: wait + 0.3 + i * 0.08 })
