@@ -14,8 +14,10 @@ const up = (p: { vis: { t: number } } | null) => !!p && p.vis.t > 0.5
 
 export function statLabels(S: Scene, L: Layout, out: Lab[]) { peopleLabels(S, L, out); dtableLabels(S, L, out); pieLabels(S, L, out) }
 export function statStep(S: Scene, ez: (key: string, to: number, f?: number) => void) { peopleStep(S, ez); dtableStep(S, ez); pieStep(S, ez) }
+/** (a Venn diagram with people or numbers all over it needs room too) */
+const setsNeed = (S: Scene) => { const V = S.sets; return V?.steady && V.vis.t > 0.5 ? (V.shape === "three" ? (S.w < 700 ? 172 : 190) : S.w < 700 ? 135 : 165) + (V.drag ? 40 : 0) : 0 }
 /** The height a phone needs for them (0: none is up). */
-export const statNeed = (S: Scene) => (up(S.people) ? peopleNeed(S) : 0) + (up(S.dtable) ? dtableNeed(S) : 0) + (up(S.pie) ? pieNeed(S) : 0)
+export const statNeed = (S: Scene) => setsNeed(S) + (up(S.people) ? peopleNeed(S) : 0) + (up(S.dtable) ? dtableNeed(S) : 0) + (up(S.pie) ? pieNeed(S) : 0)
 export const statHeld = (S: Scene) => peopleHeld(S) || pieHeld(S)
 
 export function statDown(S: Scene, p: Vec, L: Layout, touch: boolean): Scene["drag"] {

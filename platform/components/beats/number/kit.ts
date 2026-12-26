@@ -872,11 +872,25 @@ export function tapYear(id: string, text: string, board0: (S: Scene) => void, o:
 
 // ── the Venn board ───────────────────────────────────────────────────────
 
+/** A slip on the picture: what is wrong, and from the third one the next hint. */
+export const slipper = (walk?: Walk) => {
+  let n = 0
+  return (S: Scene, text: string) => {
+    const hint = ++n >= 3 && walk?.length ? walk[Math.min(n - 3, walk.length - 1)] : null
+    hint?.show?.(S)
+    say(S, hint ? hint.say : text, hint ? "calm" : "wrong", hint ? 600 : 4.4)
+    // (a hint is help too: the check counts it)
+    S.got.add("slipped")
+  }
+}
+
 /** Drag each element from the tray into its region. A wrong region gets a note and the element goes back. */
 export function sortSets(id: string, text: string, board0: (S: Scene) => void, o: {
   where: Record<string, number>
   notes?: (id: string, to: number | null) => string | undefined
   then?: (S: Scene) => void
+  /** hints, from the third slip on */
+  walk?: Walk
   wait?: number
 }): Beat {
   return {
@@ -885,11 +899,12 @@ export function sortSets(id: string, text: string, board0: (S: Scene) => void, o
       board0(S)
       const V = S.sets
       if (V) { V.drag = true; for (const it of V.items) if (it.at === null) it.want = o.where[it.id] }
+      const slip = slipper(o.walk)
       S.onSetDrop = (S2, sid, to) => {
         const W = S2.sets
         const it = W?.items.find(x => x.id === sid)
         if (!W || !it || to === null) return
-        if (o.where[sid] !== to) { say(S2, o.notes?.(sid, to) ?? "Not there. Check which sets it belongs to.", "wrong", 4.8); return }
+        if (o.where[sid] !== to) { slip(S2, o.notes?.(sid, to) ?? "Not there. Check which sets it belongs to."); return }
         it.at = to
         it.pulse = false
         S2.note = null
@@ -908,6 +923,8 @@ export function shadeSets(id: string, text: string, board0: (S: Scene) => void, 
   notes?: Record<number, string>
   more?: string
   then?: (S: Scene) => void
+  /** hints, from the third slip on */
+  walk?: Walk
   wait?: number
 }): Beat {
   return {
@@ -916,10 +933,11 @@ export function shadeSets(id: string, text: string, board0: (S: Scene) => void, 
       board0(S)
       const V = S.sets
       if (V) { V.tapRegions = true; V.want = o.right.filter(m => !V.shade.some(x => x.m === m)) }
+      const slip = slipper(o.walk)
       S.onRegionTap = (S2, m) => {
         const W = S2.sets
         if (!W || S2.got.has("shaded") || W.shade.some(x => x.m === m)) return
-        if (!o.right.includes(m)) { say(S2, o.notes?.[m] ?? "Not that part. Look at what the set means.", "wrong", 4.8); return }
+        if (!o.right.includes(m)) { slip(S2, o.notes?.[m] ?? "Not that part. Look at what the set means."); return }
         W.shade = [...W.shade, { m, t0: S2.time }]
         W.want = o.right.filter(r => !W.shade.some(x => x.m === r))
         if (W.want.length) { say(S2, o.more ?? "That's part of it. Is there more?", "calm", 600); return }
@@ -943,6 +961,8 @@ export function tapSetItems(id: string, text: string, board0: (S: Scene) => void
   notes?: Record<string, string>
   more?: string
   then?: (S: Scene) => void
+  /** hints, from the third slip on */
+  walk?: Walk
   wait?: number
 }): Beat {
   return {
@@ -951,11 +971,12 @@ export function tapSetItems(id: string, text: string, board0: (S: Scene) => void
       board0(S)
       const V = S.sets
       if (V) { V.tapItems = true; V.want = [...o.right] }
+      const slip = slipper(o.walk)
       S.onSetItemTap = (S2, sid) => {
         const W = S2.sets
         const it = W?.items.find(x => x.id === sid)
         if (!W || !it || S2.got.has("tapped") || it.ring !== undefined) return
-        if (!o.right.includes(sid)) { say(S2, o.notes?.[sid] ?? "Not that one.", "wrong", 4.6); return }
+        if (!o.right.includes(sid)) { slip(S2, o.notes?.[sid] ?? "Not that one."); return }
         it.ring = S2.time
         W.want = o.right.filter(r => W.items.find(x => x.id === r)?.ring === undefined)
         if (W.want.length) { say(S2, o.more ?? "That's one. Are there more?", "calm", 600); return }

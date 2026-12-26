@@ -119,6 +119,7 @@ const LESSONS = [
   ["whole", "probabilities-add-up-to-1"],
   ["trials", "relative-frequency"],
   ["pairs", "possibility-diagrams"],
+  ["vennp", "probability-from-venn-diagrams"],
   ["speed", "speed-time-graphs"],
   ["graphs", "graphs-of-functions"],
   ["sketch", "sketching-curves"],

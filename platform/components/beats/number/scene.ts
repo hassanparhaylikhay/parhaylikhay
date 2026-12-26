@@ -464,8 +464,20 @@ export interface Sets {
   shade: { m: number; t0: number }[]
   /** regions lit in a colour, a layer at a time */
   layers: { masks: number[]; col: string; t0: number }[]
+  /** shading that has just been taken off, and when: it fades */
+  fading: { m: number; t1: number }[]
   /** circles whose outline breathes */
   lit: string[]
+  /** what is in each part keeps its place in it at every size, and there is room for it (else each size finds its own places) */
+  steady: boolean
+  /** the dots are what the lesson is about: bigger, further apart, brighter where it is shaded */
+  people: boolean
+  /** a number stands in each part now, so the dots go */
+  numbers: boolean
+  /** the parts that can still be picked from: the rest goes dim */
+  only: number[] | null
+  /** one person picked at random: a ring goes from dot to dot (its part, which one there) and stops on the last */
+  pick: { path: [number, number][]; t0: number; t1?: number } | null
   tapRegions: boolean
   tapItems: boolean
   drag: boolean
@@ -1357,6 +1369,10 @@ export function vset(S: Scene, defs: SDef[], o: {
   shade?: number[]
   layers?: { masks: number[]; col: string; t0?: number }[]
   lit?: string[]
+  steady?: boolean
+  people?: boolean
+  numbers?: boolean
+  only?: number[]
 } = {}): Sets {
   const old = S.sets && S.sets.vis.v > 0.01 ? S.sets : null
   const V: Sets = {
@@ -1364,7 +1380,10 @@ export function vset(S: Scene, defs: SDef[], o: {
     items: o.items ?? [], counts: o.counts ?? {}, dots: o.dots ?? {},
     shade: (o.shade ?? []).map(m => ({ m, t0: old?.shade.find(x => x.m === m)?.t0 ?? S.time + 0.2 })),
     layers: (o.layers ?? []).map((l, i) => ({ ...l, t0: l.t0 ?? (old?.layers[i] && old.layers[i].col === l.col && old.layers[i].masks.join() === l.masks.join() ? old.layers[i].t0 : S.time + 0.3) })),
-    lit: o.lit ?? [], tapRegions: false, tapItems: false, drag: false,
+    fading: [...(old?.fading.filter(x => S.time - x.t1 < 0.6) ?? []), ...(old?.shade.map(x => ({ m: x.m, t1: S.time })) ?? [])].filter((x, i, all) => !o.shade?.includes(x.m) && all.findIndex(y => y.m === x.m) === i),
+    lit: o.lit ?? [], steady: o.steady ?? false, people: o.people ?? false, numbers: o.numbers ?? false, only: o.only ?? null,
+    pick: old?.people && old.pick && o.people ? { ...old.pick, t1: old.pick.t1 ?? S.time } : null,
+    tapRegions: false, tapItems: false, drag: false,
     vis: old ? old.vis : spring(),
   }
   V.vis.t = 1
@@ -2420,13 +2439,14 @@ export function setsGeom(S: Scene, V: Sets, box: Rect) {
   const availW = box.x1 - box.x0 - sz0 * 1.8
   let H = Math.min(availH, availW / 1.55), W = H * 1.55
   if (W > availW) { W = availW; H = W / 1.55 }
-  const sz = Math.max(13, Math.min(sz0, H / 9))
+  const sz = Math.max(13, Math.min(V.steady && !compact ? 30 : sz0, H / (V.steady && V.shape === "three" ? 10.5 : 9)))
   const x0 = (box.x0 + box.x1) / 2 - W / 2 + sz * 0.4
   const y0 = box.y0 + 3 + Math.max(0, (availH - H) / 2)
   const cx = x0 + W / 2, cy = y0 + H / 2
   let circles: { c: Vec; r: number }[]
   if (V.shape === "one") { const r = H * 0.36; circles = [{ c: [cx, cy], r }] }
   else if (V.shape === "inside") { const r = H * 0.4, r2 = r * 0.46; circles = [{ c: [cx, cy], r }, { c: [cx + r * 0.26, cy + r * 0.06], r: r2 }] }
+  else if (V.shape === "three" && V.steady) { const r = H * 0.3; circles = [[-0.15, -0.13], [0.15, -0.13], [0, 0.14]].map(([x, y]) => ({ c: [cx + x * H, cy + y * H] as Vec, r })) }
   else if (V.shape === "three") { const r = Math.min(H * 0.29, W * 0.2); circles = [{ c: [cx - r * 0.58, cy - r * 0.42], r }, { c: [cx + r * 0.58, cy - r * 0.42], r }, { c: [cx, cy + r * 0.52], r }] }
   else { const r = Math.min(H * 0.37, W * 0.24); circles = [{ c: [cx - r * 0.62, cy], r }, { c: [cx + r * 0.62, cy], r }] }
   const maskAt = (p: Vec): number | null => {
@@ -2436,7 +2456,33 @@ export function setsGeom(S: Scene, V: Sets, box: Rect) {
     return m
   }
   const names = circles.map((k, i) => setNameAt(V, i, k))
-  const pts = regionPoints([x0, y0, W, H].map(v => Math.round(v)).join(",") + V.shape, x0, y0, W, H, circles, names, sz * 1.3)
+  const trayY = y0 + H + trayH / 2 + 4
+  // (steady: its places are worked out once, on a board 200 high, and grow and shrink with it)
+  const kk = H / 200
+  const slots = V.steady ? steadySlots(V, W / kk, circles.map(k => ({ c: [(k.c[0] - x0) / kk, (k.c[1] - y0) / kk] as Vec, r: k.r / kk })), kk, [x0, y0])
+    : slotsOn([x0, y0, W, H].map(v => Math.round(v)).join(",") + V.shape, x0, y0, W, H, circles, names, sz)
+  return { sz, x0, y0, W, H, circles, maskAt, slots, trayY, tray }
+}
+/** Outside the circles: a corner for each of the first four, then beside those. From the middle, in heights of the board. */
+const CORNERS: Vec[] = [[0.67, 0.4], [-0.67, 0.4], [0.67, -0.4], [-0.67, -0.4], [0.5, 0.42], [-0.5, 0.42], [0.67, 0.24], [-0.67, 0.24]]
+/** People outside the circles: a crowd in the bottom right corner. */
+const CROWD: Vec[] = [[0.7, 0.42], [0.61, 0.42], [0.7, 0.33], [0.52, 0.42], [0.61, 0.33], [0.7, 0.24], [0.43, 0.42], [0.7, 0.15], [0.6, 0.24]]
+/** Numbers inside two circles, and inside three: for each part, where one, two, three ... of them go. */
+const IN2 = (x: number): Vec[][] => [[[x, 0]], [[x - 0.085, 0], [x + 0.085, 0]], [[x, -0.1], [x - 0.085, 0.06], [x + 0.085, 0.06]], [[x - 0.085, -0.085], [x + 0.085, -0.085], [x - 0.085, 0.085], [x + 0.085, 0.085]], [[x - 0.085, -0.16], [x + 0.085, -0.16], [x - 0.085, 0], [x + 0.085, 0], [x, 0.16]], [[x - 0.085, -0.17], [x + 0.085, -0.17], [x - 0.085, 0], [x + 0.085, 0], [x - 0.085, 0.17], [x + 0.085, 0.17]]]
+const flip = (l: Vec[][]): Vec[][] => l.map(ps => ps.map(([x, y]) => [-x, y] as Vec))
+const A3: Vec[][] = [[[-0.3, -0.19]], [[-0.26, -0.27], [-0.34, -0.12]], [[-0.2, -0.32], [-0.33, -0.235], [-0.35, -0.095]]], AC3: Vec[][] = [[[-0.18, 0.068]], [[-0.213, 0.012], [-0.147, 0.124]]]
+const PLACES: Record<string, Record<number, Vec[][]>> = {
+  two: { 1: IN2(-0.37), 2: IN2(0.37), 3: [[[0, 0]], [[0, -0.09], [0, 0.09]], [[0, -0.165], [0, 0], [0, 0.165]]] },
+  three: { 1: A3, 2: flip(A3), 3: [[[0, -0.25]], [[-0.068, -0.235], [0.068, -0.235]], [[0, -0.325], [-0.07, -0.215], [0.07, -0.215]]], 5: AC3, 6: flip(AC3), 7: [[[0, -0.04]]], 4: [[[0, 0.31]], [[-0.075, 0.31], [0.075, 0.31]], [[-0.1, 0.27], [0.1, 0.27], [0, 0.365]]] },
+}
+function steadySlots(V: Sets, W: number, circles: { c: Vec; r: number }[], k: number, o: Vec) {
+  const inner = slotsOn(`steady${V.shape}${Math.round(W)}`, 0, 0, W, 200, circles, circles.map((c, i) => setNameAt(V, i, c)), 22)
+  const put = (q: Vec): Vec => [o[0] + q[0] * k, o[1] + q[1] * k]
+  const places = V.people && !V.numbers ? undefined : PLACES[V.shape]
+  return (m: number, n: number): Vec[] => (n > 0 && places?.[m]?.[n - 1] ? places[m][n - 1].map(q => put([W / 2 + q[0] * 200, 100 + q[1] * 200])) : m === 0 ? (V.people && !V.numbers ? CROWD : CORNERS).slice(0, n).map(q => put([W / 2 + q[0] * 200, 100 + q[1] * 200])) : inner(m, n, V.people ? 18.5 : 36).map(put))
+}
+function slotsOn(key: string, x0: number, y0: number, W: number, H: number, circles: { c: Vec; r: number }[], names: Vec[], sz: number) {
+  const pts = regionPoints(key, x0, y0, W, H, circles, names, sz * 1.3)
   /** k places in a region: a tidy grid round its best place when it fits, else spread as far from the edges as can be, `sp` apart. */
   const slots = (m: number, k: number, sp: number): Vec[] => {
     const list = pts[m] ?? []
@@ -2466,8 +2512,21 @@ export function setsGeom(S: Scene, V: Sets, box: Rect) {
     }
     return list.slice(0, k).map(q => q.p)
   }
-  const trayY = y0 + H + trayH / 2 + 4
-  return { sz, x0, y0, W, H, circles, maskAt, slots, trayY, tray }
+  return slots
+}
+/** The ring that picks somebody: how long each of its `n` jumps takes (slower and slower), and all of them. */
+const pickHop = (i: number, n: number) => 0.17 + 0.32 * (i / Math.max(1, n - 1)) ** 2
+export const pickSecs = (n: number) => Array.from({ length: n }, (_, i) => pickHop(i, n)).reduce((a, b) => a + b, 0)
+/** Which of its dots the ring is on or going to, where it came from, and how far along it is. */
+export function pickAt(path: [number, number][], t: number): { from: [number, number]; to: [number, number]; e: number; still: boolean } {
+  const n = path.length - 1
+  let left = Math.max(0, t)
+  for (let i = 0; i < n; i++) {
+    const d = pickHop(i, n)
+    if (left < d) { const u = clamp(left / (d * 0.62), 0, 1); return { from: path[i], to: path[i + 1], e: u * u * (3 - 2 * u), still: false } }
+    left -= d
+  }
+  return { from: path[n], to: path[n], e: 1, still: true }
 }
 /** Where a set's letter goes: by its circle's top corner (the third set's under its bottom left; a subset's inside the big circle). */
 export function setNameAt(V: Sets, i: number, k: { c: Vec; r: number }): Vec {
@@ -2484,7 +2543,7 @@ export function setItemPlaces(V: Sets, g: ReturnType<typeof setsGeom>): Record<s
   for (const it of V.items) { if (it.at === null) tray.push(it); else (by[it.at] ??= []).push(it) }
   for (const [m, list] of Object.entries(by)) {
     // in reading order: the places top to bottom, left to right, the elements as listed
-    const sl = g.slots(Number(m), list.length, g.sz * 1.8).slice().sort((p, q) => (Math.abs(p[1] - q[1]) > g.sz * 0.5 ? p[1] - q[1] : p[0] - q[0]))
+    const sl = V.steady && m === "0" ? g.slots(0, list.length, 0) : g.slots(Number(m), list.length, g.sz * 1.8).slice().sort((p, q) => (Math.abs(p[1] - q[1]) > g.sz * 0.5 ? p[1] - q[1] : p[0] - q[0]))
     list.forEach((it, i) => { out[it.id] = sl[i] ?? sl[0] ?? [g.x0, g.y0] })
   }
   const span = g.sz * 2.1
@@ -3144,6 +3203,14 @@ export function step(S: Scene, dt: number) {
   } else for (const key of Object.keys(S.dl)) if (key.startsWith("mr:")) delete S.dl[key]
   S.dline = fade(S.dline)
   S.sets = fade(S.sets)
+  if (S.sets) {
+    const V = S.sets
+    for (let m = 0; m < 1 << V.defs.length; m++) {
+      ez(`so:${m}`, V.only && !V.only.includes(m) ? 0.16 : 1, 0.05)
+      ez(`sd:${m}`, !V.shade.length ? 0.72 : V.shade.some(x => x.m === m) ? 1 : 0.34, 0.07)
+    }
+    ez("sdots", V.numbers ? 0 : 1, 0.045)
+  } else for (const key of Object.keys(S.dl)) if (/^s[od]:|^sdots$/.test(key)) delete S.dl[key]
   S.scale = fade(S.scale)
   if (S.scale) {
     const Sc = S.scale
@@ -3933,11 +4000,11 @@ function computeLabels(S: Scene, L: Layout): Lab[] {
       const held = S.drag?.kind === "sets" && S.drag.id === it.id
       const at = held ? (S.drag as { p: Vec }).p : places[it.id]
       if (!at) continue
-      out.push({ key: `vs-${it.id}`, tex: it.tex, col: it.col ?? CHALK, at, size: g.sz, op, pulse: it.pulse, ease: held ? 0.5 : 0.08, fade: 0.5, enter: [0, -10] })
+      out.push({ key: `vs-${it.id}`, tex: it.tex, col: it.col ?? CHALK, at, size: g.sz, op: op * (it.at === null ? 1 : S.dl[`so:${it.at}`] ?? 1), pulse: it.pulse, ease: held ? 0.5 : 0.08, fade: 0.5, enter: [0, -10] })
     }
     for (const [m, tex] of Object.entries(V.counts)) {
       const at = g.slots(Number(m), 1, 1)[0]
-      if (at) out.push({ key: `vc-${m}`, tex, col: tex === "?" ? PINK : CHALK, at, size: g.sz * 1.05, op, exact: true, fade: 0.5 })
+      if (at) out.push({ key: `vc-${m}`, tex, col: tex === "?" ? PINK : CHALK, at, size: g.sz * 1.05, op: op * (S.dl[`so:${m}`] ?? 1), exact: true, fade: 0.5 })
     }
   }
   if (S.dline && S.dline.vis.v > 0.01) {

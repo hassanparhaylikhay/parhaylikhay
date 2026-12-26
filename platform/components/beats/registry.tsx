@@ -91,6 +91,7 @@ import ChanceLesson from "./number/ChanceLesson"
 import WholeLesson from "./number/WholeLesson"
 import TrialsLesson from "./number/TrialsLesson"
 import PairsLesson from "./number/PairsLesson"
+import VennPLesson from "./number/VennPLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -735,6 +736,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Put everything that can happen in a grid, one box for each result, and count the boxes you want.",
     topicHref: "/dashboard/maths/08/03",
     Lesson: PairsLesson,
+  },
+  "probability-from-venn-diagrams": {
+    title: "Probability from Venn diagrams",
+    description: "Pick a student at random from a Venn diagram, find the parts a question asks for, and count them. Then pick from one circle only.",
+    topicHref: "/dashboard/maths/08/03",
+    Lesson: VennPLesson,
   },
 }
 

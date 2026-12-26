@@ -16,7 +16,7 @@ import type { Vec } from "../geometry"
 import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
-  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces,
+  squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces, pickAt,
   scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, GONE, atilesGeom, tileSize, tileShow, tileNum, pullEnd, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay, plainOf,
 } from "./scene"
 import { piecesBox } from "./openboard"
@@ -814,26 +814,42 @@ function SetsView({ S, L }: { S: Scene; L: Layout }) {
     const e = clamp((S.time - sh.t0) / 0.5, 0, 1)
     if (e > 0) region(sh.m, flash ? GREEN : CHALK, (flash ? 0.3 : 0.26) * e, `s${sh.m}`)
   }
+  for (const sh of V.fading) {
+    const e = 1 - clamp((S.time - sh.t1) / 0.5, 0, 1)
+    if (e > 0) region(sh.m, CHALK, 0.26 * e, `f${sh.m}`)
+  }
   if (V.xi) out.push(<rect key="vrect" x={g.x0} y={g.y0} width={g.W} height={g.H} fill="none" stroke={CHALK} strokeOpacity={0.85} strokeWidth={2} />)
   V.defs.forEach((d, i) => {
     const k = g.circles[i]
     out.push(<circle key={`vk${d.id}`} cx={k.c[0]} cy={k.c[1]} r={k.r} fill="none" stroke={d.col} strokeWidth={2.4} />)
     if (V.lit.includes(d.id)) out.push(<circle key={`vkl${d.id}`} cx={k.c[0]} cy={k.c[1]} r={k.r} fill="none" stroke={d.col} strokeWidth={6} strokeOpacity={0.5}>{breathe(0.15, 0.7, "1.6s")}</circle>)
   })
+  // somebody being picked at random
+  const P = V.pick ? pickAt(V.pick.path, S.time - V.pick.t0) : null, gonePick = V.pick?.t1 === undefined ? 1 : 1 - clamp((S.time - V.pick.t1) / 0.5, 0, 1)
   // people as dots: a dot in one lit circle takes its colour, in two lit circles it is counted twice (yellow)
   for (const [mk, cnt] of Object.entries(V.dots)) {
     const m = Number(mk)
-    const sl = g.slots(m, cnt, g.sz * 0.95)
+    const sl = g.slots(m, cnt, g.sz * 0.95), gone = V.people ? S.dl.sdots ?? 1 : 1
+    if (gone < 0.01) continue
     const litIn = V.defs.filter((d, i) => V.lit.includes(d.id) && m & (1 << i))
     const col = litIn.length >= 2 ? YELLOW : litIn.length === 1 ? litIn[0].col : CHALK
-    sl.forEach((q, j) => out.push(<circle key={`vd${m}-${j}`} cx={q[0]} cy={q[1]} r={Math.max(3.5, g.sz * 0.22)} fill={col} fillOpacity={litIn.length ? 0.95 : 0.6} />))
+    if (V.people) sl.forEach((q, j) => {
+      const on = !!P && P.still && P.to[0] === m && P.to[1] === j ? gonePick : 0
+      out.push(<circle key={`vd${m}-${j}`} cx={q[0]} cy={q[1]} r={g.H * 0.029} style={{ transition: "fill .45s" }} fill={on > 0.5 ? YELLOW : col} fillOpacity={(litIn.length ? 0.95 : Math.max(on, S.dl[`sd:${m}`] ?? 0.72)) * (S.dl[`so:${m}`] ?? 1) * gone} />)
+    })
+    else sl.forEach((q, j) => out.push(<circle key={`vd${m}-${j}`} cx={q[0]} cy={q[1]} r={Math.max(3.5, g.sz * 0.22)} fill={col} fillOpacity={litIn.length ? 0.95 : 0.6} />))
+  }
+  if (P && gonePick > 0) {
+    const at = (k: [number, number]) => g.slots(k[0], V.dots[k[0]] ?? 1, 0)[k[1]] ?? [g.x0, g.y0]
+    const a = at(P.from), b = at(P.to), came = clamp((S.time - V.pick!.t0) / 0.2, 0, 1)
+    out.push(<circle key="vpick" cx={a[0] + (b[0] - a[0]) * P.e} cy={a[1] + (b[1] - a[1]) * P.e} r={g.H * 0.029 + 6} fill="none" stroke={YELLOW} strokeWidth={2.4} strokeOpacity={came * gonePick * (S.dl.sdots ?? 1)} />)
   }
   if (g.tray && V.items.some(i => i.at === null)) out.push(<line key="vtray" x1={g.x0 + g.W * 0.15} y1={g.trayY + g.sz * 0.9} x2={g.x0 + g.W * 0.85} y2={g.trayY + g.sz * 0.9} stroke={QUIET} strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="4 6" />)
   const places = setItemPlaces(V, g)
   for (const it of V.items) {
     const q = S.labD[`vs-${it.id}`] ?? places[it.id]
     if (!q) continue
-    if (it.ring !== undefined) out.push(<PenRing key={`vring${it.id}`} k={`vring${it.id}`} c={q} r={g.sz * 0.85} t0={it.ring} now={S.time} col={GREEN} />)
+    if (it.ring !== undefined) out.push(<PenRing key={`vring${it.id}`} k={`vring${it.id}`} c={q} r={g.sz * (V.steady ? 0.74 : 0.85)} t0={it.ring} now={S.time} col={GREEN} />)
     if (V.drag && it.at === null && !(S.drag?.kind === "sets" && S.drag.id === it.id)) out.push(<circle key={`vq${it.id}`} cx={q[0]} cy={q[1]} r={g.sz * 0.95} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.1, 0.55, "2.2s")}</circle>)
   }
   return <g opacity={V.vis.v}><defs>{defs}</defs>{out}</g>

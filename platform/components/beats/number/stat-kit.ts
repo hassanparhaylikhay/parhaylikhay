@@ -7,8 +7,8 @@
 
 import type { Vec } from "../geometry"
 import type { ENode } from "../equation"
-import { type Beat, type Walk, look, room } from "./kit"
-import { type Scene, type VisKey, boxVal, later, layout, resetBeat, say, startInput, CHALK, YELLOW } from "./scene"
+import { type Beat, type Walk, look, room, slipper } from "./kit"
+import { type Scene, type VisKey, boxVal, later, layout, resetBeat, startInput, CHALK, YELLOW } from "./scene"
 import { speak } from "./openboard"
 import { type PDot, type PeopleSpec, people } from "./people"
 import { type DCell, type DTableSpec, cells, dtable } from "./dtable"
@@ -41,17 +41,6 @@ function hook(S: Scene, fn: (S: Scene, key: string) => void) {
   if (S.pie?.tap) S.pie.onTap = fn
   // (a graph: an area by its name, a part of a line "line:part", a place "x,y")
   if (S.graph?.tap) S.onGraph = (S2, h) => fn(S2, h.area ?? (h.line !== undefined ? `${h.line}:${h.seg}` : `${h.x},${h.y}`))
-}
-/** A slip on the picture: what is wrong, and from the third one the next hint. */
-export const slipper = (walk?: Walk) => {
-  let n = 0
-  return (S: Scene, text: string) => {
-    const hint = ++n >= 3 && walk?.length ? walk[Math.min(n - 3, walk.length - 1)] : null
-    hint?.show?.(S)
-    say(S, hint ? hint.say : text, hint ? "calm" : "wrong", hint ? 600 : 4.4)
-    // (a hint is help too: the check counts it)
-    S.got.add("slipped")
-  }
 }
 const good = (S: Scene) => { S.note = null; S.flashGood = 1; S.touched = "graph" }
 
@@ -303,5 +292,5 @@ export const tallied = (rows: string[], n: number) => Object.fromEntries([...new
 
 /** Say something a little later, unless the beat has moved on. */
 export const sayLater = (S: Scene, secs: number, text: string) => later(S, secs, S2 => speak(S2, text))
-export { speak, cells, dtable, people }
+export { speak, cells, dtable, people, slipper }
 export type { DCell, DTableSpec, PDot, PeopleSpec }
