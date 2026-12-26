@@ -56,6 +56,8 @@ export interface PBox {
   lit?: boolean
   /** drawn as a bag, open at the top */
   bag?: boolean
+  /** with square corners: a part of a bar */
+  square?: boolean
   /** its name in this colour, full size however narrow it is (a mark on a scale) */
   tag?: string
 }

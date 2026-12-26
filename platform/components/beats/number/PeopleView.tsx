@@ -35,7 +35,7 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
     for (const b of q.boxes) {
       const e = clamp((S.time - b.t0) / 0.5, 0, 1)
       if (e <= 0) continue
-      const [x0, x1, y0, y1] = boxAt(S, b), a = g.P([x0, y1]), c = g.P([x1, y0]), col = b.col ?? CHALK, w = Math.max(0, c[0] - a[0]), h = Math.max(0, c[1] - a[1]), rx = Math.min(8, w / 4, h / 4)
+      const [x0, x1, y0, y1] = boxAt(S, b), a = g.P([x0, y1]), c = g.P([x1, y0]), col = b.col ?? CHALK, w = Math.max(0, c[0] - a[0]), h = Math.max(0, c[1] - a[1]), rx = b.square ? 0 : Math.min(8, w / 4, h / 4)
       const fill = live ? S.dl[`po:b-${b.id}`] ?? b.fill ?? 0.08 : b.fill ?? 0.08
       if (b.bag) {
         const B = bag(a, c), tap = live && P.tap === "box"

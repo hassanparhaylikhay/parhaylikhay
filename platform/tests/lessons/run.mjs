@@ -116,6 +116,7 @@ const LESSONS = [
   ["grouped", "estimating-the-mean"],
   ["scatter", "scatter-diagrams"], ["cumfreq", "cumulative-frequency"], ["cumread", "reading-cumulative-frequency"], ["hist", "histograms"], ["compare", "comparing-data"],
   ["chance", "probability"],
+  ["whole", "probabilities-add-up-to-1"],
   ["speed", "speed-time-graphs"],
   ["graphs", "graphs-of-functions"],
   ["sketch", "sketching-curves"],

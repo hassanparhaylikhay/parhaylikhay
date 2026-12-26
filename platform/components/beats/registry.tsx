@@ -88,6 +88,7 @@ import CumReadLesson from "./number/CumReadLesson"
 import HistLesson from "./number/HistLesson"
 import CompareLesson from "./number/CompareLesson"
 import ChanceLesson from "./number/ChanceLesson"
+import WholeLesson from "./number/WholeLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -714,6 +715,12 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Take counters out of a bag at random, pull a mark from impossible to certain, spin a spinner and pick out cards, and write each chance as a fraction, a decimal or a percentage, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/08/01",
     Lesson: ChanceLesson,
+  },
+  "probabilities-add-up-to-1": {
+    title: "Probabilities add up to 1",
+    description: "Line up the counters from a bag into a bar that is 1 long, then use it to find the probability that something doesn't happen, a probability missing from a table, and how many counters are in the bag, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/08/01",
+    Lesson: WholeLesson,
   },
 }
 

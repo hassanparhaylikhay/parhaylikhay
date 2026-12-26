@@ -48,18 +48,20 @@ export interface PAsk {
   walk: Walk
   /** the question asks for a fraction in its simplest form */
   lowest?: boolean
+  /** a decimal, not a number out of a number: `answer` is [0.4, 1] */
+  dec?: boolean
   then?: (S: Scene) => void
   wait?: number
 }
 /** A probability typed on one line. A right one that still has to be simplified stays, and the next line finishes it. */
 export function askP(id: string, text: string, board0: (S: Scene) => void, o: PAsk): Beat {
-  const [n, d] = o.answer, want = n / d, g = gcd(n, d) || 1
+  const [n, d] = o.answer, want = Number((n / d).toFixed(9)), g = o.dec ? 1 : gcd(n, d) || 1
   return {
     id, say: text,
     enter: S => {
       board0(S)
       startInput(S, {
-        kind: "alg", vars: [], algOps: ["×", "÷", "%"], pad: P_PAD, answer: want, typed: n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`,
+        kind: "alg", vars: [], algOps: ["×", "÷", "%"], pad: P_PAD, answer: want, typed: o.dec ? String(want) : n === 0 ? "0" : n === d ? "1" : o.lowest ? `${n / g}÷${d / g}` : `${n}÷${d}`,
         check: (S2, inp) => {
           const t = inp.value, v = algValue(t, {}), f = oneFrac(t), decimal = /[.%]/.test(t)
           if (v === null || !Number.isFinite(v)) return { v: "notyet", say: "That isn't finished yet." }
@@ -85,8 +87,8 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
           const hit = o.slips?.find(s => { const w = algValue(s.v, {}); return w !== null && near(v, w, decimal ? 0.005 : 1e-9) })
           if (hit) return { v: "wrong", say: hit.say }
           if (near(v, want * 100)) return { v: "wrong", say: "If you mean a percentage, put the $\\%$ sign after it." }
-          if (near(v, n) && n > 0) return { v: "wrong", say: `There are $${n}$ of them. Now write that out of $${d}$.` }
-          if (v > 1) return { v: "wrong", say: n && near(v, d / n) ? "That is upside down. How many there are altogether goes on the bottom." : "That is more than $1$, and a probability never is." }
+          if (!o.dec && near(v, n) && n > 0) return { v: "wrong", say: `There are $${n}$ of them. Now write that out of $${d}$.` }
+          if (v > 1) return { v: "wrong", say: !o.dec && n && near(v, d / n) ? "That is upside down. How many there are altogether goes on the bottom." : "That is more than $1$, and a probability never is." }
           return { v: "wrong", say: o.other }
         },
         onRight: S2 => o.then?.(S2),
@@ -94,9 +96,9 @@ export function askP(id: string, text: string, board0: (S: Scene) => void, o: PA
       const lead = o.lead ?? P("it")
       S.eqFn = S2 => {
         const inp = S2.input!, calc = inp.state === "right" && !oneFrac(inp.value) && !oneNum(inp.value)
-        const last = row([op("pe", "="), boxNode(S2), ...(calc ? [op("pe2", "="), atom("pv", /[.%]/.test(inp.value) ? String(Number(want.toFixed(4))) : lowTex(n, d))] : [])])
-        if (!S2.algLines.length) return row([atom("pl", lead), last])
-        return stack("pw", row([atom("pl", lead), op("pe0", "="), atom("p0", algTex(S2.algLines[0], undefined, true))]), last)
+        const last = [op("pe", "="), boxNode(S2), ...(calc ? [op("pe2", "="), atom("pv", o.dec || /[.%]/.test(inp.value) ? String(Number(want.toFixed(4))) : lowTex(n, d))] : [])]
+        if (!S2.algLines.length) return row([atom("pl", lead), ...last])
+        return stack("pw", row([atom("pl", lead), op("pe0", "="), atom("p0", algTex(S2.algLines[0], undefined, true))]), row(last))
       }
       look(S, ["eq", "keypad"])
     },
@@ -275,4 +277,48 @@ export function tapAll(id: string, text: string, right: number[], draw: (o: { on
     each: (S, found) => { const on = found.map(num), more = left(on); draw({ on, tap: more !== undefined, next: more })(S) },
     then: o.then,
   })
+}
+
+// ── the whole bar ────────────────────────────────────────────────────────
+
+/** One part of a bar that is 1 long: how long it is, its colour, the name under it and what is written in it. */
+export interface Part { id: string; v: number; col?: string; name?: string; tex?: string; fill?: number; lit?: boolean }
+export interface WholeO {
+  /** the whole of it is measured: 1, over the parts that are measured (from, to, what is written) */
+  one?: boolean
+  over?: { from: number; to: number; tex: string; col?: string }[]
+  /** room is kept for this many measures, so that the bar stays where it is when they come */
+  levels?: number
+  /** cut into this many equal parts */
+  cells?: number
+  /** counters in it: `per` in each of the first `of` cells; or in one line, a counter for each cell */
+  dots?: { id?: string; per?: number; cols: (string | undefined)[]; dur?: number }
+  /** something to pull at this place (0 to 1), in steps */
+  grip?: number
+  snap?: number
+  dur?: number
+}
+/** A bar that is 1 long, in parts that are as long as their probabilities. */
+export const whole = (parts: Part[], o: WholeO = {}) => (S: Scene) => {
+  const H = isCompact(S) ? 1.75 : 1.3, levels = Math.max(o.levels ?? 0, (o.over?.length ? 1 : 0) + (o.one ? 1 : 0)), per = o.dots?.per ?? 1, r = per > 1 ? Math.min(0.3, (H / per) * 0.36) : 0.4
+  let x = 0
+  const boxes = parts.map(p => { const x0 = x; x = Number((x + p.v * 10).toFixed(6)); return { id: `w-${p.id}`, x0, x1: x, y0: 0, y1: H, square: true, name: p.v > 0 ? p.name : undefined, tex: p.v > 0 ? p.tex : undefined, texAt: "in" as const, texCol: CHALK, ...(p.name && p.v > 0 && p.v < 0.14 && p.name.length < 6 ? { tag: CHALK } : {}), col: p.col ?? CHALK, fill: p.fill ?? (p.col ? 0.5 : 0.05), lit: p.lit, dur: o.dur ?? (o.grip === undefined ? 0.9 : 0.12) } })
+  const rule = (id: string, from: number, to: number, y: number, tex: string, col?: string) => ({ line: { id, a: [from * 10 + 0.04, y] as Vec, b: [to * 10 - 0.04, y] as Vec, heads: "both" as const, col: col ?? CHALK, w: 1.8 }, lab: { id, at: [(from + to) * 5, y + (tex.includes("frac") ? 0.85 : 0.62)] as Vec, tex, col: col ?? CHALK, size: tex.includes("frac") ? 0.95 : 1.1 } })
+  const rules = [...(o.over ?? []).map((q, i) => rule(`m${i}-${q.tex}`, q.from, q.to, H + 0.4, q.tex, q.col)), ...(o.one ? [rule("one", 0, 1, H + (o.over?.length ? 2 : 0.4), "1")] : [])]
+  people(S, {
+    boxes, r: 0.4,
+    dots: o.dots?.cols.map((col, i) => ({ id: `${o.dots!.id ?? "k"}${i}`, at: [Math.floor(i / per) + 0.5, (H * ((i % per) + 0.5)) / per] as Vec, col: col ?? CHALK, op: col ? 1 : 0.3, r, dur: o.dots!.dur })),
+    lines: [...rules.map(q => q.line), ...(o.cells ? Array.from({ length: o.cells - 1 }, (_, i) => ({ id: `cut${i}`, a: [((i + 1) * 10) / o.cells!, 0] as Vec, b: [((i + 1) * 10) / o.cells!, H] as Vec, w: 1.4, col: "#a8a59c" })) : [])],
+    labs: rules.map(q => q.lab),
+    view: [-0.15, 10.15, -0.1, H + 0.2 + levels * 1.35],
+    ...(o.grip === undefined ? {} : { grip: { at: [o.grip * 10, H / 2] as Vec, axis: "x" as const, lo: 0, hi: 10, snap: (o.snap ?? 0.05) * 10 } }),
+  })
+}
+/** The number a grip on that bar stands at. */
+export const gripV = (x: number) => Number((x / 10).toFixed(4))
+
+/** A crowd of counters (or people) in lines of `per`, from the top left: `col` says each one's colour, and the ones without a colour are dim. */
+export const crowd = (n: number, per: number, col: (i: number) => string | undefined, o: { id?: string; dur?: number } = {}) => (S: Scene) => {
+  const rows = Math.ceil(n / per)
+  people(S, { dots: Array.from({ length: n }, (_, i) => ({ id: `${o.id ?? "k"}${i}`, at: [i % per, rows - 1 - Math.floor(i / per)] as Vec, col: col(i) ?? "#6f6d66", dur: o.dur })), view: [-0.6, per - 0.4, -0.6, rows - 0.4], r: 0.4 })
 }
