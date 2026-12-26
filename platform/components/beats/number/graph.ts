@@ -46,7 +46,7 @@ export interface GLine {
   w?: number
 }
 /** A point the student can drag: `snap` says where a finger's place puts it (null: nowhere new). */
-export interface GDragPt { snap?: (x: number, y: number) => Vec | null }
+export interface GDragPt { snap?: (x: number, y: number) => Vec | null; /** a finger put down anywhere on the graph brings it there */ any?: boolean }
 export interface GPt {
   id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean; /** it flies down from this column of the table */ from?: number
   /** the student drags it (yellow, with a breathing halo) */
@@ -59,6 +59,8 @@ export interface GPt {
   ring?: string
   /** its label is a phrase (words with $maths$) */
   phrase?: boolean
+  /** dashed lines from it down to the bottom axis and across to the side, wherever it is dragged */
+  guide?: string
 }
 /** A table of values over the graph, as the paper prints it: x along the top row, y under it. */
 export interface GTable { xs: string[]; ys: (string | null)[]; /** cells (by column) waiting for a value: they breathe */ lit?: number[]; /** cells that match: they glow green */ ok?: number[]; t0: number }
@@ -168,6 +170,10 @@ export interface Graph {
   /** a chart: bigger writing, and (when its small lines are too close to count) a tap to look closer */
   big: boolean
   lens: GLens | null
+  /** a line held by two points: a thin line from each cross to it, blue from the ones above it and orange from the ones below, and how many of each there are (`up`: it goes up from left to right) */
+  gaps: { ends: [string, string]; up: boolean } | null
+  /** nothing to look closer at now (something is being placed on it) */
+  noLens: boolean
   /** when it was drawn in (its grid lines grow out from the axes) */
   born: number
   /** where a test should drag a point to (id: "x,y") */
@@ -205,6 +211,8 @@ export interface GraphSpec {
   square?: boolean
   big?: boolean
   dragWant?: Record<string, string>
+  gaps?: Graph["gaps"]
+  noLens?: boolean
 }
 
 const sameVecs = (a: Vec[], b: Vec[]) => a.length === b.length && a.every((p, i) => Math.abs(p[0] - b[i][0]) < 1e-9 && Math.abs(p[1] - b[i][1]) < 1e-9)
@@ -286,7 +294,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
     ruler: o.ruler ? { ...o.ruler, turn: o.ruler.turn ?? true, m: old?.ruler?.turn && old.ruler.at[0] === o.ruler.at[0] && old.ruler.at[1] === o.ruler.at[1] && o.ruler.turn !== false ? old.ruler.m : o.ruler.m, t0: old?.ruler && old.ruler.at[0] === o.ruler.at[0] ? old.ruler.t0 : t(o.ruler.at0) } : null,
     handle: o.handle ? { ...o.handle, col: o.handle.col ?? "#fff067" } : null, pen: null, move: null,
     tap: o.tap ?? null, snap: o.snap ?? [o.xm || o.xs, o.ym || o.ys], want: o.want,
-    square: !!o.square, big: !!o.big, lens: old?.lens ?? null, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
+    square: !!o.square, big: !!o.big, lens: o.noLens ? null : old?.lens ?? null, gaps: o.gaps ?? null, noLens: !!o.noLens, born: old?.square === !!o.square ? old.born : S.time, dragWant: o.dragWant,
     vis: old ? old.vis : spring(),
     going,
   }
@@ -445,6 +453,13 @@ export function linePts(S: Scene, G: Graph, l: GLine): Vec[] {
   }
   if (l.ext && ps.length >= 2) return extend(G, ps[0], ps[ps.length - 1])
   return ps
+}
+/** How far above the line each cross is drawn now (`gaps`), and where the line is under it. */
+export function gapsNow(S: Scene, G: Graph): { id: string; x: number; y: number; on: number; up: number }[] {
+  const a = G.gaps && ptById(S, G, G.gaps.ends[0]), b = G.gaps && ptById(S, G, G.gaps.ends[1])
+  if (!a || !b || Math.abs(a.at[0] - b.at[0]) < 1e-9) return []
+  const m = (b.at[1] - a.at[1]) / (b.at[0] - a.at[0])
+  return G.pts.filter(q => q.cross && !q.drag && S.time >= q.t0).map(q => { const [x, y] = ptAt(S, q), on = a.at[1] + m * (x - a.at[0]); return { id: q.id, x, y, on, up: y - on } })
 }
 /** A step's two corners now: from its points (as they are drawn), else its own a and b. */
 export function triEnds(S: Scene, G: Graph, r: GTri): { a: Vec; b: Vec; va: Vec; vb: Vec } {
@@ -784,6 +799,13 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     out.push({ key: "g-r0", tex: G.road.names[0], col: QUIET, at: [g.road.x0, g.road.y - sz * 1.25], size: sz * 1.15, op, phrase: true, exact: true })
     out.push({ key: "g-r1", tex: G.road.names[1], col: QUIET, at: [g.road.x1, g.road.y - sz * 1.25], size: sz * 1.15, op, phrase: true, exact: true })
   }
+  if (G.gaps) {
+    // how many crosses are on each side of the line, written on that side of it
+    const gs = gapsNow(S, G), hair = (G.y1 - G.y0) * 0.004, n = gs.filter(q => q.up > hair).length, m = gs.filter(q => q.up < -hair).length
+    const e = op * fadeIn(Math.max(0, ...G.lines.map(l => l.t0 + l.dur))), up = G.gaps.up, w = sz * 2.6
+    out.push({ key: "gap-a", tex: `$${n}$ above`, phrase: true, col: "#00abfa", at: [up ? g.X0 + w : g.X1 - w, g.Y0 + sz * 1.1], size: sz * 1.1, op: e, exact: true })
+    out.push({ key: "gap-b", tex: `$${m}$ below`, phrase: true, col: "#ff822c", at: [up ? g.X1 - w : g.X0 + w, g.Y1 - sz * 1.1], size: sz * 1.1, op: e, exact: true })
+  }
   if (G.big) lensLabels(S, G, g, op, out)
 }
 /** Does a segment pass through a box (shrunk a little, so a line only grazing its edge does not count)? */
@@ -976,6 +998,8 @@ export function graphDown(S: Scene, p: Vec, L: Layout, touch: boolean): GDrag | 
       if (d < tol + 10 && d < bd) { bd = d; best = q }
     }
     if (best) return `pt:${best.id}`
+    const free = G.pts.find(q => q.drag?.any)
+    if (free && p[0] > g.X0 - 20 && p[0] < g.X1 + 20 && p[1] > g.Y0 - 20 && p[1] < g.Y1 + 20) { ptTo(S, G, g, p, free.id); return `pt:${free.id}` }
   }
   if (G.handle) {
     const h = g.P(G.handle.x, G.handle.y)

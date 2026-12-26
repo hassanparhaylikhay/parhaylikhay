@@ -36,7 +36,7 @@ export function Tex({ tex, className, style }: { tex: string; className?: string
 
 type Bit = { tex: string } | { words: string }
 /** What is written touching a formula and must not be left alone on the next line: a full stop or question mark, "-axis", the s of "xs". */
-const TAIL = /^(?:[.,;:?!%)\]’”]+|-[a-z]+[.,;:?!)]*|s(?![a-z]))/
+const TAIL = /^(?:[.,;:?!%)\]’”]+|-[a-z]+[.,;:?!)]*|(?:s|st|nd|rd|th)(?![a-z])[.,;:?!)]*)/
 const HEAD = /[([“‘]$/
 
 /** A wide gap (an em space), where a line may end. */

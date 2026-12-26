@@ -2,7 +2,7 @@
 
 import type { Vec } from "../geometry"
 import { type Scene, type Layout, BLUE, CHALK, YELLOW, clamp, smooth, drawnBox } from "./scene"
-import { type People, PGONE, boxAt, dotAt, gripAt, peopleGeom } from "./people"
+import { type People, PGONE, boxAt, canTap, dotAt, gripAt, peopleGeom } from "./people"
 
 const LINE = "#888780"
 const breathe = (lo: number, hi: number, dur = "1.7s") => <animate attributeName="opacity" values={`${lo};${hi};${lo}`} dur={dur} repeatCount="indefinite" />
@@ -45,11 +45,11 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
         // an item of a list: a ring round the one looked at, a line through the ones that are done
         const w = ((d.wide ?? P.r * 2) * g.u) / 2, h = Math.min(P.r * g.u, g.sz * 0.95)
         if (d.ring) out.push(<rect key={`r${d.id}`} x={c[0] - w} y={c[1] - h} width={2 * w} height={2 * h} rx={h * 0.6} fill={d.ring} fillOpacity={0.14} stroke={d.ring} strokeWidth={2} opacity={e} />)
-        else if (live && P.tap === "dot" && !d.cross && (d.op ?? 1) >= 0.99) out.push(<rect key={`ht${d.id}`} x={c[0] - w} y={c[1] - h} width={2 * w} height={2 * h} rx={h * 0.6} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.05, 0.4)}</rect>)
+        else if (live && P.tap === "dot" && canTap(P, d) && !d.cross && (d.op ?? 1) >= 0.99) out.push(<rect key={`ht${d.id}`} x={c[0] - w} y={c[1] - h} width={2 * w} height={2 * h} rx={h * 0.6} fill="none" stroke={YELLOW} strokeWidth={1.5}>{breathe(0.05, 0.4)}</rect>)
         if (d.cross) out.push(<line key={`x${d.id}`} x1={c[0] - w * 0.8} y1={c[1] + h * 0.45} x2={c[0] + w * 0.8} y2={c[1] - h * 0.45} stroke={col === BLUE ? "#a8a59c" : col} strokeWidth={1.8} strokeLinecap="round" opacity={0.9 * e} />)
         continue
       }
-      const can = live && !held && P.drag.includes(d.id), tap = live && P.tap === "dot" && !d.cross && !d.id.startsWith("_") && (d.op ?? 1) >= 0.99
+      const can = live && !held && P.drag.includes(d.id), tap = live && P.tap === "dot" && !d.cross && canTap(P, d) && (d.op ?? 1) >= 0.99
       if (can || up) over.push(<circle key={`hh${d.id}`} cx={c[0]} cy={c[1]} r={r + 5} fill="none" stroke={YELLOW} strokeWidth={3} opacity={up ? 0.8 : undefined}>{up ? null : breathe(0.25, 0.85, "1.6s")}</circle>)
       else if (tap) out.push(<circle key={`ht${d.id}`} cx={c[0]} cy={c[1]} r={r + 3.5} fill="none" stroke={YELLOW} strokeWidth={2}>{breathe(0.05, 0.5)}</circle>)
       const shape = d.part !== undefined && d.part < 1 ? { d: part(c, r, d.part) } : null

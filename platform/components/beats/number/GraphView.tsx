@@ -1,8 +1,8 @@
 "use client"
 
 import type { Vec } from "../geometry"
-import { type Scene, type Layout, GRID, BLUE, YELLOW, PINK, GREEN, clamp, smooth, drawnBox } from "./scene"
-import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, GONE } from "./graph"
+import { type Scene, type Layout, GRID, BLUE, YELLOW, PINK, GREEN, ORANGE, clamp, smooth, drawnBox } from "./scene"
+import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, gapsNow, GONE } from "./graph"
 
 const AXIS = "#888780"
 const MAJOR = "#3b4247"
@@ -256,6 +256,9 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
       const xm = (xa + xb) / 2, w = ((xb - xa) / 2) * e
       out.push(<path key={`sp${s.id}`} d={`M ${xm - w} ${y + d + h} L ${xm - w} ${y + d} L ${xm + w} ${y + d} L ${xm + w} ${y + d + h}`} stroke={s.col} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />)
     }
+    // from each cross to the line being moved: blue from the ones above it, orange from the ones below
+    const gaps = new Map(gapsNow(S, G).map(q => [q.id, q]))
+    for (const q of gaps.values()) { const a = P(q.x, q.y), b = P(q.x, q.on); out.push(<line key={`gap${q.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={q.up >= 0 ? BLUE : ORANGE} strokeWidth={1.8} strokeOpacity={0.55} />) }
     // points: dots, or crosses as the papers mark them
     for (const q of G.pts) {
       const fly = q.from !== undefined && g.table ? smooth(clamp((S.time - q.t0) / 0.9, 0, 1)) : 1
@@ -266,14 +269,21 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
       const src = q.from !== undefined && g.table ? [g.table.cx(q.from), g.table.cy(1)] : [qx, qy]
       const px = src[0] + (qx - src[0]) * fly, py = src[1] + (qy - src[1]) * fly
       const k = 1 + 0.4 * Math.sin(Math.PI * u)
+      if (q.guide) {
+        // where it is along the bottom and up the side, as the student moves it
+        const d = `M ${px} ${P(0, yAx)[1]} L ${px} ${py} L ${P(xAx, 0)[0]} ${py}`
+        out.push(<path key={`pg${q.id}`} d={d} fill="none" stroke={q.guide} strokeWidth={1.8} strokeOpacity={0.85 * u} strokeDasharray="6 5" />)
+        out.push(<circle key={`pgx${q.id}`} cx={px} cy={P(0, yAx)[1]} r={4} fill={q.guide} opacity={u} />, <circle key={`pgy${q.id}`} cx={P(xAx, 0)[0]} cy={py} r={4} fill={q.guide} opacity={u} />)
+      }
       if (q.ring) out.push(<circle key={`pr${q.id}`} cx={px} cy={py} r={15} fill="none" stroke={q.ring} strokeWidth={2.4} opacity={u}>{breathe(0.35, 1, "1.4s")}</circle>)
       if (q.drag) {
         // a point to drag: yellow, with a breathing halo (bigger while held)
         const held = S.drag?.kind === "graph" && S.drag.what === `pt:${q.id}`
         out.push(<circle key={`ph${q.id}`} cx={px} cy={py} r={held ? 22 : 17} fill={YELLOW} fillOpacity={held ? 0.2 : 0.14} opacity={u}>{held ? null : breathe(0.45, 1, "1.6s")}</circle>)
-        out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={8 * k} fill={YELLOW} opacity={u} />)
-      } else if (q.cross) out.push(<path key={`pt${q.id}`} d={`M ${px - 6 * k} ${py - 6 * k} L ${px + 6 * k} ${py + 6 * k} M ${px - 6 * k} ${py + 6 * k} L ${px + 6 * k} ${py - 6 * k}`} stroke={q.col} strokeWidth={2.6} strokeLinecap="round" opacity={u} />)
-      else out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={(G.square ? 6 : 5.5) * k} fill={q.col} opacity={u}>{q.pulse ? breathe(0.5, 1, "1.4s") : null}</circle>)
+        if (!q.cross) out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={8 * k} fill={YELLOW} opacity={u} />)
+      }
+      if (q.cross) out.push(<path key={`pt${q.id}`} d={`M ${px - 6 * k} ${py - 6 * k} L ${px + 6 * k} ${py + 6 * k} M ${px - 6 * k} ${py + 6 * k} L ${px + 6 * k} ${py - 6 * k}`} stroke={gaps.has(q.id) && gaps.get(q.id)!.up < 0 ? ORANGE : q.drag ? YELLOW : q.col} strokeWidth={2.6} strokeLinecap="round" opacity={u} />)
+      else if (!q.drag) out.push(<circle key={`pt${q.id}`} cx={px} cy={py} r={(G.square ? 6 : 5.5) * k} fill={q.col} opacity={u}>{q.pulse ? breathe(0.5, 1, "1.4s") : null}</circle>)
     }
   }
   if (!G0.square) out.push(<clipPath key="gclipdef" id="pl-gclip"><rect x={g.X0 - 3} y={g.Y0 - 3} width={g.W + 6} height={g.H + 6} /></clipPath>)

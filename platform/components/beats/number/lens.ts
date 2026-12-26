@@ -16,7 +16,7 @@ const CLEAR = 5
 export interface GLens { /** the place looked at */ at: Vec; t0: number }
 
 /** Are the small lines too close to count? */
-export const needsLens = (G: Graph, g: GGeom) => G.big && !g.none && ((G.ym > 0 && G.ym * g.uy < CLEAR) || (G.xm > 0 && G.xm * g.ux < CLEAR))
+export const needsLens = (G: Graph, g: GGeom) => G.big && !G.noLens && !g.none && ((G.ym > 0 && G.ym * g.uy < CLEAR) || (G.xm > 0 && G.xm * g.ux < CLEAR))
 
 /** Where the lens is, and how its part of the graph sits in it. */
 export function lensGeom(G: Graph, g: GGeom, at: Vec): { box: Rect; cell: [number, number, number, number]; P: (x: number, y: number) => Vec } {

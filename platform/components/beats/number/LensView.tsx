@@ -31,6 +31,7 @@ export default function LensView({ S, L }: { S: Scene; L: Layout }) {
         <g clipPath="url(#lens-clip)">
           {G.areas.filter(a => a.edge !== false).map(a => <path key={a.id} d={`${path(areaNow(S, G, a).map(p => P(p[0], p[1])))} Z`} fill={a.col} fillOpacity={0.26} stroke={a.col} strokeWidth={2.2} />)}
           {G.lines.map(l => { const ps = linePts(S, G, l).map(p => P(p[0], p[1])); return ps.length > 1 ? <path key={l.id} d={path(ps)} fill="none" stroke={l.col} strokeWidth={2.6} strokeDasharray={l.dash ? "7 6" : undefined} strokeLinecap="round" /> : null })}
+          {G.pts.filter(q => q.guide).map(q => { const p = P(q.x, q.y); return <path key={`g${q.id}`} d={`M ${p[0]} ${P(0, G.y0)[1]} L ${p[0]} ${p[1]} L ${P(G.x0, 0)[0]} ${p[1]}`} fill="none" stroke={q.guide} strokeWidth={2} strokeDasharray="6 5" /> })}
           {G.pts.map(q => { const p = P(q.x, q.y); return q.cross ? <path key={q.id} d={`M ${p[0] - 6} ${p[1] - 6} L ${p[0] + 6} ${p[1] + 6} M ${p[0] - 6} ${p[1] + 6} L ${p[0] + 6} ${p[1] - 6}`} stroke={q.col} strokeWidth={2.6} strokeLinecap="round" /> : <circle key={q.id} cx={p[0]} cy={p[1]} r={6} fill={q.col} /> })}
         </g>
       </g>

@@ -79,6 +79,9 @@ import PropLesson from "./number/PropLesson"
 import SortingLesson from "./number/SortingLesson"
 import BarsLesson from "./number/BarsLesson"
 import PieLesson from "./number/PieLesson"
+import AveragesLesson from "./number/AveragesLesson"
+import TablesLesson from "./number/TablesLesson"
+import GroupedLesson from "./number/GroupedLesson"
 import TravelLesson from "./number/TravelLesson"
 import SpeedLesson from "./number/SpeedLesson"
 import GraphsLesson from "./number/GraphsLesson"
@@ -650,6 +653,24 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Give everyone an equal slice of a circle and find out where the angles come from. Draw a pie chart with a protractor, go back from an angle to the number of people, and see why two pie charts can fool you, with past paper questions and a check at the end.",
     topicHref: "/dashboard/maths/09/04",
     Lesson: PieLesson,
+  },
+  "mean-median-mode": {
+    title: "Mean, median, mode and range",
+    description: "Share sweets equally to see what a mean is, stand people in order to find the one in the middle, and find out which average to trust when one number is very big, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/03",
+    Lesson: AveragesLesson,
+  },
+  "averages-from-a-table": {
+    title: "Averages from a table",
+    description: "Count ten students into a table, then find the mode, the median and the mean from it, and work back from a mean to a missing number, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/03",
+    Lesson: TablesLesson,
+  },
+  "estimating-the-mean": {
+    title: "Estimating the mean",
+    description: "See what a grouped table hides, use the middle of each group to estimate the mean, and find the modal class and the group with the median, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/09/03",
+    Lesson: GroupedLesson,
   },
 }
 

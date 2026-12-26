@@ -687,6 +687,8 @@ export interface NumInput {
   /** multi boxes that take a decimal point, and ones that take a minus in front (a power of ten) */
   boxDec?: boolean[]
   boxNeg?: boolean[]
+  /** multi boxes that may be left empty (working the student can write down or not) */
+  boxOpt?: boolean[]
   /** a decimal point may be typed */
   dec?: boolean
   /** × and ÷ may be typed: the keypad works the calculation out (2 × 2 × 7, 40 ÷ 8) */
@@ -4966,13 +4968,13 @@ function typeMulti(S: Scene, inp: NumInput, key: string) {
   const f = inp.focus
   if (key === "left" || key === "right") { inp.focus = clamp(f + (key === "left" ? -1 : 1), 0, inp.boxes.length - 1); return }
   if (key === "go") {
-    if (!inp.boxes[f]) return
+    if (!inp.boxes[f] && !inp.boxOpt?.[f]) return
     if (inp.stale) inp.stale[f] = false
     // on to the next box to fill, or to look at again after a wrong answer (after this one first); none left: check
     const after = inp.boxes.findIndex((b, i) => i > f && (!b || !!inp.stale?.[i]))
-    const any = inp.boxes.findIndex(b => !b)
+    const any = inp.boxes.findIndex((b, i) => !b && !inp.boxOpt?.[i])
     if (after >= 0 || any >= 0) { inp.focus = after >= 0 ? after : any; return }
-    const open = inp.boxes.findIndex(b => Number.isNaN(boxVal(b)))
+    const open = inp.boxes.findIndex((b, i) => Number.isNaN(boxVal(b)) && !(b === "" && inp.boxOpt?.[i]))
     if (open >= 0) { inp.focus = open; say(S, "That box isn't finished yet.", "calm", 3); return }
     check(S, inp)
     return

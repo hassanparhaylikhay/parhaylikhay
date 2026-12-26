@@ -23,11 +23,12 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
 import type { Vec } from "../geometry"
-import { type Scene, BLUE, CHALK, PINK, QUIET, YELLOW, isCompact, resetBeat } from "./scene"
+import { type Scene, BLUE, CHALK, PINK, QUIET, YELLOW, resetBeat } from "./scene"
 import { type Beat, type Walk, ask, askFrac, inQuestion, look, pickBeat, qIntro, room, watch, withSay } from "./kit"
-import { type GArea, type GLine, graph } from "./graph"
+import { type GArea, graph } from "./graph"
 import { type PBox, type PDot, type PLab, type PLine, people } from "./people"
-import { type DCell, dtable } from "./dtable"
+import type { DCell } from "./dtable"
+import { type Chart, bars, box4, table2, tick } from "./barchart"
 import { checkUp, lookBack, onlyAfter, ownQ, pictured, tracked } from "./open-kit"
 import { fillTable, inTable, keys, pic, pullBars, slipper, speak, still, tapOn } from "./stat-kit"
 
@@ -35,36 +36,6 @@ const words = (t: string) => `\\text{${t}}`
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 /** "how many = [box]" */
 const eqBox = (lead: string) => (_S: Scene, box: ENode) => row([atom("ql", words(lead)), op("qe", "="), box])
-
-// ── a bar chart on graph paper ───────────────────────────────────────────
-
-interface Chart { names: string[]; top: number; ys: number; ym?: number; x: string; y?: string; /** how wide each bar and each gap is */ bar?: number | number[]; gap?: number; /** numbers written up the side in place of the scale's own */ ticks?: [number, string][] }
-interface ChartO { lit?: number[]; /** the bars with their heights written over them */ tex?: number[]; ok?: number[]; tap?: boolean; want?: string[]; /** the bar being pulled up */ pull?: number | null; /** a dashed line from the top of this bar across to the scale */ across?: number; /** a part of the scale that is lit */ strip?: [number, number]; col?: string }
-const tick = (t: string, v: number) => (/^\d+$/.test(t) ? { v, tex: t } : { v, tex: t, phrase: true })
-/** Bar i's left and right edges. */
-const edges = (C: Chart, i: number): Vec => { const w = (k: number) => (Array.isArray(C.bar) ? C.bar[k] : C.bar ?? 1), g = C.gap ?? 0.6; let x = g; for (let k = 0; k < i; k++) x += w(k) + g; return [x, x + w(i)] }
-const box4 = (x0: number, x1: number, y0: number, y1: number): Vec[] => [[x0, y0], [x0, y1], [x1, y1], [x1, y0]]
-function bars(C: Chart, hs: (number | null)[], o: ChartO = {}) {
-  return (S: Scene) => {
-    const n = C.names.length, W = edges(C, n - 1)[1] + (C.gap ?? 0.6), mid = (i: number) => sum(edges(C, i)) / 2
-    const areas: (Omit<GArea, "t0"> & { at?: number })[] = hs.flatMap((h, i) => {
-      if (h === null) return []
-      const [x0, x1] = edges(C, i), lit = o.lit?.includes(i)
-      return [{ id: `b${i}`, pts: box4(x0, x1, 0, h), col: lit ? YELLOW : o.col ?? BLUE, op: lit ? 0.42 : 0.32, rise: true, glide: true, at: 0.3 + i * 0.12, ...(o.tex?.includes(i) ? { tex: String(h), labAt: [mid(i), h + C.top * 0.045] as Vec } : {}) }]
-    })
-    if (o.strip) areas.unshift({ id: "strip", pts: box4(0, W, o.strip[0], o.strip[1]), col: YELLOW, op: 0.14, edge: false })
-    const lines: (Omit<GLine, "t0" | "dur"> & { dur?: number })[] = o.across === undefined ? [] : [{ id: `ac${o.across}`, pts: [[edges(C, o.across)[0], hs[o.across]!], [0, hs[o.across]!]], col: YELLOW, dash: true, dur: 0.9 }]
-    graph(S, {
-      x0: 0, x1: W, y0: 0, y1: C.top, xs: W, ys: C.ys, ym: C.ym, xName: C.x, yName: C.y ?? "Frequency", big: true,
-      xTicks: C.names.map((t, i) => tick(t, mid(i))), ...(C.ticks ? { yTicks: C.ticks.map(([v, tex]) => ({ v, tex })) } : {}),
-      areas, lines, ...(o.tap ? { tap: "area" as const, want: o.want } : {}),
-      ...(o.pull != null ? { handle: { x: mid(o.pull), y: hs[o.pull] ?? 0, lo: 0, hi: C.top, snap: 1, glide: true } } : {}),
-    })
-  }
-}
-/** The table of a chart: a name over each number, or beside it when the table stands by the chart. */
-const table2 = (head: string, names: string[], f: (i: number) => DCell | number | null, y = "Frequency") => (S: Scene) =>
-  dtable(S, { across: !S.beside || isCompact(S), heads: [{ id: "k", head }, { id: "f", head: y }], rows: names.map((t, i) => ({ id: `r${i}`, cells: [/^\d+$/.test(t) ? { tex: t } : { tex: t, phrase: true }, f(i)] })) })
 
 /** The table stands by the chart (over it on a phone). */
 const byIt = (S: Scene) => { pic(S); S.beside = 0.32 }

@@ -78,6 +78,9 @@ const PICKS = {
   "sorting-data": "c1",
   "bar-charts": "fb-stack",
   "pie-charts": "sl-name",
+  "mean-median-mode": "md-name",
+  "averages-from-a-table": "mn-fam",
+  "estimating-the-mean": "m-15",
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -121,7 +124,7 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
-  "sorting-data",
+  "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",

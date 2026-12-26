@@ -171,7 +171,7 @@ export function dtableLabels(S: Scene, L: Layout, out: Lab[]) {
     if (c?.box !== undefined && S.input?.kind === "multi") {
       const inp = S.input, tex = boxTex(inp, c.box), was = inp.state === "wrong" && !inp.okBox?.[c.box], q = mid(g.rect(i, j))
       const sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0
-      if (tex) out.push({ key: `dtc-${r.id}-${T.heads[j].id}-${tex}`, tex, col: was ? QUIET : inp.state === "right" ? GREEN : CHALK, at: [q[0] + sway, q[1]], size: g.sz, op: op * clamp(g.hOf(j) * 2 - 1, 0, 1), exact: true })
+      if (tex) out.push({ key: `dtc-${r.id}-${T.heads[j].id}-${tex}`, tex, col: was ? QUIET : inp.state === "right" ? GREEN : CHALK, at: [q[0] + sway, q[1]], size: g.sz * Math.min(1, (g.rect(i, j).x1 - g.rect(i, j).x0 - 10) / Math.max(1, plainLen(`$${tex}$`) * RATIO * 1.12 * g.sz)), op: op * clamp(g.hOf(j) * 2 - 1, 0, 1), exact: true })
       return
     }
     if (!c || c.box !== undefined || c.tex === undefined || c.tex === "") return

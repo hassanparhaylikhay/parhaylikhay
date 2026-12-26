@@ -35,6 +35,8 @@ export interface PDot {
   /** only what is written on it, as in a printed list (a phrase, with `word`), `wide` across for a finger */
   bare?: boolean
   wide?: number
+  /** it comes in here, then glides to its place (a number copied from a list) */
+  start?: Vec
 }
 export interface PBox {
   id: string
@@ -52,6 +54,8 @@ export interface PBox {
   dash?: boolean
   /** the student should look at it */
   lit?: boolean
+  /** its name in this colour, full size however narrow it is (a mark on a scale) */
+  tag?: string
 }
 export interface PLine { id: string; a: Vec; b: Vec; col?: string; w?: number; dash?: boolean; heads?: "end" | "both" }
 export interface PLab { id: string; at: Vec; tex: string; col?: string; size?: number; phrase?: boolean; pulse?: boolean; /** it is written from `at` to the right (or ends there), no bigger than the dots beside it, not centred on it */ from?: "left" | "right" }
@@ -72,6 +76,8 @@ export interface People {
   tap: "dot" | "box" | null
   /** the dots that can be carried */
   drag: string[]
+  /** only these can be tapped (left out: every one) */
+  only?: string[]
   grip: PGrip | null
   /** what a test does next: "dot:a", "box:bus" (a tap), "a>bus" (carried there), "grip:4" */
   want?: string
@@ -87,7 +93,7 @@ export interface PeopleSpec {
   /** the part of the picture kept in view: left, right, bottom, top */
   view: [number, number, number, number]
   r?: number
-  tap?: People["tap"]; drag?: string[]; grip?: PGrip; want?: string
+  tap?: People["tap"]; only?: string[]; drag?: string[]; grip?: PGrip; want?: string
   onTap?: People["onTap"]; onDrop?: People["onDrop"]; onGrip?: People["onGrip"]
 }
 /** Seconds what is taken off takes to fade. */
@@ -113,7 +119,7 @@ export function people(S: Scene, o: PeopleSpec): People {
   const T = S.time
   const dots = (o.dots ?? []).map((d): DotR => {
     const w = old?.dots.find(q => q.id === d.id)
-    if (!w) return { ...d, t0: T + (d.wait ?? 0.25), from: d.at, m0: 0, md: 0.01 }
+    if (!w) return { ...d, t0: T + (d.wait ?? (d.start ? 0 : 0.25)), ...(d.start ? { from: d.start, m0: T + (d.wait ?? 0) + 0.1, md: d.dur ?? 0.8 } : { from: d.at, m0: 0, md: 0.01 }) }
     const still = w.at[0] === d.at[0] && w.at[1] === d.at[1]
     return { ...d, t0: w.t0, ...(still ? { from: w.from, m0: w.m0, md: w.md } : { from: dotAt(S, w), m0: T + (d.wait ?? 0), md: d.dur ?? 0.9 }) }
   })
@@ -139,7 +145,7 @@ export function people(S: Scene, o: PeopleSpec): People {
   const P: People = {
     dots, boxes, lines, labs, going,
     x0: o.view[0], x1: o.view[1], y0: o.view[2], y1: o.view[3], r: o.r ?? 0.4,
-    tap: o.tap ?? null, drag: o.drag ?? [], grip: o.grip ?? null, want: o.want,
+    tap: o.tap ?? null, drag: o.drag ?? [], only: o.only, grip: o.grip ?? null, want: o.want,
     onTap: o.onTap, onDrop: o.onDrop, onGrip: o.onGrip,
     vis: old ? old.vis : spring(),
   }
@@ -184,6 +190,9 @@ export function peopleStep(S: Scene, ez: (key: string, to: number, f?: number) =
   }
 }
 
+/** Is this one of the dots that can be tapped? */
+export const canTap = (P: People, d: PDot) => !d.id.startsWith("_") && (!P.only || P.only.includes(d.id))
+
 // ── tapping, carrying, pulling ───────────────────────────────────────────
 
 const screen = (S: Scene, P: People, L: Layout) => peopleGeom(S, P, drawnBox(S, L, "people"))
@@ -191,7 +200,7 @@ const screen = (S: Scene, P: People, L: Layout) => peopleGeom(S, P, drawnBox(S, 
 function dotNear(S: Scene, P: People, g: PGeom, p: Vec, reach: number, of?: string[]): string | null {
   let best: string | null = null, bd = reach
   for (const d of P.dots) {
-    if (of ? !of.includes(d.id) : d.id.startsWith("_")) continue
+    if (of ? !of.includes(d.id) : !canTap(P, d)) continue
     const c = g.P(dotAt(S, d))
     const q = d.wide ? Math.hypot(Math.max(0, Math.abs(p[0] - c[0]) - (d.wide * g.u) / 2), Math.max(0, Math.abs(p[1] - c[1]) - P.r * g.u)) : dist(p, c) - (d.r ?? P.r) * g.u
     if (q < bd) { bd = q; best = d.id }
@@ -279,17 +288,20 @@ export function peopleLabels(S: Scene, L: Layout, out: Lab[]) {
     for (const d of set.dots) {
       if (!d.tex && !d.word) continue
       const at = g.P(dotAt(S, d)), r = (d.r ?? P.r) * g.u, e = f * op * clamp((S.time - d.t0) / 0.4, 0, 1) * (S.dl[`po:${d.id}`] ?? 1)
-      if (d.bare) { out.push({ key: `${tag}pd-${d.id}`, tex: d.word ?? d.tex ?? "", col: d.col ?? CHALK, at, size: Math.min(g.sz * (d.word ? 1 : 1.12), P.r * g.u * 1.7), op: e * (d.cross ? 0.42 : 1), exact: true, phrase: !!d.word }); continue }
-      if (d.tex) out.push({ key: `${tag}pd-${d.id}`, tex: d.tex, col: d.empty ? CHALK : "#0d1216", at, size: r * (plainLen(d.tex) > 2 ? 0.78 : 1.05), op: e, exact: true })
+      if (d.bare) { out.push({ key: `${tag}pd-${d.id}`, tex: d.word ?? d.tex ?? "", col: d.col ?? CHALK, at, size: Math.min(g.sz * (d.word ? 1 : isCompact(S) ? 1.12 : 1.36), P.r * g.u * 1.7), op: e * (d.cross ? 0.42 : 1), exact: true, phrase: !!d.word }); continue }
+      if (d.tex) out.push({ key: `${tag}pd-${d.id}`, tex: d.tex, col: d.empty || d.cross ? CHALK : "#0d1216", at, size: r * (plainLen(d.tex) > 2 ? 0.78 : 1.05), op: d.cross ? Math.max(e, 0.8 * op) : e, exact: true })
       if (d.word) out.push({ key: `${tag}pw-${d.id}`, tex: d.word, col: CHALK, at: [at[0], at[1] + r + g.sz * 0.95], size: g.sz * 1.05, op: e, exact: true, phrase: true })
     }
+    // (boxes side by side have their names in one size: the longest one decides)
+    const longest = new Map<string, number>()
+    for (const b of set.boxes) if (b.name && !b.tag && b.nameAt !== "left") { const k = `${b.nameAt}${(b.x1 - b.x0).toFixed(3)}`; longest.set(k, Math.max(longest.get(k) ?? 0, plainLen(b.name))) }
     for (const b of set.boxes) {
       const [x0, x1, y0, y1] = boxAt(S, b), a = g.P([x0, y1]), c = g.P([x1, y0]), e = f * op * clamp((S.time - b.t0) / 0.5, 0, 1)
       if (b.name) {
         const at = b.nameAt ?? "bottom", n = plainLen(b.name)
-        const size = at === "left" ? g.sz : clamp((c[0] - a[0] + 10) / (n * 0.54), g.sz * 0.66, g.sz)
+        const size = at === "left" || b.tag ? g.sz : clamp((c[0] - a[0] + 10) / ((longest.get(`${b.nameAt}${(b.x1 - b.x0).toFixed(3)}`) ?? n) * 0.54), g.sz * 0.66, g.sz)
         const p: Vec = at === "bottom" ? [(a[0] + c[0]) / 2, c[1] + g.sz * 0.98] : at === "top" ? [(a[0] + c[0]) / 2, a[1] - g.sz * 0.9] : [a[0] - 8 - n * g.sz * 0.26, (a[1] + c[1]) / 2]
-        out.push({ key: `${tag}pb-${b.id}`, tex: b.name, col: b.lit ? "#fff067" : CHALK, at: p, size, op: e, exact: true, phrase: true })
+        out.push({ key: `${tag}pb-${b.id}`, tex: b.name, col: b.tag ?? (b.lit ? "#fff067" : CHALK), at: p, size, op: e, exact: true, phrase: true })
       }
       if (b.tex) out.push({ key: `${tag}pt-${b.id}-${b.tex}`, tex: b.tex, col: b.texCol ?? b.col ?? BLUE, at: b.texAt === "in" ? [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] : [(a[0] + c[0]) / 2, a[1] - g.sz * 0.85], size: g.sz * 1.15, op: e, exact: true, fade: 0.4, ghost: true })
     }
