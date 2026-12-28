@@ -5,6 +5,7 @@ import styles from "../beats.module.css"
 import { Tex, Phrase } from "../Tex"
 import EquationView from "../EquationView"
 import GraphView from "./GraphView"
+import MovesView from "./MovesView"
 import LensView from "./LensView"
 import FigView from "./FigView"
 import GeoView from "./GeoView"
@@ -70,6 +71,7 @@ export default function Stage({ S, L }: { S: Scene; L: Layout }) {
           <FMachView S={S} L={L} />
           <CurveView S={S} L={L} />
           <GraphView S={S} L={L} />
+          <MovesView S={S} L={L} />
           <FigView S={S} L={L} />
           <GeoView S={S} L={L} />
           <DTableView S={S} L={L} />

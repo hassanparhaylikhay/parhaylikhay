@@ -107,6 +107,19 @@ import PerpLesson from "./number/PerpLesson"
 import RegionsLesson from "./number/RegionsLesson"
 import SketchLesson from "./number/SketchLesson"
 import OpenLesson from "./number/OpenLesson"
+import TranslateLesson from "./number/TranslateLesson"
+import ReflectLesson from "./number/ReflectLesson"
+import SlantLesson from "./number/SlantLesson"
+import RotateLesson from "./number/RotateLesson"
+import TurnsLesson from "./number/TurnsLesson"
+import EnlargeLesson from "./number/EnlargeLesson"
+import NegGrowLesson from "./number/NegGrowLesson"
+import DescribeLesson from "./number/DescribeLesson"
+import TwoLesson from "./number/TwoLesson"
+import VectorsLesson from "./number/VectorsLesson"
+import PositionLesson from "./number/PositionLesson"
+import RoutesLesson from "./number/RoutesLesson"
+import ProofsLesson from "./number/ProofsLesson"
 
 /**
  * Every beat lesson, by URL slug. The dashboard page and the public page
@@ -770,6 +783,86 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
     description: "Put a letter on a tree diagram, make an equation from a probability, and find how many there are.",
     topicHref: "/dashboard/maths/08/03",
     Lesson: ProbAlgLesson,
+  },
+
+  // ── Unit 7: Transformations and vectors ──
+  translations: {
+    title: "Translations",
+    description: "Lay tracing paper on a shape and slide it. Read how far it went as a column vector, then draw the image yourself, with past paper questions and a check at the end.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: TranslateLesson,
+  },
+  reflections: {
+    title: "Reflections",
+    description: "Fold tracing paper over a mirror line, draw the image, and find the mirror line yourself.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: ReflectLesson,
+  },
+  "slanted-mirror-lines": {
+    title: "Slanted mirror lines",
+    description: "Reflect shapes and points in y = x and y = −x. Fold the paper, drag a point, and see what happens to its numbers.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: SlantLesson,
+  },
+  rotations: {
+    title: "Rotations",
+    description: "Turn a shape about a centre. Pin the tracing paper down, turn it clockwise or anticlockwise, and see where each corner lands.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: RotateLesson,
+  },
+  "describing-rotations": {
+    title: "Describing rotations",
+    description: "Work out how far a shape has turned and which way, then find the centre. Drag the pin until the shape lands.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: TurnsLesson,
+  },
+  enlargements: {
+    title: "Enlargements",
+    description: "Pull a shape out along the light and watch every side grow. Then draw enlargements and find the centre yourself.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: EnlargeLesson,
+  },
+  "negative-enlargements": {
+    title: "Negative enlargements",
+    description: "Pull a shape through the light and see it land upside down on the other side. Then draw the image and find the centre yourself.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: NegGrowLesson,
+  },
+  "describing-transformations": {
+    title: "Describing transformations",
+    description: "Slide, turn and flip tracing paper until it fits, and you know which transformation it is. Then write a full answer with nothing missing.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: DescribeLesson,
+  },
+  "two-transformations": {
+    title: "Two transformations",
+    description: "One transformation after another, why the order matters, what RM(A) means, and working backwards.",
+    topicHref: "/dashboard/maths/07/01",
+    Lesson: TwoLesson,
+  },
+  vectors: {
+    title: "Vectors",
+    description: "What a vector is, multiplying one by a number, adding and taking away, and how long it is.",
+    topicHref: "/dashboard/maths/07/02",
+    Lesson: VectorsLesson,
+  },
+  "position-vectors": {
+    title: "Position vectors",
+    description: "The arrow from O to a point, getting from one point to another, midpoints and parallelograms",
+    topicHref: "/dashboard/maths/07/04",
+    Lesson: PositionLesson,
+  },
+  "vectors-on-diagrams": {
+    title: "Vectors on diagrams",
+    description: "Find a vector by going there along lines you know: against an arrow, along equal sides, part of a line, and a line you have to find first.",
+    topicHref: "/dashboard/maths/07/04",
+    Lesson: RoutesLesson,
+  },
+  "vector-proofs": {
+    title: "Vector proofs",
+    description: "Show that lines are parallel and that points are on one straight line, by writing one vector as a number times another.",
+    topicHref: "/dashboard/maths/07/04",
+    Lesson: ProofsLesson,
   },
 }
 

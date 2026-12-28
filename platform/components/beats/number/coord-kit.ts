@@ -41,12 +41,14 @@ export interface PlaneX {
   tap?: GraphSpec["tap"]; want?: string[]; dragWant?: Record<string, string>
   /** what the axes are called (x and y) */
   xName?: string; yName?: string
+  /** no axes ("axes"), or no axes and no grid ("all") */
+  bare?: GraphSpec["bare"]
 }
 /** A coordinate plane over these ranges (whole numbers), with what is on it. */
 export const plane = (x0: number, x1: number, y0: number, y1: number, step = 1) => (x: PlaneX = {}) => (S: Scene) => {
   graph(S, {
     x0, x1, y0, y1, xs: step, ys: step, xName: x.xName ?? "x", yName: x.yName ?? "y", mid: true, square: true, snap: [step, step],
-    pts: x.pts, lines: x.lines, tris: x.tris, areas: x.areas, tap: x.tap, want: x.want, dragWant: x.dragWant,
+    pts: x.pts, lines: x.lines, tris: x.tris, areas: x.areas, tap: x.tap, want: x.want, dragWant: x.dragWant, bare: x.bare,
   })
 }
 

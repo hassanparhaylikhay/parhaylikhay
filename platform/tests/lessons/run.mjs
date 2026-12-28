@@ -124,6 +124,7 @@ const LESSONS = [
   ["noback", "without-replacement"],
   ["picks", "picking-two-or-three"],
   ["probalg", "probability-with-algebra"],
+  ["translate", "translations"],
   ["speed", "speed-time-graphs"],
   ["graphs", "graphs-of-functions"],
   ["sketch", "sketching-curves"],
@@ -133,8 +134,22 @@ const LESSONS = [
   ["lineeq", "equation-of-a-line"],
   ["perp", "parallel-and-perpendicular"],
   ["regions", "regions-and-inequalities"],
+  ["reflect", "reflections"],
+  ["slant", "slanted-mirror-lines"],
+  ["rotate", "rotations"],
+  ["turns", "describing-rotations"],
+  ["enlarge", "enlargements"],
+  ["neggrow", "negative-enlargements"],
+  ["describe", "describing-transformations"],
+  ["two", "two-transformations"],
+  ["vectors", "vectors"],
+  ["position", "position-vectors"],
+  ["routes", "vectors-on-diagrams"],
+  ["proofs", "vector-proofs"],
 ]
 
+/** Unit 7: the hand moves things on the plane all the time, so the motion check runs on every one of them. */
+const MOVES = ["translate", "reflect", "slant", "rotate", "turns", "enlarge", "neggrow", "describe", "two", "vectors", "position", "routes", "proofs"]
 /** The lessons whose exam questions are worked on the open board. */
 const OPEN = ["algebra", "expand", "equations", "ineq", "fraceq", "subject", "simul", "quadeq", "factor2", "algfrac", "algind", "prop", "funcs", "sketch", "seq", "travel", "speed", "graphs", "perp", "regions", "length", "lineeq"]
 
@@ -177,7 +192,7 @@ for (const [short, slug] of LESSONS) {
   // a fraction in the working moves in one piece
   JOBS.push({ name: `fractions:${short}`, script: "fractions.cjs", env: { LESSON: slug }, pass: out => /looks at a fraction, 0 problems/.test(out) && /errors: none/.test(out) })
   // the coordinate plane lessons and the open board's: nothing skips between beats, or while a point is dragged
-  if (["gradient", "length", "lineeq", "perp", "regions", ...OPEN].includes(short)) JOBS.push({ name: `motion:${short}`, script: "motion.cjs", env: { LESSON: slug }, pass: out => /steps between beats, 0 problems/.test(out) })
+  if (["gradient", "length", "lineeq", "perp", "regions", ...OPEN, ...MOVES].includes(short)) JOBS.push({ name: `motion:${short}`, script: "motion.cjs", env: { LESSON: slug }, pass: out => /steps between beats, 0 problems/.test(out) })
 }
 JOBS.push({ name: "cards", script: "cards.cjs", env: {}, pass: out => /all good/.test(out) })
 JOBS.push({ name: "note", script: "note.cjs", env: {}, pass: out => (out.match(/ OK$/gm) || []).length >= 3 && !/OVERLAP/.test(out) })

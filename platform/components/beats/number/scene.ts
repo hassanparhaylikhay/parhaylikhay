@@ -28,6 +28,7 @@ import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, gr
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
 import { type Geo, geoHeld, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
 import type { People } from "./people"
+import type { Moves } from "./moves"
 import { type DTable, dtableNeed } from "./dtable"
 import type { Pie } from "./pie"
 import { statBox, statDown, statHeld, statLabels, statMove, statNeed, statStep, statTap, statUp } from "./stats"
@@ -694,6 +695,8 @@ export interface NumInput {
   kind: "num" | "multi" | "product" | "expr" | "surd" | "alg"
   /** the letters an algebra answer may use */
   vars?: string[]
+  /** they stand for vectors, so they are written in bold, as the papers print them */
+  bold?: boolean
   /** an algebra pad's extra keys: ÷ and √ for a formula (in place of the square) */
   algOps?: string[]
   /** a pad of its own */
@@ -816,6 +819,8 @@ export type Drag =
   /** a person carried (or the grip of a bar), and the line turned round a pie chart */
   | { kind: "people"; what: string; p: Vec; start: Vec; moved: number }
   | { kind: "pie"; moved: number }
+  /** tracing paper, a pin or a mirror on the plane (moves.ts), or the way along the lines of a diagram (routes.ts) */
+  | { kind: "moves"; what: "pin" | "mirror" | "tool" | "road"; moved: number }
   | { kind: "none"; moved: number }
 
 export interface Lab {
@@ -871,6 +876,8 @@ export interface Scene {
   fig: Fig | null
   geo: Geo | null
   people: People | null
+  /** shapes, tracing paper, mirrors and vectors on the coordinate plane (moves.ts) */
+  moves: Moves | null
   dtable: DTable | null
   pie: Pie | null
   onGraph: ((S: Scene, hit: GHit) => void) | null
@@ -916,7 +923,7 @@ export interface Scene {
   /** two pictures side by side on a wide screen (else one over the other) */
   beside: boolean | number
   /** room kept for the keypad and the working, so the picture never moves when they come; `side` puts the keypad beside the working on a wide screen */
-  room: { keys: boolean; eq: number; keyRows?: number; side?: boolean; /** with side: the working goes in the keypad's column, over it */ col?: boolean }
+  room: { keys: boolean; eq: number; keyRows?: number; side?: boolean; /** with side: the working goes in the keypad's column, over it */ col?: boolean; /** on a phone: the working stands beside the picture, in this many px on the right, not under it (a column vector is tall and narrow) */ aside?: number }
   tags: Tag[]
   links: Link[]
   /** a card of numbered steps (or rules), in the middle of the board; `lit` lights one line */
@@ -1023,7 +1030,7 @@ export function createScene(): Scene {
   for (const k of VIS_KEYS) vis[k] = spring()
   return {
     w: 0, h: 0, time: 0, beatStart: 0,
-    tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, geo: null, people: null, dtable: null, pie: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
+    moves: null, tiles: null, grid: null, trees: null, venn: null, hops: null, bars: null, area: null, dots: null, cubes: null, ptable: null, lists: null, squares: null, ladder: null, strip: null, nest: null, xgrid: null, rods: null, rect: null, mbar: null, years: null, dline: null, sets: null, scale: null, tbl: null, packs: null, dcol: null, atiles: null, abox: null, iline: null, fmach: null, curve: null, onCurveTap: null, graph: null, fig: null, geo: null, people: null, dtable: null, pie: null, onGraph: null, onGraphDrag: null, onPtDrag: null, onFigDrop: null, seq: null, onSeqTap: null, onILineTap: null, onILineDrag: null, onPull: null, onFmTap: null, claws: [], algLines: [], onScalePt: null, onScaleLevel: null, onDRowTap: null, onTileTap: null, onRegionTap: null, onSetItemTap: null, onSetDrop: null, onYearTap: null, onBlockTap: null, onProbe: null, cut: null, overArcs: [], onXCellTap: null,
     beside: false, room: { keys: false, eq: 0 }, tags: [], links: [], card: null, saved: {}, question: null, qLast: null, boxes: [], marks: [], gone: [], dl: {},
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, sent: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, dropOn: {}, onAtomDrop: null,
@@ -1616,6 +1623,8 @@ export interface Layout {
   question: (Rect & { size: number; text: string; /** folded to one line (a tap opens it) */ bar?: boolean; /** folded on the smallest phones: its name is up here, beside the close button, and takes no room */ up?: Rect; /** the height the whole card takes when it is opened */ full?: number }) | null
   /** the working's own column on the right (a wide screen, room.col): its left and right */
   col?: [number, number]
+  /** the same on a phone (room.aside) */
+  aside?: [number, number]
   /** the keypad's middle when it sits beside the working (a wide screen) */
   keypadCx?: number
   /** where the question card's top is going (it glides there: down under a note, back up when the note goes) */
@@ -1801,7 +1810,7 @@ function pageLayout(S: Scene, from: number): Layout {
   return best
 }
 /** The width there is for the working. */
-const eqWide = (S: Scene, L: Layout) => (L.col ? L.col[1] - L.col[0] - 12 : L.keypadCx !== undefined ? L.board.x1 - L.board.x0 : S.w - 40)
+const eqWide = (S: Scene, L: Layout) => (L.aside ? L.aside[1] - L.aside[0] : L.col ? L.col[1] - L.col[0] - 12 : L.keypadCx !== undefined ? L.board.x1 - L.board.x0 : S.w - 40)
 /** Has the student written anything on this page? (Until then the question's card stays whole beside a picture.) */
 const pageBegun = (S: Scene) => { const P = S.page!; return P.lines.length > P.own || (S.typedAt !== undefined && S.typedAt >= P.from) }
 /** The layout with room kept for a keypad that is not up given to the picture, as far as it has a use for it. */
@@ -1845,6 +1854,7 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   }
   // the working in a column of its own on the right, over the keypad; the picture keeps the whole height on the left
   const colMode = sidePad && !!S.room.col && !alone
+  const aside = compact && !page && !alone && S.room.aside ? S.room.aside : 0
   let colBottom = keypadTop - 18
   let lineY = y
   if (S.walkTex && !colMode) { lineY = y - lineSize * 0.9; y -= lineSize * 2.2 }
@@ -1897,7 +1907,9 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     // under the tallest phrase of the question's steps, so the card keeps one place through them all;
     // a note under the phrase (a mistake named, the next line asked for) moves it down, so both stay readable
     // (folded, it goes up under the phrases of this step alone: the picture needs the room)
-    const home = page ? phraseBottom : (form > 0 || close) && S.question.own ? phraseEnd(w, S.question.own) + (small ? 6 : 9) : phraseEnd(w, S.question.say ?? "") + 12
+    // (and what is said on the way, where it is taller than any of those)
+    const spoken = S.sayPast?.length && S.sayNow ? phraseEnd(w, [...S.sayPast.slice(1), S.sayNow]) + 12 : 0
+    const home = page ? phraseBottom : Math.max(spoken, (form > 0 || close) && S.question.own ? phraseEnd(w, S.question.own) + (small ? 6 : 9) : phraseEnd(w, S.question.say ?? "") + 12)
     const noteW = Math.min(0.92 * w, 760) - 64
     const noteH = S.note ? noteHeight(S.note.text, noteW) ?? Math.max(1, Math.ceil((plainOf(S.note.text).length * 8.4) / noteW)) * 21.6 : 0
     // (one line stays where it is: a note goes over it for a moment, and the picture under it keeps still);
@@ -1965,6 +1977,11 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     if (per * eqSize > room) eqSize = Math.max(eqSize * 0.72, room / per)
     over = Math.max(0, per * eqSize - room - 1)
     eqTop = top; eqBottom = Math.max(top + eqSize * 2, colBottom); eqY = (eqTop + eqBottom) / 2
+  } else if (aside) {
+    // (beside the picture: the whole height it has, in the middle of it; written smaller where it would not fit)
+    const top = qCard ? qCard.top + qCard.hq + 10 : phraseBottom + 10, per = S.eq.size > 0 ? S.eqRoom.v / S.eq.size : 0
+    if (per * eqSize > y - 8 - top) eqSize = Math.max(eqSize * 0.7, (y - 8 - top) / per)
+    eqTop = top; eqBottom = y - 8; eqY = (eqTop + eqBottom) / 2
   } else if (on(S, "eq") || S.room.eq) {
     // the working's height for each unit of its size (from the last frame), so its band can be worked out at any size
     const per = S.eq.size > 0 ? S.eqRoom.v / S.eq.size : 0
@@ -1982,7 +1999,7 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   const picRoom = y + bandNow - bandTo - 8 - picTop
   // a column with nothing in it yet gives its room to the picture (it glides aside when working comes)
   const colEmpty = colMode && !on(S, "eq") && !on(S, "keypad") && !on(S, "chips") && !S.walkTex
-  const board: Rect = { x0: side, x1: sidePad && !colEmpty ? padX0 - 36 : w - side, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
+  const board: Rect = { x0: side, x1: sidePad && !colEmpty ? padX0 - 36 : w - side - aside, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
   let question: Layout["question"] = null
   if (qCard) {
     const { W, hq, size, top, text, bar, up, full } = qCard
@@ -2013,7 +2030,7 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   }
   // a picture that is going keeps its room, so it fades where it was
   for (const k of PIECES) if (!boxes[k] && pieceOf(S, k)) boxes[k] = dlBox(S, k) ?? board
-  return { picRoom, spare, form, over, compact, phraseBottom, board, eqY, eqTop, eqBottom: page ? aloneBottom : alone ? (aloneBottom || eqY + eqSize * 3) : eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 18 : 22, midX: colMode && keypadCx !== undefined ? keypadCx : sidePad ? (side + padX0 - 36) / 2 : w / 2, boxes, question, keypadCx, qTarget, col: colMode ? [padX0 - 20, w - side + 8] as [number, number] : undefined }
+  return { picRoom, spare, form, over, compact, phraseBottom, board, eqY, eqTop, eqBottom: page ? aloneBottom : alone ? (aloneBottom || eqY + eqSize * 3) : eqBottom, eqSize, chipsY, keypadTop, lineY, lineSize, labelSize: compact ? 18 : 22, aside: aside ? [w - side - aside + 6, w - side + 4] : undefined, midX: aside ? w - side - aside / 2 + 5 : colMode && keypadCx !== undefined ? keypadCx : sidePad ? (side + padX0 - 36) / 2 : w / 2, boxes, question, keypadCx, qTarget, col: colMode ? [padX0 - 20, w - side + 8] as [number, number] : undefined }
 }
 
 const dlBox = (S: Scene, k: string): Rect | null => (S.dl[`${k}x0`] === undefined ? null : { x0: S.dl[`${k}x0`], y0: S.dl[`${k}y0`], x1: S.dl[`${k}x1`], y1: S.dl[`${k}y1`] })
@@ -3061,7 +3078,7 @@ export function step(S: Scene, dt: number) {
   // every picture's room eases to its place
   const ez = (key: string, v: number, f = 0.06) => { const d = S.dl[key]; S.dl[key] = d === undefined ? v : d + (v - d) * k(f) }
   // (a picture being dragged on holds still: nothing moves under a finger; it glides on once it is let go)
-  const holding = S.drag?.kind === "graph" || S.drag?.kind === "people" || S.drag?.kind === "pie"
+  const holding = S.drag?.kind === "graph" || S.drag?.kind === "moves" || S.drag?.kind === "people" || S.drag?.kind === "pie"
   // (where each was drawn last frame: the parts of a picture that ease to their places in it go along when it moves itself)
   const was: Record<string, Rect | null> = {}
   for (const kk of Object.keys(L.boxes)) was[kk] = dlBox(S, kk)
@@ -3277,6 +3294,7 @@ export function step(S: Scene, dt: number) {
   S.geo = fade(S.geo)
   geoStep(S, L, ez)
   S.people = fade(S.people)
+  S.moves = fade(S.moves)
   S.dtable = fade(S.dtable)
   S.pie = fade(S.pie)
   statStep(S, ez)
@@ -4095,6 +4113,7 @@ export const over = (S: Scene, dur: number, set: (S: Scene, e: number) => void, 
 /** Clear what a beat sets. The pictures only fade (a beat that wants one back keeps it, and it glides on from where it was); the rest goes. */
 export function resetBeat(S: Scene) {
   for (const k of PIECES) { const p = pieceOf(S, k); if (p) p.vis.t = 0 }
+  if (S.moves) S.moves.vis.t = 0
   S.beside = false
   S.tags = []
   S.links = []
@@ -4956,6 +4975,8 @@ export const markWith = (cur: Cursor | null): TypedMark => (i, tex, kind) => {
   const one = `\\htmlData{${kind === "hole" ? "h" : kind === "open" ? "b" : kind === "close" ? "e" : "c"}=${i}}{${tex}}`
   return here ? `\\htmlClass{${here}}{${one}}` : one
 }
+/** Letters that stand for vectors: bold, as in print. */
+export const inBold = (t: TypedMark = bare): TypedMark => (i, tex, kind) => t(i, /^[a-z]$/.test(tex) ? `\\mathbf{${tex}}` : tex, kind)
 /** What the answer box shows for what is typed. While it can be changed, a line of algebra or a calculation carries its cursor. */
 export function inputTex(inp: NumInput | null): string {
   if (!inp) return ""
@@ -4965,7 +4986,7 @@ export function inputTex(inp: NumInput | null): string {
   if (inp.kind === "surd") return surdTex(v)
   const live = inp.state !== "right" && inp.state !== "guessed" && !!v
   const caret = Math.min(inp.caret ?? v.length, v.length)
-  if (inp.kind === "alg") { if (!v) return ""; const e = editing(inp); return live ? marked(e.at, t => algTex(e.v, t, true)) : algTex(e.v, bare, true) }
+  if (inp.kind === "alg") { if (!v) return ""; const e = editing(inp), ink = (t: TypedMark) => (inp.bold ? inBold(t) : t); return live ? marked(e.at, t => algTex(e.v, ink(t), true)) : algTex(e.v, ink(bare), true) }
   if (inp.calc && /[×÷+−=^∛√(]|\d-/.test(v)) return live && !v.includes("=") ? marked(caret, t => calcTex(v, t)) : calcTex(v)
   if (live && inp.caret !== undefined) return marked(caret, t => [...v].map((ch, i) => t(i, ch)).join(""))
   return groupDigits(v)

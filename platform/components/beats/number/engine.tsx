@@ -4,6 +4,7 @@ import type { BeatEngine } from "../BeatRunner"
 import { graphPoint, moveAim } from "./graph"
 import { figDrag } from "./fig"
 import { geoAt } from "./geo"
+import { movesGeom } from "./moves"
 import { statHeld, statPlace, statWant } from "./stats"
 import { Choices } from "../Shell"
 import { eqCentre } from "../equation"
@@ -191,6 +192,9 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     geoAt: (S: Scene, id: string) => geoAt(S, layout(S), id),
     /** what the people, the table or the pie chart ask a finger to do next */
     statWant: (S: Scene) => statWant(S, layout(S)),
+    /** a place of the coordinate plane on the screen, and a word chip picked by its number */
+    planeAt: (S: Scene, x: number, y: number) => { const g = movesGeom(S, layout(S)); return g ? g.P(x, y) : null },
+    pickAt: (S: Scene, k: number) => pick(S, k),
     statPlace: (S: Scene, id: string) => statPlace(S, layout(S), id),
     /** the end of a tile to drag, and where to */
     pullTo: (S: Scene) => pullTo(S),

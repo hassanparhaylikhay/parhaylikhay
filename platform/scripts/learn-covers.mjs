@@ -95,6 +95,19 @@ const PICKS = {
   "without-replacement": "a-n",
   "picking-two-or-three": "t-f1",
   "probability-with-algebra": "a-n",
+  "translations": "s-maps", // unit 7
+  "reflections": "r-name", // unit 7
+  "slanted-mirror-lines": "l-across", // unit 7
+  "rotations": "r-clock", // unit 7
+  "describing-rotations": "c-same", // unit 7
+  "enlargements": "c-move", // unit 7
+  "describing-transformations": "l-e", // unit 7
+  "two-transformations": "s-two", // unit 7
+  "negative-enlargements": "n-move", // unit 7
+  "vectors": "v-tip", // unit 7
+  "position-vectors": "r-num", // unit 7
+  "vector-proofs": "q-drag", // unit 7
+  "vectors-on-diagrams": "n-way", // unit 7
   fractions: "same-size",
   "adding-fractions": "lcm6",
   "multiplying-fractions": "sixth",
@@ -138,6 +151,19 @@ const PICKS = {
 
 /** Pictures with no working in them: just the figure (the lesson's one idea, kept minimal). */
 const BARE = new Set([
+  "vectors-on-diagrams",
+  "vector-proofs",
+  "position-vectors",
+  "vectors",
+  "negative-enlargements",
+  "two-transformations",
+  "describing-transformations",
+  "enlargements",
+  "describing-rotations",
+  "rotations",
+  "slanted-mirror-lines",
+  "reflections",
+  "translations",
   "sorting-data", "mean-median-mode", "averages-from-a-table", "estimating-the-mean", "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data", "probability", "probabilities-add-up-to-1", "relative-frequency", "possibility-diagrams", "probability-from-venn-diagrams", "tree-diagrams", "without-replacement", "picking-two-or-three", "probability-with-algebra",
   "factorising-further",
   "algebra-basics", "expanding-and-factorising", "solving-equations", "travel-graphs", "speed-time-graphs",
@@ -145,6 +171,19 @@ const BARE = new Set([
 ])
 /** Minimal graphs: no axis numbers or names, no point letters (the shape says it). */
 const NO_AXES = new Set([
+  "vectors-on-diagrams",
+  "vector-proofs",
+  "position-vectors",
+  "vectors",
+  "negative-enlargements",
+  "two-transformations",
+  "describing-transformations",
+  "enlargements",
+  "describing-rotations",
+  "rotations",
+  "slanted-mirror-lines",
+  "reflections",
+  "translations",
   "scatter-diagrams", "cumulative-frequency", "reading-cumulative-frequency", "histograms", "comparing-data",
   "travel-graphs", "speed-time-graphs",
   "coordinates-and-gradient", "length-and-midpoint", "equation-of-a-line", "parallel-and-perpendicular",
@@ -157,6 +196,17 @@ const NO_BOXES = new Set(["picking-two-or-three"])
 
 /** Figures whose lines run to the board's edges are cropped by hand (1280 × 800 page coordinates). */
 const BY_HAND = {
+  translations: [361, 257, 921, 607],
+  "vectors": [212, 320, 612, 570],
+  "position-vectors": [126, 256, 686, 606],
+  "two-transformations": [233, 181, 873, 581],
+  "describing-transformations": [250, 215, 650, 465],
+  "enlargements": [387, 230, 947, 580],
+  "describing-rotations": [391, 245, 871, 545],
+  "rotations": [312, 255, 932, 643],
+  "slanted-mirror-lines": [353, 208, 969, 593],
+  "negative-enlargements": [490, 355, 930, 630],
+  "reflections": [387, 166, 947, 516],
   angles: [290, 215, 990, 653],
   "circle-theorems-2": [200, 150, 1080, 700],
   "measuring-angles": [330, 140, 960, 420],
@@ -175,6 +225,19 @@ const BY_HAND = {
 
 /** Beats that play out slowly get longer before the picture is taken (ms; 3200 otherwise). */
 const WAIT = {
+  "vectors-on-diagrams": 3500,
+  "vector-proofs": 4500,
+  "position-vectors": 3500,
+  "vectors": 4200,
+  "negative-enlargements": 5200,
+  "two-transformations": 5200,
+  "describing-transformations": 5200,
+  "enlargements": 5200,
+  "describing-rotations": 8200,
+  "rotations": 7000,
+  "slanted-mirror-lines": 8200,
+  "reflections": 5200,
+  "translations": 6200,
   "arcs-and-sectors": 4500,
   "surface-area": 6000,
   "dividing-decimals": 7000,
@@ -198,6 +261,9 @@ const WAIT = {
   "reading-cumulative-frequency": 6600,
   "tree-diagrams": 16000,
 }
+
+/** A way already gone along a diagram's lines, point by point (the lesson is about the way, not the empty net). */
+const GONE = { "vectors-on-diagrams": ["O", "n10", "n11", "n21", "C"] }
 
 const W = 1280, H = 800, SCALE = 2
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -255,6 +321,7 @@ for (const slug of slugs) {
   await page.goto(`${HOST}/learn/${slug}?debug&beat=${n}`, { waitUntil: "load" })
   await page.waitForFunction(() => document.querySelector("svg"))
   await sleep(WAIT[slug] ?? 3200)
+  if (GONE[slug]) { await page.evaluate(w => { window.__beatScene.moves.road.path = w }, GONE[slug]); await sleep(1500) }
   // no buttons in a picture (the next arrow can sit just under a figure)
   await page.evaluate(() => document.querySelectorAll("button").forEach(b => { b.style.visibility = "hidden" }))
   // no words in a picture either: the phrase, its note, a question card and the way out are hidden too

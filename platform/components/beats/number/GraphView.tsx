@@ -2,7 +2,7 @@
 
 import type { Vec } from "../geometry"
 import { type Scene, type Layout, GRID, BLUE, YELLOW, PINK, GREEN, ORANGE, clamp, smooth, drawnBox } from "./scene"
-import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, gapsNow, GONE } from "./graph"
+import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, gapsNow, GONE, bareNow } from "./graph"
 
 const AXIS = "#888780"
 const MAJOR = "#3b4247"
@@ -106,7 +106,8 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
       const y = P(0, v)[1]
       gl.push(<line key={`py${v}`} x1={ox + (ex0 - ox) * grow} y1={y} x2={ox + (ex1 - ox) * grow} y2={y} stroke={GRID} strokeWidth={1} />)
     }
-    out.push(<g key="pgrid" mask="url(#pl-pmh)"><g mask="url(#pl-pmv)">{gl}</g></g>)
+    const seen = bareNow(S, G).grid
+    if (seen > 0.01) out.push(<g key="pgrid" mask="url(#pl-pmh)" opacity={seen}><g mask="url(#pl-pmv)">{gl}</g></g>)
   }
   if (gridOp > 0 && !G.square) {
     // each direction has its own step (minutes along, metres up)
@@ -129,8 +130,8 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     const X = ax + 0.5, Y = ay + 0.5
     const xa = X + (ex0 + fm * 0.4 - X) * grow, xb = X + (ex1 + 8 - X) * grow, ya = Y + (ey1 - fm * 0.4 - Y) * grow, yb = Y + (ey0 - 8 - Y) * grow
     const hd = smooth(clamp((grow - 0.7) / 0.3, 0, 1))
-    out.push(<path key="axx" d={`M ${xa} ${Y} L ${xb} ${Y}${hd > 0.02 ? ` M ${xb} ${Y} l ${-9 * hd} ${-5 * hd} M ${xb} ${Y} l ${-9 * hd} ${5 * hd}` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" />)
-    out.push(<path key="axy" d={`M ${X} ${ya} L ${X} ${yb}${hd > 0.02 ? ` M ${X} ${yb} l ${-5 * hd} ${9 * hd} M ${X} ${yb} l ${5 * hd} ${9 * hd}` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" />)
+    out.push(<path key="axx" d={`M ${xa} ${Y} L ${xb} ${Y}${hd > 0.02 ? ` M ${xb} ${Y} l ${-9 * hd} ${-5 * hd} M ${xb} ${Y} l ${-9 * hd} ${5 * hd}` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" opacity={bareNow(S, G).axes} />)
+    out.push(<path key="axy" d={`M ${X} ${ya} L ${X} ${yb}${hd > 0.02 ? ` M ${X} ${yb} l ${-5 * hd} ${9 * hd} M ${X} ${yb} l ${5 * hd} ${9 * hd}` : ""}`} stroke={AXIS} strokeWidth={2} fill="none" strokeLinecap="round" opacity={bareNow(S, G).axes} />)
   } else {
     out.push(<path key="axx" d={`M ${g.X0} ${ay} L ${g.X1 + 12} ${ay} M ${g.X1 + 12} ${ay} l -8 -4.5 M ${g.X1 + 12} ${ay} l -8 4.5`} stroke={AXIS} strokeWidth={1.8} fill="none" strokeLinecap="round" />)
     out.push(<path key="axy" d={`M ${ax} ${g.Y1} L ${ax} ${g.Y0 - 12} M ${ax} ${g.Y0 - 12} l -4.5 8 M ${ax} ${g.Y0 - 12} l 4.5 8`} stroke={AXIS} strokeWidth={1.8} fill="none" strokeLinecap="round" />)

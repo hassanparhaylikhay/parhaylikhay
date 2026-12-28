@@ -15,7 +15,7 @@ import { type Under, underOf } from "./fracline"
 import { speak } from "./openboard"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inputTex, boxTex, boxVal, numValue, curveY,
+  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inBold, inputTex, boxTex, boxVal, numValue, curveY,
   type NRegion, type Slip,
 } from "./scene"
 
@@ -119,13 +119,14 @@ export function setQuestion(S: Scene, text: string, say?: string | string[], sho
  * The steps of one exam question: its card stays on the board through every one of them. `short`: what the card keeps
  * on a phone with no room for the picture under it all (else it keeps everything from its first part, "(a)" or "(i)");
  * with no room even then it folds to one line, which a tap opens. `shorts`: the same for one step ("(ii) ..."). `seen`: the student has read it, on the steps before.
+ * `parts`: the whole card for one step, when it is about a later part of the question.
  */
-export function inQuestion(text: string, beats: Beat[], o: { short?: string; shorts?: Record<string, string>; seen?: boolean } = {}): Beat[] {
+export function inQuestion(text: string, beats: Beat[], o: { short?: string; shorts?: Record<string, string>; seen?: boolean; parts?: Record<string, string> } = {}): Beat[] {
   // what each of its steps says: the card sits under the tallest of them, so it keeps one place through them all
   const say = [...new Set(beats.map(b => b.say ?? ""))]
   return beats.map((b, i) => {
     const own = [b.say, ...(b.walk?.length ? [...b.walk.map(st => st.say), TYPE_IT_IN] : [])]
-    return { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, text, say, o.shorts?.[b.id] ?? o.short, i === 0 && !o.seen, own) } }
+    return { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, o.parts?.[b.id] ?? text, say, o.shorts?.[b.id] ?? o.short, i === 0 && !o.seen, own) } }
   })
 }
 /** The question's first frame: it says it is a question, and the card slides in for the student to read. */
@@ -1486,13 +1487,13 @@ function divNote(t: string, target: string): string | undefined {
   return is(`(${L})÷(${R})`) ? `The line goes under all of ${m(L)}, and over all of ${m(R)}.` : undefined
 }
 /** A line the student typed, a piece per term (ids `${id}s${i}` sign, `${id}t${i}` term), to carry forward. */
-export function typedLine(t: string, id: string): ENode {
+export function typedLine(t: string, id: string, bold = false): ENode {
   const items: ENode[] = []
   topTerms(t).forEach((term, i) => {
     const neg = term.startsWith("−")
     const body = term.replace(/^[+−]/, "")
     if (i > 0 || neg) items.push(op(`${id}s${i}`, neg ? "-" : "+"))
-    items.push(atom(`${id}t${i}`, algTex(body, undefined, true), { glue: i === 0 && neg }))
+    items.push(atom(`${id}t${i}`, algTex(body, bold ? inBold() : undefined, true), { glue: i === 0 && neg }))
   })
   return row(items)
 }
