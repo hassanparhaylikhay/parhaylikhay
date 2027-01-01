@@ -367,7 +367,7 @@ const GRAD: Beat[] = [
 // w22_11 Q16(a): the paper's grid 0 to 4 across, 0 to 6 up; L through (0, 1) and (2.5, 6); x = 1, y = 5 and the shaded triangle
 const Q16 = plane(0, 4, 0, 6)
 const q16Base = (more: PlaneXLike = {}) => Q16({
-  lines: [seg("L", [0, 1], [2.5, 6], { at: -9, name: "L" }), seg("v1", [1, 0], [1, 6], { at: -9, w: 1.6 }), seg("h5", [0, 5], [4, 5], { at: -9, w: 1.6 }), ...(more.lines ?? [])],
+  lines: [seg("L", [0, 1], [2.5, 6], { at: -9, name: "$L$" }), seg("v1", [1, 0], [1, 6], { at: -9, w: 1.6 }), seg("h5", [0, 5], [4, 5], { at: -9, w: 1.6 }), ...(more.lines ?? [])],
   areas: [{ id: "sh", pts: [[1, 3], [1, 5], [2, 5]], col: "#7a7875", at: -9 }],
   pts: more.pts, tris: more.tris, tap: more.tap, want: more.want,
 })

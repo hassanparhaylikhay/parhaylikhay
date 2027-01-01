@@ -273,14 +273,14 @@ const R3 = () => stack("r3", R2(), row([op("eq2", "="), atom("q1", "2.5"), op("m
 
 // s25_12 Q17(a)
 const L17 = plane(-2, 6, -3, 4)
-const l17 = (): Line => lineMC("L", -0.6, 2, { at: -9, name: "L" })
+const l17 = (): Line => lineMC("L", -0.6, 2, { at: -9, name: "$L$" })
 const P0 = () => row([atom("a5", "5"), atom("ay", "y", { glue: true }), op("p1", "+"), atom("b3", "3x"), op("eq", "="), atom("c10", "10")])
 const P1 = () => row([atom("a5", "5"), atom("ay", "y", { glue: true }), op("eq", "="), atom("c10", "10"), op("m1", "-"), atom("b3", "3x")])
 const P2 = () => row([atom("ay", "y"), op("eq", "="), frac("fr", row([atom("c10", "10"), op("m1", "-"), atom("b3", "3x")]), atom("a5", "5"))])
 const Q17A = "The equation of line $L$ is $5y + 3x = 10$.\n(a) Rearrange $5y + 3x = 10$ to make $y$ the subject."
 // w23_21 Q3(a)
 const L3 = plane(-3, 7, -3, 3)
-const l3 = (): Line => lineMC("L", 0.25, -1.25, { at: -9, name: "L" })
+const l3 = (): Line => lineMC("L", 0.25, -1.25, { at: -9, name: "$L$" })
 const T0 = () => row([atom("a4", "4"), atom("ay", "y", { glue: true }), op("eq", "="), atom("bx", "x"), op("m1", "-"), atom("c5", "5")])
 const T1 = () => row([atom("ay", "y"), op("eq", "="), frac("fr", row([atom("bx", "x"), op("m1", "-"), atom("c5", "5")]), atom("a4", "4"))])
 const W3A = "(a) The equation of line $L$ is $4y = x - 5$.\n(i) Find the gradient of line $L$.\n(ii) Find the coordinates of the point where line $L$ crosses the $y$-axis."
@@ -570,7 +570,7 @@ const FIND: Beat[] = [
 
 const Z = plane(-5, 6, -5, 7)
 const gradFrom = (id: string, m: number, c: number, slips: { v: string; say: string }[], walk: Walk): Beat =>
-  ask(id, "What is the gradient of $L$?", S => { keys(S); Z({ lines: [lineMC("L", m, c, { at: 0.3, name: "L" })] })(S) }, {
+  ask(id, "What is the gradient of $L$?", S => { keys(S); Z({ lines: [lineMC("L", m, c, { at: 0.3, name: "$L$" })] })(S) }, {
     answer: m, calc: true, neg: true, dec: true, form: (_S, box) => row([atom("gl", W("gradient")), op("ge", "="), box]), slips, walk,
   })
 const findK = (id: string, k: number, slips: { v: string; say: string }[], walk: Walk): Beat =>
