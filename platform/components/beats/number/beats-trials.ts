@@ -351,7 +351,7 @@ const EXAM: Beat[] = [
     short: "The table shows which plan people preferred. $52$ people preferred plan $C$.\n(i) Find how many people preferred plan $A$.",
     kind: workKind({
       ways: [
-        [{ v: 260, name: "everyone surveyed", as: "52÷0.2", ask: { say: "$52$ people are $0.2$ of everyone. How do you find how many people that is altogether?", right: "$52 \\div 0.2$", wrong: [{ t: "$52 \\times 0.2$", say: "That is only about $10$, and $52$ people chose plan $C$." }], yes: "Yes. Work that out." } }, { v: 78, as: "0.3×260" }],
+        [{ v: 260, name: "everyone surveyed", as: "52÷0.2", ask: { say: "$52$ people are $0.2$ of the total. How do you find it?", right: "$52 \\div 0.2$", wrong: [{ t: "$52 \\times 0.2$", say: "That is only about $10$, and $52$ people chose plan $C$." }], yes: "Yes. Work that out." } }, { v: 78, as: "0.3×260" }],
         [{ v: 26, name: "for 0.1", as: "52÷2" }, { v: 78, as: "26×3" }],
         [{ v: 1.5, name: "times as many", as: "0.3÷0.2" }, { v: 78, as: "1.5×52" }],
       ],

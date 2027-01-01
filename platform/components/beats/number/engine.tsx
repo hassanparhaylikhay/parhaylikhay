@@ -1,7 +1,7 @@
 "use client"
 
 import type { BeatEngine } from "../BeatRunner"
-import { graphPoint, moveAim } from "./graph"
+import { graphGeom, graphPoint, moveAim } from "./graph"
 import { figDrag } from "./fig"
 import { geoAt } from "./geo"
 import { movesGeom } from "./moves"
@@ -184,6 +184,12 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
     },
     /** a world point of the graph on the screen */
     graphAt: (S: Scene, x: number | string, y: number | string) => graphPoint(S, layout(S), Number(x), Number(y)),
+    /** how big the graph is drawn, the room it has, and what holds it back: the room's width or height, or the biggest a square may be */
+    graphBox: (S: Scene) => {
+      if (!S.graph) return null
+      const b = drawnBox(S, layout(S), "graph"), G = S.graph, g = graphGeom(S, G, b), out = G.bare === "figure" ? 0 : 1, w = g.W + g.ux * G.xs * out, h = g.H + g.uy * G.ys * out
+      return { u: g.ux, w, h, x0: g.X0 - (g.ux * G.xs * out) / 2, y0: g.Y0 - (g.uy * G.ys * out) / 2, box: [b.x0, b.y0, b.x1, b.y1], by: w > b.x1 - b.x0 - 90 ? "width" : h > b.y1 - b.y0 - 90 ? "height" : "cap" }
+    },
     /** where a test's finger should be now, on a road the student moves along */
     moveAim: (S: Scene) => moveAim(S, layout(S)),
     /** a part of the figure to drag: where its middle is, and where it goes */
@@ -206,7 +212,7 @@ export const numberEngine: BeatEngine<Scene, Layout> = {
       if (!S.iline) return null
       const g = ilineGeom(S, S.iline, drawnBox(S, layout(S), "iline"))
       const [k, n] = hint.split(":")
-      if (k === "side") { const c = S.iline.ends[0]; return c ? [g.P(c.v)[0] + Number(n) * 90, g.y] : null }
+      if (k === "side") { const c = S.iline.ends[0]; return c ? [g.P(c.v)[0] + Number(n) * 53, g.y - 24] : null }
       return g.P(Number(n))
     },
     /** the middle of a function machine box */

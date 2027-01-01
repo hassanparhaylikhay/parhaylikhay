@@ -205,6 +205,7 @@ JOBS.push({ name: "right-mark", script: "right-mark.cjs", env: {}, pass: out => 
 JOBS.push({ name: "open-line", script: "open-line.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
 // every open question of every lesson, by a student without a browser, and all it says measured on a phone
 JOBS.push({ name: "open-sim", script: "open-sim.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
+JOBS.push({ name: "green", script: "green.mjs", env: {}, pass: out => /every right box turns green/.test(out) })
 // two equations: random lines for a random pair, judged against the pair itself
 JOBS.push({ name: "open-pair", script: "open-pair.mjs", env: {}, pass: out => /\d+ checks, 0 problems/.test(out) })
 JOBS.push({ name: "phrases", script: "phrases.cjs", env: {}, pass: out => /\d+ phrases, 0 too long/.test(out) })
@@ -218,7 +219,7 @@ for (const part of ["numbers", "lines", "boxes", "steps", "bars"]) for (const ph
 JOBS.push({ name: "flash", script: "flash.cjs", env: {}, pass: out => /\d+ checks, 0 wrong/.test(out) })
 
 const SUITES = {
-  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone|pads):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps", "edit:bars", "edit-phone:bars"].includes(j.name)),
+  quick: JOBS.filter(j => /^(cold|fits|fractions|slips-phone|pads):/.test(j.name) || ["cards", "note", "near-miss", "nav", "overshoot", "o-letter", "right-mark", "open-line", "open-sim", "green", "open-pair", "phrases", "place-phone", "open:hints", "open-phone:right", "open-phone:slips", "open-phone:wrong", "open-phone:edit", "edit:numbers", "edit-phone:lines", "edit-phone:boxes", "edit-phone:steps", "edit:bars", "edit-phone:bars"].includes(j.name)),
   full: JOBS,
 }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { type Scene, type Layout, CHALK, GREEN, PINK, YELLOW, clamp, drawnBox } from "./scene"
+import { type Scene, type Layout, CHALK, GREEN, PINK, YELLOW, clamp, drawnBox, boxDone } from "./scene"
 import { dtableGeom } from "./dtable"
 
 const RULE = "#6d6b64"
@@ -22,7 +22,7 @@ export default function DTableView({ S, L }: { S: Scene; L: Layout }) {
     const q = g.rect(i, j)
     if (c.box !== undefined && S.input?.kind === "multi") {
       // a cell the student types in: the one the next key goes to is the brightest
-      const inp = S.input, here = inp.focus === c.box && inp.state === "idle", done = inp.state === "right", was = inp.state === "wrong" && !inp.okBox?.[c.box]
+      const inp = S.input, here = inp.focus === c.box && inp.state === "idle", done = boxDone(inp, c.box), was = inp.state === "wrong" && !done
       const sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0, col = done ? GREEN : was ? "#a8a59c" : here ? YELLOW : PINK
       out.push(<rect key={`x${r.id}${T.heads[j].id}`} x={q.x0 + 3 + sway} y={q.y0 + 3} width={Math.max(0, q.x1 - q.x0 - 6)} height={Math.max(0, q.y1 - q.y0 - 6)} rx={5} fill={col} fillOpacity={done ? 0.18 : here ? 0.1 : 0.05} stroke={col} strokeWidth={here ? 2.2 : 1.5} strokeOpacity={inp.boxes[c.box] || here || done ? 1 : 0.6}>{here && !inp.boxes[c.box] ? breathe(0.5, 1) : null}</rect>)
       return

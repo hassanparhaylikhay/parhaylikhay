@@ -13,7 +13,7 @@
  */
 
 import { type Vec, type Rect, clamp, dist } from "../geometry"
-import { type Scene, type Spring, type Lab, type Layout, spring, smooth, isCompact, drawnBox, plainLen, layout, boxTex, BLUE, CHALK, GREEN, QUIET } from "./scene"
+import { type Scene, type Spring, type Lab, type Layout, spring, smooth, isCompact, drawnBox, plainLen, layout, boxTex, boxDone, BLUE, CHALK, GREEN, QUIET } from "./scene"
 
 export interface PDot {
   id: string
@@ -365,8 +365,8 @@ export function peopleLabels(S: Scene, L: Layout, out: Lab[]) {
         // (as big as the box has room for; a box that is typed in shows what is typed)
         const w = c[0] - a[0], mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], small = (t: string) => t.includes("\\tfrac"), fit = (t: string) => Math.min(g.sz * (small(t) ? 1.75 : 1.3), small(t) ? (c[1] - a[1]) * 0.62 : w * 0.62, ((w - 5) / Math.max(1, plainLen(`$${t}$`))) * 1.75)
         if (b.box !== undefined && S.input?.kind === "multi") {
-          const inp = S.input, tex = boxTex(inp, b.box), was = inp.state === "wrong" && !inp.okBox?.[b.box], sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0
-          if (tex) out.push({ key: `${tag}pt-${b.id}-${tex}`, tex, col: was ? QUIET : inp.state === "right" ? GREEN : CHALK, at: [mid[0] + sway, mid[1]], size: fit(tex), op: e, exact: true })
+          const inp = S.input, tex = boxTex(inp, b.box), done = boxDone(inp, b.box), was = inp.state === "wrong" && !done, sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0
+          if (tex) out.push({ key: `${tag}pt-${b.id}-${tex}`, tex, col: was ? QUIET : done ? GREEN : CHALK, at: [mid[0] + sway, mid[1]], size: fit(tex), op: e, exact: true })
         } else if (b.tex && S.time >= b.tt) out.push({ key: `${tag}pt-${b.id}-${b.tex}`, tex: b.tex, col: b.texCol ?? CHALK, at: mid, size: fit(b.tex), op: e * clamp((S.time - b.tt) / 0.35, 0, 1), exact: true })
         continue
       }

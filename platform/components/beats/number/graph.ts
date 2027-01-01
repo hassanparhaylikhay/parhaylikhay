@@ -46,7 +46,7 @@ export interface GLine {
   w?: number
 }
 /** A point the student can drag: `snap` says where a finger's place puts it (null: nowhere new). */
-export interface GDragPt { snap?: (x: number, y: number) => Vec | null; /** a finger put down anywhere on the graph brings it there */ any?: boolean }
+export interface GDragPt { snap?: (x: number, y: number, G?: Graph) => Vec | null; /** a finger put down anywhere on the graph brings it there */ any?: boolean }
 export interface GPt {
   id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean; /** it flies down from this column of the table */ from?: number
   /** the student drags it (yellow, with a breathing halo) */
@@ -144,6 +144,8 @@ export interface GSpan { id: string; x0: number; x1: number; y: number; col: str
 export interface GRoad { line: string; mode: "dist" | "speed"; names: [string, string]; col: string }
 export interface Graph {
   x0: number; x1: number; y0: number; y1: number
+  /** the x values the beat asked for (a plane on a wide screen carries on past them: widen) */
+  own: [number, number]
   /** major steps (labels, darker lines) and minor steps (0: none) */
   xs: number; ys: number; xm: number; ym: number
   /** labels written in place of the steps */
@@ -290,7 +292,7 @@ export function graph(S: Scene, o: GraphSpec): Graph {
     }
   }
   const G: Graph = {
-    x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, xs: o.xs, ys: o.ys, xm: o.xm ?? 0, ym: o.ym ?? 0,
+    x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, own: [o.x0, o.x1], xs: o.xs, ys: o.ys, xm: o.xm ?? 0, ym: o.ym ?? 0,
     xTicks: o.xTicks ?? null, yTicks: o.yTicks ?? null, xName: o.xName, yName: o.yName, sketch: !!o.sketch, skT0: o.sketch && old && !old.sketch ? S.time : old?.skT0 ?? -99, clock: !!o.clock,
     // a line through points, or one that glides, is the same line while its id is
     lines: (o.lines ?? []).map(l => ({ ...l, dur: l.dur ?? 1.6, t0: old?.lines.find(x => sameLine(x, l))?.t0 ?? t(l.at) })),
@@ -346,6 +348,17 @@ export function viewOf(S: Scene, G: Graph): Graph {
   const [x0, x1, y0, y1] = [S.dl["pl:vx0"], S.dl["pl:vx1"], S.dl["pl:vy0"], S.dl["pl:vy1"]]
   return x0 === G.x0 && x1 === G.x1 && y0 === G.y0 && y1 === G.y1 ? G : { ...G, x0, x1, y0, y1 }
 }
+/**
+ * On a wide screen a coordinate plane carries its grid on to both sides of its room: whole squares, as many on the left
+ * as on the right, so what is on it stays in the middle and a square keeps its size. (A phone has no room to spare.)
+ */
+export function widen(S: Scene, G: Graph, box: Rect) {
+  [G.x0, G.x1] = G.own
+  if (!G.square || G.bare === "figure" || (isCompact(S) && S.w < 960)) return
+  const g = graphGeom(S, G, box, true), step = g.ux * G.xs
+  const k = Math.floor((box.x1 - box.x0 - (g.sz * 2.2 + 16) - (G.own[1] - G.own[0]) * g.ux - step) / (2 * step) + 1e-6)
+  if (k > 0 && !g.none) { G.x0 -= k * G.xs; G.x1 += k * G.xs }
+}
 /** How many letters a label shows (its commands and its colour left out). */
 const letters = (tex: string) => tex.replace(/\\color\{[^}]*\}/g, "").replace(/\\[a-zA-Z]+|[{}$]/g, "").length
 
@@ -393,7 +406,7 @@ export function graphGeom(S: Scene, G0: Graph, box: Rect, fit = false) {
     const fig = G.bare === "figure", pT = fig ? sz * 0.8 : 16 + from(1.7, 0.3), pB = fig ? sz * 0.8 : xLow, pL = fig ? sz * 0.6 : yLeft, pR = fig ? sz * 0.6 : 16 + sz * 1.7
     const past = fig ? 0 : 1, xr = G.x1 - G.x0 + G.xs * past, yr = G.y1 - G.y0 + G.ys * past
     const aw = box.x1 - box.x0 - pL - pR, ah = box.y1 - box.y0 - tableH - pT - pB
-    const u = Math.max(1, Math.min(aw / xr, ah / yr, (compact ? 52 : 74) / G.xs))
+    const u = Math.max(1, Math.min(aw / xr, ah / yr, (compact && S.w < 960 ? 52 : 84) / G.xs))
     // a whole number of pixels between grid lines (a step of 5 too), so every line lands on a half pixel
     const uu = Math.floor(u * G.xs) / G.xs
     // a small plane is better than none (a phone with the keypad and working up): drawn down to 6 px a unit (5 on the smallest)
@@ -1068,7 +1081,7 @@ function ptTo(S: Scene, G: Graph, g: GGeom, p: Vec, id: string) {
   const q = G.pts.find(x => x.id === id)
   if (!q?.drag) return
   const [wx, wy] = g.at(p[0], p[1])
-  const to = q.drag.snap ? q.drag.snap(wx, wy) : [clamp(Math.round(wx), G.x0, G.x1), clamp(Math.round(wy), G.y0, G.y1)] as Vec
+  const to = q.drag.snap ? q.drag.snap(wx, wy, G) : [clamp(Math.round(wx), G.x0, G.x1), clamp(Math.round(wy), G.y0, G.y1)] as Vec
   if (!to) return
   const x = Number(to[0].toFixed(6)), y = Number(to[1].toFixed(6))
   if (x !== q.x || y !== q.y) { q.x = x; q.y = y; S.onPtDrag?.(S, id, x, y, false) }

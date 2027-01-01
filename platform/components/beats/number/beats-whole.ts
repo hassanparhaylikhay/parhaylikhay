@@ -292,7 +292,7 @@ const EXAM: Beat[] = [
     short: "$50$ pens, and the probability of red is $0.6$.\nHow many red pens must be put in so that the probability of *blue* is $0.1$?",
     kind: workKind({
       ways: [
-        [{ v: 30, name: "red pens", as: "0.6×50", ask: { say: "How do you find how many pens are red now?", right: "$0.6 \\times 50$", wrong: [{ t: "$50 \\div 0.6$", say: "That is more than all $50$ pens." }], yes: "Yes. Work that out." } }, { v: 20, name: "blue pens", as: "50−30" }, { v: 200, name: "all the pens after", as: "20÷0.1", ask: { say: "There are still $20$ blue pens. How do you find the new total?", right: "$20 \\div 0.1$", wrong: [{ t: "$20 \\times 0.1$", say: "That is only $2$, and there are $20$ blue pens." }], yes: "Yes. Work that out." } }, { v: 150, as: "200−50" }],
+        [{ v: 30, name: "red pens", as: "0.6×50", ask: { say: "How do you find how many pens are red now?", right: "$0.6 \\times 50$", wrong: [{ t: "$50 \\div 0.6$", say: "That is more than all $50$ pens." }], yes: "Yes. Work that out." } }, { v: 20, name: "blue pens", as: "50−30" }, { v: 200, name: "all the pens after", as: "20÷0.1", ask: { say: "$20$ pens are still blue. How do you find the new total?", right: "$20 \\div 0.1$", wrong: [{ t: "$20 \\times 0.1$", say: "That is only $2$, and there are $20$ blue pens." }], yes: "Yes. Work that out." } }, { v: 150, as: "200−50" }],
         [{ v: 0.4, name: "probability of blue", as: "1−0.6" }, { v: 20, name: "blue pens", as: "0.4×50" }, { v: 200, name: "all the pens after", as: "20÷0.1" }, { v: 150, as: "200−50" }],
       ],
       also: [{ v: 180, name: "red pens after" }],

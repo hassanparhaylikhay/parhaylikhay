@@ -39,7 +39,7 @@ const beside = (f: Draw): Draw => S => { roomCol(S); f(S) }
 const show = (say: string, f?: Draw) => ({ say, ...(f ? { show: f } : {}) })
 
 const words = (W: Words) => wordsKind({ ops: ["x²", "∨"], ...W })
-const count = { ok: (x: number) => x > 0, say: "A number of things can't be negative." }
+const count = { ok: (x: number) => x > 0, say: "The number can't be negative." }
 
 /** Two kinds of things, taken twice and not put back: their names, and the probabilities on the six branches from the top. */
 function twice(id: string, heads: [string, string], names: [Omit<Twig, "p">, Omit<Twig, "p">], p: [string, string, string, string, string, string]): PTree {
@@ -257,7 +257,7 @@ const EXAM: Beat[] = [
       u: "n", goal: "n²−n−90=0", model: ["3÷n×2÷(n−1)=[1÷15]", "6÷(n(n−1))=1÷15", "90=[n(n−1)]", "90=n²−n", "n²−n−90=0"],
       parts: [
         { say: "What do you multiply for two white balls?", right: "$\\tfrac{3}{n} \\times \\tfrac{2}{n-1}$", wrong: [{ t: "$\\tfrac{3}{n} \\times \\tfrac{3}{n-1}$", say: "One white ball is out, so only $2$ are left." }], yes: "Yes, the two branches on that path." },
-        { say: "What is it equal to?", right: "$\\tfrac{1}{15}$", wrong: [{ t: "$0$", say: "The line you have to show ends in $0$. Start with the probability in the question." }], yes: "Yes, the question gives you that." },
+        { say: "What is it equal to?", right: "$\\tfrac{1}{15}$", wrong: [{ t: "$0$", say: "That $0$ comes later. Use the probability in the question." }], yes: "Yes, the question gives you that." },
       ],
       wrong: [{ v: "3÷n×3÷(n−1)=1÷15", say: "One white ball is out, so only $2$ are left." }, { v: "3÷n+2÷(n−1)=1÷15", say: "Along a path you multiply." }],
     }),
@@ -287,7 +287,7 @@ const EXAM: Beat[] = [
       u: "n", goal: "n²−36n+180=0", model: ["n(36−n)÷1260=[1÷7]", "n(36−n)=[180]", "36n−n²=180", "n²−36n+180=0"],
       parts: [
         { say: "What did that path come to?", right: "$\\tfrac{n(36-n)}{1260}$", wrong: [{ t: "$\\tfrac{n(n-1)}{1260}$", say: "That is red, then red. The second one is green." }], yes: "Yes, from part (b)." },
-        { say: "What is it equal to?", right: "$\\tfrac{1}{7}$", wrong: [{ t: "$180$", say: "$180$ is in the line you have to show. Start with the probability in the question." }], yes: "Yes, the question gives you that." },
+        { say: "What is it equal to?", right: "$\\tfrac{1}{7}$", wrong: [{ t: "$180$", say: "$180$ comes later. Use the probability in the question." }], yes: "Yes, the question gives you that." },
       ],
       wrong: [{ v: "n(n−1)÷1260=1÷7", say: "That is red, then red. The second ball is green." }],
     }),
@@ -327,7 +327,7 @@ const EXAM: Beat[] = [
         { say: "What does black, then white come to?", right: "$\\tfrac{x(12-x)}{132}$", wrong: [{ t: "$\\tfrac{x(x-1)}{132}$", say: "That is black, then black." }], yes: "Yes. Now do the other path too, and add them." },
       ],
       wrong: [{ v: "x(12−x)÷132", say: "That is only one of the two paths. The other colour can come first." }, { v: "x(x−1)÷132", say: "That is two black ones. You want one of each." }],
-      put: { at: { x: 5 }, say: (m, r) => `Try it with $5$ black balls. Yours gives $${m}$, but it should be $${r}$.` },
+      put: { at: { x: 5 }, say: (m, r) => `With $5$ black balls, yours gives $${m}$, not $${r}$.` },
     }),
   }),
   ...part({
@@ -399,7 +399,7 @@ const EXAM: Beat[] = [
         { say: "And two blues?", right: "$\\tfrac{(6-x)(5-x)}{90}$", wrong: [{ t: "$\\tfrac{(6-x)^2}{90}$", say: "One blue tile is out, so $5 - x$ are left." }], yes: "Yes. Now add the three of them." },
       ],
       wrong: [{ v: "12÷90+x(x−1)÷90", say: "Two blues are the same colour too." }, { v: "12÷90", say: "That is only for two reds." }],
-      put: { at: { x: 2 }, say: (m, r) => `Try it with $2$ white tiles. Yours gives $${m}$, but it should be $${r}$.` }, now: "Now write all three, added together.",
+      put: { at: { x: 2 }, say: (m, r) => `With $2$ white tiles, yours gives $${m}$, not $${r}$.` }, now: "Now write all three, added together.",
     }),
   }),
   ...part({
@@ -453,7 +453,7 @@ const bothOf = (id: string, u: string, N: number, blue: boolean) => {
         : { say: "And that the second one is pink?", right: `$\\tfrac{${N}-${u}}{${N - 1}}$`, wrong: [{ t: `$\\tfrac{${u}-1}{${N - 1}}$`, say: "That is for another blue one." }], yes: "Yes. Now multiply the two." },
     ],
     wrong: [{ v: `${u}×${u}÷${N * N}`, say: "The first one is not put back." }],
-    put: { at: { [u]: 3 }, say: (m, r) => `Try it with $3$ blue ones. Yours gives $${m}$, but it should be $${r}$.` },
+    put: { at: { [u]: 3 }, say: (m, r) => `With $3$ blue ones, yours gives $${m}$, not $${r}$.` },
   })
 }
 const findN = (u: string, model: string[], good: string, is: string) => words({

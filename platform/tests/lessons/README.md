@@ -27,6 +27,7 @@ board. CI (`.github/workflows/lessons.yml`) runs the quick suite on every push.
 | `fractions:<lesson>` | A fraction moves in one piece: its top and bottom never drift off their bar or run into it between frames |
 | `open-line`, `open:<part>`, `open-phone:<part>` | The open board (`/learn/open-board`): its judge on its own, then the board played by students who get it right, slip, ask for hints, or press keys at random |
 | `open-sim`, `open-pair` | No browser: every open question of every lesson worked by its model lines, with its hints and its usual wrong lines; and random lines for random pairs of equations, checked against the pair itself |
+| `green` | No browser: every question with two boxes or more, in every lesson. Each box has to turn green once it holds the right number and is left, whatever the others hold, and a wrong number never does |
 | `cards` | Part titles: show on open and when moving forward, never with `?beat=N` or going back; a tap skips |
 | `note` | A note always sits under the phrase's last line |
 | `overshoot` | A finger that runs on past a target (a fast flick past the diameter) still clicks the point in, and the beat moves on |

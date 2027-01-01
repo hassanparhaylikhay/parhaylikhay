@@ -15,7 +15,7 @@ import { type Under, underOf } from "./fracline"
 import { speak } from "./openboard"
 import {
   type Scene, type VisKey, type NumInput, type Verdict, CHALK, PINK, YELLOW, GREEN, QUIET,
-  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inBold, inputTex, boxTex, boxVal, numValue, curveY,
+  show, say, later, startInput, choose, algValue, algTex, ALG_ENV, POS_ENV, BLUE, ORANGE, gcd, isPrime, primesOf, parseProduct, splitNode, treeLeaves, saveTrees, tightAbove, parseExpr, parseSurd, surdValue, surdSimplest, inBold, inputTex, boxTex, boxDone, boxVal, numValue, curveY,
   type NRegion, type Slip,
 } from "./scene"
 
@@ -99,9 +99,9 @@ export const pwAsk = (S: Scene, id: string, base: string | number, o: { col?: st
 export function multiBox(S: Scene, i: number): EBox {
   const inp = S.input!
   const v = inp.boxes[i] ?? ""
-  // a box that was right in a wrong answer stays as it is
-  const state = inp.state === "wrong" && inp.okBox?.[i] ? "idle" : inp.state
-  return { k: "box", id: `b${i}`, tex: boxTex(inp, i), state, wrongAt: inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
+  // (a box that is right is green from the moment it is filled in and left, whatever the others hold)
+  const state = boxDone(inp, i) ? "right" : inp.state
+  return { k: "box", id: `b${i}`, tex: boxTex(inp, i), state, wrongAt: inp.okBox?.[i] ? -9 : inp.wrongAt, slot: inp.focus !== i && !v && inp.state !== "wrong" }
 }
 export const fracBoxes = (S: Scene, i0 = 0): ENode => frac("fbx", multiBox(S, i0), multiBox(S, i0 + 1))
 export const mixedBoxes = (S: Scene): ENode => row([multiBox(S, 0), fracBoxes(S, 1)], 0.08)

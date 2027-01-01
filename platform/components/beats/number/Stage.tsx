@@ -18,7 +18,7 @@ import {
   type Scene, type Layout, type NRegion, type FBox, CHALK, YELLOW, GREEN, QUIET, BLUE, PINK, GRID, BG, clamp,
   drawnBox, tilesGeom, tilesHandle, gridGeom, treesGeom, vennGeom, hopsGeom, barsGeom, segDrawn, areaGeom, dotsGeom, cubesGeom, ptableGeom, listsGeom,
   squaresGeom, ladderGeom, stripGeom, nestGeom, xgridGeom, NEST_COL, rodsGeom, rectGeom, mbarGeom, mrowDrawn, roundUnit, yearsGeom, yColDrawn, dlineGeom, setsGeom, setItemPlaces, pickAt,
-  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, GONE, atilesGeom, tileSize, tileShow, tileNum, pullEnd, TILE_OUT, type ATile, aboxGeom, ilineGeom, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay, plainOf,
+  scaleGeom, tblGeom, packsGeom, dcolGeom, smooth, GONE, atilesGeom, tileSize, tileShow, tileNum, pullEnd, TILE_OUT, type ATile, aboxGeom, ilineGeom, ilineSides, fmachGeom, fmPlace, fmHalf, curveGeom, curveY, seqGeom, type IRay, plainOf,
 } from "./scene"
 import { piecesBox } from "./openboard"
 
@@ -1271,7 +1271,7 @@ function ILineView({ S, L }: { S: Scene; L: Layout }) {
     if (I.tap === "circles" || (I.tap === "draw" && S.drag?.kind !== "iline")) out.push(<circle key={`ei${k}`} cx={endX(en)} cy={g.y} r={g.r + 8} fill="none" stroke={YELLOW} strokeWidth={1.6}>{breathe(0.15, 0.7, "1.8s")}</circle>)
   })
   // which way? a faint arrow each side of the circle, breathing
-  if ((I.tap === "side" || (I.tap === "draw" && I.n === 1 && !I.dir)) && I.ends.length === 1) {
+  if (ilineSides(I)) {
     const x = endX(I.ends[0])
     for (const s of [-1, 1]) out.push(<path key={`sd${s}`} d={`M ${x + s * 50} ${g.y - 36} L ${x + s * 72} ${g.y - 24} L ${x + s * 50} ${g.y - 12}`} fill="none" stroke={YELLOW} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">{breathe(0.2, 0.9, "1.6s")}</path>)
   }
@@ -1471,9 +1471,9 @@ function QuestionCard({ S, L }: { S: Scene; L: Layout }) {
       {up < 0.99 && <div data-qcard={up > 0.5 ? undefined : ""} data-folded={b.bar ? "" : undefined} className={styles.qcard} style={{ ...box, height: hgt, overflow: "hidden", background: "rgba(232,230,224,0.035)", opacity: ee * (1 - up) * S.vis.board.v * (1 - cover), transform: `translateY(${((1 - ee) * -12).toFixed(1)}px)` }}>
         {name}
         <div style={{ opacity: b.bar ? 1 - tf : tf }}>{words(b.text)}</div>
-        {b.bar && <ChevronDown size={15} strokeWidth={1.8} color={QUIET} style={{ position: "absolute", right: 12, top: 9, opacity: tf }} />}
+        {(b.bar || b.cut) && <ChevronDown size={15} strokeWidth={1.8} color={QUIET} style={{ position: "absolute", right: 12, top: 9, opacity: tf }} />}
       </div>}
-      {b.bar && Q.open && (
+      {(b.bar || b.cut) && Q.open && (
         <div data-qopen="" className={`${styles.qcard} ${styles.qopen}`} style={{ ...box, background: "#141b21", borderColor: "rgba(232,230,224,0.3)", zIndex: 5 }}>
           {name}
           <div>{words(Q.text)}</div>

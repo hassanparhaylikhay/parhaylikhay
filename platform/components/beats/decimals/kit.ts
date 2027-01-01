@@ -48,8 +48,8 @@ export const boxNode = (S: Scene, id = "box"): ENode => ({ k: "box", id, tex: S.
 export function fracBoxes(S: Scene): ENode {
   const inp = S.input!
   const st = inp.state
-  const b = (id: string, v: string, focus: boolean): ENode => ({ k: "box", id, tex: v, state: st, wrongAt: inp.wrongAt, slot: !focus && !v && st !== "wrong" })
-  return frac("fb", b("bt", inp.top, inp.focus === "top"), b("bb", inp.bot, inp.focus === "bot"))
+  const b = (id: string, h: "top" | "bot"): ENode => ({ k: "box", id, tex: inp[h], state: inp.done === h && inp[h] ? "right" : st, wrongAt: inp.done === h ? -9 : inp.wrongAt, slot: inp.focus !== h && !inp[h] && st !== "wrong" })
+  return frac("fb", b("bt", "top"), b("bb", "bot"))
 }
 
 /**

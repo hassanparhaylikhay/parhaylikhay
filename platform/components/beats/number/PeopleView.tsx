@@ -1,7 +1,7 @@
 "use client"
 
 import type { Vec } from "../geometry"
-import { type Scene, type Layout, BLUE, CHALK, GREEN, PINK, YELLOW, clamp, smooth, drawnBox } from "./scene"
+import { type Scene, type Layout, BLUE, CHALK, GREEN, PINK, YELLOW, clamp, smooth, drawnBox, boxDone } from "./scene"
 import { type People, PGONE, boxAt, canTap, coinNow, dotAt, gripAt, peopleGeom } from "./people"
 
 const LINE = "#888780", RULE = "#6d6b64"
@@ -75,7 +75,7 @@ export default function PeopleView({ S, L }: { S: Scene; L: Layout }) {
         if (b.breathe) over.push(<rect key={`bw${b.id}`} x={a[0] - 3} y={a[1] - 3} width={w + 6} height={h + 6} rx={4} fill="none" stroke={YELLOW} strokeWidth={3}>{breathe(0.1, 0.55)}</rect>)
         if (inp) {
           // (a box the student types in: the one the next key goes to is the brightest)
-          const here = inp.focus === b.box && inp.state === "idle", done = inp.state === "right", was = inp.state === "wrong" && !inp.okBox?.[b.box!], t = inp.boxes[b.box!]
+          const here = inp.focus === b.box && inp.state === "idle", done = boxDone(inp, b.box!), was = inp.state === "wrong" && !done, t = inp.boxes[b.box!]
           const sway = was ? Math.sin((S.time - inp.wrongAt) * 15) * 5 * Math.exp(-(S.time - inp.wrongAt) * 5) : 0, kc = done ? GREEN : was ? "#a8a59c" : here ? YELLOW : PINK
           over.push(<rect key={`bx${b.id}`} x={a[0] + 2.5 + sway} y={a[1] + 2.5} width={Math.max(0, w - 5)} height={Math.max(0, h - 5)} rx={4} fill={kc} fillOpacity={done ? 0.18 : here ? 0.1 : 0.05} stroke={kc} strokeWidth={here ? 2.2 : 1.5} strokeOpacity={t || here || done ? 1 : 0.6}>{here && !t ? breathe(0.5, 1) : null}</rect>)
         }

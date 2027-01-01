@@ -19,7 +19,7 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, eqSlow, type ENode } from "../equation"
 import { type Scene, type VRegion, type VItem, BLUE, PINK, ORANGE, CHALK, YELLOW, GREEN, QUIET, resetBeat, lists, hops, venn, ptable, trees, treeRoot, later, say, over, primesOf, powTex } from "./scene"
-import { type Beat, type Walk, look, watch, room, ask, askBoxes, askProduct, askValue, stack, lit, inQuestion, qIntro, ghost, withSay } from "./kit"
+import { type Beat, type Walk, look, watch, room, ask, askBoxes, askProduct, askValue, stack, lit, inQuestion, qIntro, ghost, withSay, multiBox } from "./kit"
 
 // ── lists ────────────────────────────────────────────────────────────────
 
@@ -392,7 +392,7 @@ const MULTIPLES: Beat[] = [
       return { v: "wrong" }
     },
     above: () => row([atom("a", "09\\,30"), op("p", "+"), atom("b", "2"), atom("bh", "\\text{ h }"), atom("c", "24"), atom("cm", "\\text{ min}")]),
-    form: S => row([{ k: "box", id: "b0", tex: S.input?.boxes[0] ?? "", state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9, slot: S.input?.focus !== 0 && !S.input?.boxes[0] && S.input?.state !== "wrong" }, atom("sp", "\\,"), { k: "box", id: "b1", tex: S.input?.boxes[1] ?? "", state: S.input?.state ?? "idle", wrongAt: S.input?.wrongAt ?? -9, slot: S.input?.focus !== 1 && !S.input?.boxes[1] && S.input?.state !== "wrong" }], 0.1),
+    form: S => row([multiBox(S, 0), atom("sp", "\\,"), multiBox(S, 1)], 0.1),
     walk: [
       { say: "Add the $2$ hours first.", tex: "09\\,30 + 2 \\text{ h} = 11\\,30", show: lit("b", "bh") },
       { say: "Now add the $24$ minutes to $11\\,30$.", tex: "11\\,30 + 24 \\text{ min}", show: lit("c", "cm") },

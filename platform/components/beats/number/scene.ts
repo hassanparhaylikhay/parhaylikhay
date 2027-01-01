@@ -24,7 +24,7 @@ import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSeen, eqSet, eqStep, eqHit, caretAt, extent, row, measure, type EqBoard, type ENode } from "../equation"
 import { phraseHeight, noteHeight, cardTextHeight, choicesHeight, sentenceHeight, sentenceWide } from "../textsize"
 import type { Sent } from "./sentence"
-import { type Graph, type GHit, type GDrag, graphGeom, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
+import { type Graph, type GHit, type GDrag, graphGeom, widen, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
 import { type Geo, geoHeld, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
 import type { People } from "./people"
@@ -763,7 +763,7 @@ export interface NumInput {
   padRows?: number
   /** boxes checked and not typed in since: the first key replaces what is there, Enter leaves it */
   stale?: boolean[]
-  /** boxes known to be right after a wrong answer: they stay as they are */
+  /** boxes known to be right: each is green as soon as it is filled in and left, and stays as it is after a wrong answer */
   okBox?: boolean[]
   /** a whole line of working (the open board): Enter hands it to `onGo`; `onKey` sees each key first (true: dealt with) */
   line?: boolean
@@ -1620,7 +1620,7 @@ export interface Layout {
   /** each picture's room */
   boxes: Partial<Record<PieceKey, Rect>>
   /** the question card, when a question is on the board (`text`: what it shows, its last part alone on a small screen with no room) */
-  question: (Rect & { size: number; text: string; /** folded to one line (a tap opens it) */ bar?: boolean; /** folded on the smallest phones: its name is up here, beside the close button, and takes no room */ up?: Rect; /** the height the whole card takes when it is opened */ full?: number }) | null
+  question: (Rect & { size: number; text: string; /** folded to one line (a tap opens it) */ bar?: boolean; /** folded on the smallest phones: its name is up here, beside the close button, and takes no room */ up?: Rect; /** the height the whole card takes when it is opened */ full?: number; /** in the column beside a plane */ beside?: boolean; /** beside it, showing only its parts or its name (a tap opens the whole of it) */ cut?: boolean }) | null
   /** the working's own column on the right (a wide screen, room.col): its left and right */
   col?: [number, number]
   /** the same on a phone (room.aside) */
@@ -1748,8 +1748,10 @@ const FOLD_AFTER = 0.2
 export function layout(S: Scene): Layout {
   const Q = S.question
   const from = Q?.form ?? 0
-  if (S.page && (isCompact(S) || pictureNeed(S) === 0)) return pageLayout(S, from)
   const L = layoutAs(S, from, 0)
+  // (beside a plane the card has chosen its form already, and the plane has the height)
+  if (L.question?.beside) return L
+  if (S.page && (isCompact(S) || pictureNeed(S) === 0)) return pageLayout(S, from)
   // the height to read the picture, and (a graph the student taps or drags on) to hit its squares with a finger
   // (a wide screen has the height, but a long question over a chart, a pie or a table can take too much of it)
   const read = L.compact || (S.graph?.need && S.graph.vis.t > 0.5) ? pictureNeed(S) : statNeed(S) * 1.35
@@ -1834,27 +1836,33 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   const lineSize = compact ? 20 : 24
   // (over the button at the bottom: see .ctaWrap, a little lower on a short screen)
   let y = h - (h < 700 ? 66 : compact ? 80 : 94)
+  const y0 = y
   // a key's height as drawn (see .key)
   const keyH = Math.min(46, (w - 80) / 7)
   let spare = 0
   let keypadTop = y
   const side = compact ? 16 : 28
+  // a graph or a coordinate plane on a wide screen: its question and its working go beside it, in the column on the right, and it has the height
+  const planeUp = w >= 960 && !S.beside && !!S.graph && S.graph.vis.t > 0.5 && PIECES.every(k => k === "graph" || (pieceOf(S, k)?.vis.t ?? 0) <= 0.5)
   // a wide screen can have the keypad beside the working, so the picture keeps its height
-  const sidePad = !!S.room.side && w >= 960 && (S.room.keys || on(S, "keypad"))
+  // (working or choices with a graph and its question, and nothing to type on: they go under the question, not under the graph)
+  const noPad = planeUp && !!S.question && (on(S, "eq") || on(S, "chips")) && !S.room.keys && !on(S, "keypad")
+  const sidePad = noPad || (!!S.room.side && w >= 960 && (S.room.keys || on(S, "keypad")))
   // (a pad with nine keys a row is wider: it starts further to the left, and so does what is beside it)
   // (the arrow, and a word on a key, are two keys wide)
   const wideBy = S.page && S.page.kind.keys.some(r => (r.length > 7 ? r.reduce((n, k) => n + (k === "go" || k.length >= 6 ? 2 : 1), 0) : 0) > 8) ? 52 : 0
   const padX0 = w - side - 12 - (7 * 46 + 6 * 8) - wideBy
   let keypadCx: number | undefined
-  if (sidePad) { const rows = keyRowsOf(S); keypadTop = y - (rows * 46 + (rows - 1) * 8) - 4; keypadCx = padX0 + (7 * 46 + 6 * 8 + wideBy) / 2 }
+  if (noPad) keypadCx = padX0 + (7 * 46 + 6 * 8) / 2
+  else if (sidePad) { const rows = keyRowsOf(S); keypadTop = y - (rows * 46 + (rows - 1) * 8) - 4; keypadCx = padX0 + (7 * 46 + 6 * 8 + wideBy) / 2 }
   else if (S.room.keys || on(S, "keypad")) {
     const kept = keyRowsOf(S) * keyH + 22
     y -= kept; keypadTop = y
     if (!on(S, "keypad") && !on(S, "chips")) { spare = kept; y += Math.min(give, kept) }
   }
   // the working in a column of its own on the right, over the keypad; the picture keeps the whole height on the left
-  const colMode = sidePad && !!S.room.col && !alone
-  const aside = compact && !page && !alone && S.room.aside ? S.room.aside : 0
+  const colMode = sidePad && (planeUp || !!S.room.col) && !alone
+  const aside = compact && !planeUp && !page && !alone && S.room.aside ? S.room.aside : 0
   let colBottom = keypadTop - 18
   let lineY = y
   if (S.walkTex && !colMode) { lineY = y - lineSize * 0.9; y -= lineSize * 2.2 }
@@ -1872,7 +1880,8 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
       chipsY = keypadTop + 22 + Math.min(18, Math.max(0, free / 2))
       return Math.max(0, -free)
     }
-    if (colMode) { if (on(S, "keypad")) { chipsY = colBottom - 26 - more; colBottom -= 62 + more } else inKeys() }
+    if (noPad) { chipsY = colBottom - 92 - more; colBottom = chipsY - 36 }
+    else if (colMode) { if (on(S, "keypad")) { chipsY = colBottom - 26 - more; colBottom -= 62 + more } else inKeys() }
     else if (S.room.keys && !on(S, "keypad") && !sidePad) { const over = inKeys(); chipsY -= over; y -= over }
     else { chipsY = y - 26 - more; y -= 62 + more }
   }
@@ -1885,10 +1894,12 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   let qCard: { W: number; hq: number; size: number; top: number; text: string; bar?: boolean; up?: Rect; full?: number } | null = null
   let qTarget: number | undefined
   let picTop = phraseBottom + 10
+  /** the question's card is in the column on the right, beside the plane */
+  let inCol = false, cut = false
   if (S.question) {
     // a short screen gets the card a step smaller
-    const size = compact ? (h < 700 ? 13 : 15) : h < 700 ? 15 : 18
-    const W = Math.min(w - 2 * side, compact ? 9999 : 820)
+    let size = compact ? (h < 700 ? 13 : 15) : h < 700 ? 15 : 18
+    let W = Math.min(w - 2 * side, compact ? 9999 : 820)
     const perLine = Math.max(18, (W - (compact ? 28 : 40)) / (size * 0.5))
     // the height of the card's words as they draw, or a guess from their length before there is a page to draw them on;
     // a card can keep the paper's own line breaks ("\n")
@@ -1899,17 +1910,33 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     const parts = S.question.text.split("\n")
     const first = parts.findIndex(ln => /^\((?:[a-h]|i{1,3}|iv|v|vi)\)/.test(ln.trim()))
     const short = S.question.short ?? (first > 0 ? parts.slice(first).join("\n") : null)
-    const text = form === 1 && short ? short : S.question.text
-    const words = wordsH(text)
-    const bar = form === 2
-    // (on the smallest phones even one line is too much: its name goes up beside the close button)
-    const up: Rect | undefined = bar && small ? { x0: w - 190, x1: w, y0: 6, y1: 48 } : undefined
-    // under the tallest phrase of the question's steps, so the card keeps one place through them all;
-    // a note under the phrase (a mistake named, the next line asked for) moves it down, so both stay readable
     // (folded, it goes up under the phrases of this step alone: the picture needs the room)
     // (and what is said on the way, where it is taller than any of those)
     const spoken = S.sayPast?.length && S.sayNow ? phraseEnd(w, [...S.sayPast.slice(1), S.sayNow]) + 12 : 0
     const home = page ? phraseBottom : Math.max(spoken, (form > 0 || close) && S.question.own ? phraseEnd(w, S.question.own) + (small ? 6 : 9) : phraseEnd(w, S.question.say ?? "") + 12)
+    let text = form === 1 && short ? short : S.question.text, bar = form === 2
+    if (planeUp) {
+      // beside the plane: all of the card, or its parts, or its name, the most that leaves the working under it room to be read
+      const top = [W, size]
+      W = w - side - padX0 + 12; size = h < 700 ? 15 : 17
+      const per = S.eq.size > 0 ? S.eqRoom.t / S.eq.size : 0
+      const need = !colMode ? 0 : page ? Math.max(54, S.page!.least * eqSize * 0.9 + 12) : on(S, "eq") ? Math.max(56, per * eqSize * 0.9) : 0
+      // (on its first frame, to be read, it has the keypad's room as well)
+      const asked = on(S, "keypad") || on(S, "chips"), reading = !!S.question.first && !asked
+      const free = (reading ? y0 - 8 : sidePad ? colBottom : y) - home - 14 - need
+      for (const f of [0, 1, 2].filter(f => f >= form && (f !== 1 || short) && (f !== 2 || !reading))) {
+        const t = f === 1 ? short! : S.question.text
+        if (f < 2 && wordsH(t) + (compact ? 42 : 51) > free) continue
+        inCol = true; cut = f > 0; text = t; bar = f === 2
+        break
+      }
+      if (!inCol) [W, size] = top
+    }
+    const words = wordsH(text)
+    // (on the smallest phones even one line is too much: its name goes up beside the close button)
+    const up: Rect | undefined = bar && small && !inCol ? { x0: w - 190, x1: w, y0: 6, y1: 48 } : undefined
+    // under the tallest phrase of the question's steps, so the card keeps one place through them all;
+    // a note under the phrase (a mistake named, the next line asked for) moves it down, so both stay readable
     const noteW = Math.min(0.92 * w, 760) - 64
     const noteH = S.note ? noteHeight(S.note.text, noteW) ?? Math.max(1, Math.ceil((plainOf(S.note.text).length * 8.4) / noteW)) * 21.6 : 0
     // (one line stays where it is: a note goes over it for a moment, and the picture under it keeps still);
@@ -1919,7 +1946,7 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
     // (its label and padding: see QuestionCard)
     const whole = words + (compact ? 42 : 51)
     qCard = { W, hq: up ? 0 : bar ? QBAR : whole, size, top, text, bar, up, full: whole }
-    picTop = home + qCard.hq + (compact ? 10 : 16)
+    picTop = inCol ? phraseBottom + 10 : home + qCard.hq + (compact ? 10 : 16)
   }
   if (page && showingAny && colMode) {
     // beside a picture on a wide screen: the lines have the column on the right, from its top, as on paper
@@ -1999,14 +2026,18 @@ function layoutAs(S: Scene, form: number, give: number, close = false): Layout {
   const picRoom = y + bandNow - bandTo - 8 - picTop
   // a column with nothing in it yet gives its room to the picture (it glides aside when working comes)
   const colEmpty = colMode && !on(S, "eq") && !on(S, "keypad") && !on(S, "chips") && !S.walkTex
-  const board: Rect = { x0: side, x1: sidePad && !colEmpty ? padX0 - 36 : w - side - aside, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
+  const board: Rect = { x0: side, x1: inCol || (sidePad && !colEmpty) ? padX0 - 36 : w - side - aside, y0: phraseBottom + 10, y1: Math.max(phraseBottom + 150, y - 8) }
   let question: Layout["question"] = null
   if (qCard) {
     const { W, hq, size, top, text, bar, up, full } = qCard
-    question = { x0: w / 2 - W / 2, x1: w / 2 + W / 2, y0: top, y1: top + hq, size, text, bar, up, full }
-    board.y0 = top + hq + (compact ? 10 : 16)
+    const left = inCol ? w - side - W : w / 2 - W / 2
+    question = { x0: left, x1: left + W, y0: top, y1: top + hq, size, text, bar, up, full, beside: inCol, cut }
+    if (!inCol) board.y0 = top + hq + (compact ? 10 : 16)
     board.y1 = Math.max(board.y0 + (compact ? (h < 700 ? 44 : 90) : 110), board.y1)
   }
+
+  // (a plane with nothing under it goes down to just over the button)
+  if (planeUp && y === y0) { board.y0 -= 6; board.y1 += 18 }
 
   // the pictures showing, one over another (or two side by side on a wide screen)
   const showing = PIECES.filter(k => (pieceOf(S, k)?.vis.t ?? 0) > 0.5)
@@ -2642,6 +2673,8 @@ export function atilesGeom(S: Scene, T: ATiles, box: Rect) {
   })
   return { u, goal, at, beamY: 0, cx: (box.x0 + box.x1) / 2, arm: 0, ang: 0, panAt: (): Vec => [0, 0], pw: { L: 0, R: 0 } }
 }
+/** It is asked which side of its one circle the numbers are on (an arrow each side breathes). */
+export const ilineSides = (I: ILine | null) => !!I && I.ends.length === 1 && (I.tap === "side" || (I.tap === "draw" && I.n === 1 && !I.dir))
 /** Where the inequality line is: its numbers along it, the line's height, the circles' size. */
 export function ilineGeom(S: Scene, I: ILine, box: Rect) {
   const compact = isCompact(S)
@@ -3096,7 +3129,9 @@ export function step(S: Scene, dt: number) {
   // and to a new range, like a camera moving (its grid lines and numbers fade in and out at its edges)
   if (S.graph?.square && S.graph.vis.v > 0.01 && holding && S.dl["pl:u"] !== undefined) { /* held still while dragged */ }
   else if (S.graph?.square && S.graph.vis.v > 0.01) {
-    const G = S.graph, to = graphGeom(S, G, L.boxes.graph ?? L.board, true)
+    const G = S.graph, room = L.boxes.graph ?? L.board
+    widen(S, G, room)
+    const to = graphGeom(S, G, room, true)
     let moving = 0
     const land = (key: string, v: number, near: number) => { ez(key, v); if (Math.abs(S.dl[key] - v) < near) S.dl[key] = v; else moving = 1 }
     land("pl:u", to.ux, 0.003); land("pl:Ox", to.Ox, 0.04); land("pl:Oy", to.Oy, 0.04)
@@ -3425,17 +3460,20 @@ export function step(S: Scene, dt: number) {
   // a label that goes (or drops out in one frame) fades out where it was drawn
   const shownOp = (l: Lab, born: number | undefined) => l.op * (l.fade ? clamp((S.time - (born ?? S.time)) / l.fade, 0, 1) : 1)
   const now = new Map(S.labs.map(l => [l.key, l]))
+  /** how much of a fading label is left to see */
+  const left = (g: { lab: Lab; t: number }) => { const e = clamp((S.time - g.t) / 0.35, 0, 1); return g.lab.op * (1 - e * e * (3 - 2 * e)) }
   for (const l of before) {
-    if (!l.ghost || S.labGone[l.key] || !lastAt[l.key]) continue
+    if (!l.ghost || !lastAt[l.key]) continue
     const was = shownOp(l, lastBorn[l.key])
+    // (it came back while it was fading and goes again: the fade starts again from where it is now)
+    if (S.labGone[l.key] && left(S.labGone[l.key]) > was) continue
     const n = now.get(l.key)
     if (was > 0.3 && (!n || shownOp(n, S.labBorn[l.key]) < 0.05)) S.labGone[l.key] = { lab: { ...l, at: lastAt[l.key], op: was, exact: true, rel: undefined, fade: undefined, pulse: false }, t: S.time }
   }
   for (const [key, gl] of Object.entries(S.labGone)) {
-    const e = (S.time - gl.t) / 0.35
-    if (e >= 1) { delete S.labGone[key]; continue }
+    if (S.time - gl.t >= 0.35) { delete S.labGone[key]; continue }
     const gk = `${key}~`
-    S.labs.push({ ...gl.lab, key: gk, op: gl.lab.op * (1 - e * e * (3 - 2 * e)), ghost: false })
+    S.labs.push({ ...gl.lab, key: gk, op: left(gl), ghost: false })
     keep.add(gk); S.labD[gk] = gl.lab.at; if (S.labBorn[gk] === undefined) S.labBorn[gk] = gl.t
   }
   for (const key of Object.keys(S.labD)) if (!keep.has(key)) { delete S.labD[key]; delete S.labBorn[key]; delete S.labO[key] }
@@ -4231,7 +4269,7 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
   const L = layout(S)
   // the question folded to one line: a tap opens it over the board, and any tap puts it away again
   if (S.question?.open) { S.question.open = false; return false }
-  if (S.question && L.question?.bar) {
+  if (S.question && (L.question?.bar || L.question?.cut)) {
     const q = L.question.up ?? L.question
     if (p[0] > q.x0 && p[0] < q.x1 && p[1] > q.y0 - 4 && p[1] < q.y1 + 4) { S.question.open = true; return false }
   }
@@ -4242,6 +4280,7 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
     const cell = statBox(S, p, L), id = cell >= 0 ? `b${cell}` : eqHit(S.eq, p, S.input.boxes.map((_, i) => `b${i}`), touch ? 12 : 6)
     if (id) {
       const inp = S.input, i = Number(id.slice(1))
+      if (inp.focus !== i) leaveBox(S, inp)
       inp.focus = i
       if (inp.state === "wrong") { inp.state = "idle"; if (!inp.okBox?.[i]) inp.boxes[i] = ""; if (inp.stale) inp.stale[i] = false }
       return false
@@ -4345,6 +4384,15 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
       return (end || pulled(T, t)) && x !== undefined && p[0] > x - r && p[0] < x + l * u + r * 1.6 && p[1] > y - r && p[1] < y + h * u + r
     })
     if (me && on) { S.drag = { kind: "atile", start: p, was: T.pull!.rows ?? me.fill ?? XLEN, moved: 0 }; return true }
+  }
+  // which side of the one circle? Anywhere on that side will do: the whole arrow, and the line under it
+  if (S.onILineTap && S.iline && S.iline.vis.t > 0.5 && S.iline.ends.length === 1 && (S.iline.tap === "side" || (S.iline.tap === "draw" && S.iline.n === 1))) {
+    const I = S.iline, g = ilineGeom(S, I, drawnBox(S, L, "iline")), c = I.ends[0].v, dx = p[0] - g.P(c)[0], dy = p[1] - g.y
+    if (Math.abs(dx) > 32 && dy > -76 && dy < 54 && p[0] > g.x0 - 60 && p[0] < g.x1 + 60) {
+      S.onILineTap(S, { v: dx > 0 ? Math.max(c + 1, Math.round(g.valueAt(p[0]))) : Math.min(c - 1, Math.round(g.valueAt(p[0]))), x: p[0] })
+      S.drag = { kind: "none", moved: 0 }
+      return false
+    }
   }
   // a circle of the student's own on the number line: dragged along it, or (let go where it was) tapped
   if (S.iline?.tap === "draw" && S.iline.vis.t > 0.5) {
@@ -5064,11 +5112,63 @@ export const boxVal = (b: string): number => {
   const v = b.replace(/^−/, "-")
   return /[×÷+−(]|\d-/.test(v) ? calcValue(v) ?? NaN : v === "" || v === "-" ? NaN : Number(v)
 }
+/** Every order of 0 … n − 1. */
+const orders = (n: number): number[][] => (n < 2 ? [[...Array(n).keys()]] : orders(n - 1).flatMap(p => Array.from({ length: n }, (_, i) => [...p.slice(0, i), n - 1, ...p.slice(i)])))
+/**
+ * Is box `f` right, whatever is still to come in the others? The question's own check says: it sees this box beside
+ * right answers in the others (a box that is green already counts as the student typed it). Answers that may go either
+ * way round are tried both ways, and in 72 = [ ] × [ ] any number that has a partner is right.
+ */
+function boxRight(S: Scene, inp: NumInput, f: number): boolean {
+  const n = inp.boxes.length, mine = inp.boxes[f], want = (inp.typed ?? "").replace(/-/g, "−").split("\n"), v = boxVal(mine)
+  if (!inp.check || n < 2 || !mine || Number.isNaN(v) || want.length !== n) return false
+  const saved = { ...S.saved }, seen = new Set<string>()
+  const fits = (w: string[]) => {
+    const boxes = w.map((x, i) => (i === f || (inp.okBox?.[i] && inp.boxes[i]) ? inp.boxes[i] : x)), key = boxes.join("|")
+    if (seen.has(key)) return false
+    seen.add(key)
+    const d = inp.check!(S, { ...inp, boxes })
+    return d.v === "right" || (d.v === "wrong" && !!d.ok?.includes(f))
+  }
+  const txt = (x: number) => String(Number(x.toFixed(6))).replace("-", "−")
+  /** does the check look at this box at all? (a table whose last box alone is the answer does not mind what the working holds) */
+  const minds = () => { const d = inp.check!(S, { ...inp, boxes: want.map((x, i) => (i === f ? "9973" : x)) }); return d.v !== "right" && !(d.v === "wrong" && !!d.ok?.includes(f)) }
+  const any = () => {
+    if (!minds()) return Math.abs(v - boxVal(want[f])) < 1e-9
+    if (fits(want)) return true
+    if (inp.shape === "frac") {
+      // any equal fraction will do: a top is right when it is a number of times the top in simplest form
+      const [t, b] = want.map(boxVal), g = Number.isInteger(t) && Number.isInteger(b) && b ? gcd(Math.abs(t), Math.abs(b)) : 1, me = Math.abs(f ? b : t) / g
+      return fits([txt(t / g), txt(b / g)]) || (me > 1 && Number.isInteger(v / me) && v > 0 && fits([txt((t / g) * (v / me)), txt((b / g) * (v / me))]))
+    }
+    // (a long table has one order only)
+    if (n <= 4 && orders(n).some(p => fits(p.map(i => want[i])))) return true
+    if (n !== 2 || inp.shape !== "split") return false
+    const other = (w: number) => fits(f ? [txt(w), mine] : [mine, txt(w)])
+    return (v !== 0 && other(inp.answer / v)) || other(inp.answer - v) || Array.from({ length: 161 }, (_, i) => i - 60).some(other)
+  }
+  const yes = any()
+  S.saved = saved
+  return yes
+}
+/** The student leaves the box they are typing in (Enter, or a tap on another one): if it is right it turns green there and then. */
+function leaveBox(S: Scene, inp: NumInput) {
+  if (inp.state !== "idle" || inp.fresh || inp.boxes.length < 2) return
+  const f = inp.focus
+  if (inp.okBox?.[f] || !boxRight(S, inp, f)) return
+  inp.okBox ??= inp.boxes.map(() => false)
+  inp.okBox[f] = true
+  if (inp.stale) inp.stale[f] = false
+}
+/** A box drawn as right: all of them once the answer is, and before that the ones that are right already. */
+export const boxDone = (inp: NumInput, i: number) => inp.state === "right" || (!!inp.okBox?.[i] && !!inp.boxes[i])
+
 function typeMulti(S: Scene, inp: NumInput, key: string) {
   const f = inp.focus
-  if (key === "left" || key === "right") { inp.focus = clamp(f + (key === "left" ? -1 : 1), 0, inp.boxes.length - 1); return }
+  if (key === "left" || key === "right") { leaveBox(S, inp); inp.focus = clamp(f + (key === "left" ? -1 : 1), 0, inp.boxes.length - 1); return }
   if (key === "go") {
     if (!inp.boxes[f] && !inp.boxOpt?.[f]) return
+    leaveBox(S, inp)
     if (inp.stale) inp.stale[f] = false
     // on to the next box to fill, or to look at again after a wrong answer (after this one first); none left: check
     const after = inp.boxes.findIndex((b, i) => i > f && (!b || !!inp.stale?.[i]))
@@ -5084,8 +5184,11 @@ function typeMulti(S: Scene, inp: NumInput, key: string) {
   inp.state = "idle"
   inp.fresh = false
   if (inp.stale) inp.stale[f] = false
+  // (typed in again, it is not known to be right any more)
+  if (inp.okBox) inp.okBox[f] = false
   if (key === "back") {
-    if (!inp.boxes[f] && f > 0) { inp.focus = f - 1; inp.boxes[f - 1] = inp.boxes[f - 1].slice(0, -1); return }
+    // (back from an empty box: into the one before it, which only loses a digit if it was not right)
+    if (!inp.boxes[f] && f > 0) { inp.focus = f - 1; if (!inp.okBox?.[f - 1]) inp.boxes[f - 1] = inp.boxes[f - 1].slice(0, -1); return }
     inp.boxes[f] = inp.boxes[f].slice(0, -1)
     return
   }
@@ -5320,7 +5423,7 @@ function check(S: Scene, inp: NumInput) {
     // the right size, not finished: never wrong; the next key starts again (a next step keeps its instruction up)
     inp.fresh = true
     inp.keep = mends(inp)
-    if (inp.kind === "multi") { inp.stale = inp.boxes.map(() => true); inp.focus = 0 }
+    if (inp.kind === "multi") { inp.stale = inp.boxes.map((_, i) => !inp.okBox?.[i]); inp.focus = Math.max(0, inp.stale.indexOf(true)) }
     inp.tries++
     if (verdict.say) say(S, verdict.say, "calm", verdict.hold ? 600 : 5)
     return
@@ -5359,7 +5462,8 @@ function wrong(S: Scene, inp: NumInput, as: string, note?: string, ok?: number[]
   inp.wrongAt = S.time
   inp.keep = mends(inp)
   if (inp.kind === "multi") {
-    inp.okBox = inp.boxes.map((_, i) => !!ok?.includes(i))
+    const had = inp.okBox?.every(Boolean) ? undefined : inp.okBox
+    inp.okBox = inp.boxes.map((_, i) => !!ok?.includes(i) || !!had?.[i])
     inp.stale = inp.okBox.map(x => !x)
     inp.focus = Math.max(0, inp.okBox.indexOf(false))
   }

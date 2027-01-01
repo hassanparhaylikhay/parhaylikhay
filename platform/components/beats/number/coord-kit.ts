@@ -10,7 +10,7 @@
 
 import { atom, row, op, type ENode } from "../equation"
 import { clamp, type Vec } from "../geometry"
-import { graph, ptAt, triEnds, type GraphSpec, type GLine, type GPt, type GTri, type GArea } from "./graph"
+import { graph, ptAt, triEnds, type GraphSpec, type GLine, type GPt, type GTri, type GArea, type Graph } from "./graph"
 import { type Scene, type Verdict, type Slip, BLUE, PINK, CHALK, resetBeat, c, show as showVis, isCompact } from "./scene"
 import { type Beat, type Walk, look, room, roomCol, ask, askBoxes, multiBox, fr } from "./kit"
 
@@ -73,9 +73,10 @@ export const dot = (id: string, x: number, y: number, o: { tex?: string; side?: 
 /** A point the student drags; `snap` says where it may go. */
 export const grab = (id: string, x: number, y: number, snap: (x: number, y: number) => Vec | null, o: Parameters<typeof dot>[3] = {}): Pt => ({ ...dot(id, x, y, o), drag: { snap } })
 
-/** Whole-number points inside a box (and never on top of the points in `not`). */
-export const lattice = (x0: number, x1: number, y0: number, y1: number, not: Vec[] = []) => (x: number, y: number): Vec | null => {
-  const p: Vec = [clamp(Math.round(x), x0, x1), clamp(Math.round(y), y0, y1)]
+/** Whole-number points inside a box (and never on top of the points in `not`). Where the plane's grid carries on past the box's sides, so may the point. */
+export const lattice = (x0: number, x1: number, y0: number, y1: number, not: Vec[] = []) => (x: number, y: number, G?: Graph): Vec | null => {
+  const left = G && x0 - G.own[0] <= 1 ? G.x0 - G.own[0] : 0, right = G && G.own[1] - x1 <= 1 ? G.x1 - G.own[1] : 0
+  const p: Vec = [clamp(Math.round(x), x0 + left, x1 + right), clamp(Math.round(y), y0, y1)]
   return not.some(q => q[0] === p[0] && q[1] === p[1]) ? null : p
 }
 /** Points p0 + k·d for whole k from k0 to k1: a point that slides along a line, clicking from one grid corner on it to the next. */

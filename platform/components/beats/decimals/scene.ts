@@ -308,6 +308,8 @@ export interface DecInput {
   top: string
   bot: string
   focus: "top" | "bot"
+  /** the half of a fraction that is right already: it is green as soon as it is filled in and left, and stays after a wrong answer */
+  done?: "top" | "bot"
   answer: number
   state: "idle" | "wrong" | "right" | "guessed"
   tries: number
@@ -1691,9 +1693,17 @@ export function typeKey(S: Scene, key: string) {
   if (/^\d$/.test(key) && inp.value.replace(".", "").length < 6) inp.value += key
 }
 
+/** The top or the bottom being left: right when it is the one in the answer, or a number of times the one in its simplest form. */
+function leaveHalf(inp: DecInput) {
+  const f = inp.focus, want = (inp.typed ?? "").split("\n").map(Number), i = f === "top" ? 0 : 1, v = Number(inp[f])
+  if (inp.state !== "idle" || inp.done || !inp[f] || want.length !== 2 || !want.every(Number.isInteger)) return
+  const me = want[i] / gcd(want[0], want[1])
+  if (v === want[i] || v === me || (me > 1 && v > 0 && v % me === 0)) inp.done = f
+}
 function typeFrac(S: Scene, inp: DecInput, key: string) {
   if (key === "go") {
     const f = inp.focus
+    leaveHalf(inp)
     if (f === "top" && inp.top && !inp.bot) { inp.focus = "bot"; return }
     if (!inp.top || !inp.bot) return
     const t = Number(inp.top), b = Number(inp.bot)
@@ -1712,10 +1722,16 @@ function typeFrac(S: Scene, inp: DecInput, key: string) {
     wrong(S, inp, b ? t / b : NaN, `${t}/${b}`)
     return
   }
-  if (inp.state === "wrong") { inp.top = ""; inp.bot = ""; inp.focus = "top"; inp.state = "idle" }
+  if (inp.state === "wrong") {
+    if (inp.done !== "top") inp.top = ""
+    if (inp.done !== "bot") inp.bot = ""
+    inp.focus = inp.done === "top" ? "bot" : "top"
+    inp.state = "idle"
+  }
   const f = inp.focus
+  if (inp.done === f) inp.done = undefined
   if (key === "back") {
-    if (f === "bot" && !inp.bot) { inp.focus = "top"; inp.top = inp.top.slice(0, -1); return }
+    if (f === "bot" && !inp.bot) { inp.focus = "top"; if (inp.done !== "top") inp.top = inp.top.slice(0, -1); return }
     if (f === "bot") inp.bot = inp.bot.slice(0, -1)
     else inp.top = inp.top.slice(0, -1)
     return
@@ -1727,7 +1743,10 @@ function typeFrac(S: Scene, inp: DecInput, key: string) {
 
 /** Tap a fraction's box to type into it. */
 export function focusBox(S: Scene, which: "top" | "bot") {
-  if (S.input?.kind === "frac" && S.input.state !== "right") S.input.focus = which
+  const inp = S.input
+  if (inp?.kind !== "frac" || inp.state === "right") return
+  if (inp.focus !== which) leaveHalf(inp)
+  inp.focus = which
 }
 
 function right(S: Scene, inp: DecInput) {

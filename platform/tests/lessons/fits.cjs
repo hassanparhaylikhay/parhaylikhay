@@ -44,7 +44,7 @@ const look = () => {
     const R = ink(card)
     const low = Math.max(...R.map(q => q.b)), right = Math.max(...R.map(q => q.x1))
     // (folded to one line for the picture's sake, it shows its start, and a tap opens it)
-    const folded = !!S.question && S.question.form === 2 && !S.question.open
+    const folded = !!S.question && !S.question.open && (S.question.form === 2 || card.dataset.folded !== undefined)
     if (!folded && low > c.bottom + 1) out.bad.push(`the card cuts ${Math.round(low - c.bottom)} px off its words`)
     if (!folded && right > c.right + 1) out.bad.push(`the card's words run ${Math.round(right - c.right)} px past its side`)
     // a formula in two pieces, one line under the other
