@@ -115,7 +115,7 @@ const CENTRE: Beat[] = [
 const A6: Vec[] = [[1, 1], [4, 1], [4, 2]], K6: Vec = [0, 0], A7: Vec[] = [[1, 2], [4, 2], [1, 4]], K7: Vec = [0, 1]
 const TELL: Beat[] = [
   describe("d-one", "Now describe it fully. What takes $A$ to $B$?", beside(F({ shapes: pair(A6, K6, ACW) })), { from: A6, m: turn(K6, ACW), end: "The word rotation, the angle with its direction, and the centre. You need all of them." }),
-  describe("d-half", "And this one? What takes $A$ to $B$?", beside(F({ shapes: pair(A7, K7, 180) })), { from: A7, m: turn(K7, 180), end: "It lands on $B$. For $180^{\\circ}$ you don't need to say which way." }),
+  describe("d-half", "Here is another one. What takes $A$ to $B$?", beside(F({ shapes: pair(A7, K7, 180) })), { from: A7, m: turn(K7, 180), end: "It lands on $B$. For $180^{\\circ}$ you don't need to say which way." }),
 ]
 
 // ── exam questions ───────────────────────────────────────────────────────

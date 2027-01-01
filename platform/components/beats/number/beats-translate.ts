@@ -138,7 +138,7 @@ const FAR: Beat[] = [
     walk: [{ say: "Pick a corner of $A$ and find the same corner of $B$.", show: S => also(S, { shapes: pair([[1, -4], [4, -4], [4, -3], [2, -2]], [-6, 5], { ring: 0 }).shapes }) }, { say: "Count across first. This time it goes to the left.", show: S => also(S, { arrows: [{ id: "wx", a: [1, -4], b: [-5, -4], col: BLUE }] }) }, { say: "Then count how far up it goes.", show: S => also(S, { arrows: [{ id: "wy", a: [-5, -4], b: [-5, 1], col: PINK }] }) }],
     wait: 3600,
   }),
-  askVec("v-zero", "And this one?", typing(F(pair([[2, 1], [5, 1], [5, 3]], [-7, 0], { paper: true }))), {
+  askVec("v-zero", "Here is another one. Which vector takes $A$ to $B$?", typing(F(pair([[2, 1], [5, 1], [5, 3]], [-7, 0], { paper: true }))), {
     v: [-7, 0], act: true, slips: [{ v: [-4, 0], say: "That is the gap between the triangles. Count from a corner to the same corner." }],
     walk: [{ say: "Count across from a corner of $A$ to the same corner of $B$.", show: S => also(S, { arrows: [{ id: "wx", a: [2, 1], b: [-5, 1], col: BLUE }] }) }, { say: "It doesn't go up or down at all. Which number says that?" }],
     then: S => later(S, 1.8, S2 => speak(S2, "It doesn't go up or down, so the bottom number is $0$.")), wait: 5400,
@@ -175,7 +175,7 @@ const DRAW: Beat[] = [
   plot("d-one", `Translate $A$ by $${colV(-5, 4)}$. Tap where the corner with the ring goes.`, on(F({ shapes: [{ id: "a", pts: A4, name: "A" }] })), {
     from: A4, to: allGo(slide(-5, 4), A4), name: "B", guide: true, other: "Start at the ring. Go $5$ left, then $4$ up.",
     slips: [{ m: slide(5, 4), say: "That is $5$ to the right. The $5$ is negative, so go left." }, { m: slide(-4, 5), say: "You went $4$ left and $5$ up. The top number is the one across." }, { m: slide(-5, 0), say: "That is $5$ left. Now go $4$ up from there." }],
-    each: (S, i) => { if (i < 2) { also(S, { arrows: step(`e${i}`, A4[i], [-5, 4]) }); if (i) S.moves!.arrows = S.moves!.arrows.filter(a => !a.id.startsWith("e0")); speak(S, i ? "And the last corner." : "Yes. Now the next corner goes the same way. Tap where it lands.") } else S.moves!.arrows = [] },
+    each: (S, i) => { if (i < 2) { also(S, { arrows: step(`e${i}`, A4[i], [-5, 4]) }); if (i) S.moves!.arrows = S.moves!.arrows.filter(a => !a.id.startsWith("e0")); speak(S, i ? "Now tap where the last corner goes." : "Yes. Now the next corner goes the same way. Tap where it lands.") } else S.moves!.arrows = [] },
     then: paperChecks(A4, [-5, 4], "The paper fits on it. So every corner is in the right place."), wait: 6400,
   }),
   plot("d-own", `Now translate $C$ by $${colV(6, -4)}$. Tap where its four corners go.`, on(F({ shapes: [{ id: "a", pts: A5, name: "C" }] })), {
@@ -233,7 +233,7 @@ const EXAM: Beat[] = [
     plot("x2-a", "Start with the corner that has the ring. Tap where it goes.", on(G2({ shapes: e2 })), {
       from: E2, to: allGo(slide(3, -5), E2), guide: true, other: "From the ring, go $3$ to the right and $5$ down.",
       slips: [{ m: slide(-5, 3), say: "The top number is across. Go $3$ right, then $5$ down." }, { m: slide(3, 0), say: "That is $3$ right. Now go $5$ down from there." }],
-      each: (S, i) => { if (i === 0) { also(S, { arrows: step("e0", E2[0], [3, -5]) }); speak(S, "Good. Now the next corner. You can count again, or copy the side from $A$.") } else { S.moves!.arrows = []; if (i < 5) speak(S, i === 4 ? "And the last one." : "Now the next corner.") } },
+      each: (S, i) => { if (i === 0) { also(S, { arrows: step("e0", E2[0], [3, -5]) }); speak(S, "Good. Now tap the next one. You can count again, or copy the side from $A$.") } else { S.moves!.arrows = []; if (i < 5) speak(S, i === 4 ? "Now tap where the last corner goes." : "Now tap where the next corner goes.") } },
       then: paperChecks(E2, [3, -5], "The paper fits on it. Always check your drawing like this."), wait: 6000,
     }),
   ]),

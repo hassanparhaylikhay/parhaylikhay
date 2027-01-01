@@ -68,7 +68,7 @@ const Q1 = () => F("q", "2x^2 + 5x - 3", "2x^2 + 6x")
 const SIMPLIFY: Beat[] = [
   strikeBeat("af-num", "Tap a number that is on the top and the bottom.", N1, "Both are divided by $2$, so it's $\\dfrac{3}{4}$."),
   strikeBeat("af-alg", "Now with letters. Strike out whatever is in both.", L1, "Nothing else is in both."),
-  askAlg("af-left", "What is left?", S => { keys(S) }, {
+  askAlg("af-left", "What fraction is left?", S => { keys(S) }, {
     target: "2÷(3x)", vars: ["x"], algOps: FOPS, form: "fraction",
     slips: [
       { v: "2÷3", say: "There were two $x$s on the bottom. One of them is left." },
@@ -99,13 +99,13 @@ const SIMPLIFY: Beat[] = [
     form2: (_S, box) => row([F("g", "x^2 - 9", "x^2 + 3x"), op("ge", "="), frac("gr", box, atom("gx", "\\phantom{x(x + 3)}"))]),
     walk: [{ say: "It's a square take away a square, $x^2 - 3^2$.", show: lit("gt") }],
   }),
-  askAlg("af-bot", "And the bottom, $x^2 + 3x$?", S => { keys(S) }, {
+  askAlg("af-bot", "Now factorise the bottom, $x^2 + 3x$.", S => { keys(S) }, {
     target: "x(x+3)", vars: ["x"], form: "factorised",
     form2: (_S, box) => row([F("g", "x^2 - 9", "x^2 + 3x"), op("ge", "="), frac("gr", row([atom("t00", "(x + 3)"), atom("t01", "(x - 3)")]), box)]),
     walk: [{ say: "$x$ goes into both terms.", show: lit("gb") }],
   }),
   strikeBeat("af-tap", "Now tap what is on the top and the bottom.", B1, "Yes, the whole bracket cancels."),
-  askAlg("af-res", "What is left?", S => { keys(S) }, {
+  askAlg("af-res", "What fraction is left?", S => { keys(S) }, {
     target: "(x−3)÷x", vars: ["x"], algOps: FOPS, form: "fraction",
     slips: [
       { v: "−3", say: "The $x$ on the top is part of $x - 3$, so it can't cancel." },
@@ -125,7 +125,7 @@ const SIMPLIFY: Beat[] = [
         { say: "$6$ and $-1$. Split the middle, then factorise in pairs.", tex: "2x^2 + 6x - x - 3", show: lit("qt") },
       ],
     }),
-    askAlg("x1-bot", "Now the bottom, $2x^2 + 6x$.", S => { keys(S) }, {
+    askAlg("x1-bot", "Now factorise the bottom, $2x^2 + 6x$.", S => { keys(S) }, {
       target: "2x(x+3)", vars: ["x"], form: "factorised",
       form2: (_S, box) => lines("w", Q1(), row([atom("bl", "\\text{bottom}"), op("be", "="), box])),
       walk: [{ say: "$2$ and $x$ go into both terms.", show: lit("qb") }],
@@ -165,7 +165,7 @@ const Q4 = () => row([F("q1", "3m^2n", "10"), op("qx", "\\times"), F("q2", "5n",
 
 const MULDIV: Beat[] = [
   strikeBeat("am-cross", "Multiply the tops and the bottoms. Strike out what is in both.", M1, "That's easier than multiplying first."),
-  askAlg("am-left", "What is left?", S => { keys(S) }, {
+  askAlg("am-left", "What fraction is left?", S => { keys(S) }, {
     target: "2÷3", vars: ["x"], algOps: FOPS, form: "fraction",
     slips: [{ v: "3÷2", say: "That's upside down. A $2$ is left on the top." }, { v: "2÷(3x)", say: "The $x$ is struck out on both." }],
     form2: (_S, box) => row([struck({ ...M1, lead: undefined }), op("ae", "="), box]),
@@ -179,12 +179,12 @@ const MULDIV: Beat[] = [
       form2: (_S, box) => lines("w", Q4(), row([op("e", "="), frac("mr", box, atom("mb", "\\phantom{90m}"))])),
       walk: [{ say: "The numbers make $3 \\times 5$.", show: lit("q1t", "q2t") }, { say: "Then the letters. There's an $n$ in both.", show: lit("q1t", "q2t") }],
     }),
-    askAlg("x4-bot", "Now the bottoms.", S => { keys(S) }, {
+    askAlg("x4-bot", "Now multiply the bottoms.", S => { keys(S) }, {
       target: "90m", vars: ["m", "n"],
       form2: (_S, box) => lines("w", Q4(), row([op("e", "="), frac("mr", atom("mt", "15m^2n^2"), box)])),
       walk: [{ say: "It's $10 \\times 9m$.", show: lit("q1b", "q2b") }],
     }),
-    askAlg("x4-ans", "Now cancel.", S => { keys(S) }, {
+    askAlg("x4-ans", "Now cancel. Write the fraction in its simplest form.", S => { keys(S) }, {
       target: "mn²÷6", vars: ["m", "n"], algOps: FOPS, form: "fraction",
       slips: [
         { v: "m²n²÷6", say: "The $m$ on the bottom cancels one $m$ on the top." },

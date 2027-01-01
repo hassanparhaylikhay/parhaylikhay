@@ -537,7 +537,7 @@ export const BEAT_LESSONS: Record<string, BeatLesson> = {
   },
   "equation-of-a-line": {
     title: "Equation of a line",
-    description: "See that a line's points fit one rule, read the gradient and y-intercept from y = mx + c, draw a line from its equation, rearrange equations, and find the equation of a line, then work past paper questions on your own and check yourself on five.",
+    description: "Test points in a line's equation until you see that every point on the line fits it, turn and slide a line to see what m and c do, read the gradient and y-intercept from y = mx + c, draw a line from its equation, rearrange equations, and find the equation of a line, then work past paper questions on your own and check yourself on five.",
     topicHref: "/dashboard/maths/03/05",
     covers: ["3.2", "3.5"],
     Lesson: LineEqLesson,

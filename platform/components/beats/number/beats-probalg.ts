@@ -130,7 +130,7 @@ const LETTER: Beat[] = [
     empty: ["00", "01", "10", "11"], slips: [{ v: "(n−1)÷10", say: "One counter is out, so there are only $9$ left." }, { v: "n÷9", say: "One of the blue ones is out already." }, { v: "n÷10", say: "One blue counter is out. Both numbers change." }],
     walk: [show("There are $n - 1$ blue ones left."), show("How many counters are left altogether?")],
   }),
-  askBranch("a-b01", "And the probability that the next one is pink?", T1, "01", {
+  askBranch("a-b01", "What is the probability that the next one is pink?", T1, "01", {
     empty: ["01", "10", "11"], slips: [{ v: "(9−n)÷9", say: "The one that is out is blue. All the pink ones are still there." }, { v: "(10−n)÷10", say: "One counter is out, so there are only $9$ left." }],
     walk: [show("There were $10 - n$ pink ones. Are any of them out?"), show("No, so there are still $10 - n$, out of $9$.")], says: "The first one was blue, so *all* the pink ones are still there.",
   }),
@@ -252,7 +252,7 @@ const EXAM: Beat[] = [
     }),
   ], { short: "$3$ of the $n$ balls are white.\nTwo balls are taken from the bag, at random, without replacement.\n" + A }),
   ...part({
-    id: "x1-b", say: "Now part (b).", guide: true, scene: beside(ltree(X1, { lit: [0] })), card: "(b) The probability that both balls are white is $\\frac{1}{15}$.\nShow that $n^2 - n - 90 = 0$.",
+    id: "x1-b", say: "Now part (b). Show that $n^2 - n - 90 = 0$.", guide: true, scene: beside(ltree(X1, { lit: [0] })), card: "(b) The probability that both balls are white is $\\frac{1}{15}$.\nShow that $n^2 - n - 90 = 0$.",
     kind: words({
       u: "n", goal: "n²−n−90=0", model: ["3÷n×2÷(n−1)=[1÷15]", "6÷(n(n−1))=1÷15", "90=[n(n−1)]", "90=n²−n", "n²−n−90=0"],
       parts: [
@@ -263,7 +263,7 @@ const EXAM: Beat[] = [
     }),
   }),
   ...part({
-    id: "x1-c", say: "And part (c).", guide: true, card: "(c) Find the value of $n$.",
+    id: "x1-c", say: "Now part (c). Find the value of $n$.", guide: true, card: "(c) Find the value of $n$.",
     kind: words({ u: "n", given: true, only: count, parts: [], model: ["n²−n−90=0", "(n−10)(n+9)=0", "n=10∨n=−9", "n=10"], more: { formula: true } }),
   }),
   // w20_21 Q8
@@ -273,7 +273,7 @@ const EXAM: Beat[] = [
       empty: ["10", "11"], slips: [{ v: "(n−1)÷35", say: "The one that is out is green. All $n$ red ones are still there." }, { v: "n÷36", say: "One ball is out, so there are $35$ left." }],
       walk: [show("The one that is out is green. How many red ones are there?"), show("There are still $n$, out of $35$.")],
     }),
-    askBranch("x2-a2", "And the probability of another green one?", X2, "11", {
+    askBranch("x2-a2", "What is the probability of green again?", X2, "11", {
       empty: ["11"], slips: [{ v: "(36−n)÷35", say: "One green ball is out already." }, { v: "(35−n)÷36", say: "One ball is out, so there are $35$ left." }, { v: "(37−n)÷35", say: "$36 - n - 1$ is one less, not one more." }],
       walk: [show("There were $36 - n$ green ones, and one of them is out."), show("$36 - n - 1$ is the same as $35 - n$.")],
     }),
@@ -282,7 +282,7 @@ const EXAM: Beat[] = [
     askPath("x2-b", "Now part (b). Follow red, then green.", X2, 1, { target: "n(36−n)÷1260", lead: P("red, then green") }),
   ]),
   ...part({
-    id: "x2-c", say: "Now part (c).", guide: true, scene: beside(ltree(X2, { lit: [1] })), card: "(c) The probability that Esther's first ball is red and her second ball is green is $\\frac{1}{7}$.\nShow that $n^2 - 36n + 180 = 0$.",
+    id: "x2-c", say: "Now part (c). Show that $n^2 - 36n + 180 = 0$.", guide: true, scene: beside(ltree(X2, { lit: [1] })), card: "(c) The probability that Esther's first ball is red and her second ball is green is $\\frac{1}{7}$.\nShow that $n^2 - 36n + 180 = 0$.",
     kind: words({
       u: "n", goal: "n²−36n+180=0", model: ["n(36−n)÷1260=[1÷7]", "n(36−n)=[180]", "36n−n²=180", "n²−36n+180=0"],
       parts: [
@@ -293,7 +293,7 @@ const EXAM: Beat[] = [
     }),
   }),
   ...part({
-    id: "x2-d", say: "Now part (d).", guide: true, card: "(d) Solve the equation $n^2 - 36n + 180 = 0$.\nShow your working.",
+    id: "x2-d", say: "Now part (d). Solve $n^2 - 36n + 180 = 0$.", guide: true, card: "(d) Solve the equation $n^2 - 36n + 180 = 0$.\nShow your working.",
     kind: words({ u: "n", given: true, parts: [], model: ["n²−36n+180=0", "(n−6)(n−30)=0", "n=6∨n=30"], more: { formula: true } }),
   }),
   ...inQuestion("(e) There are more green balls than red balls in the bag.\nFind the probability that Esther takes two green balls.\nGive your answer as a fraction in its lowest terms.", [
@@ -308,18 +308,18 @@ const EXAM: Beat[] = [
         empty: ["01", "10", "11"], vars: ["x"], slips: [{ v: "(11−x)÷11", say: "The one that is out is black. All the white ones are still there." }, { v: "(12−x)÷12", say: "One ball is out, so there are $11$ left." }],
         walk: [show("A black ball is out, so there are $11$ left."), show("How many of them are white?")],
       }),
-      askBranch("x3-a2", "And here?", X3, "10", {
+      askBranch("x3-a2", "What goes where this question mark is?", X3, "10", {
         empty: ["10", "11"], vars: ["x"], slips: [{ v: "(x−1)÷11", say: "The one that is out is white. All the black ones are still there." }, { v: "x÷12", say: "One ball is out, so there are $11$ left." }],
         walk: [show("A white ball is out this time."), show("How many of the $11$ that are left are black?")],
       }),
-      askBranch("x3-a3", "And the last one?", X3, "11", {
+      askBranch("x3-a3", "What goes where the last question mark is?", X3, "11", {
         empty: ["11"], vars: ["x"], slips: [{ v: "(12−x)÷11", say: "One white ball is out already." }, { v: "(13−x)÷11", say: "$12 - x - 1$ is one less, not one more." }],
         walk: [show("There were $12 - x$ white ones, and one of them is out."), show("Take $1$ away from $12 - x$.")],
       }),
     ]),
   ], { short: "There are $x$ black balls in the bag of $12$, and the other balls are white.\n" + A }),
   ...part({
-    id: "x3-b", say: "Now part (b).", scene: beside(ltree(X3)), card: "(b) Find an expression for the probability of taking one ball of each colour.\nWrite your answer as a single fraction in terms of $x$.",
+    id: "x3-b", say: "Part (b). Find an expression for one of each colour.", scene: beside(ltree(X3)), card: "(b) Find an expression for the probability of taking one ball of each colour.\nWrite your answer as a single fraction in terms of $x$.",
     kind: saysKind({
       left: "P", form: "fraction", ops: ["÷", "×", "x²"], vars: ["x"], model: ["x(12−x)÷132+x(12−x)÷132", "2x(12−x)÷132", "x(12−x)÷66"],
       parts: [
@@ -331,7 +331,7 @@ const EXAM: Beat[] = [
     }),
   }),
   ...part({
-    id: "x3-c", say: "Now part (c).", scene: beside(ltree(X3)), card: "(c) The probability that both balls are black is $\\frac{14}{33}$.\nForm an equation in $x$ and solve it to find the number of black balls in the bag.\nShow your working.",
+    id: "x3-c", say: "Now part (c). Form an equation in $x$ and solve it.", scene: beside(ltree(X3)), card: "(c) The probability that both balls are black is $\\frac{14}{33}$.\nForm an equation in $x$ and solve it to find the number of black balls in the bag.\nShow your working.",
     kind: words({
       u: "x", only: count, model: ["x(x−1)÷132=[14÷33]", "x(x−1)=[56]", "x²−x−56=0", "(x−8)(x+7)=0", "x=8∨x=−7", "x=8"],
       parts: [
@@ -350,14 +350,14 @@ const EXAM: Beat[] = [
         empty: ["10", "11"], slips: [{ v: "(n−1)÷24", say: "The one that is out is blue. All the red ones are still there." }, { v: "n÷25", say: "One peg is out, so there are $24$ left." }],
         walk: [show("A blue peg is out, so there are $24$ left."), show("How many of them are red?")],
       }),
-      askBranch("x4-a2", "And the last one?", X4, "11", {
+      askBranch("x4-a2", "What goes where the last question mark is?", X4, "11", {
         empty: ["11"], slips: [{ v: "(25−n)÷24", say: "One blue peg is out already." }, { v: "(26−n)÷24", say: "$25 - n - 1$ is one less, not one more." }],
         walk: [show("There were $25 - n$ blue ones, and one of them is out."), show("Take $1$ away from $25 - n$.")],
       }),
     ]),
   ], { short: "There are $25$ pegs of which $n$ are red.\n(i) Complete the tree diagram." }),
   ...inQuestion("(ii) (a) Write an expression, as a single fraction in terms of $n$, for the probability that Rashid picks a red peg then a blue peg in that order.", [
-    ...tracked("a path with a letter in it", [askPath("x4-b", "Part (ii)(a).", X4, 1, { target: "n(25−n)÷600", lead: P("red, then blue"), single: true })]),
+    ...tracked("a path with a letter in it", [askPath("x4-b", "Part (ii)(a). Write an expression for red, then blue.", X4, 1, { target: "n(25−n)÷600", lead: P("red, then blue"), single: true })]),
   ]),
   ...inQuestion("(b) The probability that Rashid picks a red peg then a blue peg in that order is $\\frac{1}{p}$.\nGiven that the number of red pegs, $n$, satisfies the equation $n^2 - 25n + 150 = 0$, find $p$.", [
     ...tracked("using an equation", [ask("x4-p", "Part (ii)(b). You don't need $n$ yet.", typing(ltree(X4, { lit: [1], ends: { 1: pTex("n(25−n)÷600") } })), {
@@ -367,7 +367,7 @@ const EXAM: Beat[] = [
     })]),
   ]),
   ...part({
-    id: "x4-c", say: "Now part (iii).", card: "(iii) Solve $n^2 - 25n + 150 = 0$ to find the possible values of $n$.",
+    id: "x4-c", say: "Now part (iii). Solve $n^2 - 25n + 150 = 0$.", card: "(iii) Solve $n^2 - 25n + 150 = 0$ to find the possible values of $n$.",
     kind: words({ u: "n", given: true, parts: [], model: ["n²−25n+150=0", "(n−10)(n−15)=0", "n=10∨n=15"], more: { formula: true } }),
   }),
   ...inQuestion("(iv) Given that at the start there are more blue pegs than red pegs in the bag, find the probability that Rashid picks two red pegs.", [
@@ -380,12 +380,12 @@ const EXAM: Beat[] = [
     askBranch("x5-a1", "A blue one is out. What is the probability of red next?", X5A, "20", {
       empty: ["20", "21"], vars: ["x"], slips: [{ v: "3÷9", say: "The one that is out is blue. All $4$ red ones are still there." }, { v: "4÷10", say: "One tile is out, so there are $9$ left." }], walk: [show("There are $4$ red tiles, and none of them is out."), show("How many tiles are left?")],
     }),
-    askBranch("x5-a2", "And white?", X5A, "21", {
+    askBranch("x5-a2", "What is the probability of white next?", X5A, "21", {
       empty: ["21"], vars: ["x"], slips: [{ v: "(x−1)÷9", say: "The one that is out is blue. All the white ones are still there." }, { v: "x÷10", say: "One tile is out, so there are $9$ left." }], walk: [show("There are $x$ white tiles, and none of them is out."), show("How many tiles are left?")],
     }),
   ], { short: "There are $4$ red tiles, $x$ white tiles and the rest are blue. There are $10$ tiles.\n" + A }),
   ...inQuestion("(b) Calculate the probability that both the tiles are red.", [
-    askP("x5-b", "Now part (b).", S => { keys(S); ltree(X5R, { lit: [0] })(S) }, { answer: [12, 90], typed: "4÷10×3÷9", raw: true, lead: P("both red"), slips: [{ v: "4÷10+3÷9", say: "Along a path you multiply." }, { v: "16÷100", say: "The first tile is not put back." }], other: "Follow red, then red. Which two numbers are on it?", walk: [show("The path for two reds is the top one."), show("Multiply the two numbers on it.")] }),
+    askP("x5-b", "Now part (b). Find the probability that both are red.", S => { keys(S); ltree(X5R, { lit: [0] })(S) }, { answer: [12, 90], typed: "4÷10×3÷9", raw: true, lead: P("both red"), slips: [{ v: "4÷10+3÷9", say: "Along a path you multiply." }, { v: "16÷100", say: "The first tile is not put back." }], other: "Follow red, then red. Which two numbers are on it?", walk: [show("The path for two reds is the top one."), show("Multiply the two numbers on it.")] }),
   ]),
   ...inQuestion("(c) (i) Show that the probability that the tiles are both the same colour is $\\frac{x^2 - 6x + 21}{45}$.", [
     { ...tapPaths("x5-tap", "Now part (c). Tap every path with the same colour twice.", X5, [0, 4, 8], { why: "Those are two different colours.", says: "Work out these three paths, then add them.", walk: [show("The same colour can be red, white or blue.")], wait: 3600 }) },
@@ -396,21 +396,21 @@ const EXAM: Beat[] = [
       left: "P", form: "fraction", ops: ["÷", "×", "x²"], vars: ["x"], model: ["12÷90+x(x−1)÷90+(6−x)(5−x)÷90", "(12+x²−x+30−11x+x²)÷90", "(2x²−12x+42)÷90", "(x²−6x+21)÷45"],
       parts: [
         { say: "Two reds come to $\\tfrac{12}{90}$. What do two whites come to?", right: "$\\tfrac{x(x-1)}{90}$", wrong: [{ t: "$\\tfrac{x^2}{90}$", say: "One white tile is out, so $x - 1$ are left." }], yes: "Yes, $\\tfrac{x}{10} \\times \\tfrac{x-1}{9}$." },
-        { say: "And two blues?", right: "$\\tfrac{(6-x)(5-x)}{90}$", wrong: [{ t: "$\\tfrac{(6-x)^2}{90}$", say: "One blue tile is out, so $5 - x$ are left." }], yes: "Yes. Now add the three of them." },
+        { say: "What do two blues come to?", right: "$\\tfrac{(6-x)(5-x)}{90}$", wrong: [{ t: "$\\tfrac{(6-x)^2}{90}$", say: "One blue tile is out, so $5 - x$ are left." }], yes: "Yes. Now add the three of them." },
       ],
       wrong: [{ v: "12÷90+x(x−1)÷90", say: "Two blues are the same colour too." }, { v: "12÷90", say: "That is only for two reds." }],
       put: { at: { x: 2 }, say: (m, r) => `With $2$ white tiles, yours gives $${m}$, not $${r}$.` }, now: "Now write all three, added together.",
     }),
   }),
   ...part({
-    id: "x5-d", say: "Now part (ii).", guide: true, card: "(ii) The probability the tiles are both the same colour is $\\frac{16}{45}$.\nShow that $x^2 - 6x + 5 = 0$.",
+    id: "x5-d", say: "Now part (ii). Show that $x^2 - 6x + 5 = 0$.", guide: true, card: "(ii) The probability the tiles are both the same colour is $\\frac{16}{45}$.\nShow that $x^2 - 6x + 5 = 0$.",
     kind: words({
       u: "x", goal: "x²−6x+5=0", model: ["(x²−6x+21)÷45=[16÷45]", "x²−6x+21=16", "x²−6x+5=0"],
       parts: [{ say: "What did part (i) say this probability is?", right: "$\\tfrac{x^2 - 6x + 21}{45}$", wrong: [{ t: "$\\tfrac{12}{90}$", say: "That is only for two reds." }], yes: "Yes. And now you know it is $\\tfrac{16}{45}$." }],
     }),
   }),
   ...part({
-    id: "x5-e", say: "And part (iii).", guide: true, card: "(iii) Solve $x^2 - 6x + 5 = 0$.",
+    id: "x5-e", say: "Now part (iii). Solve $x^2 - 6x + 5 = 0$.", guide: true, card: "(iii) Solve $x^2 - 6x + 5 = 0$.",
     kind: words({ u: "x", given: true, parts: [], model: ["x²−6x+5=0", "(x−1)(x−5)=0", "x=1∨x=5"], more: { formula: true } }),
   }),
   ...inQuestion("(iv) There are more red tiles than white tiles in the bag.\nFind the probability that the first tile taken from the bag is blue.", [
@@ -428,13 +428,13 @@ const EXAM: Beat[] = [
       parts: [
         { say: "How many bags are there altogether?", right: "$88 + r$", wrong: [{ t: "$88$", say: "There are $r$ more bags, the ones with $14$ sweets." }], yes: "Yes, $12 + 28 + 39 + 9$ and $r$ more.", show: sweets([0, 1, 2, 3, 4]) },
         { say: "What is the probability that the first bag has $15$ sweets?", right: "$\\tfrac{9}{88 + r}$", wrong: [{ t: "$\\tfrac{15}{88 + r}$", say: "$15$ is how many sweets are in it. How many bags have $15$?" }], yes: "Yes, $9$ of the bags have $15$ sweets.", show: sweets([4]) },
-        { say: "And the second one, with the first one gone?", right: "$\\tfrac{8}{87 + r}$", wrong: [{ t: "$\\tfrac{9}{88 + r}$", say: "The first bag is not replaced." }], yes: "Yes. Multiply them, and it comes to $\\tfrac{4}{539}$.", show: sweets([4]) },
+        { say: "That bag is gone. What is the probability for the next one?", right: "$\\tfrac{8}{87 + r}$", wrong: [{ t: "$\\tfrac{9}{88 + r}$", say: "The first bag is not replaced." }], yes: "Yes. Multiply them, and it comes to $\\tfrac{4}{539}$.", show: sweets([4]) },
       ],
       wrong: [{ v: "9÷(88+r)×9÷(88+r)=4÷539", say: "The first bag is not replaced, so there is one fewer." }, { v: "9÷88×8÷87=4÷539", say: "There are $r$ more bags, the ones with $14$ sweets." }],
     }),
   }),
   ...part({
-    id: "x6-b", say: "And part (ii).", card: "(ii) Solve $r^2 + 175r - 2046 = 0$ to find the value of $r$.\nShow your working.",
+    id: "x6-b", say: "Now part (ii). Solve it to find the value of $r$.", card: "(ii) Solve $r^2 + 175r - 2046 = 0$ to find the value of $r$.\nShow your working.",
     kind: words({ u: "r", given: true, only: count, parts: [], model: ["r²+175r−2046=0", "(r−11)(r+186)=0", "r=11∨r=−186", "r=11"], more: { formula: true } }),
   }),
 ]
@@ -449,8 +449,8 @@ const bothOf = (id: string, u: string, N: number, blue: boolean) => {
     left: "P", form: "any", ops: ["÷", "×", "x²"], vars: [u], model: [target],
     parts: [
       { say: "What is the probability that the first one is blue?", right: `$\\tfrac{${u}}{${N}}$`, wrong: [{ t: `$\\tfrac{1}{${N}}$`, say: `$${u}$ of them are blue, not just one.` }], yes: `Yes, $${u}$ out of $${N}$.` },
-      blue ? { say: "And the second one, with a blue one out?", right: `$\\tfrac{${u}-1}{${N - 1}}$`, wrong: [{ t: `$\\tfrac{${u}}{${N - 1}}$`, say: "One of the blue ones is out." }], yes: "Yes. Now multiply the two." }
-        : { say: "And that the second one is pink?", right: `$\\tfrac{${N}-${u}}{${N - 1}}$`, wrong: [{ t: `$\\tfrac{${u}-1}{${N - 1}}$`, say: "That is for another blue one." }], yes: "Yes. Now multiply the two." },
+      blue ? { say: "A blue one is out. What is the probability of blue again?", right: `$\\tfrac{${u}-1}{${N - 1}}$`, wrong: [{ t: `$\\tfrac{${u}}{${N - 1}}$`, say: "One of the blue ones is out." }], yes: "Yes. Now multiply the two." }
+        : { say: "What is the probability that the second one is pink?", right: `$\\tfrac{${N}-${u}}{${N - 1}}$`, wrong: [{ t: `$\\tfrac{${u}-1}{${N - 1}}$`, say: "That is for another blue one." }], yes: "Yes. Now multiply the two." },
     ],
     wrong: [{ v: `${u}×${u}÷${N * N}`, say: "The first one is not put back." }],
     put: { at: { [u]: 3 }, say: (m, r) => `With $3$ blue ones, yours gives $${m}$, not $${r}$.` },

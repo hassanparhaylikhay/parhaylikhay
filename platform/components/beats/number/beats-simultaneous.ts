@@ -166,7 +166,7 @@ const cards: Sentences = {
   parts: [
     [
       { say: "One card has a mass of $c$ grams. What do $4$ cards make?", right: "$4c$", wrong: [{ t: "$c + 4$", say: "That's one card and $4$ grams more." }], yes: "Yes, $4$ lots of $c$." },
-      { say: "And the $3$ envelopes?", right: "$3e$", wrong: [{ t: "$3c$", say: "$c$ is for a card. An envelope is $e$." }], yes: "Yes. Together they make $85$ grams." },
+      { say: "An envelope has a mass of $e$ grams. What do $3$ make?", right: "$3e$", wrong: [{ t: "$3c$", say: "$c$ is for a card. An envelope is $e$." }], yes: "Yes. Together they make $85$ grams." },
     ],
     [
       { say: "In the second sentence, what do the $2$ cards make?", right: "$2c$", wrong: [{ t: "$2e$", say: "$e$ is for an envelope. A card is $c$." }], yes: "Yes, $2$ lots of $c$." },
@@ -179,7 +179,7 @@ const books: Sentences = {
   parts: [
     [
       { say: "A notebook costs $n$ dollars. What do Chen's $4$ cost?", right: "$4n$", wrong: [{ t: "$n + 4$", say: "That's one notebook and $4$ dollars more." }], yes: "Yes, $4$ lots of $n$." },
-      { say: "And Chen's $3$ pens?", right: "$3p$", wrong: [{ t: "$3n$", say: "$n$ is for a notebook. A pen is $p$." }], yes: "Yes. Together they cost $17.5$ dollars." },
+      { say: "A pen costs $p$ dollars. What do Chen's $3$ cost?", right: "$3p$", wrong: [{ t: "$3n$", say: "$n$ is for a notebook. A pen is $p$." }], yes: "Yes. Together they cost $17.5$ dollars." },
     ],
     [
       { say: "What do Liu's $2$ notebooks cost?", right: "$2n$", wrong: [{ t: "$2p$", say: "$p$ is for a pen. A notebook is $n$." }], yes: "Yes, $2$ lots of $n$." },
@@ -192,7 +192,7 @@ const pens: Sentences = {
   parts: [
     [
       { say: "A pen costs $p$ dollars. What do Anil's $3$ cost?", right: "$3p$", wrong: [{ t: "$p + 3$", say: "That's one pen and $3$ dollars more." }], yes: "Yes, $3$ lots of $p$." },
-      { say: "And Anil's $2$ notebooks?", right: "$2n$", wrong: [{ t: "$2p$", say: "$p$ is for a pen. A notebook is $n$." }], yes: "Yes. Together they cost $4.8$ dollars." },
+      { say: "A notebook costs $n$ dollars. What do Anil's $2$ cost?", right: "$2n$", wrong: [{ t: "$2p$", say: "$p$ is for a pen. A notebook is $n$." }], yes: "Yes. Together they cost $4.8$ dollars." },
     ],
     [
       { say: "What do Yasmin's $5$ pens cost?", right: "$5p$", wrong: [{ t: "$5n$", say: "$n$ is for a notebook. A pen is $p$." }], yes: "Yes, $5$ lots of $p$." },

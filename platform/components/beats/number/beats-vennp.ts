@@ -340,14 +340,14 @@ const EXAM: Beat[] = [
   ...inQuestion("6 (a) $\\mathscr{E} = \\{x : x$ is an integer and $10 \\leqslant x \\leqslant 20\\}$\n$A = \\{x : x$ is an odd number$\\}$\n$B = \\{x : x$ is a multiple of $5\\}$\n(i) Find $n(A \\cap B)$.\n(ii) Find $A' \\cup B$.\n(iii) A number, $r$, is chosen at random from $\\mathscr{E}$.\nFind the probability that $r \\in A \\cup B$.", [
     qIntro("x4-intro", on(venn(X4, { off: X4.all })), { say: "Try this one on your own too.", after: 9 }),
     ...tracked("putting numbers in the circles", [sortIn("x4-sort", "Drag these numbers to where they belong.", X4, [10, 11, 12, 15], { off: [13, 14, 16, 17, 18, 19, 20], walk: [show("Is it odd? Is it a multiple of $5$?")] })]),
-    ...tracked("$n$ of a set", [ask("x4-n", "Part (i).", typing(venn(X4)), {
+    ...tracked("$n$ of a set", [ask("x4-n", "Part (i). Find $n(A \\cap B)$.", typing(venn(X4)), {
       answer: 1, form: lineOf("n(A \\cap B)"), slips: [{ v: "15", say: "$15$ is the number that is in both. $n$ asks how many there are." }, { v: "7", say: "That is $A \\cup B$. $\\cap$ means in both." }, { v: "3", say: "That is all of $B$. How many of them are in $A$ too?" }],
       other: "How many numbers are in both circles?", walk: [show("$A \\cap B$ is the middle part.", venn(X4, { shade: [3] })), show("$n$ asks how many numbers are there.")], then: venn(X4, { shade: [3] }),
     })]),
     ...tracked("“or” with a dash", [tapNums("x4-tap", "Part (ii). Tap every number in $A' \\cup B$.", X4, v => !x4A(v) || x4B(v), v => `$${v}$ is in $A$, and it is not in $B$.`, {
       walk: [show("$A'$ is every number outside circle $A$."), show("$\\cup$ means or, so take every number in $B$ as well.")],
     })]),
-    ...tracked("counting “or”", [askP("x4-p", "Part (iii).", typing(venn(X4)), {
+    ...tracked("counting “or”", [askP("x4-p", "Part (iii). Find the probability that $r \\in A \\cup B$.", typing(venn(X4)), {
       answer: [7, 11], lead: PR("r \\in A \\cup B"), slips: [{ v: "7÷10", say: "Count from $10$ to $20$. Both ends are in $\\mathscr{E}$, so there are $11$ numbers." }, { v: "8÷11", say: "$15$ is in both circles, but it is only one number." }, { v: "8÷10", say: "$15$ is only one number. And there are $11$ numbers from $10$ to $20$." }, { v: "1÷11", say: "That is $A \\cap B$. $\\cup$ means in $A$ or in $B$, or in both." }, { v: "6÷11", say: "$15$ is in $A \\cup B$ as well." }],
       other: "Count every number inside the circles, out of all of them.", walk: [show("Count every number inside the circles.", venn(X4, { shade: [1, 3, 2] })), show("There are $11$ numbers from $10$ to $20$.")], then: venn(X4, { shade: [1, 3, 2] }),
     })]),
@@ -356,14 +356,14 @@ const EXAM: Beat[] = [
   ...inQuestion("2 (a) $\\mathscr{E} = \\{x : x$ is an integer and $5 \\leqslant x \\leqslant 15\\}$\n$A = \\{x : x$ is a multiple of $3\\}$\n$B = \\{x : x$ is a factor of $60\\}$\n$C = \\{x : x$ is a prime number$\\}$\n(i) Find $n(A \\cap B \\cap C)$.\n(ii) Find $(A \\cup B)'$.\n(iii) A number, $r$, is chosen at random from $\\mathscr{E}$.\nFind the probability that $r \\in A \\cap B$.", [
     qIntro("x5-intro", on(venn(X5, { off: X5.all })), { say: "Now three circles, on your own.", after: 9 }),
     ...tracked("putting numbers in the circles", [sortIn("x5-sort", "Drag these numbers to where they belong.", X5, [5, 6, 7, 8, 9, 10], { off: range(11, 15), walk: [show("Check each number against $A$, then $B$, then $C$."), show("From $5$ to $15$, the factors of $60$ are $5$, $6$, $10$, $12$ and $15$.")] })]),
-    ...tracked("three sets at once", [ask("x5-n", "Part (i).", typing(venn(X5)), {
+    ...tracked("three sets at once", [ask("x5-n", "Part (i). Find $n(A \\cap B \\cap C)$.", typing(venn(X5)), {
       answer: 0, form: lineOf("n(A \\cap B \\cap C)"), slips: [{ v: "3", say: "$6$, $12$ and $15$ are in $A$ and $B$, but they are not prime." }, { v: "1", say: "Look at the part in the very middle. Is there a number in it?" }, { v: "9", say: "That counts everything in the circles. $\\cap$ means in all three." }],
       other: "Look at the part that is inside all three circles.", walk: [show("It is the part in the very middle.", venn(X5, { shade: [7] })), show("Is there any number in it?")], then: venn(X5, { shade: [7] }),
     })]),
     ...tracked("the dash", [tapNums("x5-tap", "Part (ii). Tap every number in $(A \\cup B)'$.", X5, v => !x5A(v) && !x5B(v), v => (x5A(v) ? `$${v}$ is in $A$.` : `$${v}$ is in $B$.`) + " The dash means outside $A$ and $B$.", {
       walk: [show("$A \\cup B$ is everything inside $A$ or $B$."), show("The dash means everything outside those two circles.")],
     })]),
-    ...tracked("counting “both”", [askP("x5-p", "Part (iii).", typing(venn(X5)), {
+    ...tracked("counting “both”", [askP("x5-p", "Part (iii). Find the probability that $r \\in A \\cap B$.", typing(venn(X5)), {
       answer: [3, 11], lead: PR("r \\in A \\cap B"), slips: [{ v: "3÷10", say: "Count from $5$ to $15$. Both ends are in $\\mathscr{E}$, so there are $11$ numbers." }, { v: "0", say: "That was all three circles. This is only $A$ and $B$." }, { v: "6÷11", say: "That is $A \\cup B$. $\\cap$ means in both." }],
       other: "How many numbers are in $A$ and in $B$, out of all of them?", walk: [show("Find where $A$ and $B$ overlap.", venn(X5, { shade: [3, 7] })), show("There are $11$ numbers from $5$ to $15$.")], then: venn(X5, { shade: [3, 7] }),
     })]),
@@ -371,14 +371,14 @@ const EXAM: Beat[] = [
   // w10_12 Q11
   ...inQuestion("11 The Venn diagram shows the sets $\\mathscr{E}$, $P$, $Q$ and $R$.\n$\\mathscr{E} = \\{1, 2, 3, 4, 5, 6, 7, 8, 9, 10\\}$\n(a) Find the value of $n(Q \\cup R)$.\n(b) List the elements of the set $P' \\cap (Q \\cup R)$.\n(c) One element is chosen at random from $\\mathscr{E}$.\nWrite down the probability that this element belongs to $(P \\cap Q) \\cup (P \\cap R)$.", [
     qIntro("x7-intro", on(venn(X7)), { say: "Here is the last one. Try it on your own.", after: 9 }),
-    ...tracked("counting “or”", [ask("x7-n", "Part (a).", typing(venn(X7)), {
+    ...tracked("counting “or”", [ask("x7-n", "Part (a). Find the value of $n(Q \\cup R)$.", typing(venn(X7)), {
       answer: 8, form: lineOf("n(Q \\cup R)"), slips: [{ v: "3", say: "That is $Q \\cap R$. $\\cup$ means in $Q$ or in $R$, or in both." }, { v: "11", say: "$3$, $6$ and $9$ are in both circles. Count each of them once." }, { v: "9", say: "$1$ is only in $P$, so leave it out." }, { v: "10", say: "$1$ and $10$ are not in $Q$ or in $R$." }],
       other: "Count every number inside $Q$ or $R$.", walk: [show("Shade everything inside $Q$ and everything inside $R$.", venn(X7, { shade: [2, 3, 4, 5, 6, 7] })), show("Count each number once.")], then: venn(X7, { shade: [2, 3, 4, 5, 6, 7] }),
     })]),
     ...tracked("the dash", [tapNums("x7-tap", "Part (b). Tap every number in $P' \\cap (Q \\cup R)$.", X7, v => !x7P(v) && (x7Q(v) || x7R(v)), v => (x7P(v) ? `$${v}$ is in $P$. The dash means not in $P$.` : `$${v}$ is not in $Q$ or in $R$.`), {
       walk: [show("Start with everything inside $Q$ or $R$."), show("Then leave out the numbers inside $P$.")],
     })]),
-    ...tracked("two parts joined by “or”", [askP("x7-p", "Part (c).", typing(venn(X7)), {
+    ...tracked("two parts joined by “or”", [askP("x7-p", "Part (c). Find the probability of $(P \\cap Q) \\cup (P \\cap R)$.", typing(venn(X7)), {
       answer: [3, 10], lead: P("it belongs"), slips: [{ v: "4÷10", say: "$3$ is in both of those parts, but it is only one number. Or did you count $1$?" }, { v: "1÷10", say: "That is only where all three overlap. $\\cup$ means one or the other, or both." }, { v: "2÷10", say: "$3$ is in there as well." }, { v: "3÷4", say: "The element is chosen from all of $\\mathscr{E}$, not only from $P$." }],
       other: "Which numbers in $P$ are in $Q$ or in $R$ as well?", walk: [show("First find where $P$ and $Q$ overlap.", venn(X7, { shade: [3, 7] })), show("Then add where $P$ and $R$ overlap.", venn(X7, { shade: [3, 7, 5] })), show("Count the numbers there, out of $10$.")], then: venn(X7, { shade: [3, 7, 5] }),
     })]),

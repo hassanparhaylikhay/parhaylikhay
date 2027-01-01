@@ -695,7 +695,7 @@ const MIXING: Beat[] = [
     ],
     then: S => eggs(S, { a: "0.25" }),
   }),
-  ask("bv-b", "And one egg in the box of $10$?", S => { keys(S); eggs(S, { a: "0.25" }) }, {
+  ask("bv-b", "What does one egg cost in the box of $10$?", S => { keys(S); eggs(S, { a: "0.25" }) }, {
     calc: true, ops: "÷", answer: 0.24, lead: words("One egg"), dec: true,
     walk: [
       { say: "$10$ eggs cost $2.40$.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },
@@ -729,7 +729,7 @@ const MIXING: Beat[] = [
       ],
       then: S => soup(S, { promo: 360, a: "22.2" }),
     }),
-    ask("bv-x-b", "And $100$ g of the $500$ g tin?", S => { keys(S); soup(S, { promo: 360, a: "22.2" }) }, {
+    ask("bv-x-b", "How many cents does $100$ g of the $500$ g tin cost?", S => { keys(S); soup(S, { promo: 360, a: "22.2" }) }, {
       calc: true, ops: "÷", answer: 22.4, lead: words("100 g"), after: words(" cents"), dec: true, max: 7,
       walk: [
         { say: "$500$ g is $5$ lots of $100$ g, and it costs $112$ cents.", show: S => { const r = S.mbar?.rows[1]; if (r) r.pulse = true } },

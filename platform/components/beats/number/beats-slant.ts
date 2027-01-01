@@ -69,7 +69,7 @@ const LINE: Beat[] = [
   }),
   plot("l-one", "Now you draw one. Tap where the image of the corner with the ring goes.", on(F({ shapes: [{ id: "a", pts: A2, name: "A" }], mirror: { m: DIAG, name: "y = x" } })), {
     from: A2, to: img(DIAG, A2), name: "B", guide: true, other: "Count the diagonals from the ring to the mirror line. Go the same number past it.", slips: slantSlips(DIAG, A2),
-    each: (S, i) => { also(S, { ties: [tie(`t${i}`, A2[i], DIAG)] }); if (i) drop(S, `t${i - 1}`); if (i < 2) speak(S, i ? "And the last corner." : "Yes, $2$ diagonals on each side. Now the next corner.") },
+    each: (S, i) => { also(S, { ties: [tie(`t${i}`, A2[i], DIAG)] }); if (i) drop(S, `t${i - 1}`); if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes, $2$ diagonals on each side. Now tap where the next corner goes.") },
     then: foldChecks(A2, DIAG, "It lands on your drawing. So every corner is right.", "y = x"), wait: 6000,
   }),
   plot("l-own", "Now reflect this one in $y = x$. Tap where its three corners go.", on(F({ shapes: [{ id: "a", pts: A3, name: "A" }], mirror: { m: DIAG, name: "y = x" } })), {
@@ -171,7 +171,7 @@ const ANTI1: Beat[] = [
 const A5: Vec[] = [[-5, 1], [-3, 1], [-3, 3]], A6: Vec[] = [[1, 2], [1, 5], [3, 5]]
 const TELL: Beat[] = [
   describe("t-one", "What takes $A$ to $B$?", beside(F({ shapes: pair(A5, DIAG) })), { from: A5, m: flip(DIAG), end: "It lands on $B$. So it is a reflection in the line $y = x$." }),
-  describe("t-two", "And this one? What takes $A$ to $B$?", beside(F({ shapes: pair(A6, ANTI) })), { from: A6, m: flip(ANTI), end: "It lands on $B$. So it is a reflection in the line $y = -x$." }),
+  describe("t-two", "Here is another one. What takes $A$ to $B$?", beside(F({ shapes: pair(A6, ANTI) })), { from: A6, m: flip(ANTI), end: "It lands on $B$. So it is a reflection in the line $y = -x$." }),
 ]
 
 // ── exam questions ───────────────────────────────────────────────────────
@@ -196,7 +196,7 @@ const EXAM: Beat[] = [
     }),
     plot("x1-b", "Now tap where the corner with the ring goes.", on(G1({ shapes: E1S, mirror: { m: DIAG, name: "y = x", wait: 0 } })), {
       from: E1, to: img(DIAG, E1), name: "C", guide: true, other: "The ring is at $(4, 0)$. In $y = x$ the two numbers swap.", slips: slantSlips(DIAG, E1),
-      each: (S, i) => { if (i < 2) speak(S, i ? "And the last corner, $(6, 2)$." : "Yes. $(4, 0)$ goes to $(0, 4)$. The next corner is $(4, 2)$.") },
+      each: (S, i) => { if (i < 2) speak(S, i ? "The last corner is $(6, 2)$." : "Yes. $(4, 0)$ goes to $(0, 4)$. The next corner is $(4, 2)$.") },
       then: foldChecks(E1, DIAG, "It lands on your drawing. You can check like this in the exam too.", "y = x"), wait: 6000,
     }),
   ], { short: "(b) Triangle $A$ is mapped onto triangle $C$ by a reflection in the line $y = x$.\nDraw and label triangle $C$." }),

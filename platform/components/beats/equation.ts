@@ -80,7 +80,7 @@ export interface EBox {
   frame?: boolean
 }
 
-export interface ERow { k: "row"; items: ENode[]; /** em between plain pieces (default 0.17) */ gap?: number }
+export interface ERow { k: "row"; items: ENode[]; /** em between plain pieces (default 0.17) */ gap?: number; /** at least this wide, in em: what follows a number that changes under a finger keeps its place */ least?: number }
 export interface EFrac { k: "frac"; id: string; num: ENode; den: ENode; col?: string; /** the two lines start at the same place (lines of working in columns), not centred */ left?: boolean }
 /** Brackets round a piece, drawn to fit it: as tall as what is inside, with it in their middle. */
 export interface EParen { k: "paren"; id: string; child: ENode; col?: string }
@@ -96,7 +96,7 @@ export type ENode = EAtom | EBox | ERow | EFrac | EParen | ELines
 
 export const atom = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, ...more })
 export const op = (id: string, tex: string, more: Partial<EAtom> = {}): EAtom => ({ k: "a", id, tex, op: true, ...more })
-export const row = (items: ENode[], gap?: number): ERow => ({ k: "row", items, gap })
+export const row = (items: ENode[], gap?: number, least?: number): ERow => ({ k: "row", items, gap, least })
 export const frac = (id: string, num: ENode, den: ENode, col?: string, left?: boolean): EFrac => ({ k: "frac", id, num, den, col, left })
 export const paren = (id: string, child: ENode, col?: string): EParen => ({ k: "paren", id, child, col })
 export const lines = (rows: ELine[], half: number, maxW: number, lead?: boolean): ELines => ({ k: "lines", rows, half, maxW, lead })
@@ -269,7 +269,7 @@ function lay(n: ENode, size: number): Laid {
       out.asc = Math.max(out.asc, b.asc)
       out.desc = Math.max(out.desc, b.desc)
     })
-    out.w = x
+    out.w = Math.max(x, (n.least ?? 0) * size)
     return out
   }
   if (n.k === "lines") return layLines(n, size)

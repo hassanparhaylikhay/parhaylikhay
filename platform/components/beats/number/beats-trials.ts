@@ -296,40 +296,40 @@ const EXAM: Beat[] = [
   // s22_11 Q11
   ...inQuestion("11 (a) $100$ adults were asked the colour of their car.\nThe results are shown in the table.\nWrite down the relative frequency that one of these cars is blue.\n(b) A different group of $1200$ adults were asked the colour of their car.\nThe relative frequency of one of these adults owning a white car is $0.3$.\nFind the number of these adults who own a white car.", [
     qIntro("x3-intro", on(X3()), { say: "Now you try some on your own.", after: 6 }),
-    ...tracked("relative frequency", [askP("x3-a", "Part (a).", typing(X3()), {
+    ...tracked("relative frequency", [askP("x3-a", "Part (a). Find the relative frequency of a blue car.", typing(X3()), {
       answer: [23, 100], lead: RF, slips: [{ v: "1÷4", say: "The four colours are not equally likely. Use the numbers in the table." }, { v: "23÷77", say: "The bottom is all $100$ adults." }], other: "How many of the $100$ cars are blue?", walk: [{ say: "Read how many cars are blue.", show: X3([2]) }, { say: "Put that over all $100$." }], then: X3([2]),
     })]),
-    ...tracked("how many to expect", [ask("x3-b", "Part (b).", typing(whole([{ id: "w", v: 0.3, col: CHALK, name: "white", tex: "0.3", fill: 0.4 }, { id: "o", v: 0.7 }], { levels: 1, over: [{ from: 0, to: 1, tex: "1200\\ \\text{adults}" }] })), {
+    ...tracked("how many to expect", [ask("x3-b", "Part (b). How many of the $1200$ adults own a white car?", typing(whole([{ id: "w", v: 0.3, col: CHALK, name: "white", tex: "0.3", fill: 0.4 }, { id: "o", v: 0.7 }], { levels: 1, over: [{ from: 0, to: 1, tex: "1200\\ \\text{adults}" }] })), {
       answer: 360, form: named("white cars"), calc: true, dec: true, slips: [{ v: "4000", say: "There are only $1200$ adults. Multiply, don't divide." }, { v: "840", say: "Those are the ones who don't own a white car." }, { v: "36", say: "Check where the point goes. $0.3$ of $1000$ is already $300$." }], other: "Multiply the relative frequency by how many adults there are.", walk: [{ say: "Work out $0.3 \\times 1200$." }],
     })]),
   ], { short: "(a) Write down the relative frequency that one of these $100$ cars is blue.\n(b) $1200$ other adults were asked. The relative frequency of owning a white car is $0.3$. Find how many own a white car.", shorts: { "x3-b": "(b) A different group of $1200$ adults were asked the colour of their car.\nThe relative frequency of one of these adults owning a white car is $0.3$.\nFind the number of these adults who own a white car." } }),
   // w22_12 Q11
   ...inQuestion("11 Azra has a spinner.\nThe sections are coloured red, blue, yellow or green.\nThe relative frequency of the spinner landing on red, blue or yellow is shown in the table.\n(a) Find the relative frequency of the spinner landing on green.\n(b) Azra spins the spinner $150$ times.\nHow many times would she expect the spinner to land on blue?", [
-    ...tracked("one that is missing", [askP("x4-a", "Part (a).", typing(X4()), {
+    ...tracked("one that is missing", [askP("x4-a", "Part (a). Find the relative frequency of green.", typing(X4()), {
       answer: [0.35, 1], dec: true, lead: words("green"), slips: [{ v: "0.65", say: "That is the other three together. How much is left to make $1$?" }, { v: "0.45", say: "Check your taking away. $0.65 + 0.45$ is $1.1$." }, { v: "0.8", say: "$0.3$ is $0.30$ and $0.2$ is $0.20$. Add them again." }], other: "Relative frequencies add up to $1$ too. So add up the other three first.", walk: [{ say: "Relative frequencies add up to $1$, just like probabilities." }, { say: "Add up the three you know, and take that away from $1$." }], then: X4("0.35"),
     })]),
-    ...tracked("how many to expect", [ask("x4-b", "Part (b).", typing(X4("0.35")), {
+    ...tracked("how many to expect", [ask("x4-b", "Part (b). How many times would you expect blue?", typing(X4("0.35")), {
       answer: 45, form: named("expected blue"), calc: true, dec: true, slips: [{ v: "500", say: "There are only $150$ spins. Multiply, don't divide." }, { v: "52.5", say: "That is for green. Use the number under blue." }, { v: "50", say: "Blue is $0.3$, and that is a little less than a third." }], other: "Multiply the relative frequency of blue by $150$.", walk: [{ say: "The relative frequency of blue is $0.3$." }, { say: "Work out $0.3 \\times 150$." }],
     })]),
   ], { short: "(a) Find the relative frequency of the spinner landing on green.\n(b) Azra spins the spinner $150$ times. How many times would she expect the spinner to land on blue?" }),
   // s23_11 Q12
   ...inQuestion("12 (a) Ali keeps a record of the computer games he plays.\nOut of the first $6$ games, Ali wins $4$.\nOut of the first $20$ games, Ali wins $13$.\nUse these results to find the best estimate for the probability that Ali will *not* win the next computer game he plays.", [
-    ...tracked("the best estimate", [askP("x5-a", "Part (a).", typing(crowd(20, 10, () => undefined)), {
+    ...tracked("the best estimate", [askP("x5-a", "Part (a). Estimate the probability Ali will *not* win.", typing(crowd(20, 10, () => undefined)), {
       answer: [7, 20], lead: words("not win"), slips: [{ v: "13÷20", say: "That is the probability that Ali wins. The question says *not* win." }, { v: "2÷6", say: "That uses only $6$ games. More games give a better estimate." }, { v: "4÷6", say: "That uses only $6$ games, and it is for winning." }, { v: "9÷26", say: "The first $6$ games are part of the $20$, so don't count them twice." }], other: "Use the $20$ games. How many of them did Ali not win?",
       walk: [{ say: "$20$ games give a better estimate than $6$ games." }, { say: "Ali won $13$ of the $20$. How many are left?", show: crowd(20, 10, i => (i < 13 ? BLUE : undefined)) }], then: crowd(20, 10, i => (i < 13 ? BLUE : PINK)),
     })]),
   ]),
   ...inQuestion("12 (b) A spinner is spun $n$ times.\nThe spinner lands on red $14$ times.\nThe relative frequency of the spinner landing on red is $0.2$.\nFind the value of $n$.", [
-    ...tracked("the number of tries", [ask("x5-b", "Part (b).", typing(whole([{ id: "red", v: 0.2, col: PINK, name: "red", tex: "14" }, { id: "rest", v: 0.8 }], { levels: 1, over: [{ from: 0, to: 1, tex: "n" }] })), {
+    ...tracked("the number of tries", [ask("x5-b", "Part (b). Find the value of $n$.", typing(whole([{ id: "red", v: 0.2, col: PINK, name: "red", tex: "14" }, { id: "rest", v: 0.8 }], { levels: 1, over: [{ from: 0, to: 1, tex: "n" }] })), {
       answer: 70, lead: "n", calc: true, dec: true, slips: [{ v: "2.8", say: "It can't be fewer than $14$ spins. Divide, don't multiply." }, { v: "56", say: "Those are the spins that were not red. Add the $14$ red ones too." }, { v: "7", say: "$14 \\div 0.2$ is the same as $140 \\div 2$." }], other: "$14$ spins are $0.2$ of all the spins. So divide $14$ by $0.2$.", walk: [{ say: "$0.2$ is one fifth. So $14$ is one fifth of all the spins." }, { say: "All the spins are five lots of $14$." }],
     })]),
   ]),
   // s24_12 Q13
   ...inQuestion("13 Kamal records the number of phone calls he receives at work each day for $20$ days.\nThe results are shown in the table.\n(a) Find the relative frequency of Kamal receiving $0$ to $5$ phone calls at work in one day.\n(b) Kamal works for $160$ days.\nFind the number of these days Kamal would expect to receive $11$ or more phone calls at work.", [
-    ...tracked("relative frequency", [askP("x6-a", "Part (a).", typing(X6()), {
+    ...tracked("relative frequency", [askP("x6-a", "Part (a). Find the relative frequency of $0$ to $5$ calls.", typing(X6()), {
       answer: [9, 20], lead: RF, slips: [{ v: "5÷20", say: "That is for $6$ to $10$ calls." }, { v: "9÷11", say: "The bottom is all $20$ days." }], other: "On how many of the $20$ days did Kamal get $0$ to $5$ calls?", walk: [{ say: "Read the frequency under “0 to 5”.", show: X6([0]) }, { say: "Put that over $20$ days." }], then: X6([0]),
     })]),
-    ...tracked("how many to expect", [ask("x6-b", "Part (b).", typing(X6()), {
+    ...tracked("how many to expect", [ask("x6-b", "Part (b). On how many days do you expect $11$ or more calls?", typing(X6()), {
       answer: 48, form: named("days"), calc: true, dec: true, slips: [{ v: "32", say: "That is only $11$ to $15$ calls. “$11$ or more” has “$16$ or more” in it too." }, { v: "6", say: "That is in $20$ days. How many is it in $160$ days?" }, { v: "72", say: "That is for $0$ to $5$ calls." }, { v: "16", say: "That is only “$16$ or more”. Count $11$ to $15$ calls too." }], other: "How many of the $20$ days had $11$ or more calls? Then do the same for $160$ days.",
       walk: [{ say: "$4 + 2 = 6$ of the $20$ days had $11$ or more calls.", show: X6([2, 3]) }, { say: "Work out $\\frac{6}{20}$ of $160$." }], then: X6([2, 3]),
     })]),
@@ -341,7 +341,7 @@ const EXAM: Beat[] = [
     }), ask("x7-q", "Now find $q$.", typing(X7({ 3: "60" })), {
       answer: 48, lead: "q", calc: true, slips: [{ v: "252", say: "That is the other five together. How many are left to make $300$?" }, { v: "58", say: "Add them up again. $55 + 42 + 45 + 60 + 50$ is $252$." }, { v: "108", say: "Take away $p$ too." }], other: "All six frequencies add up to $300$.", walk: [{ say: "Add up the five you know." }, { say: "Take that away from $300$." }], then: X7({ 3: "60", 5: "48" }),
     })]),
-    ...tracked("how many to expect", [ask("x7-b", "Part (b).", typing(X7({ 3: "60", 5: "48" })), {
+    ...tracked("how many to expect", [ask("x7-b", "Part (b). How many times would you expect a $2$?", typing(X7({ 3: "60", 5: "48" })), {
       answer: 140, form: named("expected 2s"), calc: true, dec: true, slips: [{ v: "42", say: "That was in $300$ throws. Now there are $1000$." }, { v: "167", say: "That is for a fair dice. Use the results in the table." }, { v: "200", say: "That is for a $4$. Look at the $2$." }], other: "Find the relative frequency of a $2$, and multiply it by $1000$.", walk: [{ say: "A $2$ came up $42$ times in $300$ throws." }, { say: "Work out $\\frac{42}{300} \\times 1000$." }],
     })]),
   ], { short: "A dice is thrown $300$ times. The relative frequency of a $4$ is $0.2$.\n(a) Find $p$ and $q$.\n(b) How many times would you expect to throw a $2$ in $1000$ throws?" }),

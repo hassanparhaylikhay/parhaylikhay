@@ -93,7 +93,7 @@ const NUMBOT: Beat[] = [
     }),
   ]),
   ...inQuestion("(b) Solve $\\dfrac{m}{2} - 4 = 5$.", [
-    qIntro("x2-intro", at(E2.s0), { say: "The next part. Let's do it together." }),
+    qIntro("x2-intro", at(E2.s0), { say: "Now part (b) of the same question. Let's do it together." }),
     crossBeat("x2-a", "Leave the fraction till last. Drag the $-4$ across first.", at(E2.s0), {
       ids: ["n4", "s4"], label: "-4", options: ["$+4$", "$-4$", "$\\div 4$"], answer: 0, notes: SIGN("4", "taken away"), then: S => { S.eqFn = E2.s1 },
     }),
@@ -154,7 +154,7 @@ const TWO: Beat[] = [
       form2: (_S, box) => stack("w", Q4T(), row([...by("q1", "12"), F("qa", "2x - 1", "4"), op("qe", "="), box])),
       walk: [{ say: "$12 \\div 4$ is $3$, so the bottom is gone.", show: lit("q1", "qab") }, { say: "That leaves $3$ lots of the top, in a bracket.", show: lit("qat") }],
     }),
-    askAlg("x4-t2", "And the second term?", at(Q4T), {
+    askAlg("x4-t2", "What does the second term make?", at(Q4T), {
       target: "4(x−2)", vars: ["x"], form: "any",
       mistakes: [
         { p: P("x−2"), say: "$12 \\div 3$ is $4$, so $4$ lots of the top are left." },
@@ -165,7 +165,7 @@ const TWO: Beat[] = [
       form2: (_S, box) => stack("w", Q4T(), row([...by("q2", "12"), F("qb", "x - 2", "3"), op("qe", "="), box])),
       walk: [{ say: "$12 \\div 3$ is $4$, so the bottom is gone.", show: lit("q2", "qbb") }, { say: "That leaves $4$ lots of the top, in a bracket.", show: lit("qbt") }],
     }),
-    ask("x4-r", "And the $2$ on the right?", at(Q4T), {
+    ask("x4-r", "What does the $2$ on the right make?", at(Q4T), {
       answer: 24, calc: true,
       slips: [{ v: "2", say: "Every term is multiplied by $12$, the $2$ too." }, { v: "14", say: "It is $12 \\times 2$, not $12 + 2$." }, { v: "6", say: "Multiply by $12$. Don't divide." }],
       form: (_S, box) => stack("w", Q4T(), row([...by("q3", "12"), A("rr", "2"), op("re", "="), box])),
@@ -241,7 +241,7 @@ const XBOT: Beat[] = [
       { k: "cross", id: "d", text: "Get both $x$ terms on the left. Drag the $-6x$ across.", options: ["$+6x$", "$-6x$", "$\\div 6x$"], answer: 0, notes: SIGN("6x", "taken away") },
       { k: "cross", id: "b", text: "Now drag the $+5$ to the right, with the other number.", options: ["$-5$", "$+5$", "$\\div 5$"], answer: 0, notes: SIGN("5", "added") },
       { k: "sum", side: "L", text: "Put the $x$ terms together." },
-      { k: "sum", side: "R", text: "And work out the right side." },
+      { k: "sum", side: "R", text: "Now work out the right side." },
       { k: "div", text: "The $10$ multiplies $x$. Drag it across.", options: ["$\\div 10$", "$-10$", "$\\times 10$"], answer: 0, notes: DIVIDE("10") },
       { k: "final", text: "So what is $x$?" },
     ]),
@@ -284,13 +284,13 @@ const XTWO: Beat[] = [
       form2: (_S, box) => stack("w", Q8(), T8(F("t", "x", "x - 1"), box)),
       walk: [{ say: "$(x - 1)$ cancels with the bottom.", show: lit("tb", "c1") }, { say: "The top is left, times the other bracket.", show: lit("tt", "c2") }],
     }),
-    askAlg("x8-t2", "And the second one?", S => { keys(S) }, {
+    askAlg("x8-t2", "What does the second term make?", S => { keys(S) }, {
       target: "5(x−1)", vars: ["x"], form: "any",
       mistakes: [{ p: P("5(x−3)"), say: "$x - 3$ is the one that cancels. The other bracket is left." }, { p: P("5"), say: "Only $x - 3$ cancels. The other bracket is still there." }],
       form2: (_S, box) => stack("w", Q8(), T8(F("t", "5", "x - 3"), box)),
       walk: [{ say: "$(x - 3)$ cancels with the bottom.", show: lit("tb", "c2") }, { say: "The top is left, times the other bracket.", show: lit("tt", "c1") }],
     }),
-    askAlg("x8-t3", "And the $1$ on the right?", S => { keys(S) }, {
+    askAlg("x8-t3", "What does the $1$ on the right make?", S => { keys(S) }, {
       target: "(x−1)(x−3)", vars: ["x"], form: "any", algOps: ["x²"],
       mistakes: [{ p: P("1"), say: "The $1$ is a term too, so both brackets multiply it." }],
       form2: (_S, box) => stack("w", Q8(), T8(A("tt", "1"), box)),
@@ -320,7 +320,7 @@ const XTWO: Beat[] = [
       { k: "cross", id: "c", text: "Get both $x$ terms on the left. Drag the $-4x$ across.", options: ["$+4x$", "$-4x$", "$\\div 4x$"], answer: 0, notes: SIGN("4x", "taken away") },
       { k: "cross", id: "b", text: "Now drag the $+5$ to the right, with the other number.", options: ["$-5$", "$+5$", "$\\div 5$"], answer: 0, notes: SIGN("5", "added") },
       { k: "sum", side: "L", text: "Put the $x$ terms together." },
-      { k: "sum", side: "R", text: "And work out the right side." },
+      { k: "sum", side: "R", text: "Now work out the right side." },
       { k: "div", text: "The $-4$ multiplies $x$. Drag it across.", options: ["$\\div (-4)$", "$\\div 4$", "$\\times (-4)$"], answer: 0, notes: { 1: "The minus goes with the $4$. Divide by $-4$.", 2: "Moving across does the opposite of multiplying." } },
       { k: "final", text: "So what is $x$?" },
     ]),

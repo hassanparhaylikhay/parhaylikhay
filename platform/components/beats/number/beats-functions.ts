@@ -204,7 +204,7 @@ const INVERSE: Beat[] = [
     { id: "x10-like", say: REAL, card: "7 $f(x) = 5x - 7 \\qquad g(x) = \\dfrac{x + 4}{3}$\n(b) Find $g^{-1}(x)$.", kind: inv("(x+4)÷3", ["3y=x+4", "x=3y−4"], "3x−4", { name: "g" }) },
   ),
   // w21_11 Q21(b), s18_12 Q11(b)
-  ...asked({ id: "x11", say: TOGETHER, guide: true, card: "21 $f(x) = \\dfrac{6}{2 - x}$\n(b) Find $f^{-1}(x)$.", kind: inv("6÷(2−x)", ["y(2−x)=6", "2−x=6÷y", "x=2−6÷y"], "2−6÷x") }),
+  ...asked({ id: "x11", say: "You know this question. Let's do part (b) together.", guide: true, card: "21 $f(x) = \\dfrac{6}{2 - x}$\n(b) Find $f^{-1}(x)$.", kind: inv("6÷(2−x)", ["y(2−x)=6", "2−x=6÷y", "x=2−6÷y"], "2−6÷x") }),
   ...practise(
     { id: "x11b", say: OWN, ask: LINES, card: "11 $f(x) = \\dfrac{1}{3x + 2}$\n(b) Find $f^{-1}(x)$.", kind: inv("1÷(3x+2)", ["y(3x+2)=1", "3x+2=1÷y", "3x=1÷y−2", "x=(1÷y−2)÷3"], "(1÷x−2)÷3") },
     { id: "x11b-like", say: LIKE, card: "$f(x) = \\dfrac{4}{x - 5}$\nFind $f^{-1}(x)$.", kind: inv("4÷(x−5)", ["y(x−5)=4", "x−5=4÷y", "x=4÷y+5"], "4÷x+5") },
@@ -244,7 +244,7 @@ const COMPOSITE: Beat[] = [
   }),
   // s25_23 Q10(c)
   ...asked({
-    id: "x12", say: TOGETHER, guide: true, card: "10 $f(x) = 3x - 5 \\qquad g(x) = 2 - 6x$\n(c) Find $fg(4)$.",
+    id: "x12", say: "You know this question. Let's do part (c) together.", guide: true, card: "10 $f(x) = 3x - 5 \\qquad g(x) = 2 - 6x$\n(c) Find $fg(4)$.",
     kind: valueKind([
       { tag: "g(4)", rule: "2−6x", at: { x: 4 }, model: ["2−6×4", "−22"], next: "Now put it into $f$.", slips: [{ v: "7", say: "That's $f(4)$. $g$ is next to the $4$, so it goes first." }, { v: "3×4−5", say: "That's $f(4)$. $g$ is next to the $4$, so it goes first." }, { v: "22", say: "$2 - 24$ is negative." }, { v: "−16", say: "Multiply before you take away." }], parts: [{ say: "Which function goes first in $fg(4)$?", right: "$g$", wrong: [{ t: "$f$", say: "$g$ is next to the $4$, so it goes first." }], yes: "Yes, so find $g(4)$." }] },
       { tag: "fg(4)", rule: "3x−5", at: { x: -22 }, model: ["3×(−22)−5", "−66−5", "−71"], slips: [{ v: "−61", say: "It's $-66 - 5$. Taking away goes further down." }, { v: "61", say: "$3 \\times (-22)$ is negative." }], parts: [{ say: "What goes into $f$?", right: "$-22$", wrong: [{ t: "$4$", say: "$4$ went into $g$. What came out of $g$ goes into $f$." }], yes: "Yes, what came out of $g$." }] },
@@ -327,7 +327,7 @@ const COMPOSITE: Beat[] = [
       slips: [{ v: "9", say: "$a$ is the number in front of $x$ inside the bracket, $3x$." }],
       walk: [{ say: "Look at the $x$ term inside each bracket.", show: lit("wa") }, { say: "$ax$ matches $3x$." }],
     }),
-    ask("x15-b", "And $3 + b = 4$. What is $b$?", S => { keys(S) }, {
+    ask("x15-b", "Now match the numbers. $3 + b = 4$. What is $b$?", S => { keys(S) }, {
       answer: 1,
       above: () => row([A("wa", "(3x + 3 + b)^2 = (3x + 4)^2")]),
       form: (_S, box) => row([A("ql", "b"), op("qe", "="), box]),
@@ -381,7 +381,7 @@ const DOMAIN: Beat[] = [
 const EQUATIONS: Beat[] = [
   // w23_11 Q22(c)
   ...asked({
-    id: "x17", say: TOGETHER, guide: true, card: "22 $f(x) = \\dfrac{x}{4} + 3 \\qquad g(x) = 2(x - 1)$\n(c) $f(p) = g(p + 5)$\nFind the value of $p$.",
+    id: "x17", say: "You know this question. Let's do part (c) together.", guide: true, card: "22 $f(x) = \\dfrac{x}{4} + 3 \\qquad g(x) = 2(x - 1)$\n(c) $f(p) = g(p + 5)$\nFind the value of $p$.",
     kind: wordsKind({
       u: "p", model: ["p÷4+3=2(p+5−1)", "p÷4+3=2p+8", "p+12=8p+32", "−20=7p", "p=−20÷7"],
       parts: [

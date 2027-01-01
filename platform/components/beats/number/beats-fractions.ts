@@ -389,7 +389,7 @@ const MIXED: Beat[] = [
       { say: "Add the $4$ sevenths.", tex: "7 + 4", show: S => { if (S.bars) S.bars.segs = [{ id: "la", bar: "a", from: 0, to: 1, col: BLUE }, { id: "lb", bar: "a", from: 1, to: 11 / 7, col: BLUE, pulse: true }] } },
     ],
   }),
-  askFrac("imp513", "And $5\\frac{1}{3}$?", S => { wholeBars(S, 3, 6, 16, { keys: true }) }, {
+  askFrac("imp513", "Now write $5\\frac{1}{3}$ as an improper fraction.", S => { wholeBars(S, 3, 6, 16, { keys: true }) }, {
     top: 16, bot: 3, lowest: true,
     lead: mixed("lm", 5, 1, 3),
     slips: [{ v: "6/3", say: "The $5$ wholes are $5 \\times 3$ thirds." }, { v: "15/3", say: "That's the wholes. Add the $1$ third." }],

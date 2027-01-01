@@ -40,15 +40,15 @@ export interface GLine {
   thru?: [string, string]
   /** a straight line carried on across the whole plane, past its points */
   ext?: boolean
-  /** glowing: the student should look at this line */
-  glow?: boolean
+  /** glowing: the student should look at this line (yellow, or this colour: green when a point they gave is on it) */
+  glow?: boolean | string
   /** a thicker, lighter stroke under it for a line that can be tapped */
   w?: number
 }
 /** A point the student can drag: `snap` says where a finger's place puts it (null: nowhere new). */
 export interface GDragPt { snap?: (x: number, y: number, G?: Graph) => Vec | null; /** a finger put down anywhere on the graph brings it there */ any?: boolean }
 export interface GPt {
-  id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean; /** it flies down from this column of the table */ from?: number
+  id: string; x: number; y: number; col: string; t0: number; tex?: string; side?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"; cross?: boolean; pulse?: boolean; /** it flies down from this column of the table */ from?: number; /** it only holds a line in place, and is not drawn */ unseen?: boolean
   /** the student drags it (yellow, with a breathing halo) */
   drag?: GDragPt
   /** it stays on this curve while it glides: its height at each x */
@@ -109,7 +109,7 @@ export interface GTri {
   from?: string; to?: string
   /** arrowheads at the end of the run and of the rise (which way each goes) */
   arrows?: boolean
-  /** the run's and rise's sizes worked out from where the points are, written only while nothing is being dragged */
+  /** the run's and rise's sizes worked out from where the points are (they count along as a point is dragged) */
   auto?: boolean
   /** the labels are phrases (words with $maths$): "run", "rise $= 3$" */
   words?: boolean
@@ -455,11 +455,6 @@ export function ptById(S: Scene, G: Graph, id: string): { at: Vec; v: Vec } | nu
   const p = G.pts.find(q => q.id === id) ?? G.ghostPts?.find(q => q.id === id)
   return p ? { at: ptAt(S, p), v: [p.x, p.y] } : null
 }
-/** Nothing is being dragged, and every dragged point has settled: numbers worked out from the points can be written. */
-export function graphResting(S: Scene, G: Graph): boolean {
-  if (S.drag?.kind === "graph") return false
-  return G.pts.every(p => { if (!(p.glide || p.drag)) return true; const [x, y] = ptAt(S, p); return Math.abs(x - p.x) < 0.04 && Math.abs(y - p.y) < 0.04 })
-}
 /** How far a straight line through a and b runs: across the plane and half a unit past it (where the grid fades), else from a to b. */
 function extend(G: Graph, a: Vec, b: Vec): Vec[] {
   const m = G.square ? 0.5 * G.xs : 0
@@ -643,7 +638,6 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     if (r.xTex) out.push({ key: `gr-x${r.id}`, tex: r.xTex, col: r.col, at: [px, (G.mid ? ay + (r.y < yAxV ? -sz * 1.0 : sz * 1.0) : g.Y1 + sz * 1.0)], size: sz * 1.12, op: op * clamp((e - xDone + 0.05) / 0.1, 0, 1), exact: true })
     if (r.yTex) out.push({ key: `gr-y${r.id}`, tex: r.yTex, col: r.col, at: [(G.mid ? ax + (r.x < xAxV ? sz * (0.5 + 0.34 * letters(r.yTex)) : -sz * (0.5 + 0.34 * letters(r.yTex))) : g.X0 - sz * (0.5 + 0.34 * letters(r.yTex))), py], size: sz * 1.12, op: op * clamp((e - yDone + 0.05) / 0.1, 0, 1), exact: true })
   }
-  const resting = graphResting(S, G)
   // a plane keeps its labels clear of each other: boxes of what is written so far
   const plainLen = letters
   const boxOf = (at: Vec, t: string, size: number): [number, number, number, number] => { const w = (plainLen(t) * 0.55 + 0.5) * size, h = size * 1.3; return [at[0] - w / 2, at[1] - h / 2, at[0] + w / 2, at[1] + h / 2] }
@@ -677,8 +671,6 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
       tx.run = k.run >= 1 ? String(Math.floor(k.run + 1e-9)) : undefined
       tx.rise = k.rise >= 1 ? String(Math.floor(k.rise + 1e-9) * (ends.vb[1] < ends.va[1] ? -1 : 1)) : undefined
     }
-    // worked-out sizes are written only when nothing is moving (numbers changing under a finger look cheap)
-    const still = r.auto ? (resting ? 1 : 0) : 1
     // the run's size under it, or over it when it lies on the time axis (clear of the axis's numbers);
     // on a plane the run's size goes under it, unless the run lies along the x-axis (its numbers are there)
     let under = G.square ? Math.abs(ends.a[1]) > 1e-9 : by < ay && ends.a[1] > G.y0 + 1e-9
@@ -687,12 +679,12 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     // (on a phone it may stand between the two, when there is room for its height)
     if (G.square && under && axisY > ay && axisY - ay < sz * (isCompact(S) ? 1.25 : 2.9)) under = false
     const rsz = sz * (r.words ? 1.05 : 1.15)
-    if (tx.run && still && Math.abs(bx - ax) > 2) {
+    if (tx.run && Math.abs(bx - ax) > 2) {
       const q4 = (bx - ax) / 4, d = under ? (G.square && axisY > ay ? Math.min(sz * 1.2, (axisY - ay) * 0.52) : sz * 1.2) : -sz * 1.2
       // (inside a low triangle it stands nearer the rise, where there is room for it between the run and the sloping line)
       const high = Math.abs(by - ay), inside = high > 2 && high < sz * 4.8 && !under === by < ay
-      const mx = (ax + bx) / 2 + (inside ? q4 * 0.65 : 0)
-      out.push({ key: `gt-r${r.id}`, tex: tx.run, col: r.runCol, rel: [mx, ay], at: clear([[mx, ay + d], [mx, ay - d], [mx + q4, ay + d], [mx - q4, ay + d], [mx + q4, ay - d], [mx - q4, ay - d]], tx.run, rsz), size: rsz, op: op * still * clamp((e - 0.4) / 0.15, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
+      const mx = (ax + bx) / 2 + (inside ? q4 * 0.65 : 0) // (moved over from the middle, which its place is measured from, so it glides there)
+      out.push({ key: `gt-r${r.id}`, tex: tx.run, col: r.runCol, rel: [(ax + bx) / 2, ay], at: clear([[mx, ay + d], [mx, ay - d], [mx + q4, ay + d], [mx - q4, ay + d], [mx + q4, ay - d], [mx - q4, ay - d]], tx.run, rsz), size: rsz, op: op * clamp((e - 0.4) / 0.15, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
     }
     // the rise's size outside the triangle: right of a rise on the right, left of a rise on the left
     let side = bx >= ax ? 1 : -1
@@ -702,9 +694,9 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
     let ly = (ay + by) / 2
     const numsY = axisY + sz
     if (G.square && Math.abs(ly - numsY) < sz * 1.3 && Math.abs(by - ay) > sz * 4.2) ly = ly < numsY ? numsY - sz * 1.35 : numsY + sz * 1.35
-    if (tx.rise && still && Math.abs(by - ay) > 2) out.push({ key: `gt-u${r.id}`, tex: tx.rise, col: r.riseCol, rel: [bx, (ay + by) / 2], at: G.square ? clear([[bx + side * rw, ly], [bx - side * rw, ly], [bx + side * rw, ly + (by - ay) / 4], [bx + side * rw, ly - (by - ay) / 4]], tx.rise, rsz)
+    if (tx.rise && Math.abs(by - ay) > 2) out.push({ key: `gt-u${r.id}`, tex: tx.rise, col: r.riseCol, rel: [bx, (ay + by) / 2], at: G.square ? clear([[bx + side * rw, ly], [bx - side * rw, ly], [bx + side * rw, ly + (by - ay) / 4], [bx + side * rw, ly - (by - ay) / 4]], tx.rise, rsz)
       // (beside its foot, or a little further out, when another part of the graph runs down past it)
-      : offLines([[bx + side * rw, ly], [bx + side * rw, ay + (by < ay ? 0.5 : -0.5) * sz], [bx + side * (rw + sz * 2), ly]], tx.rise, rsz), size: rsz, op: op * still * clamp((e - 0.9) / 0.1, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
+      : offLines([[bx + side * rw, ly], [bx + side * rw, ay + (by < ay ? 0.5 : -0.5) * sz], [bx + side * (rw + sz * 2), ly]], tx.rise, rsz), size: rsz, op: op * clamp((e - 0.9) / 0.1, 0, 1), exact: true, phrase: r.words, fade: r.auto ? 0.35 : undefined })
   }
   // points' names; on a plane each takes the first side that is clear of the axes' numbers and names, the steps' sizes and other names
   // (the axes' names x and y get a little room round them: a name pressed against one reads as one word)
@@ -803,14 +795,24 @@ export function graphLabels(S: Scene, L: Layout, out: Lab[]) {
       const u = Math.max(0, Math.min(1, 1 - m / L0))
       return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
     }
-    const spot = (w: Vec, below = false): Vec => { const [px, py] = g.P(w[0], w[1]); return G.square ? [Math.min(px + sz * (below ? -1.3 : 1.3), g.X1 + sz * 0.6), py + sz * (below ? 0.9 : -0.9)] : [Math.min(px + sz * 1.6, g.X1 + sz), py - sz * 0.9] }
+    // (an equation is a long name: it stands off its line by as much of itself as leans that way, so the line never runs through it)
+    const long = G.square && letters(l.name) > 3, size0 = boxOf([0, 0], l.name, sz * 1.1)
+    const off = ((): Vec => {
+      if (!long || lp.length < 2) return [0, 0]
+      const a = g.P(lp[0][0], lp[0][1]), b = g.P(lp[1][0], lp[1][1]), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      let n: Vec = [-(b[1] - a[1]) / d, (b[0] - a[0]) / d]
+      if (n[0] < 0 || (Math.abs(n[0]) < 1e-6 && n[1] > 0)) n = [-n[0], -n[1]]
+      const far = Math.abs(n[0]) * size0[2] + Math.abs(n[1]) * size0[3] + sz * 0.3
+      return [n[0] * far, n[1] * far]
+    })()
+    const spot = (w: Vec, below = false): Vec => { const [px, py] = g.P(w[0], w[1]); if (long) return [px + (below ? -off[0] : off[0]), py + (below ? -off[1] : off[1])]; return G.square ? [Math.min(px + sz * (below ? -1.3 : 1.3), g.X1 + sz * 0.6), py + sz * (below ? 0.9 : -0.9)] : [Math.min(px + sz * 1.6, g.X1 + sz), py - sz * 0.9] }
     let last = lp[lp.length - 1]
     if (l.ext && lp.length >= 2) last = along(0.85)
     let at = spot(last), anchor = g.P(last[0], last[1])
     if (G.square && l.ext && lp.length >= 2) {
       const others: [Vec, Vec][] = []
       for (const o of G.lines) { if (o.id === l.id) continue; const op2 = linePts(S, G, o).map(q => g.P(q[0], q[1])); for (let i = 0; i + 1 < op2.length; i++) others.push([op2[i], op2[i + 1]]) }
-      const fits = (q: Vec, strict: boolean) => { const b = boxOf(q, l.name!, sz * 1.1); return b[0] > 4 && b[2] < S.w - 4 && !taken.some(c => hits(b, c)) && (!strict || !others.some(([q0, q1]) => segHitsBox(q0, q1, b))) }
+      const fits = (q: Vec, strict: boolean) => { const b = boxOf(q, l.name!, sz * 1.1); return b[0] > 4 && b[2] < (long ? g.X1 + sz * 0.5 : S.w - 4) && (!long || (b[1] > g.Y0 - sz && b[3] < g.Y1 + sz)) && !taken.some(c => hits(b, c)) && (!strict || !others.some(([q0, q1]) => segHitsBox(q0, q1, b))) }
       // first a place clear of the other lines too, then one clear of the other labels only
       // places back from where it leaves the grid, then (if none is clear) on along the whole line
       const L0 = Math.hypot(lp[1][0] - lp[0][0], lp[1][1] - lp[0][1])
@@ -881,6 +883,37 @@ const nameMem = new WeakMap<Scene, Map<string, [number, boolean]>>()
 const sideMem = new WeakMap<Scene, Map<string, string>>()
 const centroid = (ps: Vec[]): Vec => [ps.reduce((s, p) => s + p[0], 0) / ps.length, ps.reduce((s, p) => s + p[1], 0) / ps.length]
 
+/** The line (and the piece of it) nearest to this place, for a graph whose lines are there to be tapped. */
+export function lineNear(S: Scene, G: Graph, g: GGeom, p: Vec): { line: string; seg: number } | null {
+  let best: { line: string; seg: number; d: number } | null = null
+  for (const l of G.lines) { const lp = linePts(S, G, l); for (let i = 0; i + 1 < lp.length; i++) {
+    const a = g.P(lp[i][0], lp[i][1]), b = g.P(lp[i + 1][0], lp[i + 1][1])
+    const d = segDist(p, a, b)
+    if (d < 30 && (!best || d < best.d)) best = { line: l.id, seg: i, d }
+  } }
+  return best && { line: best.line, seg: best.seg }
+}
+/** A line the student tapped: it lights up under the finger, turns green if it is the one asked for, and dims again if it is not. */
+export interface LinePick { line: string; seg: number; t: number; ok: boolean | null; /** when it starts to dim */ off?: number }
+/** A graph's lines are there to be tapped: the one under the mouse lights up (`lh:`), and what glows comes and goes smoothly (`lg:`). */
+export function stepLines(S: Scene, dt: number) {
+  const G = S.graph, k = 1 - Math.exp(-dt * 11)
+  const ease = (key: string, to: number) => { const v = S.dl[key] ?? 0; const n = v + (to - v) * k; if (n < 0.004 && !to) delete S.dl[key]; else S.dl[key] = n }
+  const tapping = !!G && G.tap === "line" && !!S.onGraph
+  if (!tapping) S.lineHover = null
+  const ids = new Set((G?.lines ?? []).map(l => l.id))
+  for (const key of Object.keys(S.dl)) if (/^l[hgt]:/.test(key) && !ids.has(key.slice(3))) delete S.dl[key]
+  for (const l of G?.lines ?? []) {
+    ease(`lh:${l.id}`, S.lineHover?.line === l.id ? 1 : 0)
+    ease(`lg:${l.id}`, l.glow ? 1 : 0)
+    ease(`lt:${l.id}`, tapping ? 1 : 0)
+    if (l.glow) S.glowCol[l.id] = typeof l.glow === "string" ? l.glow : "#fff067"
+  }
+  S.linePicks = S.linePicks.filter(q => q.off === undefined || S.time - q.off < 0.7)
+}
+/** How brightly a tapped line is lit now (0 to 1). */
+export const pickNow = (S: Scene, q: LinePick) => clamp((S.time - q.t) / 0.16, 0, 1) * (q.off === undefined ? 1 : 1 - clamp((S.time - q.off) / 0.6, 0, 1))
+
 /** A tap on the graph, if it is listening: a place on the grid, a section of a line, or an area. */
 export function graphTap(S: Scene, p: Vec, L: Layout): boolean {
   const G = S.graph
@@ -898,14 +931,13 @@ export function graphTap(S: Scene, p: Vec, L: Layout): boolean {
     return true
   }
   if (G.tap === "line") {
-    let best: { line: string; seg: number; d: number } | null = null
-    for (const l of G.lines) { const lp = linePts(S, G, l); for (let i = 0; i + 1 < lp.length; i++) {
-      const a = g.P(lp[i][0], lp[i][1]), b = g.P(lp[i + 1][0], lp[i + 1][1])
-      const d = segDist(p, a, b)
-      if (d < 30 && (!best || d < best.d)) best = { line: l.id, seg: i, d }
-    } }
+    const best = lineNear(S, G, g, p)
     if (!best) return false
-    S.onGraph(S, { line: best.line, seg: best.seg })
+    // it lights up at once, and the lesson says whether it is the one
+    for (const q of S.linePicks) if (q.ok === null) q.off ??= S.time
+    const mine: LinePick = { ...best, t: S.time, ok: null }
+    S.linePicks = [...S.linePicks.filter(q => !(q.line === best.line && q.seg === best.seg)), mine]
+    S.onGraph(S, best)
     return true
   }
   for (const a of [...G.areas].reverse()) {

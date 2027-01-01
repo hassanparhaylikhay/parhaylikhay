@@ -243,7 +243,7 @@ const EXAM: Beat[] = [
   ], { short: "The probability that this student received five emails is $\\frac{9}{20}$. Write down the probability that this student did *not* receive five emails." }),
   // s21_11 Q11(a)
   ...inQuestion("11 In a survey, $3$ out of every $100$ women were taller than $1.9$ m.\n(a) One of these $100$ women is picked at random.\nCalculate the probability that she is *not* taller than $1.9$ m.", [
-    ...tracked("“not”", [askP("x4-a", "Part (a).", typing(crowd(100, 20, i => (i < 3 ? PINK : undefined))), {
+    ...tracked("“not”", [askP("x4-a", "Part (a). Find the probability she is *not* over $1.9$ m.", typing(crowd(100, 20, i => (i < 3 ? PINK : undefined))), {
       answer: [97, 100], lead: P("not taller"), slips: [{ v: "3÷100", say: "That is the probability that she is taller." }, { v: "3÷97", say: "The bottom is all $100$ women." }], other: "How many of the $100$ women are not taller than $1.9$ m?",
       walk: [{ say: "$3$ of the $100$ women are taller, so the rest are not." }, { say: "Work out $100 - 3$, and put that over $100$." }], then: crowd(100, 20, i => (i < 3 ? undefined : BLUE)),
     })]),

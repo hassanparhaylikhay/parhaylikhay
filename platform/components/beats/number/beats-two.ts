@@ -201,7 +201,7 @@ const EXAM: Beat[] = [
     qIntro("x1-intro", on(G1({ shapes: [quiet(X1A, "A", "a", 0.3), start(X1B, "B", "b", 0.6), quiet(X1R, "R", "r", 0.9)] })), { say: "Here is a question from a past paper. We'll do it together.", after: 8 }),
     plot("x1-b", "First, reflect $B$ in the $y$-axis. Tap where the corner with the ring goes.", on(G1({ shapes: [quiet(X1A, "A"), start(X1B, "B"), quiet(X1R, "R", "r")], mirror: { m: Y } })), {
       from: X1B, to: X1C, name: "C", guide: true, other: "Count from the ring to the $y$-axis. Go the same number of squares past it.", slips: [{ m: flip(level(0)), say: "You reflected it in the $x$-axis. The $y$-axis goes straight up." }],
-      each: (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : "Yes. Now the next corner.") }, walk: [{ say: "How far is the ring from the $y$-axis? Its image is just as far on the other side." }],
+      each: (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes. Now tap where the next corner goes.") }, walk: [{ say: "How far is the ring from the $y$-axis? Its image is just as far on the other side." }],
       then: S => speak(S, "That is triangle $C$. Now we need one move that takes $A$ straight to $C$."), wait: 5200,
     }),
     describe("x1-c", "What kind of transformation takes $A$ to $C$?", beside(G1({ shapes: [start(X1A, "A"), quiet(X1B, "B"), quiet(X1R, "R", "r"), image(X1C, "C", "image")] })), { from: X1A, m: flip(DIAG), b: "C", end: "So the answer is a reflection in the line $y = x$." }),
@@ -212,12 +212,12 @@ const EXAM: Beat[] = [
     pickBeat("x2-first", "What do we do first?", beside(G2({ shapes: [start(X2A, "A"), ...X2X] })), { options: [`The reflection $${M}$`, `The rotation $${R}$`], answer: 0, notes: { 1: "Which letter is next to $A$? That one goes first." }, rightNote: `Yes. $${M}$ is next to $A$, so it goes first.`, after: 2800 }),
     plot("x2-m", "Reflect $A$ in the line $x = 2$. Tap where the corner with the ring goes.", on(G2({ shapes: [start(X2A, "A"), ...X2X], mirror: { m: upright(2), name: "x = 2" } })), {
       from: X2A, to: X2M, guide: true, other: "Count from the ring to the dashed line. Go the same number of squares past it.", slips: [{ m: flip(Y), say: "You counted from the $y$-axis. The mirror is the dashed line." }],
-      each: (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : "Yes. Now the next corner.") }, walk: [{ say: "How far is the ring from the dashed line? Its image is just as far on the other side." }],
+      each: (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes. Now tap where the next corner goes.") }, walk: [{ say: "How far is the ring from the dashed line? Its image is just as far on the other side." }],
       then: S => speak(S, `That is $${M}(A)$. It isn't the answer yet.`), wait: 4400,
     }),
     plot("x2-r", "Now turn this triangle $180^{\\circ}$ about $(0, 0)$. Tap where the corner with the ring goes.", on(G2({ shapes: [quiet(X2A, "A"), ...X2X, { id: "image", pts: X2M }], pin: { at: O } })), {
       from: X2M, to: X2D, name: "D", guide: true, other: "Count from the pin to the ring. Then go the same way in the opposite direction.", slips: wrongTurns(O, 180),
-      each: (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : "Yes. Now the next corner.") }, walk: [{ say: "Right turns into left, and up turns into down." }],
+      each: (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes. Now tap where the next corner goes.") }, walk: [{ say: "Right turns into left, and up turns into down." }],
       then: S => speak(S, "Now both are done. So this is triangle $D$."), wait: 4600,
     }),
   ]),
@@ -243,7 +243,7 @@ const EXAM: Beat[] = [
     qIntro("x4-intro", on(G1({ shapes: [start(X4A, "A", "a", 0.3), image(X4D, "D", "d", 0.8)] })), { say: "This one works backwards. We'll do it together.", after: 9 }),
     plot("x4-c", "We know $D$, so go back to $C$. Tap where the corner with the ring came from.", on(G1({ shapes: [quiet(X4A, "A"), start(X4D, "D")] })), {
       from: X4D, to: X4C, name: "C", guide: true, other: "The translation went $6$ right and $1$ up. Go back, $6$ left and $1$ down.", slips: [{ m: slide(6, 1), say: "That goes forward again. We need to go back." }, { m: slide(-6, 1), say: "It went $1$ up, so going back is $1$ down." }],
-      each: (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : "Yes, $6$ left and $1$ down. Now the next corner.") }, walk: [{ say: "The translation went $6$ right and $1$ up. What takes you back?" }],
+      each: (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes, $6$ left and $1$ down. Now tap where the next corner goes.") }, walk: [{ say: "The translation went $6$ right and $1$ up. What takes you back?" }],
       then: S => speak(S, "That is triangle $C$. Now find what takes $A$ to $C$."), wait: 4600,
     }),
     describe("x4-y", "What kind of transformation takes $A$ to $C$?", beside(G1({ shapes: [start(X4A, "A"), image(X4C, "C", "image"), quiet(X4D, "D")] })), { from: X4A, m: turn(O, ACW), b: "C", end: "So $\\text{Y}$ is a rotation, $90^{\\circ}$ anticlockwise, centre $(0, 0)$." }),

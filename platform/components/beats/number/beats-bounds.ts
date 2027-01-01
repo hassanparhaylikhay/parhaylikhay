@@ -209,7 +209,7 @@ const FINDING: Beat[] = [
     ],
     then: S => { const l = S.hops?.lines[0]; if (l) l.pts = ends(35, null) },
   }),
-  ask("st-hi", "And the upper bound?", S => { keys(S); kg(S, { runs: halves(40, 5, "5"), pts: ends(35, null) }) }, {
+  ask("st-hi", "Now, what is the upper bound?", S => { keys(S); kg(S, { runs: halves(40, 5, "5"), pts: ends(35, null) }) }, {
     answer: 45, lead: words("Upper bound"),
     slips: [
       { v: "50", say: "That's a whole $10$ above. Add only half of $10$." },
@@ -247,7 +247,7 @@ const FINDING: Beat[] = [
     ],
     then: S => { const l = S.hops?.lines[0]; if (l) l.pts = ends(7.55, null) },
   }),
-  ask("st-hi2", "And the upper bound?", S => { keys(S); sec(S, { runs: halves(7.6, 0.05, "0.05"), pts: ends(7.55, null) }) }, {
+  ask("st-hi2", "Now, what is the upper bound?", S => { keys(S); sec(S, { runs: halves(7.6, 0.05, "0.05"), pts: ends(7.55, null) }) }, {
     answer: 7.65, lead: words("Upper bound"), dec: true,
     slips: [
       { v: "7.7", say: "That adds a whole $0.1$. Add only $0.05$." },
@@ -419,7 +419,7 @@ const ADDING: Beat[] = [
     ],
     then: S => { if (S.rods?.brace) S.rods.brace.tex = "4" },
   }),
-  ask("ad-up", "And the upper bound of the total?", S => { keys(S); rods(S, [plank(plankEnds.a), plank2(plankEnds.b)], { brace: { tex: words("Total") } }) }, {
+  ask("ad-up", "Now work out the upper bound of the total.", S => { keys(S); rods(S, [plank(plankEnds.a), plank2(plankEnds.b)], { brace: { tex: words("Total") } }) }, {
     answer: 6, lead: words("Upper bound"), dec: true,
     slips: [
       { v: "5", say: "That's $3 + 2$. Use the upper bounds." },
@@ -447,7 +447,7 @@ const ADDING: Beat[] = [
       ],
       then: S => rods(S, [car({ loTex: "2350" }), van()], { brace: { tex: words("Total") } }),
     }),
-    ask("x6-van", "And the lower bound of the caravan's mass?", S => { keys(S); rods(S, [car({ loTex: "2350" }), van({ pulse: true })], { brace: { tex: words("Total") } }) }, {
+    ask("x6-van", "What is the lower bound of the caravan's mass?", S => { keys(S); rods(S, [car({ loTex: "2350" }), van({ pulse: true })], { brace: { tex: words("Total") } }) }, {
       answer: 1455, lead: words("Caravan"), after: words(" kg"),
       slips: [
         { v: "1450", say: "That's a whole ten below. Take away half of $10$." },
@@ -545,7 +545,7 @@ const TAKING: Beat[] = [
     ],
     then: S => { if (S.rods?.brace) S.rods.brace.tex = "6" },
   }),
-  ask("df-low", "And the lower bound of the difference?", S => { keys(S); rods(S, [pole(poleEnds), stick(stickEnds)], { mode: "stack", brace: { tex: words("Gap"), col: YELLOW } }) }, {
+  ask("df-low", "Now work out the lower bound of the difference.", S => { keys(S); rods(S, [pole(poleEnds), stick(stickEnds)], { mode: "stack", brace: { tex: words("Gap"), col: YELLOW } }) }, {
     answer: 4, lead: words("Smallest gap"), dec: true,
     slips: [
       { v: "5", say: "That's $9 - 4$. Use the bounds." },
@@ -592,7 +592,7 @@ const TAKING: Beat[] = [
       ],
       then: S => rods(S, [big({ tex: "505" }), small()], { mode: "stack", st: { big: 1 }, brace: { tex: words("Difference"), col: YELLOW } }),
     }),
-    ask("x9-small", "And the lower bound of the small box?", S => { keys(S); rods(S, [big({ tex: "505" }), small({ pulse: true })], { mode: "stack", st: { big: 1 }, brace: { tex: words("Difference"), col: YELLOW } }) }, {
+    ask("x9-small", "What is the lower bound of the small box?", S => { keys(S); rods(S, [big({ tex: "505" }), small({ pulse: true })], { mode: "stack", st: { big: 1 }, brace: { tex: words("Difference"), col: YELLOW } }) }, {
       answer: 245, lead: words("Small box"), after: words(" g"),
       slips: [
         { v: "240", say: "That's a whole $10$ below. Take away half of $10$." },
@@ -718,7 +718,7 @@ const AREAS: Beat[] = [
       ],
       then: S => field(S, { wTex: "355", sw: 1 }),
     }),
-    ask("y3-h", "And the upper bound of $220$ m?", S => { keys(S); field(S, { wTex: "355", sw: 1, lit: ["l"] }) }, {
+    ask("y3-h", "What is the upper bound of $220$ m?", S => { keys(S); field(S, { wTex: "355", sw: 1, lit: ["l"] }) }, {
       answer: 225, lead: words("Upper bound"), after: words(" m"),
       slips: [
         { v: "230", say: "That's a whole $10$ more. Add half of $10$." },
@@ -828,7 +828,7 @@ const DIVIDING: Beat[] = [
       ],
       then: S => road(S, 4.2, 352.5, { span: 370, tex: "352.5 \\text{ km}" }),
     }),
-    ask("z1-t", "And the lower bound of the time?", S => { keys(S, 3.4); road(S, 4.2, 352.5, { span: 370, tex: "352.5 \\text{ km}" }) }, {
+    ask("z1-t", "What is the lower bound of the time?", S => { keys(S, 3.4); road(S, 4.2, 352.5, { span: 370, tex: "352.5 \\text{ km}" }) }, {
       answer: 4.15, lead: words("Time"), after: words(" hours"), dec: true,
       slips: [
         { v: "4.1", say: "That takes away a whole $0.1$. Take away half of $0.1$." },
@@ -875,7 +875,7 @@ const DIVIDING: Beat[] = [
         { say: "Take $2.5$ away from $500$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.pulse = false } },
       ],
     }),
-    ask("z2-t", "And the upper bound of the time?", S => { keys(S, 3.4); zara(S) }, {
+    ask("z2-t", "What is the upper bound of the time?", S => { keys(S, 3.4); zara(S) }, {
       answer: 24.75, lead: words("Time"), after: words(" s"), dec: true,
       slips: [
         { v: "24.8", say: "That adds a whole $0.1$. Add half of $0.1$." },

@@ -157,7 +157,7 @@ const MULTIPLY: Beat[] = [
       { say: "Multiplied together, how many $5$s is that?", tex: "2 + 6", show: lit("qb") },
     ],
   }),
-  indexAsk("mul-31", "What about $3^4 \\times 3$?", () => row([pw("a", 3, 4, { col: BLUE }), op("m", "\\times"), atom("b", "3", { col: PINK })]), 3, 5, {
+  indexAsk("mul-31", "$3^4 \\times 3$ is $3$ to what power?", () => row([pw("a", 3, 4, { col: BLUE }), op("m", "\\times"), atom("b", "3", { col: PINK })]), 3, 5, {
     slips: [{ v: "4", say: "The $3$ on its own is one more $3$. It is $3^1$." }],
     walk: [
       { say: "A $3$ on its own is $3^1$.", tex: "3 = 3^1", show: lit("b") },
@@ -207,7 +207,7 @@ const DIVIDE: Beat[] = [
       { say: "How many $7$s are left on top?", tex: "8 - 3", show: lit("qb") },
     ],
   }),
-  indexAsk("div-65", "And $6^5 \\div 6^4$?", () => row([pw("a", 6, 5, { col: BLUE }), op("m", "\\div"), pw("b", 6, 4, { col: PINK })]), 6, 1, {
+  indexAsk("div-65", "$6^5 \\div 6^4$ is $6$ to what power?", () => row([pw("a", 6, 5, { col: BLUE }), op("m", "\\div"), pw("b", 6, 4, { col: PINK })]), 6, 1, {
     slips: [{ v: "9", say: "That adds. Dividing takes the indices away." }],
     walk: [
       { say: "Take the bottom index from the top one.", show: lit("ae", "be") },
@@ -310,7 +310,7 @@ const ZERO: Beat[] = [
       slips: [{ v: "6", say: "That's $2 \\times 3$. $2^3$ is three $2$s multiplied." }],
       walk: [{ say: "Three $2$s multiplied.", tex: "2 \\times 2 \\times 2", show: lit("pae") }, { say: "$2 \\times 2$ is $4$. Times $2$ again.", tex: "4 \\times 2", show: lit("pab") }],
     }),
-    ask("w16-1", "And what is $2^0$?", S => { alone(S); room(S, true, 2.4) }, {
+    ask("w16-1", "Now, what is $2^0$?", S => { alone(S); room(S, true, 2.4) }, {
       answer: 1,
       form: (_S, box) => row([pw("pb", 2, 0), eq(), box]),
       above: () => row([pw("pa", 2, 3), eq("ea"), atom("va", "8")]),

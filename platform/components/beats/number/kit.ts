@@ -31,8 +31,27 @@ export const lit = (...ids: string[]) => Object.assign((S: Scene) => { S.eqLit =
  * working of the question before it hand their room to the picture.
  */
 export const watch = (id: string, say0: string, enter: (S: Scene) => void, after = 3.2): Beat => ({ id, say: say0, enter: S => { show(S, []); enter(S); if (S.vis.board.t === 0) look(S, S.eqFn ? ["eq"] : []) }, cta: "", ctaAfter: after })
+/** How an exam question is announced: once. The ones after it are "another", and its own later parts say that it is the same question. */
+const OPENER = { first: "Here is a question from a past paper.", more: "Here is another question from a past paper.", same: "Here is the next part of the same question." }
+/** What a question's beats know about it: its text, and the lists its card keeps of what its steps say. */
+type Asked = { text: string; says: string[][] }
+const askedOf = new WeakMap<Beat, Asked>()
+/** An opener the lesson left to us reads right for where it stands: the first past paper question, another one, or the same one again. */
+function openers(beats: Beat[]): Beat[] {
+  const seen: string[] = []
+  let any = false
+  return beats.map(b => {
+    const q = askedOf.get(b), plain = b.say === OPENER.first
+    const say = plain && any ? (q && seen.includes(q.text) ? OPENER.same : OPENER.more) : b.say
+    if (plain || b.say?.startsWith("Here is a question from a past paper")) any = true
+    if (q && !seen.includes(q.text)) seen.push(q.text)
+    if (say === b.say) return b
+    for (const l of q?.says ?? []) l.forEach((t, i) => { if (t === b.say) l[i] = say ?? "" })
+    return { ...b, say }
+  })
+}
 /** The lesson's beats, each telling the board its phrase (so a long phrase pushes the board down). */
-export const withSay = (beats: Beat[]): Beat[] => beats.map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? ""; S.sayPast = []; S.hints = b.walk } }))
+export const withSay = (beats: Beat[]): Beat[] => openers(beats).map(b => ({ ...b, enter: (S: Scene) => { b.enter(S); S.sayNow = b.say ?? ""; S.sayPast = []; S.hints = b.walk } }))
 /** Keep room for the keypad and the working (in lines of working), so the picture never moves when they come. */
 export const room = (S: Scene, keys: boolean, eq = 2.4, keyRows?: number, side?: boolean) => { S.room = { keys, eq, ...(keyRows ? { keyRows } : {}), ...(side ? { side } : {}) } }
 /** The keypad's room kept on the right, with the working in that column over it (a wide screen); the picture takes the left at full height. */
@@ -126,12 +145,14 @@ export function inQuestion(text: string, beats: Beat[], o: { short?: string; sho
   const say = [...new Set(beats.map(b => b.say ?? ""))]
   return beats.map((b, i) => {
     const own = [b.say, ...(b.walk?.length ? [...b.walk.map(st => st.say), TYPE_IT_IN] : [])]
-    return { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, o.parts?.[b.id] ?? text, say, o.shorts?.[b.id] ?? o.short, i === 0 && !o.seen, own) } }
+    const asked: Beat = { ...b, enter: (S: Scene) => { b.enter(S); setQuestion(S, o.parts?.[b.id] ?? text, say, o.shorts?.[b.id] ?? o.short, i === 0 && !o.seen, own) } }
+    askedOf.set(asked, { text, says: [say, own] as string[][] })
+    return asked
   })
 }
 /** The question's first frame: it says it is a question, and the card slides in for the student to read. */
 export function qIntro(id: string, board0: (S: Scene) => void, o: { after?: number; say?: string } = {}): Beat {
-  return watch(id, o.say ?? "Here is a question from a past paper.", S => { board0(S); look(S, S.eqFn ? ["eq"] : []) }, o.after ?? 4.6)
+  return watch(id, o.say ?? OPENER.first, S => { board0(S); look(S, S.eqFn ? ["eq"] : []) }, o.after ?? 4.6)
 }
 
 // ── a number ─────────────────────────────────────────────────────────────
@@ -224,16 +245,18 @@ export function askBoxes(id: string, text: string, board0: (S: Scene) => void, o
   /** boxes that take a minus first, or a decimal point */
   boxNeg?: boolean[]
   boxDec?: boolean[]
+  /** judged together only (a point of the student's own) */
+  together?: boolean
 }): Beat {
   return {
     id, say: text,
     enter: S => {
       board0(S)
       startInput(S, {
-        kind: "multi", shape: o.shape, boxes: Array(o.n).fill(""), answer: o.answer, typed: o.typed, boxNeg: o.boxNeg, boxDec: o.boxDec,
+        kind: "multi", shape: o.shape, boxes: Array(o.n).fill(""), answer: o.answer, typed: o.typed, boxNeg: o.boxNeg, boxDec: o.boxDec, together: o.together,
         check: (S2, inp) => {
           const vals = inp.boxes.map(boxVal), vd = o.check(S2, vals)
-          if (vd.v !== "wrong" || vd.ok || o.shape === "time") return vd
+          if (vd.v !== "wrong" || vd.ok || o.shape === "time" || o.together) return vd
           // the boxes that were right stay: each is tried beside the right answers to the others
           const want = o.typed.split("\n").map(boxVal)
           const ok = vals.flatMap((v, i) => (o.check(S2, want.map((w, k) => (k === i ? v : w))).v === "right" ? [i] : []))
@@ -1284,6 +1307,9 @@ export function tapGraph(id: string, text: string, board0: (S: Scene) => void, o
       S.onGraph = (S2, hit) => {
         if (S2.got.has("tapped")) return
         const r = o.check(S2, hit)
+        // (a line that was tapped is lit already: it turns green, or dims again)
+        const tapped = hit.line ? S2.linePicks.find(q => q.line === hit.line && q.seg === hit.seg && q.ok === null) : undefined
+        if (tapped) { if (r === true) tapped.ok = true; else tapped.off = S2.time + 0.9 }
         if (r !== true) {
           wrongs++
           const hint = wrongs >= 3 && o.walk?.length ? o.walk[Math.min(wrongs - 3, o.walk.length - 1)] : null
@@ -1297,7 +1323,7 @@ export function tapGraph(id: string, text: string, board0: (S: Scene) => void, o
           found.push(k)
           o.each?.(S2, found, hit)
           // the tests tap the places still to find
-          if (S2.graph?.want) S2.graph.want = S2.graph.want.filter(w => { const [x, y] = w.split(",").map(Number); return !found.includes(o.key!({ x, y })) })
+          if (S2.graph?.want) S2.graph.want = S2.graph.want.filter(w => { const [x, y] = w.split(",").map(Number), [line, sg] = w.split(":"); return !found.includes(o.key!(w.includes(":") ? { line, seg: Number(sg) } : { x, y })) })
           if (found.length < o.need) { S2.note = null; S2.flashGood = 1; return }
         }
         if (S2.graph) S2.graph.tap = null

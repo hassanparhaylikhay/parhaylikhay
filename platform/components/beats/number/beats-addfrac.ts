@@ -197,7 +197,7 @@ const SAME: Beat[] = [
 
 const STEPS_A = [2, 4, 6, 8, 10, 12], STEPS_B = [3, 6, 9, 12]
 const DIFF: Beat[] = [
-  watch("half-third", "Now $\\frac{1}{2} + \\frac{1}{3}$.", S => {
+  watch("half-third", "Now we add $\\frac{1}{2}$ and $\\frac{1}{3}$.", S => {
     pair(S, 1, 2, 1, 3)
     S.eqFn = () => sum("s", 1, 2, 1, 3, "+")
     look(S, ["eq"])

@@ -274,7 +274,7 @@ const bracketsAlone = (id: string, hello: string, p: Pic, o: { eq: string; y: nu
     then: { curve: true, yt: [tk(o.yAt, String(o.y))], pts: [dot("c", 0, o.yAt, GREEN, 0)] },
     walk: [{ say: "On the $y$-axis, $x = 0$." }, { say: "Put $0$ in place of each $x$, then multiply the brackets." }],
   }),
-  both(`${id}-x`, "And on the $x$-axis?", p, { curve: true, yt: [tk(o.yAt, String(o.y))], xt: o.at.map(v => Q(v)), pts: [dot("c", 0, o.yAt, GREEN, 0), ...o.at.map((v, i) => dot(`r${i}`, v, 0, PINK, 0))] }, {
+  both(`${id}-x`, "What values go on the $x$-axis?", p, { curve: true, yt: [tk(o.yAt, String(o.y))], xt: o.at.map(v => Q(v)), pts: [dot("c", 0, o.yAt, GREEN, 0), ...o.at.map((v, i) => dot(`r${i}`, v, 0, PINK, 0))] }, {
     at: o.at, flip: o.at0,
     walk: [{ say: "On the $x$-axis, $y = 0$, so one of the brackets is $0$." }, { say: "What makes the first bracket $0$? Then the second?" }],
     then: { curve: true, yt: [tk(o.yAt, String(o.y))], xt: o.at.map(v => tk(v)), pts: [dot("c", 0, o.yAt, GREEN, 0), ...o.at.map((v, i) => dot(`r${i}`, v, 0, GREEN, 0))] },
@@ -297,7 +297,7 @@ const CROSS: Beat[] = [
     then: S => { pqB({ curve: -99, yt: [tk(-3)], xt: [tk(1)], pts: [dot("c", 0, -3, GREEN, 0), dot("r1", 1, 0, GREEN, 0)] })(S) },
     walk: [{ say: "Which number take away $1$ makes $0$?" }, { say: "Move the $1$ across." }],
   }),
-  ask("a-x2", "And what makes $x + 3 = 0$?", S => { keys(S); pqB({ curve: -99, yt: [tk(-3)], xt: [tk(1)], pts: [dot("c", 0, -3, GREEN, 0), dot("r1", 1, 0, GREEN, 0)] })(S) }, {
+  ask("a-x2", "What value of $x$ makes $x + 3 = 0$?", S => { keys(S); pqB({ curve: -99, yt: [tk(-3)], xt: [tk(1)], pts: [dot("c", 0, -3, GREEN, 0), dot("r1", 1, 0, GREEN, 0)] })(S) }, {
     answer: -3, neg: true, typed: "−3",
     form: (_S, box) => row([A("ql", X("x")), op("qe", "="), box]),
     slips: [{ v: "3", say: "$3 + 3$ is $6$. You need a number that adds to $3$ to make $0$." }],
@@ -334,7 +334,7 @@ const CROSS: Beat[] = [
       slips: [{ v: "−5", say: "$2x = -5$, so divide by $2$ as well." }, { v: "2.5", say: "$2x = -5$, a negative." }],
       walk: [{ say: "Move the $5$ across. $2x = -5$." }, { say: "Then divide by $2$." }],
     }),
-    ask("x4-c", "And what makes $x + 2 = 0$?", S => { keys(S); cubB({ yt: [tk(CYI, "-30")], xt: [tk(-2.8, "-2.5"), tk(2.4, "3")], pts: [dot("c", 0, CYI, GREEN, 0), dot("r1", -2.8, 0, GREEN, 0), dot("r3", 2.4, 0, GREEN, 0)] })(S) }, {
+    ask("x4-c", "What makes $x + 2 = 0$?", S => { keys(S); cubB({ yt: [tk(CYI, "-30")], xt: [tk(-2.8, "-2.5"), tk(2.4, "3")], pts: [dot("c", 0, CYI, GREEN, 0), dot("r1", -2.8, 0, GREEN, 0), dot("r3", 2.4, 0, GREEN, 0)] })(S) }, {
       answer: -2, neg: true, typed: "−2",
       form: (_S, box) => row([A("ql", X("x")), op("qe", "="), box]),
       slips: [{ v: "2", say: "$2 + 2$ is $4$. Which number plus $2$ makes $0$?" }],
@@ -430,14 +430,14 @@ const TURN: Beat[] = [
     watch("x7-roots", "On the $x$-axis, $(x + 2)^2 - 16 = 0$, so $(x + 2)^2 = 16$. Then $x + 2 = 4$ or $x + 2 = -4$.", S => {
       keys(S); tpB({ pts: [TP(), dot("c", 0, -12, GREEN, 0)], yt: [tk(-12)] })(S); show(() => lines("w", row([A("a", "(x + 2)^2 = 16")]), row([A("b", `x + 2 = ${c(YELLOW, "4")} \\;\\text{ or }\\; x + 2 = ${c(PINK, "-4")}`)])))(S)
     }, 7),
-    ask("x7-r1", "$x + 2 = 4$ gives what?", S => { keys(S); tpB({ pts: [TP(), dot("c", 0, -12, GREEN, 0)], yt: [tk(-12)] })(S) }, {
+    ask("x7-r1", "When $x + 2 = 4$, what is $x$?", S => { keys(S); tpB({ pts: [TP(), dot("c", 0, -12, GREEN, 0)], yt: [tk(-12)] })(S) }, {
       answer: 2, neg: true,
       form: (_S, box) => row([A("ql", X("x")), op("qe", "="), box]),
       slips: [{ v: "6", say: "Take $2$ away from both sides. $4 - 2$." }],
       then: S => { tpB({ pts: [TP(), dot("c", 0, -12, GREEN, 0), dot("r1", 2, 0, GREEN, 0)], yt: [tk(-12)], xt: [tk(2)] })(S) },
       walk: [{ say: "Move the $2$ across." }, { say: "So $x = 4 - 2$." }],
     }),
-    ask("x7-r2", "And $x + 2 = -4$?", S => { keys(S); tpB({ pts: [TP(), dot("c", 0, -12, GREEN, 0), dot("r1", 2, 0, GREEN, 0)], yt: [tk(-12)], xt: [tk(2)] })(S) }, {
+    ask("x7-r2", "When $x + 2 = -4$, what is $x$?", S => { keys(S); tpB({ pts: [TP(), dot("c", 0, -12, GREEN, 0), dot("r1", 2, 0, GREEN, 0)], yt: [tk(-12)], xt: [tk(2)] })(S) }, {
       answer: -6, neg: true, typed: "−6",
       form: (_S, box) => row([A("ql", X("x")), op("qe", "="), box]),
       slips: [{ v: "−2", say: "$-4 - 2$ goes further down, to $-6$." }, { v: "6", say: "$-4 - 2$ is negative." }],
@@ -469,7 +469,7 @@ const TURN: Beat[] = [
       then: { curve: true, yt: [tk(-3)], pts: [dot("c", 0, -3, GREEN, 0)] },
       walk: [{ say: "On the $y$-axis, $x = 0$." }, { say: "In $2x^2 - 4x - 3$, everything with an $x$ becomes $0$." }],
     }),
-    turnAt("x10-tp", "And the turning point?", S => { keys(S); W25.bd({ curve: true, yt: [tk(-3)], pts: [dot("c", 0, -3, GREEN, 0), dot("tp", 1, -5, PINK, 0, { tex: c(PINK, "(?, ?)"), side: "s" })] })(S) }, {
+    turnAt("x10-tp", "What is the turning point?", S => { keys(S); W25.bd({ curve: true, yt: [tk(-3)], pts: [dot("c", 0, -3, GREEN, 0), dot("tp", 1, -5, PINK, 0, { tex: c(PINK, "(?, ?)"), side: "s" })] })(S) }, {
       at: [1, -5], above: () => row([A("wa", "y = 2(x - 1)^2 - 5")]),
       walk: [{ say: "The bracket is $0$ when $x - 1 = 0$.", show: lit("wa") }, { say: "Then $y$ is the number after it." }],
       then: S => { W25.bd({ curve: true, yt: [tk(-3)], pts: [dot("c", 0, -3, GREEN, 0), dot("tp", 1, -5, GREEN, 0, { tex: "(1, -5)", side: "s" })] })(S); speak(S, "One mark for the shape, one for $-3$, and one for $(1, -5)$.") },
@@ -487,7 +487,7 @@ const TURN: Beat[] = [
       then: { curve: true, yt: [tk(5)], pts: [dot("c", 0, 5, GREEN, 0)] },
       walk: [{ say: "On the $y$-axis, $x = 0$.", show: lit("wa") }, { say: "Square the $2$, times it by $2$, then take away $3$." }],
     }),
-    turnAt("x10l-tp", "And the turning point?", S => { keys(S); W2.bd({ curve: true, yt: [tk(5)], pts: [dot("c", 0, 5, GREEN, 0), dot("tp", -2, -3, PINK, 0, { tex: c(PINK, "(?, ?)"), side: "s" })] })(S) }, {
+    turnAt("x10l-tp", "What is the turning point?", S => { keys(S); W2.bd({ curve: true, yt: [tk(5)], pts: [dot("c", 0, 5, GREEN, 0), dot("tp", -2, -3, PINK, 0, { tex: c(PINK, "(?, ?)"), side: "s" })] })(S) }, {
       at: [-2, -3], above: () => row([A("wa", "y = 2(x + 2)^2 - 3")]),
       walk: [{ say: "The bracket is $0$ when $x + 2 = 0$.", show: lit("wa") }, { say: "Then $y$ is the number after it." }],
       then: S => { W2.bd({ curve: true, yt: [tk(5)], pts: [dot("c", 0, 5, GREEN, 0), dot("tp", -2, -3, GREEN, 0, { tex: "(-2, -3)", side: "s" })] })(S) },

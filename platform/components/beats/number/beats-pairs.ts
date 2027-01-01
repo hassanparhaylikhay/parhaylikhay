@@ -498,7 +498,7 @@ const EXAM: Beat[] = [
   ...inQuestion("12 Luca has these two fair spinners.\n(a) Luca spins both spinners and adds the two numbers to find his score.\n(i) Complete the sample space diagram to show all the possible scores.\n(ii) Find the probability that Luca's score is greater than $10$.", [
     qIntro("x3-intro", on(grid(X3, { shown: k => k % 4 === 0 || k > 11 })), { say: "Now you try one on your own. Two parts of spinner B have a $1$.", after: 7 }),
     ...tracked("filling in the diagram", [fillGrid("x3-fill", "Part (a)(i). Fill in these boxes.", X3, { at: [1, 2, 3, 9, 10, 11], has: k => k % 4 === 0 || k > 11 })]),
-    ...tracked("counting the boxes", [askP("x3-a", "Part (a)(ii).", typing(grid(X3)), {
+    ...tracked("counting the boxes", [askP("x3-a", "Part (a)(ii). Find the probability of a score over $10$.", typing(grid(X3)), {
       answer: [3, 16], lead: P("greater than 10"), slips: [{ v: "2÷16", say: "$11$ is in two boxes. Count both." }, { v: "3÷12", say: "There are $4$ lines of $4$ boxes, so there are $16$." }], other: "Count every box with more than $10$ in it.", walk: [{ say: "Look for $11$ and $13$." }, { say: "Count these boxes.", show: grid(X3, at(X3, v => v > 10)) }], then: grid(X3, at(X3, v => v > 10)),
     })]),
   ], { short: "(a) Luca spins both spinners and adds the two numbers to find his score.\n(ii) Find the probability that Luca's score is greater than $10$." }),
@@ -522,9 +522,9 @@ const EXAM: Beat[] = [
   // s14_22 Q4
   ...inQuestion("4 A bag contains six identical balls numbered $2$, $3$, $4$, $5$, $6$ and $7$.\n(a) A ball is taken from the bag at random.\nFind, as a fraction in its lowest terms, the probability that the number on the ball is\n(i) a multiple of $3$,\n(ii) prime.", [
     qIntro("x5-intro", on(balls()), { say: "Try this one on your own.", after: 6 }),
-    ...tracked("one ball", [askP("x5-i", "Part (a)(i).", typing(balls()), {
+    ...tracked("one ball", [askP("x5-i", "Part (a)(i). Find the probability of a multiple of $3$.", typing(balls()), {
       answer: [2, 6], lowest: true, lead: P("multiple of 3"), slips: [{ v: "1÷6", say: "$6$ is a multiple of $3$ too." }, { v: "3÷6", say: "Only $3$ and $6$ are multiples of $3$." }], other: "Which of the numbers are in the $3$ times table?", walk: [{ say: "$3$ and $6$ are multiples of $3$.", show: balls([3, 6]) }, { say: "Put that over $6$ balls, and simplify." }], then: balls([3, 6]),
-    }), askP("x5-ii", "Part (a)(ii).", typing(balls()), {
+    }), askP("x5-ii", "Part (a)(ii). Find the probability of a prime number.", typing(balls()), {
       answer: [4, 6], lowest: true, lead: P("prime"), slips: [{ v: "3÷6", say: "$2$ is a prime number too." }, { v: "2÷6", say: "Those are the ones that are not prime." }], other: "Which of the numbers are prime? Don't forget $2$.", walk: [{ say: "$2$, $3$, $5$ and $7$ are prime.", show: balls([2, 3, 5, 7]) }, { say: "Put that over $6$ balls, and simplify." }], then: balls([2, 3, 5, 7]),
     })]),
   ]),
@@ -556,11 +556,11 @@ const EXAM: Beat[] = [
   // w12_12 Q16
   ...inQuestion("16 Three cards, $A$, $B$ and $C$ are marked with the numbers $2$, $3$ and $4$ respectively.\nOne card is chosen, at random.\nA second card is then chosen, at random, from the remaining two cards.\nThe sum of the numbers on the two chosen cards is calculated.\n(a) What is the probability that the sum is $3$?\n(b) Complete the table to show all the possible outcomes.\nYou may not need all the columns.\n(c) What is the probability that the sum is $7$?", [
     qIntro("x7-intro", on(abcTable([[0, 1]])), { say: "Now one more list. Try this one on your own.", after: 9 }),
-    ...tracked("a sum that can't happen", [askP("x7-a", "Part (a).", typing(abcTable([[0, 1]])), {
+    ...tracked("a sum that can't happen", [askP("x7-a", "Part (a). What is the probability that the sum is $3$?", typing(abcTable([[0, 1]])), {
       answer: [0, 6], lead: P("sum is 3"), slips: [{ v: "1÷6", say: "The two smallest cards are $2$ and $3$. What do they add up to?" }, { v: "1÷3", say: "$3$ has to be the *sum* of two cards. Can two of these cards add up to $3$?" }], other: "Can two of these cards add up to $3$?", walk: [{ say: "The two smallest cards are $2$ and $3$." }, { say: "They add up to $5$, so a sum of $3$ is impossible." }],
     })]),
     ...tracked("making the list", [abcBeat]),
-    ...tracked("counting the outcomes", [askP("x7-c", "Part (c).", typing(abcDone()), {
+    ...tracked("counting the outcomes", [askP("x7-c", "Part (c). What is the probability that the sum is $7$?", typing(abcDone()), {
       answer: [2, 6], lead: P("sum is 7"), slips: [{ v: "1÷6", say: "$B$ then $C$ and $C$ then $B$ both make $7$. Count both." }, { v: "2÷9", say: "Count the columns you filled in. The empty ones on the paper don't count." }], other: "How many of the $6$ columns have a sum of $7$?", walk: [{ say: "Find every column with a sum of $7$.", show: abcDone(7) }, { say: "Put that over the $6$ columns." }], then: abcDone(7),
     })]),
   ], { short: "One card is chosen, at random. A second card is then chosen, at random, from the remaining two cards. The sum of the two numbers is calculated.\n(a) What is the probability that the sum is $3$?\n(c) What is the probability that the sum is $7$?", shorts: { "x7-b": "One card is chosen, at random. A second card is then chosen, at random, from the remaining two cards.\n(b) Complete the table to show all the possible outcomes." } }),
@@ -570,11 +570,11 @@ const EXAM: Beat[] = [
     ...tracked("filling in the diagram", [fillGrid("x8-fill", "A grid works for this too. The first card gives the first digit. Fill in these boxes.", X8, {
       at: [5, 10, 15, 20], walk: [{ say: "The first card is $5$, so every number here starts with $5$." }, { say: "The second card is at the side. Write it after the $5$." }],
     })]),
-    ...tracked("when nothing is put back", [askP("x8-i", "Part (a)(i).", typing(grid(X8)), {
+    ...tracked("when nothing is put back", [askP("x8-i", "Part (a)(i). Find the probability of a number below $30$.", typing(grid(X8)), {
       answer: [4, 20], lead: P("less than 30"), slips: [{ v: "4÷25", say: SHADED(20) }, { v: "5÷25", say: SHADED(20) }], other: "Count every number that is less than $30$.", walk: [{ say: "A number less than $30$ has to start with $2$.", show: grid(X8, at(X8, v => v < 30)) }, { say: "Put how many there are over the $20$ boxes that can happen." }], then: grid(X8, at(X8, v => v < 30)),
     })]),
     ...tracked("prime numbers", [tapBoxes("x8-ii", "Part (a)(ii). Tap every prime number.", X8, where(X8, prime), { why: (_k, v) => `$${v}$ divides by $${smallest(v)}$, so it is not prime.`, walk: [{ say: "Even numbers are not prime, and nothing that ends in $5$ is." }, { say: "So look at the numbers that end in $3$." }], then: S => speak(S, "The prime numbers are $23$, $43$ and $53$."), wait: 3000 })]),
-    ...tracked("when nothing is put back", [askP("x8-iii", "Part (a)(iii).", typing(grid(X8)), {
+    ...tracked("when nothing is put back", [askP("x8-iii", "Part (a)(iii). Find the probability of a multiple of $4$.", typing(grid(X8)), {
       answer: [6, 20], lead: P("multiple of 4"), slips: [{ v: "6÷25", say: SHADED(20) }, { v: "12÷20", say: "Those are all the even numbers. Not all of them divide by $4$." }, { v: "5÷20", say: "There is one more. Try each even number in the $4$ times table." }], other: "Count the numbers that divide by $4$.", walk: [{ say: "Try each even number. $24$, $32$, $36$, $52$, $56$ and $64$ divide by $4$.", show: grid(X8, at(X8, v => v % 4 === 0)) }, { say: "Put how many there are over the $20$ boxes that can happen." }], then: grid(X8, at(X8, v => v % 4 === 0)),
     })]),
   ], { short: "(a) Two of the cards $5$, $2$, $4$, $6$ and $3$ are placed next to each other to give a two-digit number.\n(i) Find the probability that it is less than $30$.\n(ii) List all the possible numbers that are prime.\n(iii) Find the probability that it is a multiple of $4$." }),

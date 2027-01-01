@@ -96,7 +96,7 @@ const SAME: Beat[] = [
     then: S => { settle(S, { id: "BC", tex: A, col: BLUE, mid: true, w: 3, side: 1 }); fits(S, landed(S)); speak(S, `$BC$ goes the same way as $OA$ and is just as long. So $${ends("BC")}$ is $${A}$ too.`) }, wait: 6200,
     walk: [{ say: `$${A}$ goes straight across. Slide it up to the side at the top.` }],
   }),
-  pickBeat("s-other", `And which vector is $${ends("AC")}$?`, beside(chart({ ...F3, lines: [F3.lines[0], F3.lines[1], F3k.lines[2], F3.lines[3]] })({})), {
+  pickBeat("s-other", `Which vector is $${ends("AC")}$?`, beside(chart({ ...F3, lines: [F3.lines[0], F3.lines[1], F3k.lines[2], F3.lines[3]] })({})), {
     options: [`$${A}$`, `$${B}$`, `$-${B}$`], answer: 1, after: 5200, notes: { 0: `$AC$ is opposite $OB$. So look at the vector on $OB$.`, 2: `$A$ to $C$ goes the same way as $O$ to $B$, so there is no minus.` },
     then: S => also(S, { arrows: [{ ...lineOf(F3k, F3k.lines[3]), id: "ACb", at: 0.1, dur: 1.2 }] }), rightNote: `Yes. Opposite sides of a parallelogram are the same vector.`,
   }),

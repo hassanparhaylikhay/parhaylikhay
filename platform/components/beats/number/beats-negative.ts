@@ -514,7 +514,7 @@ const MULT: Beat[] = [
     ],
     then: S => pattern(S, 3, { arcs: 3 }),
   }),
-  ask("mu-p2", "And $-3 \\times (-2)$?", S => { keys(S, 2.4, 3); pattern(S, 4, { arcs: 3, ask: 4 }) }, {
+  ask("mu-p2", "Now, what is $-3 \\times (-2)$?", S => { keys(S, 2.4, 3); pattern(S, 4, { arcs: 3, ask: 4 }) }, {
     ...MCALC, answer: 6, form: lineForm("-3 \\times (-2)"),
     slips: [{ v: "−6", say: "The answers go up by $3$ each time." }],
     walk: [

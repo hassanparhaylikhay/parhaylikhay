@@ -274,7 +274,7 @@ const SQUARE: Beat[] = [
     walk: [{ say: "$a$ is the number with $x$ in the bracket.", show: S => { S.eqLit = ["fm", "mine"] } }, { say: "$b$ is the number after it. Both keep their signs.", show: S => { S.eqLit = ["mine"] } }],
   })]),
   solve({
-    id: "x7b", say: "Now part (b).", card: "(b) Hence solve the equation $x^2 - 6x - 7 = 0$.\nShow your working.",
+    id: "x7b", say: "Now part (b). Solve $x^2 - 6x - 7 = 0$.", card: "(b) Hence solve the equation $x^2 - 6x - 7 = 0$.\nShow your working.",
     kind: quad("x²−6x−7=0", ["(x−3)²−16=0", "(x−3)²=16", "x−3=4∨x−3=−4", "x=7∨x=−1"], { hints: { "": partA("x^2 - 6x - 7", "(x - 3)^2 - 16", [{ t: "$(x + 3)^2 - 16$", say: "Look at the sign in your bracket." }], "(x−3)²−16=0") } }),
   }),
   oneMore({ id: "x7a-like", say: MORE, card: "(a) Write $x^2 + 4x - 12$ in the form $(x + a)^2 + b$.", kind: square("x²+4x−12", "(x+2)²[−4−12]", "(x+2)²[−16]") }, "x7a"),

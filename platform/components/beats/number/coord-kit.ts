@@ -8,7 +8,7 @@
  * yellow, lines chalk, results white, green only when an answer is right.
  */
 
-import { atom, row, op, type ENode } from "../equation"
+import { atom, row, op, lines, type ENode } from "../equation"
 import { clamp, type Vec } from "../geometry"
 import { graph, ptAt, triEnds, type GraphSpec, type GLine, type GPt, type GTri, type GArea, type Graph } from "./graph"
 import { type Scene, type Verdict, type Slip, BLUE, PINK, CHALK, resetBeat, c, show as showVis, isCompact } from "./scene"
@@ -60,6 +60,12 @@ export const pickRoom = (S: Scene) => { resetBeat(S); if (S.w < 760) room(S, fal
 export const open = (S: Scene) => { resetBeat(S); room(S, false, 0) }
 /** Working shown in its column (no keypad up). */
 export const work = (f: (S: Scene) => ENode) => (S: Scene) => { S.eqFn = f; look(S, ["eq"]) }
+/**
+ * Lines of working whose numbers change under a finger: the equals signs stand in one column, and with `wide` (em) of
+ * room kept on the right nothing moves but the numbers themselves.
+ */
+export const paired = (rows: { l: ENode; eq?: ENode; r: ENode[]; tick?: ENode }[], wide: number, left = 1.1): ENode =>
+  lines(rows.map((q, i) => ({ l: q.l, eq: q.eq ?? op(`pq${i}`, "="), r: row(q.r, undefined, wide), tick: q.tick })), left, 0)
 /** Light pieces of the working. */
 export const glowEq = (...ids: string[]) => Object.assign((S: Scene) => { S.eqLit = ids }, { ids })
 /** Bring the working back up (after a board helper hid it). */

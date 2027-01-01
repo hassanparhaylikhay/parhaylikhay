@@ -166,7 +166,7 @@ const EXAM: Beat[] = [
     qIntro("x1-intro", both(X1, [0]), { say: "Here is a question from a past paper. We'll do it together.", after: 6.4 }),
     fillWidths("x1-w", "First, find how wide each group is.", SUN, { wait: 2200 }),
     fillDens("x1-d", "The first bar goes up to $1.4$, because $28 \\div 20 = 1.4$. Find the other three.", SUN, { widths: true, given: [0], wait: 2400 }),
-    drawBars("x1-bars", "Now draw the bar for $120$ to $140$ cm.", X1, { on: [0], next: { 2: "Now the bar for $140$ to $150$ cm.", 3: "And the last one." }, last: "That is the whole histogram.", wait: 3400 }),
+    drawBars("x1-bars", "Now draw the bar for $120$ to $140$ cm.", X1, { on: [0], next: { 2: "Now the bar for $140$ to $150$ cm.", 3: "Now draw the last bar, for $150$ to $160$ cm." }, last: "That is the whole histogram.", wait: 3400 }),
   ]),
   // w24_21 Q2(b)(ii)
   ...inQuestion("2 (b) The histogram shows the speeds of vehicles passing the checkpoint in the afternoon.\n(ii) Complete the frequency table.", [

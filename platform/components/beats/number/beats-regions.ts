@@ -34,7 +34,7 @@ import { type Beat, look, watch, askAlg, pickBeat, tapGraph, dragPt, inQuestion,
 import { asked, checkUp, lookBack, pictured, practise } from "./open-kit"
 import { speak } from "./openboard"
 import { regionKind } from "./openregion"
-import { X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, lineAB, lineMC, lineX, seg, region, type Area, type Line, type Pt } from "./coord-kit"
+import { X, Y, nm, coord, named, paired, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, lineAB, lineMC, lineX, seg, region, type Area, type Line, type Pt } from "./coord-kit"
 
 const typedAt = (t: string, x: number) => algValue(t, { x })
 const show = (f: () => ENode) => (S: Scene) => { S.eqFn = () => f(); look(S, ["eq"]) }
@@ -105,8 +105,8 @@ const ONE: Beat[] = [
     keys(S); sideBoard([-2, 2], { line: x2(), cuts: [RIGHT, LEFT], want: "4,2" })(S); lightSide(S, -4)
     S.eqFn = S2 => {
       const p = S2.graph?.pts.find(q => q.id === "P")
-      if (!p || S2.drag) return row([atom("xl", X("x")), op("xe", "?"), atom("xv", "2")])
-      return row([atom("xl", X(nm(p.x))), op("xe", sgn(p.x - 2)), atom("xv", "2")])
+      if (!p) return row([atom("xl", X("x")), op("xe", "?"), atom("xv", "2")])
+      return paired([{ l: atom("xl", X(nm(p.x))), eq: op("xe", sgn(p.x - 2)), r: [atom("xv", "2")] }], 1, 1.1)
     }
     look(S, ["eq"])
   }, {
@@ -150,7 +150,7 @@ const ONE: Beat[] = [
     options: ["$y < -1$", "$y \\le -1$", "$y > -1$"], answer: 0,
     notes: { 1: "The line is broken, so points on it are left out.", 2: "The region is below the line, where $y$ is less than $-1$." },
   }),
-  pickBeat("r-which2", "And this one?", S => { pickRoom(S); R1({ lines: [lineX("l", -2, { at: 0.2 })], areas: [lit("R", [[1, 0, 2]], { op: 0.16 })] })(S) }, {
+  pickBeat("r-which2", "Here is another region. Which inequality gives it?", S => { pickRoom(S); R1({ lines: [lineX("l", -2, { at: 0.2 })], areas: [lit("R", [[1, 0, 2]], { op: 0.16 })] })(S) }, {
     options: ["$x \\ge -2$", "$x > -2$", "$x \\le -2$"], answer: 0,
     notes: { 1: "The line is solid, so points on it are included.", 2: "The region is to the right, where $x$ is more than $-2$." },
   }),
@@ -180,8 +180,8 @@ const SLOPE: Beat[] = [
     lightSide(S, -4)
     S.eqFn = S2 => {
       const p = S2.graph?.pts.find(q => q.id === "P")
-      if (!p || S2.drag) return row([atom("yl", Y("y")), op("ye", "?"), atom("yr", `${X("x")} + 1`)])
-      return row([atom("yl", Y(nm(p.y))), op("ye", sgn(p.y - p.x - 1)), atom("yr", `${X(p.x < 0 ? `(${nm(p.x)})` : nm(p.x))} + 1`)])
+      if (!p) return row([atom("yl", Y("y")), op("ye", "?"), atom("yr", `${X("x")} + 1`)])
+      return paired([{ l: atom("yl", Y(nm(p.y))), eq: op("ye", sgn(p.y - p.x - 1)), r: [atom("yr", `${X(p.x < 0 ? `(${nm(p.x)})` : nm(p.x))} + 1`)] }], 3, 1.1)
     }
     look(S, ["eq"])
   }, {
@@ -378,7 +378,7 @@ const FIND: Beat[] = [
     pickBeat("x1-x", "The *shaded* part is the region here. Which goes with $x = 1$?", S => { pickRoom(S); q16({ lit: "x1" })(S) }, {
       options: signs("x", "1"), answer: 0, notes: signNotes(0, true),
     }),
-    pickBeat("x1-y", "Next, the flat edge, $y = 5$. Which inequality?", S => { pickRoom(S); q16({ lit: "y5" })(S); show(() => row([atom("a", `x \\ge 1${ok}`)]))(S) }, {
+    pickBeat("x1-y", "Which inequality goes with the flat edge, $y = 5$?", S => { pickRoom(S); q16({ lit: "y5" })(S); show(() => row([atom("a", `x \\ge 1${ok}`)]))(S) }, {
       options: signs("y", "5"), answer: 1, notes: signNotes(1, true),
     }),
     askAlg("x1-l", "Last, the line $L$. Part (a) found its gradient is $2$. What is its equation?", S => { keys(S); q16({ lit: "L" })(S) }, {

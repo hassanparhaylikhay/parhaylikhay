@@ -73,7 +73,7 @@ const LEN: Beat[] = [
     slips: [{ v: "7", say: "Square each one first. $4^2 = 4 \\times 4$." }, { v: "14", say: "$4^2$ is $4 \\times 4$, not $4 \\times 2$." }],
     walk: [{ say: `$${X(4)}^2 = 4 \\times 4$.`, show: glowEq("rb") }, { say: `$${Y(3)}^2 = 3 \\times 3$.`, show: glowEq("ub") }, { say: "Add the two squares." }],
   }),
-  ask("l-ab", "And so how long is $AB$?", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S) }, {
+  ask("l-ab", "So how long is $AB$?", S => { keys(S); L({ pts: [A11(), B54()], lines: [ab()], tris: [st({ square: true })] })(S) }, {
     answer: 5, calc: true, sq: true, dec: true,
     above: () => row([pw("ab2", "AB", 2), op("e2", "="), atom("v2", "25")]),
     form: (_S, box) => row([atom("ab1", "AB"), op("e3", "="), box]),
@@ -146,7 +146,7 @@ const NEG: Beat[] = [
     slips: [{ v: "−28", say: "$(-8)^2$ is $64$, not $-64$. A negative times a negative is positive." }, { v: "28", say: "$(-8)^2$ is $64$. Add it to $36$." }],
     walk: [{ say: `$${X(6)}^2 = 36$.`, show: glowEq("rb") }, { say: `$(${Y(-8)})^2 = 64$.`, show: glowEq("ub") }, { say: "Add the two squares." }],
   }),
-  ask("n-ab", "And how long is $AB$?", S => { keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn()] })(S) }, {
+  ask("n-ab", "So how long is $AB$?", S => { keys(S); N({ pts: [An(), Bn()], lines: [abn()], tris: [stn()] })(S) }, {
     answer: 10, calc: true, sq: true, dec: true,
     above: () => row([pw("ab2", "AB", 2), op("e2", "="), atom("v2", "100")]),
     form: (_S, box) => row([atom("ab1", "AB"), op("e3", "="), box]),
@@ -404,12 +404,12 @@ const END_Q: Beat[] = [
     }),
     endAsk("x10-a", "A gradient of $0$ means flat. Find one end.", S => { keys(S); S16({ pts: [m12()], lines: [seg("h", [-4, 2], [6, 2], { at: -9, col: "#7a7875", dash: true })] })(S) }, [[-4, 2], [6, 2]], true,
       [{ say: "Flat means the $y$ stays at $2$." }, { say: "Go $5$ across from $M$, either way." }]),
-    endAsk("x10-b", "And the other end?", S => { keys(S); S16({ pts: [m12()], lines: [seg("h", [-4, 2], [6, 2], { at: -9, col: "#7a7875", dash: true })] })(S) }, [[-4, 2], [6, 2]], false,
+    endAsk("x10-b", "Now find the other end of the line.", S => { keys(S); S16({ pts: [m12()], lines: [seg("h", [-4, 2], [6, 2], { at: -9, col: "#7a7875", dash: true })] })(S) }, [[-4, 2], [6, 2]], false,
       [{ say: "Go $5$ from $M$ the other way." }]),
   ]),
   ...inQuestion(S16B, [
-    qIntro("x11-intro", S => { keys(S); S16({ pts: [m12()] })(S) }),
-    tapGraph("x11-mean", "Start at $M$ and go $4$ across. Where does a gradient of $\\frac{3}{4}$ take you?", S => { open(S); S16({ pts: [m12()], tap: "grid", want: ["5,5"] })(S) }, {
+    qIntro("x11-intro", S => { keys(S); S16({ pts: [m12()] })(S) }, { say: "Now part (b) of the same question. Read it first." }),
+    tapGraph("x11-mean", "The gradient is $\\frac{3}{4}$. Move $4$ right from $M$. Tap where the line is.", S => { open(S); S16({ pts: [m12()], tap: "grid", want: ["5,5"] })(S) }, {
       check: (_S, h) => (h.x === 5 && h.y === 5 ? true : h.x === 4 && h.y === 6 ? "That is $3$ across and $4$ up. The rise goes on top." : h.x === 5 ? `From $M$, go $${Y(3)}$ up for those $${X(4)}$ across.` : "Go $4$ across from $M$ first. It is at $x = 1$."),
       then: S => S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: 0.6, w: 3.2 })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: 0.1 })] })(S),
       walk: [{ say: "The gradient is the rise over the run." }, { say: `So it goes $${Y(3)}$ up for $${X(4)}$ across.` }],
@@ -423,7 +423,7 @@ const END_Q: Beat[] = [
     }),
     endAsk("x11-a", "So find one end of the line.", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2 })], tris: [stepAB("s", [1, 2], [5, 5], { runTex: "4", riseTex: "3", at: -9 })] })(S) }, [[5, 5], [-3, -1]], true,
       [{ say: `From $M$, $${X(4)}$ across and $${Y(3)}$ up.` }, { say: "Add them to $M$'s coordinates." }]),
-    endAsk("x11-b", "And the other end?", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2 }), seg("sl2", [1, 2], [-3, -1], { at: 0.2, w: 3.2, dash: true })] })(S) }, [[5, 5], [-3, -1]], false,
+    endAsk("x11-b", "Now find the other end of the line.", S => { keys(S); S16({ pts: [m12()], lines: [seg("sl", [1, 2], [5, 5], { at: -9, w: 3.2 }), seg("sl2", [1, 2], [-3, -1], { at: 0.2, w: 3.2, dash: true })] })(S) }, [[5, 5], [-3, -1]], false,
       [{ say: `Go the other way from $M$, $${X(4)}$ back and $${Y(3)}$ down.` }, { say: "Take them from $M$'s coordinates." }]),
     watch("x11-done", "Both ends are $5$ from $M$, so $AB$ is $10$ long.", S => { keys(S); S16({ pts: [m12(), dot("A", -3, -1, { tex: named("A", -3, -1), side: "s" }), dot("B", 5, 5, { tex: named("B", 5, 5), side: "nw" })], lines: [seg("ab", [-3, -1], [5, 5], { at: 0.2, w: 3.2, glow: true })] })(S) }, 4.6),
   ]),

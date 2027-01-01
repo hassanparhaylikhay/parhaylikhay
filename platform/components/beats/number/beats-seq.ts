@@ -185,7 +185,7 @@ const RULES: Beat[] = [
       form: (_S, box) => row([A("p", "\\text{Pattern } 4"), op("e", "="), box]),
       walk: [{ say: "Pattern $3$ has $11$.", show: lit("p") }, { say: "Use the rule, add $3$.", show: lit("e") }],
     }),
-    ask("x1-p5", "And Pattern $5$?", S => { keys(S); B({ pats: SH("plain"), rows: SH_TABLE([5, 8, 11, 14, null]), hops: hops("pc", 3, "+3"), cols: 5 })(S) }, {
+    ask("x1-p5", "How many counters are in Pattern $5$?", S => { keys(S); B({ pats: SH("plain"), rows: SH_TABLE([5, 8, 11, 14, null]), hops: hops("pc", 3, "+3"), cols: 5 })(S) }, {
       answer: 17,
       slips: [{ v: "20", say: "One more step from $14$. $14 + 3$." }, { v: "16", say: "The rule is add $3$. $14 + 3$." }],
       form: (_S, box) => row([A("p", "\\text{Pattern } 5"), op("e", "="), box]),
@@ -395,7 +395,7 @@ const FIND: Beat[] = [
       form: (_S, box) => row([A("d", "\\text{next}"), op("e", "="), box]),
       walk: [{ say: "What does it go up by?", show: lit("d") }, { say: "Add that to $33$.", show: lit("e") }],
     }),
-    nthAsk("x12-ii", "And the $n$th term?", S => { keys(S); B({ rows: [posRow(5), terms("t", "term", S11)], hops: hops("t", 4, "+7") })(S) }, {
+    nthAsk("x12-ii", "What is the $n$th term?", S => { keys(S); B({ rows: [posRow(5), terms("t", "term", S11)], hops: hops("t", 4, "+7") })(S) }, {
       target: "7n−2", ts: S11, under: "t", mistakes: nthMistakes(7, -2),
       walk: [{ say: "It goes up by $7$, so it starts with $7n$.", show: S => { S.eqLit = ["nl"] } }, { say: "Compare $5$ with $7$.", show: S => { S.eqLit = ["ne"] } }],
     }),
@@ -589,7 +589,7 @@ const POWERS: Beat[] = [
       slips: [{ v: "n²", say: "$n^2$ gives $1, 4, 9$. These start at $2^2$, one step later." }, { v: "n²+3", say: "They are square numbers starting at $2^2$. The number squared is $n + 1$." }],
       walk: [{ say: "When $n = 1$ the top is $2^2$.", show: S => { S.eqLit = ["nl"] } }, { say: "The number squared is one more than $n$.", show: S => { S.eqLit = ["ne"] } }],
     }),
-    nthAsk("x24-bot", "And the bottoms, $3, 5, 7, 9$?", S => { keys(S); B(FR(true))(S) }, {
+    nthAsk("x24-bot", "The bottoms are $3, 5, 7, 9$. What is their $n$th term?", S => { keys(S); B(FR(true))(S) }, {
       target: "2n+1", ts: [3, 5, 7, 9], under: "bt", mistakes: nthMistakes(2, 1),
       walk: [{ say: "They go up by $2$, so they start with $2n$.", show: S => { S.eqLit = ["nl"] } }, { say: "Compare $3$ with $2$.", show: S => { S.eqLit = ["ne"] } }],
     }),

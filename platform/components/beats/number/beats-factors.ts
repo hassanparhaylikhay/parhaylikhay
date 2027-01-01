@@ -478,7 +478,7 @@ const SIEVE: Beat[] = [
   ringNext("ring2", "$2$ is prime. Tap it to ring it.", 2, 1),
   ringNext("ring3", "The next number left is prime. Tap it.", 3, 2),
   ringNext("ring5", "Ring the next number that is left.", 5, 3),
-  ringNext("ring7", "And the next one.", 7, 5),
+  ringNext("ring7", "Now ring the next number that is left.", 7, 5),
   {
     id: "rest",
     say: "Every number left now is prime.",

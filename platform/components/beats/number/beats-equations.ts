@@ -126,7 +126,7 @@ const BOTH: Beat[] = [
       { k: "cross", id: "d", text: "Get both $x$ terms on the left. Drag the $-2x$ across.", options: ["$+2x$", "$-2x$", "$\\div 2x$"], answer: 0, notes: { 1: "Moving across does the opposite, so $-2x$ becomes $+2x$.", 2: "The $2x$ is taken away, so it is added." } },
       { k: "cross", id: "a", text: "Now drag the $6$ to the right, with the other number.", options: ["$-6$", "$+6$", "$\\div 6$"], answer: 0, notes: { 1: "The $6$ is $+6$ on the left, so it becomes $-6$.", 2: "The $6$ is added, so it is taken away." } },
       { k: "sum", side: "L", text: "Put the $x$ terms together.", slips: [{ v: "6x", say: "It is $8x + 2x$." }] },
-      { k: "sum", side: "R", text: "And work out the right side." },
+      { k: "sum", side: "R", text: "Now work out the right side." },
       { k: "div", text: "The $10$ multiplies $x$. Drag it across.", options: ["$\\div 10$", "$-10$", "$\\times 10$"], answer: 0, notes: { 1: "The $10$ multiplies $x$. Multiplying becomes dividing.", 2: "Moving across does the opposite of multiplying." } },
       { k: "final", text: "So what is $x$?", slips: [{ v: "10", say: "It is $1$ divided by $10$, not $10$ divided by $1$." }] },
     ]),
@@ -210,7 +210,7 @@ const sweets: Q = {
     u: "p", model: ["5p+[8×75]=910", "5p+600=910", "5p=310", "p=62"],
     parts: [
       { say: "How many cents do $5$ chocolate bars cost?", right: "$5p$", wrong: [{ t: "$p + 5$", say: "Each bar costs $p$, so it's $5$ lots of $p$." }], yes: "Yes, $5$ lots of $p$." },
-      { say: "And $8$ packets of sweets?", right: "$8 \\times 75$", wrong: [{ t: "$8 + 75$", say: "Each packet costs $75$, so it's $8$ lots of $75$." }], yes: "Yes." },
+      { say: "How many cents do $8$ packets of sweets cost?", right: "$8 \\times 75$", wrong: [{ t: "$8 + 75$", say: "Each packet costs $75$, so it's $8$ lots of $75$." }], yes: "Yes." },
       { say: "How many cents is $\\text{\\textdollar}9.10$?", right: "$910$", wrong: [{ t: "$9.1$", say: "A dollar is $100$ cents." }], yes: "Yes. The bars and the sweets add up to $910$." },
     ],
     wrong: [

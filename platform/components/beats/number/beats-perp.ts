@@ -36,9 +36,9 @@
 import { applyParts } from "../chapter"
 import { atom, row, op, type ENode } from "../equation"
 import { type Vec } from "../geometry"
-import { type Scene, YELLOW, PINK, GREEN, algValue } from "./scene"
+import { type Scene, YELLOW, PINK, GREEN, algValue, gcd } from "./scene"
 import { type Beat, type Walk, look, watch, ask, askAlg, pickBeat, tapGraph, dragPt, inQuestion, qIntro, withSay, stack } from "./kit"
-import { X, Y, nm, coord, named, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, along, upDown, thru, lineAB, lineMC, seg, stepPts, stepAB, askCoord, askGrad, rightMark, drawLine, type Pt, type Line } from "./coord-kit"
+import { X, Y, nm, coord, named, paired, plane, keys, open, pickRoom, glowEq, dot, grab, lattice, along, upDown, thru, lineAB, lineMC, seg, stepPts, stepAB, askCoord, askGrad, rightMark, drawLine, type Pt, type Line } from "./coord-kit"
 import { asked, checkUp, lookBack, pictured, practise } from "./open-kit"
 import { speak } from "./openboard"
 import { lineKind, perpPart, readPart, samePart, stepPart } from "./openlineq"
@@ -166,7 +166,7 @@ const PARALLEL: Beat[] = [
   askGrad("pa-m1", "What is the gradient of the top line?", S => { keys(S); P1({ lines: [lineMC("a", 0.5, 3, { at: -9, glow: true }), lineMC("b", 0.5, -3, { at: -9 })], tris: [stepAB("s1", [-4, 1], [-2, 2], { runTex: "2", riseTex: "1", at: 0.3 })] })(S) }, {
     rise: 1, run: 2, walk: [{ say: `Its step goes $${X(2)}$ across and $${Y(1)}$ up.` }, { say: "Divide the rise by the run." }],
   }),
-  askGrad("pa-m2", "And the bottom line?", S => { keys(S); two({ steps: true })(S) }, {
+  askGrad("pa-m2", "What is the gradient of the bottom line?", S => { keys(S); two({ steps: true })(S) }, {
     rise: 1, run: 2, at: [2, -2], wait: 4400,
     then: S => { two({ steps: true, glow: true })(S); speak(S, "Parallel lines have the *same gradient*.") },
     walk: [{ say: `Its step goes $${X(2)}$ across and $${Y(1)}$ up too.` }, { say: "Divide the rise by the run." }],
@@ -295,10 +295,14 @@ const sqBoard = (q: Vec, o: { drag?: boolean; done?: boolean; stepAt?: number } 
   })(S)
   S.eqFn = S2 => {
     const p = S2.graph?.pts.find(x => x.id === "Q")
-    const lead = row([atom("wl", W("white")), op("we", "="), atom("wv", rr(2, 3))])
-    // the angle shows once the point rests; while it moves the line keeps its place (the picture never resizes under a finger)
-    const d = !p || S2.drag ? null : angleAt(2 / 3, p.x - 1, p.y - 1)
-    return stack("ang", lead, row([atom("al", W("angle")), op("ae", "="), atom("av", d === null ? "\\ldots" : `${d}^\\circ${d === 90 ? ok : ""}`)]))
+    // the yellow line's gradient and the angle change while the point moves; their places are always as wide, so nothing else shifts
+    const run = p ? p.x - 1 : 1, rise = p ? p.y - 1 : 0, k = gcd(Math.abs(run), Math.abs(rise)) || 1, d = angleAt(2 / 3, run, rise)
+    const m = run === 0 ? W("none") : rise === 0 ? Y(0) : `${rise * run < 0 ? "-" : ""}${Math.abs(run) === k ? Y(Math.abs(rise) / k) : rr(Math.abs(rise) / k, Math.abs(run) / k)}`
+    return paired([
+      { l: atom("wl", W("white line's gradient")), r: [atom("wv", rr(2, 3))] },
+      { l: atom("yl", W("yellow line's gradient")), r: [atom("yv", m)] },
+      { l: atom("al", W("angle between them")), r: [atom("av", `${d}^\\circ${d === 90 ? ok : ""}`)] },
+    ], 2.6, 2.6)
   }
   look(S, ["eq"])
 }

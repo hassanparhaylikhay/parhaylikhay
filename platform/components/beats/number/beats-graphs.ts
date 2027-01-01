@@ -93,7 +93,7 @@ const RULE: Beat[] = [
     then: S => { SQ({ ys: sqYs([6]) })(S) },
     walk: [{ say: "$x^2$ means $x \\times x$.", show: lit("qa") }, { say: "So $3^2$ is $3 \\times 3$." }],
   }),
-  ask("r-2", "And when $x = 2$?", S => { keys(S); SQ({ ys: sqYs([6]), lit: [5] })(S) }, {
+  ask("r-2", "When $x = 2$, what is $y$?", S => { keys(S); SQ({ ys: sqYs([6]), lit: [5] })(S) }, {
     answer: 4,
     form: (_S, box) => row([atom("ql", Y("y")), op("qe", "="), atom("qa", `${X(2)}^2`), op("qe2", "="), box]),
     slips: [{ v: "2", say: "$2^2$ means $2 \\times 2$." }],
@@ -115,7 +115,7 @@ const RULE: Beat[] = [
     then: S => { SQ({ ys: sqYs(ALL), pts: [...sqPts([6]), cross("s5", 2, 4, { at: 0 })] })(S) },
     walk: tapWalk("Go along to $2$ on the $x$-axis.", "Then go up to $4$."),
   }),
-  tapGraph("r-p3", "And where does the point for $x = -2$ go?", S => { keys(S); SQ({ ys: sqYs(ALL), lit: [1], pts: sqPts([5, 6]), tap: "grid", want: ["-2,4"] })(S) }, {
+  tapGraph("r-p3", "Now tap where the point for $x = -2$ goes.", S => { keys(S); SQ({ ys: sqYs(ALL), lit: [1], pts: sqPts([5, 6]), tap: "grid", want: ["-2,4"] })(S) }, {
     check: (_S, h) => (h.x === -2 && h.y === 4 ? true : h.x === 2 ? "That is $x = 2$. Negative $x$ is left of the $y$-axis." : h.x === -2 ? `For $x = -2$, $y$ is $4$, not $${h.y}$.` : `That is along $${h.x}$. Go left to $-2$.`),
     then: S => { SQ({ ys: sqYs(ALL), pts: [...sqPts([5, 6]), cross("s1", -2, 4, { at: 0 })] })(S) },
     walk: tapWalk("Negative $x$ is to the left.", "Go left to $-2$, then up to $4$."),
@@ -160,7 +160,7 @@ const TABLE: Beat[] = [
     slips: [{ v: "6", say: "$2^3$ is $2 \\times 2 \\times 2$, not $2 \\times 3$." }, { v: "4", say: "$2^3$ has three $2$s, $2 \\times 2 \\times 2$." }],
     walk: [{ say: "$2^3$ means three $2$s multiplied.", show: lit("ql") }, { say: "$2 \\times 2 \\times 2$." }],
   }),
-  ask("t-2c", "And $5 \\times 2 = 10$. So $y = 8 - 10 + 4$. What is $y$?", S => { keys(S); CU({ ys: cuYs(false), lit: [5] })(S) }, {
+  ask("t-2c", "$5 \\times 2 = 10$, so $y = 8 - 10 + 4$. What is $y$?", S => { keys(S); CU({ ys: cuYs(false), lit: [5] })(S) }, {
     answer: 2, neg: true,
     form: (_S, box) => row([atom("ql", `${Y("y")} = 8 - 10 + 4`), op("qe", "="), box]),
     slips: [{ v: "−6", say: "It is $+4$ at the end, so add the $4$." }, { v: "22", say: "$8 - 10$ is $-2$. Then add $4$." }, { v: "−2", say: "That is $8 - 10$. Now add the $4$." }],
@@ -270,7 +270,7 @@ const READ: Beat[] = [
       slips: [{ v: "−0.8", say: "That is how far down it is. The $x$-coordinate is how far along." }],
       walk: [{ say: "Follow the dashed line down to the $x$-axis.", show: S => { hFull({ pts: [...hPts(false), dot("mn", MINX, MINY, YELLOW, 0)], reads: [{ id: "r", x: MINX, y: MINY, col: YELLOW, from: "y", at: 0 }] })(S) } }, { say: "It is a little less than halfway from $1$ to $2$." }],
     }),
-    ask("x3-my", "And its $y$-coordinate?", S => { keys(S); hFull({ pts: [...hPts(false), dot("mn", MINX, MINY, YELLOW, 0)], reads: [{ id: "r", x: MINX, y: MINY, col: YELLOW, from: "x", at: 0 }] })(S) }, {
+    ask("x3-my", "Read its $y$-coordinate, to $1$ decimal place.", S => { keys(S); hFull({ pts: [...hPts(false), dot("mn", MINX, MINY, YELLOW, 0)], reads: [{ id: "r", x: MINX, y: MINY, col: YELLOW, from: "x", at: 0 }] })(S) }, {
       answer: -0.8, dec: true, neg: true, tol: 0.1, typed: "−0.8",
       form: (_S, box) => row([atom("ql", Y("y")), op("qe", "="), box]),
       slips: [{ v: "0.8", say: "It is below the $x$-axis, so it is negative." }],
@@ -289,7 +289,7 @@ const READ: Beat[] = [
       each: (S, found) => { hFull({ lines: [hline("ax", 0, -3, 3, YELLOW, 0, 0.01)], pts: [...hPts(false), ...found.map(k => dot(`r${k}`, ROOTS[k], 0, YELLOW, 0))], tap: "grid", want: [`${R1.toFixed(1)},0`, `${R2.toFixed(1)},0`, "2,0"] })(S) },
       walk: tapWalk("Follow the curve from the left.", "It crosses the $x$-axis three times."),
     }),
-    ...(["L", "M", "R"] as const).map((k, i) => ask(`x3-r${k}`, i === 0 ? "Read the crossing on the left, to $1$ decimal place." : i === 1 ? "Now the middle one." : "And the one on the right.", S => {
+    ...(["L", "M", "R"] as const).map((k, i) => ask(`x3-r${k}`, i === 0 ? "Read the crossing on the left, to $1$ decimal place." : i === 1 ? "Read the crossing in the middle, to $1$ decimal place." : "Read the crossing on the right, to $1$ decimal place.", S => {
       keys(S); hFull({ lines: [hline("ax", 0, -3, 3, YELLOW, 0, 0.01)], pts: [...hPts(false), ...["L", "M", "R"].map(q => dot(`r${q}`, ROOTS[q], 0, q === k ? YELLOW : GREEN, 0, q === k))] })(S)
     }, {
       answer: Number(ROOTS[k].toFixed(1)), dec: true, neg: k === "L", tol: 0.1, typed: k === "L" ? "−2.7" : String(Number(ROOTS[k].toFixed(1))),
@@ -337,7 +337,7 @@ const LINE: Beat[] = [
     slips: [{ v: "6", say: "$6$ is the height of the line. Read along the $x$-axis." }, { v: "3", say: "Check the small squares. It is not as far as $3$." }],
     walk: [{ say: "Follow the dashed line down to the $x$-axis." }, { say: "It is just under halfway from $2$ to $3$." }],
   }),
-  ask("l-6l", "And on the left?", S => { keys(S); SQ({ ys: sqYs(ALL), pts: [...sqPts(ALL), dot("kR", R6, 6, GREEN, 0), dot("kL", -R6, 6, YELLOW, 0.3, true)], lines: sqLine(6, 0, 0.01), reads: [{ id: "a", x: -R6, y: 6, col: YELLOW, from: "y", at: 0.3 }] })(S) }, {
+  ask("l-6l", "Read where the line meets the curve on the left. What is $x$?", S => { keys(S); SQ({ ys: sqYs(ALL), pts: [...sqPts(ALL), dot("kR", R6, 6, GREEN, 0), dot("kL", -R6, 6, YELLOW, 0.3, true)], lines: sqLine(6, 0, 0.01), reads: [{ id: "a", x: -R6, y: 6, col: YELLOW, from: "y", at: 0.3 }] })(S) }, {
     answer: -2.4, dec: true, neg: true, tol: 0.15, typed: "−2.4",
     form: (_S, box) => row([atom("ql", X("x")), op("qe", "="), box]),
     slips: [{ v: "2.4", say: "It is left of the $y$-axis, so it is negative." }],
@@ -368,7 +368,7 @@ const LINE: Beat[] = [
       each: (S, found) => { cuFull({ lines: [hline("k", 7, -3, 3, PINK, 0, 0.01)], pts: [...cuPts(CUX.map((_, i) => i)), ...found.map(k => dot(`k${k}`, c7[k], 7, YELLOW, 0))], tap: "grid", snap: [0.1, 0.5], want: [`${c7.L.toFixed(1)},7`, `${c7.M.toFixed(1)},7`, `${c7.R.toFixed(1)},7`] })(S) },
       walk: tapWalk("Follow the pink line from the left.", "It meets the curve three times."),
     }),
-    ...(["L", "M", "R"] as const).map((k, i) => ask(`x4-r${k}`, i === 0 ? "Read the $x$-value of the left one, to $1$ decimal place." : i === 1 ? "Now the middle one." : "And the one on the right.", S => {
+    ...(["L", "M", "R"] as const).map((k, i) => ask(`x4-r${k}`, i === 0 ? "Read the $x$-value of the left one, to $1$ decimal place." : i === 1 ? "Read the $x$-value of the middle one, to $1$ decimal place." : "Read the $x$-value of the right one, to $1$ decimal place.", S => {
       keys(S); cuFull({ lines: [hline("k", 7, -3, 3, PINK, 0, 0.01)], pts: [...cuPts(CUX.map((_, j) => j)), ...["L", "M", "R"].map(q => dot(`k${q}`, c7[q], 7, q === k ? YELLOW : GREEN, 0, q === k))], reads: [{ id: "r", x: c7[k], y: 7, col: YELLOW, from: "y", at: 0.2 }] })(S)
     }, {
       answer: Number(c7[k].toFixed(1)), dec: true, neg: k !== "R",
@@ -505,7 +505,7 @@ const UNDER: Beat[] = [
     then: S => { TB({ ys: tYs(true) })(S) },
     walk: [{ say: "$\\frac{2}{x}$ means $2 \\div x$.", show: lit("qa") }, { say: "How many halves make $2$?" }],
   }),
-  pickBeat("u-zero", "And when $x = 0$?", S => { keys(S); TB({ ys: tYs(true), pts: tPts(true) })(S) }, {
+  pickBeat("u-zero", "When $x = 0$, what is $y$?", S => { keys(S); TB({ ys: tYs(true), pts: tPts(true) })(S) }, {
     options: ["$y = 0$", "$y = 2$", "There is no $y$"], answer: 2,
     notes: { 0: "$2 \\div 0$ isn't $0$. Nothing times $0$ makes $2$.", 1: "That is $2 \\div 1$, when $x$ is $1$." },
   }),

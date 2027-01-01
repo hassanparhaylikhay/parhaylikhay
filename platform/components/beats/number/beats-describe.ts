@@ -94,7 +94,7 @@ const TELL: Beat[] = [
   which("w-c", "Which one is a reflection of $A$?", "c",
     { b: "$B$ faces the same way as $A$. A reflection flips the shape over.", d: "The paper fits on $D$ if you turn it. You don't need to flip it over.", e: "$E$ is bigger than $A$. A reflection doesn't change the size." },
     shows(M_C, "Yes. The paper has to flip over to fit on $C$."), 7600, "Think about the tracing paper. Which one can't you fit on by sliding or turning?"),
-  which("w-d", "And which one is a rotation of $A$?", "d",
+  which("w-d", "Which one is a rotation of $A$?", "d",
     { b: "$B$ is the same way up as $A$. It only moved.", c: "$C$ is flipped over. Turning the paper can't do that.", e: "$E$ is bigger than $A$. A rotation doesn't change the size." },
     shows(M_D, "Yes. The paper only has to turn to fit on $D$.", "That leaves $B$. It only slides, so it is a translation."), 11000, "Look for the one that is the same size, but points a different way."),
 ]
@@ -118,11 +118,11 @@ const NEEDS: Beat[] = [
     options: ["The centre", "The angle", "The direction"], answer: 0, notes: { 1: "The angle is there. It is $90^{\\circ}$.", 2: "The direction is there. It is clockwise." },
     rightNote: "Yes. Watch where $A$ lands with different centres.", then: many(A3, [turn(O, CW), turn([-2, 1], CW), turn([4, 0], CW)], "It could be any of these. So the answer must say where the centre is."), after: 13500,
   }),
-  pickBeat("m-flip", "Another student wrote only this. What is missing?", wrote({ shapes: [{ id: "a", pts: A3, name: "A" }] }, () => [word("s0", "Reflection")]), {
+  pickBeat("m-flip", "Another student wrote this. Which part is missing?", wrote({ shapes: [{ id: "a", pts: A3, name: "A" }] }, () => [word("s0", "Reflection")]), {
     options: ["The mirror line", "The centre", "The scale factor"], answer: 0, notes: { 1: "A reflection has no centre. What does the paper fold along?", 2: "A reflection doesn't change the size, so it has no scale factor." },
     rightNote: "Yes. Watch where $A$ lands with different mirror lines.", then: many(A3, [flip(upright(0)), flip(level(0)), flip(ANTI)], "So the answer must give the equation of the mirror line."), after: 14500,
   }),
-  pickBeat("m-grow", "And what is missing here?", wrote({ shapes: [{ id: "a", pts: A4, name: "A" }] }, () => [word("s0", "Enlargement"), word("s1", "centre (0, 0)")]), {
+  pickBeat("m-grow", "Here is a third answer. Which part is missing?", wrote({ shapes: [{ id: "a", pts: A4, name: "A" }] }, () => [word("s0", "Enlargement"), word("s1", "centre (0, 0)")]), {
     options: ["The mirror line", "The angle", "The scale factor"], answer: 2, notes: { 0: "An enlargement has no mirror line. What says how big it gets?", 1: "An enlargement doesn't turn the shape. What says how big it gets?" },
     rightNote: "Yes. Watch $A$ with different scale factors.", then: many(A4, [grow(O, 2), grow(O, -1), grow(O, -2)], "So the answer must say the scale factor too."), after: 13500,
   }),

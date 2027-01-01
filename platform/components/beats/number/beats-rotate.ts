@@ -164,12 +164,12 @@ const T1: Vec[] = [[1, 1], [4, 1], [4, 3]], T2: Vec[] = [[-1, -1], [3, -1], [3, 
 const SHAPE: Beat[] = [
   plot("s-one", "Now a whole shape. Turn it $90^{\\circ}$ clockwise. Tap where the corner with the ring goes.", on(F({ shapes: [{ id: "a", pts: T1, name: "A" }], pin: { at: O } })), {
     from: T1, to: turned(O, CW, T1), name: "B", guide: true, other: "Count from the pin to the ring. Then turn each step clockwise.", slips: wrongTurns(O, CW),
-    each: eachCorner(T1, O, CW, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : `Yes. ${waySay(O, T1[0])} turned into ${waySay(O, T1[0], CW)}. Now the next corner.`) }),
+    each: eachCorner(T1, O, CW, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : `Yes. ${waySay(O, T1[0])} turned into ${waySay(O, T1[0], CW)}. Now tap where the next corner goes.`) }),
     then: turnChecks(T1, O, CW, "It lands on your drawing. So every corner is right."), wait: 7000,
   }),
   plot("s-on", "Here one corner is at the pin. Turn $A$ $90^{\\circ}$ clockwise. Where does that corner go?", on(F({ shapes: [{ id: "a", pts: T2, name: "A" }], pin: { at: D2 } })), {
     from: T2, to: turned(D2, CW, T2), name: "B", guide: true, other: "Count from the pin to the ring. Then turn each step clockwise.", slips: wrongTurns(D2, CW),
-    each: eachCorner(T2, D2, CW, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : "The centre doesn't move, so that corner stays where it is. Now the next one.") }),
+    each: eachCorner(T2, D2, CW, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "The centre doesn't move, so that corner stays where it is. Now the next one.") }),
     then: turnChecks(T2, D2, CW, "It lands on your drawing. Only the corner at the centre stayed."), wait: 7000,
   }),
   plot("s-own", "Now turn this one $90^{\\circ}$ anticlockwise about the pin. Tap where its three corners go.", on(F({ shapes: [{ id: "a", pts: T3, name: "A" }], pin: { at: D3 } })), {
@@ -222,7 +222,7 @@ const EXAM: Beat[] = [
     tapSpots("x1-c", "First, where is the centre? Tap it.", on(G1({ shapes: E1S })), { spots: [O], why: (_S, p) => `That is $${at(p)}$. The question says the origin. Where do the two axes cross?`, then: S => { pinDown(S, O); speak(S, "Yes. The origin is the point $(0, 0)$.") }, wait: 3000 }),
     plot("x1-b", "Now tap where the corner with the ring goes.", on(G1({ shapes: E1S, pin: { at: O } })), {
       from: E1, to: turned(O, CW, E1), guide: true, other: "Count from the origin to the ring. Then turn each step clockwise.", slips: wrongTurns(O, CW),
-      each: eachCorner(E1, O, CW, (S, i) => { if (i < 3) speak(S, i === 2 ? "And now the last corner." : i ? "Yes. Now the next corner." : `Yes. ${waySay(O, E1[0])} turned into ${waySay(O, E1[0], CW)}. Now the next corner.`) }),
+      each: eachCorner(E1, O, CW, (S, i) => { if (i < 3) speak(S, i === 2 ? "Now tap where the last corner goes." : i ? "Yes. Now tap where the next corner goes." : `Yes. ${waySay(O, E1[0])} turned into ${waySay(O, E1[0], CW)}. Now tap where the next corner goes.`) }),
       then: turnChecks(E1, O, CW, "It lands on your drawing. You can check like this in the exam too.", "pencil"), wait: 7000,
     }),
   ], { short: "(b) Draw the image of shape $A$ after a rotation of $90^{\\circ}$ clockwise about the origin." }),
@@ -232,7 +232,7 @@ const EXAM: Beat[] = [
     centre("x2-c", "First, tap the centre of the rotation.", G2, E2S, K2, "Yes. It is at one of the corners of $A$ this time."),
     plot("x2-b", "Now tap where the corner with the ring goes.", on(G2({ shapes: E2S, pin: { at: K2 } })), {
       from: E2, to: turned(K2, ACW, E2), name: "C", guide: true, other: "Count from the centre to the ring. Then turn each step anticlockwise.", slips: wrongTurns(K2, ACW),
-      each: eachCorner(E2, K2, ACW, (S, i) => { if (i < 2) speak(S, i ? `Yes. ${waySay(K2, E2[1])} turned into ${waySay(K2, E2[1], ACW)}. And now the last corner.` : "It is the centre, so it stays where it is. Now the next corner.") }),
+      each: eachCorner(E2, K2, ACW, (S, i) => { if (i < 2) speak(S, i ? `Yes. ${waySay(K2, E2[1])} turned into ${waySay(K2, E2[1], ACW)}. Now tap where the last corner goes.` : "It is the centre, so it stays where it is. Now tap where the next corner goes.") }),
       then: turnChecks(E2, K2, ACW, "It lands on your drawing, so triangle $C$ is right.", "pencil"), wait: 7000,
     }),
   ]),

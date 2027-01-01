@@ -109,7 +109,7 @@ const DRAW: Beat[] = [
   plot("w-one", "Now you draw it. Tap where the image of the corner with the ring goes.", on(F({ shapes: [{ id: "a", pts: A2, name: "A" }], mirror: { m: M2 } })), {
     from: A2, to: img(M2, A2), name: "B", guide: true, other: "Count from the ring to the dashed line. Go the same number of squares past it.",
     slips: [{ m: flip(upright(0)), say: "You counted from the $y$-axis. The mirror is the dashed line." }],
-    each: (S, i) => { also(S, { ties: [tie(`t${i}`, A2[i], M2)] }); if (i) drop(S, `t${i - 1}`); if (i < 2) speak(S, i ? "And the last corner." : "Yes, $2$ squares on each side. Now the next corner.") },
+    each: (S, i) => { also(S, { ties: [tie(`t${i}`, A2[i], M2)] }); if (i) drop(S, `t${i - 1}`); if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes, $2$ squares on each side. Now tap where the next corner goes.") },
     then: foldChecks(A2, M2, "It lands on your drawing. So every corner is right."), wait: 6000,
   }),
   plot("w-own", "This mirror line goes across. Tap where the three corners of $A$ go.", on(F({ shapes: [{ id: "a", pts: A3, name: "A" }], mirror: { m: M3 } })), {
@@ -120,7 +120,7 @@ const DRAW: Beat[] = [
   }),
   plot("w-on", "Here two corners are on the mirror line. Where does the corner with the ring go?", on(F({ shapes: [{ id: "a", pts: A4, name: "A" }], mirror: { m: M4 } })), {
     from: A4, to: img(M4, A4), name: "B", guide: true, other: "How far is the ring from the mirror line? Go that far on the other side.",
-    each: (S, i) => { if (i < 2) speak(S, i ? "That one stays too. And the last corner." : "It is $0$ squares from the mirror line, so it stays where it is. Now the next corner.") },
+    each: (S, i) => { if (i < 2) speak(S, i ? "That one stays too. Now tap where the last corner goes." : "It is $0$ squares from the mirror line, so it stays where it is. Now tap where the next corner goes.") },
     then: foldChecks(A4, M4, "The corners on the mirror line didn't move."), wait: 6000,
   }),
   plot("w-cross", "This mirror line cuts through the triangle. Tap where its three corners go.", on(F({ shapes: [{ id: "a", pts: A5, name: "A" }], mirror: { m: M5 } })), {
@@ -214,7 +214,7 @@ const EXAM: Beat[] = [
     plot("x1-ii", "Now (ii). Tap where the corner with the ring goes.", on(G1({ shapes: E1S, mirror: R })), {
       from: E1, to: img(upright(2), E1), guide: true, other: "Count from the ring to line $R$. Go the same number of squares past it.",
       slips: [{ m: flip(upright(0)), say: "You counted from the $y$-axis. The mirror is line $R$." }],
-      each: (S, i) => { also(S, { ties: [tie(`t${i}`, E1[i], upright(2))] }); if (i) drop(S, `t${i - 1}`); if (i < 2) speak(S, i ? "And the last corner." : "Yes, $4$ squares on each side. Now the next corner.") },
+      each: (S, i) => { also(S, { ties: [tie(`t${i}`, E1[i], upright(2))] }); if (i) drop(S, `t${i - 1}`); if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "Yes, $4$ squares on each side. Now tap where the next corner goes.") },
       then: foldChecks(E1, upright(2), "It lands on your drawing. You can check like this in the exam too.", "R"), wait: 6200,
     }),
   ], { shorts: { "x1-ii": "(a) (ii) Draw the image of triangle $A$ after a reflection in line $R$." } }),

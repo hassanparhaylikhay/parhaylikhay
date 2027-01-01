@@ -101,7 +101,7 @@ const SYMBOLS: Beat[] = [
     notes: { 0: "$0.6$ is $0.60$, which is more than $0.58$.", 2: "They are not the same. $0.6$ is $0.60$." },
     then: S => signLine("0.6", "0.58", ">")(S),
   }),
-  pickBeat("sy-p2", "And between $-3$ and $-5$?", S => {
+  pickBeat("sy-p2", "Which sign goes between $-3$ and $-5$?", S => {
     keys(S); scale(S, { a: -6, b: 0, every: 1, lie: true, pts: [{ id: "a", v: -3, tex: "-3", col: BLUE }, { id: "b", v: -5, tex: "-5", col: YELLOW }] }); signLine("-3", "-5")(S)
   }, {
     options: SIGNS, answer: 1,
@@ -264,7 +264,7 @@ const SAME: Beat[] = [
     watch("x7-a", "$12 \\times 5 = 60$, so $\\frac{11}{12}$ is $\\frac{55}{60}$.", S => { keys(S); list(W22, { a: "\\tfrac{55}{60}" }, { pulse: ["a"] })(S) }, 5.4),
     overAsk("x7-b", "Write $\\frac{4}{5}$ in sixtieths. What is the top?", 4, 5, 60, S => { list(W22, { a: "\\tfrac{55}{60}" }, { pulse: ["b"] })(S) }, writeNote("b", "\\tfrac{48}{60}")),
     overAsk("x7-c", "Now $\\frac{27}{30}$. What is the top?", 27, 30, 60, S => { list(W22, { a: "\\tfrac{55}{60}", b: "\\tfrac{48}{60}" }, { pulse: ["c"] })(S) }, writeNote("c", "\\tfrac{54}{60}")),
-    overAsk("x7-d", "And $\\frac{13}{15}$. What is the top?", 13, 15, 60, S => { list(W22, { a: "\\tfrac{55}{60}", b: "\\tfrac{48}{60}", c: "\\tfrac{54}{60}" }, { pulse: ["d"] })(S) }, writeNote("d", "\\tfrac{52}{60}")),
+    overAsk("x7-d", "Now $\\frac{13}{15}$. What is the top?", 13, 15, 60, S => { list(W22, { a: "\\tfrac{55}{60}", b: "\\tfrac{48}{60}", c: "\\tfrac{54}{60}" }, { pulse: ["d"] })(S) }, writeNote("d", "\\tfrac{52}{60}")),
     tapOrder("x7-tap", "Tap them from the smallest up.", S => { keys(S); list(W22, { a: "\\tfrac{55}{60}", b: "\\tfrac{48}{60}", c: "\\tfrac{54}{60}", d: "\\tfrac{52}{60}" })(S) }, {
       order: ["b", "d", "c", "a"],
     }),

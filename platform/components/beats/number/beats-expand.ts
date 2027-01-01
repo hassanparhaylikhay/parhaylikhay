@@ -88,7 +88,7 @@ const ONE: Beat[] = [
   }),
   fillBeat("eb-sq", "Now $x$ is outside. How big is the lit part?", {
     vars: ["x"], top: brk("q", "x", ["x", "+3"]), made: ["x²", "+3x"], box: { cols: ["x", "+3"], rows: ["x"] },
-    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3", cell: [0, 1], say: "And how big is this part?" }],
+    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3", cell: [0, 1], say: "Now, how big is this part?" }],
     end: "So $x(x + 3)$ is $x^2 + 3x$.",
     walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }],
   }),
@@ -104,7 +104,7 @@ const ONE: Beat[] = [
     qIntro("x1-intro", S => { keys(S); lineOf(...brk("q", "5", ["3x", "−2"]))(S) }, { say: TOGETHER }),
     fillBeat("x1-fill", "How much is $5$ times $3x$?", {
       vars: ["x"], top: brk("q", "5", ["3x", "−2"]), made: ["15x", "−10"],
-      parts: [{ a: "5", b: "3x", claw: ["qo", "qt0"] }, { a: "5", b: "−2", claw: ["qo", "qt1"], say: "And $5$ times $-2$? Watch the sign." }],
+      parts: [{ a: "5", b: "3x", claw: ["qo", "qt0"] }, { a: "5", b: "−2", claw: ["qo", "qt1"], say: "How much is $5$ times $-2$? Watch the sign." }],
       end: "Both terms are multiplied, so that's the answer.",
       walk: [{ say: "Multiply the two that the arrow joins.", show: litProduct }, { say: "The numbers first. A letter stays with its number.", show: litProduct }],
     }),
@@ -173,7 +173,7 @@ const SIX = ["2x³", "−x²", "−15x", "+4x²", "−2x", "−30"]
 const TWO: Beat[] = [
   fillBeat("tb-box", "This is $(x + 3)(x + 2)$. How big is the lit part?", {
     vars: ["x"], top: [atom("q", "(x + 3)(x + 2)")], box: BOTH,
-    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3", cell: [0, 1], say: "And how big is this part?" }, { a: "2", b: "x", cell: [1, 0], say: "Now this one." }, { a: "2", b: "3", cell: [1, 1], say: "And the last one." }],
+    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3", cell: [0, 1], say: "Now, how big is this part?" }, { a: "2", b: "x", cell: [1, 0], say: "This part is below. How big is it?" }, { a: "2", b: "3", cell: [1, 1], say: "How big is the last part?" }],
     end: "The four parts make the whole rectangle.",
     walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }],
   }),
@@ -190,7 +190,7 @@ const TWO: Beat[] = [
     qIntro("x6-intro", S => { keys(S, 3); S.eqFn = () => working([row(S22B())]) }, { say: TOGETHER }),
     fillBeat("x6-fill", "The arrow joins $x$ and $x$. What do they make?", {
       vars: ["x"], top: S22B(), made: ["x²", "−4x", "+3x", "−12"], under: true,
-      parts: [{ a: "x", b: "x", claw: ["qa0", "qb0"] }, { a: "x", b: "−4", claw: ["qa0", "qb1"], say: "Now $x$ times $-4$. Watch the sign." }, { a: "3", b: "x", claw: ["qa1", "qb0"], say: "Next, the $3$ times $x$." }, { a: "3", b: "−4", claw: ["qa1", "qb1"], say: "And the $3$ times $-4$." }],
+      parts: [{ a: "x", b: "x", claw: ["qa0", "qb0"] }, { a: "x", b: "−4", claw: ["qa0", "qb1"], say: "How much is $x$ times $-4$? Watch the sign." }, { a: "3", b: "x", claw: ["qa1", "qb0"], say: "How much is $3$ times $x$?" }, { a: "3", b: "−4", claw: ["qa1", "qb1"], say: "How much is $3$ times $-4$?" }],
       end: "Four arrows, so four products.",
       walk: [{ say: "Multiply the two that the arrow joins.", show: litProduct }, { say: "The same signs make a positive, and different signs a negative.", show: litProduct }],
     }),
@@ -216,7 +216,7 @@ const TWO: Beat[] = [
     { id: "x8-like", say: REAL, card: "(a) Expand and simplify $(x - 3)^2$.", kind: expanded("(x−3)²", ["(x−3)(x−3)", "x²−3x−3x+9", "x²−6x+9"]) },
   ),
   fillBeat("tb-2x", "This one starts with $2x$. How much is $2x \\times x$?", {
-    vars: ["x"], parts: [{ a: "2x", b: "x", claw: ["qa0", "qb0"] }, { a: "2x", b: "−3", claw: ["qa0", "qb1"], say: "And $2x$ times $-3$?" }],
+    vars: ["x"], parts: [{ a: "2x", b: "x", claw: ["qa0", "qb0"] }, { a: "2x", b: "−3", claw: ["qa0", "qb1"], say: "How much is $2x$ times $-3$?" }],
     top: [atom("ql1", "("), atom("qa0", "2x", { col: BLUE }), op("qas1", "+"), atom("qa1", "5"), atom("qr1", ")"), atom("ql2", "("), atom("qb0", "x", { col: BLUE }), op("qbs1", "-"), atom("qb1", "3"), atom("qr2", ")")],
     end: "Then the $5$ multiplies both of them too.",
     walk: [{ say: "Multiply the numbers first, then the letters.", show: litProduct }],
@@ -227,7 +227,7 @@ const TWO: Beat[] = [
   ),
   fillBeat("tb-xy", "Now there are two letters. How big is the lit part?", {
     vars: ["x", "y"], top: [atom("q", "(x + 3y)(x + 2y)")], box: { cols: ["x", "+3y"], rows: ["x", "+2y"], even: true },
-    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3y", cell: [0, 1], say: "And this part?" }, { a: "2y", b: "x", cell: [1, 0], say: "Now this one. Write the $x$ before the $y$." }, { a: "2y", b: "3y", cell: [1, 1], say: "And the last one." }],
+    parts: [{ a: "x", b: "x", cell: [0, 0] }, { a: "x", b: "3y", cell: [0, 1], say: "Now, how big is this part?" }, { a: "2y", b: "x", cell: [1, 0], say: "How big is this one? Write the $x$ before the $y$." }, { a: "2y", b: "3y", cell: [1, 1], say: "How big is the last part?" }],
     end: "$3xy$ and $2xy$ are alike, so together they're $5xy$.",
     walk: [{ say: "Multiply the numbers first, then the letters.", show: litProduct }],
   }),
@@ -237,7 +237,7 @@ const TWO: Beat[] = [
   ),
   fillBeat("tb-three", "Here one bracket has three terms. How big is the lit part?", {
     vars: ["x"], top: [atom("q", "(x^2 + 4x + 5)(x + 3)")], box: { cols: ["x²", "+4x", "+5"], rows: ["x", "+3"], even: true },
-    parts: [{ a: "x", b: "x²", cell: [0, 0] }, { a: "x", b: "4x", cell: [0, 1], say: "And this part?" }, { a: "x", b: "5", cell: [0, 2], say: "And this one?" }],
+    parts: [{ a: "x", b: "x²", cell: [0, 0] }, { a: "x", b: "4x", cell: [0, 1], say: "Now, how big is this part?" }, { a: "x", b: "5", cell: [0, 2], say: "How big is the next part?" }],
     end: "The $3$ multiplies all three as well. That's six products.",
     walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }],
   }),
@@ -253,7 +253,7 @@ const TWO: Beat[] = [
     }),
     fillBeat("x11-box", "Now multiply that by $(x + 2)$. How big is the lit part?", {
       vars: ["x"], top: [atom("q", "(2x^2 - x - 15)(x + 2)")], box: { cols: ["2x²", "−x", "−15"], rows: ["x", "+2"], even: true },
-      parts: [{ a: "x", b: "2x²", cell: [0, 0] }, { a: "x", b: "−x", cell: [0, 1], say: "And this part? Watch the sign." }, { a: "x", b: "−15", cell: [0, 2], say: "And this one?" }, { a: "2", b: "2x²", cell: [1, 0], say: "Now the $2$ times each of them." }, { a: "2", b: "−x", cell: [1, 1], say: "And this one?" }, { a: "2", b: "−15", cell: [1, 2], say: "And the last one." }],
+      parts: [{ a: "x", b: "2x²", cell: [0, 0] }, { a: "x", b: "−x", cell: [0, 1], say: "Now, how big is this part? Watch the sign." }, { a: "x", b: "−15", cell: [0, 2], say: "How big is the next part?" }, { a: "2", b: "2x²", cell: [1, 0], say: "Now we multiply by the $2$. How big is this part?" }, { a: "2", b: "−x", cell: [1, 1], say: "How big is the next part?" }, { a: "2", b: "−15", cell: [1, 2], say: "How big is the last part?" }],
       end: "Three terms times two terms makes six products.",
       walk: [{ say: "Its size is the side on the left times the side on top.", show: litProduct }, { say: "Multiply the numbers first, then the letters.", show: litProduct }],
     }),
@@ -281,7 +281,7 @@ const FACTOR: Beat[] = [
     ],
   }),
   sidesBeat("fa-top", "Now what goes along the top, over $6x$?", {
-    side: "3", parts: ["6x", "+15"], sides: ["2x", "+5"], vars: ["x"], next: ["And over the $15$?"], end: "So $6x + 15$ is $3(2x + 5)$.",
+    side: "3", parts: ["6x", "+15"], sides: ["2x", "+5"], vars: ["x"], next: ["Now, what goes over the $15$?"], end: "So $6x + 15$ is $3(2x + 5)$.",
     walk: [{ say: "The $3$ on the side times what makes the lit part?", show: S => { S.eqLit = ["sf", "ft"] } }],
   }),
   askAlg("fa-back", "Check it. Multiply $3(2x + 5)$ back out.", S => { keys(S) }, {

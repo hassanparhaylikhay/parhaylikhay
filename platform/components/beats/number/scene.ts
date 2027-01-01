@@ -24,7 +24,7 @@ import { type Vec, type Rect, dist, clamp } from "../geometry"
 import { createBoard, eqSeen, eqSet, eqStep, eqHit, caretAt, extent, row, measure, type EqBoard, type ENode } from "../equation"
 import { phraseHeight, noteHeight, cardTextHeight, choicesHeight, sentenceHeight, sentenceWide } from "../textsize"
 import type { Sent } from "./sentence"
-import { type Graph, type GHit, type GDrag, graphGeom, widen, graphLabels, graphTap, graphDown, graphMove, graphUp } from "./graph"
+import { type Graph, type GHit, type GDrag, graphGeom, widen, graphLabels, graphTap, graphDown, graphMove, graphUp, lineNear, stepLines, type LinePick } from "./graph"
 import { type Fig, figDown, figLabels, figMove, figStep, figUp } from "./fig"
 import { type Geo, geoHeld, geoLabels, geoNeed, geoStep, geoTapped } from "./geo"
 import type { People } from "./people"
@@ -690,6 +690,8 @@ export interface Link { ids: string[]; t0: number; col: string }
 
 /** A number typed: one box, several boxes (a fraction, a mixed number, a split, a time), or a product of primes. */
 export interface NumInput {
+  /** its boxes are judged together only (any point of the student's own): neither is right by itself */
+  together?: boolean
   /** a reading off a graph: anything this close to the answer is right too (tests type a wrong answer further off) */
   tol?: number
   kind: "num" | "multi" | "product" | "expr" | "surd" | "alg"
@@ -1003,6 +1005,10 @@ export interface Scene {
   labBorn: Record<string, number>
   /** a label's offset from what it sits beside, eased (see Lab.rel) */
   labO: Record<string, Vec>
+  /** lines of a graph the student tapped, the one under the mouse, and the colour each one last glowed in */
+  linePicks: LinePick[]
+  lineHover: { line: string; seg: number } | null
+  glowCol: Record<string, string>
   /** labels that went, fading out where they were: the label as last drawn, and when it went */
   labGone: Record<string, { lab: Lab; t: number }>
   walkTex: string | null
@@ -1035,7 +1041,7 @@ export function createScene(): Scene {
     eq: createBoard(), eqFn: null, eqLit: [], eqRoom: spring(), choice: null, sent: null, input: null, keyHint: [],
     atomTaps: null, onAtomTap: null, atomWant: null, lineWant: null, dragAtoms: [], crossEq: "eq", dragTex: {}, dropOn: {}, onAtomDrop: null,
     onTiles: null, onCellTap: null, onNodeTap: null, onVennDrop: null, onLineTap: null, onPartTap: null, onBarTap: null, onListTap: null, onPCellTap: null, onStripTap: null, onNestDrop: null,
-    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, labO: {}, labGone: {}, walkTex: null,
+    acts: [], act: null, tick: null, timers: [], vis, labs: [], labD: {}, labBorn: {}, labO: {}, labGone: {}, linePicks: [], lineHover: null, glowCol: {}, walkTex: null,
     drag: null, touch: false, got: new Set(), vals: {}, mem: {}, touched: null, flashGood: 0, note: null, page: null, voice: null,
   }
 }
@@ -3146,6 +3152,7 @@ export function step(S: Scene, dt: number) {
   if (L.question) { ez("qh", L.question.y1 - L.question.y0, 0.14); ez("qup", L.question.up ? 1 : 0, 0.12) }
   else { delete S.dl.qh; delete S.dl.qup }
 
+  stepLines(S, dt)
   const fade = <T extends { vis: Spring }>(p: T | null, f = 0.12): T | null => { if (!p) return null; sp(p.vis, f); return p.vis.t === 0 && p.vis.v < 0.01 ? null : p }
   S.tiles = fade(S.tiles)
   if (S.tiles) {
@@ -4157,6 +4164,7 @@ export function resetBeat(S: Scene) {
   S.links = []
   S.card = null
   S.question = null
+  for (const q of S.linePicks) q.off ??= S.time
   S.boxes = []
   S.eqFn = null
   S.eqLit = []
@@ -4408,6 +4416,8 @@ export function pointerDown(S: Scene, p: Vec, touch: boolean): boolean {
 
 export function pointerMove(S: Scene, p: Vec) {
   const d = S.drag
+  // the line under the mouse lights up when the lines are there to be tapped
+  if (!S.touch && S.graph?.tap === "line" && S.onGraph) { const G = S.graph, g = graphGeom(S, G, drawnBox(S, layout(S), "graph")); S.lineHover = g.none ? null : lineNear(S, G, g, p) }
   if (!d) return
   if (d.kind === "tiles" && S.tiles) {
     d.moved += 1
@@ -5153,7 +5163,7 @@ function boxRight(S: Scene, inp: NumInput, f: number): boolean {
 }
 /** The student leaves the box they are typing in (Enter, or a tap on another one): if it is right it turns green there and then. */
 function leaveBox(S: Scene, inp: NumInput) {
-  if (inp.state !== "idle" || inp.fresh || inp.boxes.length < 2) return
+  if (inp.state !== "idle" || inp.fresh || inp.boxes.length < 2 || inp.together) return
   const f = inp.focus
   if (inp.okBox?.[f] || !boxRight(S, inp, f)) return
   inp.okBox ??= inp.boxes.map(() => false)

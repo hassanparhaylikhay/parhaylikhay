@@ -72,7 +72,7 @@ const GRAPH: Beat[] = [
     rightNote: "The $6$ counts everyone up to $150$ cm. So its cross goes at the end of the group.", after: 5600,
   }),
   plotCum("g-put", "Put the cross for the $6$ on the graph.", TC, { on: [1], todo: [2, 3, 4], led: true, next: { 3: "Now the one for the $12$.", 4: "And the one for the $17$." } }),
-  watch("g-rest", "The last two go on in the same way.", S => { pic(S); S.beside = 0.36; sideTable(TC)(S); diagram(TC, { on: [1, 2, 3, 4], still: true })(S); later(S, 1.2, diagram(TC, { on: [1, 2, 3, 4, 5, 6], still: true, each: 0.8 })) }, 5.6),
+  watch("g-rest", "The last two crosses go on in the same way.", S => { pic(S); S.beside = 0.36; sideTable(TC)(S); diagram(TC, { on: [1, 2, 3, 4], still: true })(S); later(S, 1.2, diagram(TC, { on: [1, 2, 3, 4, 5, 6], still: true, each: 0.8 })) }, 5.6),
   tapPlace("g-start", "Is anyone $140$ cm or shorter? Tap the place on the graph that shows it.", TC, {
     want: 0, on: [1, 2, 3, 4, 5, 6], why: (x, y) => (Math.abs(x - 140) < 1.5 ? "Look at the groups. How many students are $140$ cm or shorter?" : y < 0.8 ? "The count is $0$, that's right. Now which height is it for?" : "Go to $140$ along the bottom. How many students are counted there?"),
     then: "No one is. So the curve starts where the first group starts, at $0$.",

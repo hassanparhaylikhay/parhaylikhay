@@ -296,7 +296,7 @@ const OF: Beat[] = [
       ],
       then: S => pbar(S, 20, { lit: [0, 1], marks: [...ends100(m(375)), mk(10, "10\\%", "37.5")] }),
     }),
-    ask("x4-5", "And $5\\%$ is half of that. What is it?", S => { keys(S); pbar(S, 20, { lit: [2], marks: [...ends100(m(375)), mk(10, "10\\%", "37.5")] }) }, {
+    ask("x4-5", "$5\\%$ is half of $10\\%$. What is $5\\%$ of $375$?", S => { keys(S); pbar(S, 20, { lit: [2], marks: [...ends100(m(375)), mk(10, "10\\%", "37.5")] }) }, {
       answer: 18.75, lead: "5\\% \\text{ of } 375", dec: true,
       walk: [
         { say: "$10\\%$ is $37.5$.", show: S => { const r = S.mbar?.rows[0]; if (r) r.lit = [0, 1] } },

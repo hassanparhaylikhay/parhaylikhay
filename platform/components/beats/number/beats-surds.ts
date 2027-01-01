@@ -561,7 +561,7 @@ const RATIONAL: Beat[] = [
     notes: { "0-0": "$7$ has no partner to cancel it.", "1-1": "$-4$ has no partner to cancel it." },
     then: S => { const X = S.xgrid; if (X) { X.struck = { "0-1": S.time + 0.3, "1-0": S.time + 0.3 }; X.lit = [] } },
   }),
-  ask("pr-left", "What is left? $7 - 4$", S => { alone(S); room(S, true, 2.4); pairGrid(S, P7.down, P7.across, P7.cells, { struck: true }) }, {
+  ask("pr-left", "What is left is $7 - 4$. How much is that?", S => { alone(S); room(S, true, 2.4); pairGrid(S, P7.down, P7.across, P7.cells, { struck: true }) }, {
     answer: 3,
     form: (_S, box) => row([a("w7", 7), op("wm", "-"), a("w4", 4), eq(), box]),
     walk: [{ say: "Only $7$ and $-4$ are left.", show: S => { if (S.xgrid) S.xgrid.lit = ["0-0", "1-1"] } }],

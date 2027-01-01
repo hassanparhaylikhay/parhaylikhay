@@ -111,7 +111,7 @@ const SUBST: Beat[] = [
     options: ["$3 \\times 4 + 2$", "$34 + 2$", "$3 + 4 + 2$"], answer: 0, rightNote: "Yes. The $\\times$ sign goes back in.",
     notes: { 1: "$3x$ is three lots of $4$, not $34$.", 2: "$3x$ is $3$ times $4$, not $3$ plus $4$." },
   }),
-  ask("sb-do", "So how much is it?", S => { keys(S); atiles(S, [...tileRun("x", "x", 3, { g: "x", fill: 4 }), ...tileRun("u", "1", 2, { g: "1" })]) }, {
+  ask("sb-do", "Work it out. How much is $3x + 2$ when $x = 4$?", S => { keys(S); atiles(S, [...tileRun("x", "x", 3, { g: "x", fill: 4 }), ...tileRun("u", "1", 2, { g: "1" })]) }, {
     calc: true, answer: 14, form: (_S, box) => row([atom("d3", "3"), op("t", "\\times"), n("n4", "4"), op("p2", "+"), atom("m2", "2"), op("e", "="), box]),
     slips: [{ v: "18", say: "Multiply first. $3 \\times 4$ is $12$, then add $2$." }, { v: "12", say: "That's $3 \\times 4$. Now add the $2$." }, { v: "9", say: "The first sign is $\\times$. Three lots of $4$ are $12$." }],
     walk: [
@@ -125,7 +125,7 @@ const SUBST: Beat[] = [
     options: ["$2 \\times (-3) + 7$", "$2 - 3 + 7$", "$2 \\times 3 + 7$"], answer: 0, rightNote: "Yes. A negative number goes in brackets.",
     notes: { 1: "That takes $3$ away from $2$. $2x$ is $2$ times $-3$.", 2: "$x$ is $-3$, so its minus has to go in too." },
   }),
-  ask("sb-negdo", "So how much is it?", S => { keys(S) }, {
+  ask("sb-negdo", "Work it out. How much is $2x + 7$ when $x = -3$?", S => { keys(S) }, {
     calc: true, neg: true, answer: 1, form: (_S, box) => row([atom("d2", "2"), op("t", "\\times"), n("n3", "(-3)"), op("p2", "+"), atom("m7", "7"), op("e", "="), box]),
     slips: [{ v: "13", say: "$2 \\times (-3)$ is $-6$, not $6$." }, { v: "−13", say: "$-6 + 7$ goes up past zero." }, { v: "−1", say: "$-6 + 7$ is $1$ above zero." }, { v: "8", say: "Multiply first. $2 \\times (-3)$ is $-6$." }],
     walk: [
@@ -193,7 +193,7 @@ const SUBST: Beat[] = [
     options: ["All of the top", "$6 \\div 4$", "$2x \\div 4$"], answer: 0, rightNote: "Yes. Then the bottom divides all of it.",
     notes: { 1: "The $4$ divides everything on top, not just the $6$.", 2: "The $4$ divides everything on top, not just $2x$." },
   }),
-  ask("sb-frdo", "So how much is it?", S => { keys(S, 3) }, {
+  ask("sb-frdo", "Work it out. How much does the whole fraction come to?", S => { keys(S, 3) }, {
     calc: true, answer: 4, form: (_S, box) => row([atom("f2", `\\dfrac{2 \\times ${c(BLUE, "5")} + 6}{4}`), op("e", "="), box]),
     slips: [{ v: "16", say: "That's the top. Now divide it by $4$." }, { v: "11.5", say: "The $4$ divides all of the top. Work the top out first." }, { v: "8.5", say: "The $4$ divides all of the top. Work the top out first." }, { v: "64", say: "The bottom divides. It doesn't multiply." }],
     walk: [
@@ -288,7 +288,7 @@ const WRITE: Beat[] = [
     { id: "x6-like", say: REAL, ask: "Write the width.", card: "The length of the cuboid is $x$ cm.\nThe height of the cuboid is $3$ times its length.\nThe width of the cuboid is $4$ cm less than its length.\n(a) Write down expressions, in terms of $x$, for the height of the cuboid and the width of the cuboid.", kind: saysKind({ left: "\\text{width}", model: ["x−4"], parts: wide(-4, "length"), now: "Now write the width.", put: { at: { x: 10 }, say: m => `If $x$ is $10$, the width is $6$. Yours makes $${m}$.` }, wrong: [{ v: "4−x", say: "That takes $x$ away from $4$. Start with $x$." }] }) },
   ),
   ...practise(
-    { id: "x7", say: "Now the length.", ask: "Write the length.", scene: box({ w: "x + 5" }), card: SHORT, kind: saysKind({ left: "\\text{length}", model: ["2(x+5)"], parts: times(2, "x + 5"), now: "Now write the length.", put: { at: { x: 10 }, say: m => `If $x$ is $10$, the width is $15$ and the length $30$. Yours makes $${m}$.` }, wrong: [{ v: "2x+5", say: "That's twice the height, and $5$ more. Double all of $x + 5$." }, { v: "2x", say: "That's twice the height. It's twice the width." }, { v: "x+7", say: "That's $2$ cm more. It's two times the width." }] }) },
+    { id: "x7", say: "Now write the length in terms of $x$.", ask: "Write the length.", scene: box({ w: "x + 5" }), card: SHORT, kind: saysKind({ left: "\\text{length}", model: ["2(x+5)"], parts: times(2, "x + 5"), now: "Now write the length.", put: { at: { x: 10 }, say: m => `If $x$ is $10$, the width is $15$ and the length $30$. Yours makes $${m}$.` }, wrong: [{ v: "2x+5", say: "That's twice the height, and $5$ more. Double all of $x + 5$." }, { v: "2x", say: "That's twice the height. It's twice the width." }, { v: "x+7", say: "That's $2$ cm more. It's two times the width." }] }) },
     { id: "x7-like", say: LIKE, card: "The width of a garden is $(x - 2)$ m.\nThe length of the garden is three times its width.\nWrite down an expression, in terms of $x$, for the length.", kind: saysKind({ left: "\\text{length}", model: ["3(x−2)"], parts: times(3, "x - 2"), now: "Now write the length.", put: { at: { x: 10 }, say: m => `If $x$ is $10$, the width is $8$ and the length $24$. Yours makes $${m}$.` }, wrong: [{ v: "3x−2", say: "Only the $x$ is multiplied there. It's $3$ lots of all of it." }] }) },
   ),
 ]
@@ -330,7 +330,7 @@ const LIKE_TERMS: Beat[] = [
       slips: [{ v: "8x", say: "The $-$ belongs to the $2x$, so it's taken away." }, { v: "4", say: "They're $x$ terms, so the answer has an $x$ too." }, { v: "4x+23", say: "That's the whole answer. Type only the $x$ part here." }, { v: "−4x", say: "$6x$ is bigger than $2x$, so it's above zero." }, { v: "4x²", say: "Taking away never changes the power. It's just $x$." }],
       walk: [{ say: "Six lots of $x$, take away two lots.", tex: "6x - 2x", show: lit("t0", "ts2", "t2") }],
     }),
-    ask("x8-n", "And what do the numbers make?", S => { keys(S, 3); boxed(false)(S) }, {
+    ask("x8-n", "Now put the numbers together. What do they make?", S => { keys(S, 3); boxed(false)(S) }, {
       calc: true, answer: 23, form: (_S, box) => working([termsRow("t", SX), row([atom("rx", "4x", { col: BLUE }), op("rp", "+"), box])]),
       slips: [{ v: "7", say: "The $8$ has a plus in front of it, so add it." }, { v: "120", say: "They're added, not multiplied." }, { v: "27", say: "The $4x$ stays by itself. Add only the numbers." }],
       walk: [{ say: "They both have a plus, so add them.", tex: "15 + 8", show: lit("ts1", "t1", "ts3", "t3") }],

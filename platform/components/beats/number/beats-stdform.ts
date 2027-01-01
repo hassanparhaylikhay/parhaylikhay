@@ -453,7 +453,7 @@ const BACK: Beat[] = [
       walk: [{ say: "The point hops $4$ places left, a $0$ in front for each.", show: lit("qn") }],
       then: S => { const it = S.strip?.items.find(i => i.id === "c"); if (it) { it.note = "= 0.0002"; it.noteCol = QUIET } },
     }),
-    ask("s22-d", "And $2 \\times 10^{-2}$?", S => { alone(S); room(S, true, 2.4); strip(S, S22_ITEMS.map(i => (i.id === "c" ? { ...i, note: "= 0.0002", noteCol: QUIET } : i))) }, {
+    ask("s22-d", "Now, what is $2 \\times 10^{-2}$ as an ordinary number?", S => { alone(S); room(S, true, 2.4); strip(S, S22_ITEMS.map(i => (i.id === "c" ? { ...i, note: "= 0.0002", noteCol: QUIET } : i))) }, {
       answer: 0.02, dec: true, max: 8, typed: "0.02",
       form: (_S, box) => row([sfNode("r", 2, -2, { acol: BLUE, ncol: PINK }), eq(), box]),
       slips: [{ v: "200", say: "The power is negative, so the number is small." }],

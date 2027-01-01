@@ -165,7 +165,7 @@ const BRK: Beat[] = [
     form: (_S, box) => lines("w", bracketed(B3), shared(B3), row([op("e", "="), box, atom("rg", "\\phantom{y^{12}}")])),
     walk: [{ say: "Three $2$s multiplied.", show: lit("s0", "q0") }],
   }),
-  indexAsk("pb-ind", "And $(y^4)^3$?", (_S, box) => lines("w", bracketed(B3), shared(B3), row([op("e", "="), row([atom("rn", "8"), box], 0.04)])), "y", 12, {
+  indexAsk("pb-ind", "Now $(y^4)^3$. Write it as one power of $y$.", (_S, box) => lines("w", bracketed(B3), shared(B3), row([op("e", "="), row([atom("rn", "8"), box], 0.04)])), "y", 12, {
     slips: [{ v: "7", say: "A power of a power multiplies, $4 \\times 3$." }],
     walk: [{ say: "It's $y^4$, three times over.", show: lit("s1", "q1") }],
   }),

@@ -568,7 +568,7 @@ const COMPOUND_X: Beat[] = [
       ],
       then: S => twoCols({ sam: true, samTop: true })(S),
     }),
-    ask("x9-n", "And Nina, with simple interest?", S => { keys(S); twoCols({ sam: true, samTop: true, nina: true })(S) }, {
+    ask("x9-n", "How much does Nina have, with simple interest?", S => { keys(S); twoCols({ sam: true, samTop: true, nina: true })(S) }, {
       ...CALC, answer: NINA, dp: 2, check: cents(NINA), form: moneyLine("Nina"),
       slips: [{ v: "142.5", say: "That's her interest. Add it to the $\\text{\\textdollar}1500$." }],
       walk: [

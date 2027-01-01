@@ -219,7 +219,7 @@ const STEEP: Beat[] = [
     then: S => { onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9, lit: "run" })]); speak(S, "This is called the *run*.") },
     walk: [{ say: "Count the squares along the blue arrow.", show: S => onAB(S, [stepAB("rc", [1, 1], [5, 1], { count: 0.5, at: 0 })]) }],
   }),
-  ask("s-rise", "Then how far up is it to $B$?", S => { keys(S); onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("u", [5, 1], [5, 3], { at: 0.4 })]) }, {
+  ask("s-rise", "From there, how far up is it to $B$?", S => { keys(S); onAB(S, [stepAB("r", [1, 1], [5, 1], { runTex: "4", at: -9 }), stepAB("u", [5, 1], [5, 3], { at: 0.4 })]) }, {
     answer: 2, calc: true, wait: 4400,
     form: (_S, box) => row([atom("ul", W("up")), op("ue", "="), box]),
     above: () => row([atom("rl", W("run")), op("re", "="), atom("rv", X(4))]),
@@ -244,7 +244,7 @@ const STEEP: Beat[] = [
       { say: `Or take $A$'s $${X(1)}$ from $B$'s $${X(7)}$.` },
     ],
   }),
-  ask("s-arise", "And the rise?", S => {
+  ask("s-arise", "How long is the rise now?", S => {
     keys(S); B({ pts: [A11(), ptB(7, 5)], lines: [thru("l", "A", "B", { at: -9 })], tris: [stepPts("t", "A", "B", { fill: true, at: -9, lit: "rise", runTex: "6" })] })(S)
   }, {
     answer: 4, calc: true,
@@ -538,7 +538,7 @@ const FROM_Q: Beat[] = [
       slips: [{ v: "6", say: `From $${Y(4)}$ down to $${Y(-2)}$ is going down, so the rise is negative.` }, { v: "2", say: "$-2 - 4$ is $-6$. Going from $4$ down to $-2$ passes $0$." }, { v: "−2", say: `That is $B$'s $y$. The rise starts level with $A$, at $${Y(4)}$.` }],
       walk: [{ say: `$B$ is at $y = ${Y(-2)}$ and $A$ is at $y = ${Y(4)}$.`, show: S => { q11({ tris: [stepAB("u", [5, 4], [5, -2], { count: 0.4, at: 0.2 })] })(S) } }, { say: "Take $A$'s $y$ from $B$'s, which is $-2 - 4$.", tex: `${Y("-2 - 4")}` }],
     }),
-    ask("x4-run", "And the run from $A$ to $B$?", S => { keys(S); q11({ tris: [stepPts("t", "A", "B", { riseTex: "-6", at: -9 })] })(S) }, {
+    ask("x4-run", "Now work out the run from $A$ to $B$.", S => { keys(S); q11({ tris: [stepPts("t", "A", "B", { riseTex: "-6", at: -9 })] })(S) }, {
       answer: 3, calc: true, neg: true, dec: true,
       form: (_S, box) => row([atom("rl", W("run")), op("re", "="), box]),
       above: () => ln("uu", "rise", "-2", "4", "-6", PINK),
@@ -602,18 +602,18 @@ const big2 = (o: Partial<Tri> = {}): Tri => stepAB("b2", [5, 2], [9, -1], { runT
 
 const MISSING: Beat[] = [
   ...inQuestion(Q8B, [
-    qIntro("x7-intro", S => { keys(S); Q8({ pts: q8Pts() })(S) }),
+    qIntro("x7-intro", S => { keys(S); Q8({ pts: q8Pts() })(S) }, { say: "Here is part (b) of an earlier question. Read it first." }),
     watch("x7-line", `$C$ has $y = ${Y(-1)}$, so it is somewhere on this line.`, S => { keys(S); Q8({ pts: q8Pts(), lines: [yLine()] })(S) }, 4.4),
     watch("x7-mean", "A gradient of $-2$ means $2$ down for every $1$ across.", S => { keys(S); Q8({ pts: q8Pts(), lines: [yLine(false)], tris: [st1({ at: 0.4 })] })(S) }, 4.8),
-    tapGraph("x7-s1", "Tap where one step from $B$ lands.", S => { keys(S); Q8({ pts: q8Pts(), lines: [yLine(false)], tap: "grid", want: ["5,1"] })(S) }, {
-      check: (_S, h) => (h.x === 5 && h.y === 1 ? true : h.x === 6 && h.y === 1 ? "That is $2$ across. One step is $1$ across and $2$ down." : h.x === 5 && h.y === 2 ? "That is only $1$ down. Each step goes $2$ down." : `From $B$, go $1$ across and $2$ down.`),
+    tapGraph("x7-s1", "Move $1$ right from $B$. Tap where the line is.", S => { keys(S); Q8({ pts: q8Pts(), lines: [yLine(false)], tap: "grid", want: ["5,1"] })(S) }, {
+      check: (_S, h) => (h.x === 5 && h.y === 1 ? true : h.x === 6 && h.y === 1 ? "That is $2$ right. Move only $1$ right, then $2$ down." : h.x === 5 && h.y === 2 ? "That is only $1$ down. The line goes $2$ down each time." : `From $B$, go $1$ right and $2$ down.`),
       then: S => { Q8({ pts: [...q8Pts(), dot("k1", 5, 1, { col: YELLOW })], lines: [yLine(false)], tris: [st1({ at: 0 })] })(S) },
       walk: [{ say: "From $B$, go $1$ across to the right." }, { say: "Then $2$ down." }],
     }),
-    tapGraph("x7-s2", "And where does the next step land?", S => { keys(S); Q8({ pts: [...q8Pts(), dot("k1", 5, 1, { col: YELLOW })], lines: [yLine(false)], tris: [st1({ at: -9 })], tap: "grid", want: ["6,-1"] })(S) }, {
-      check: (_S, h) => (h.x === 6 && h.y === -1 ? true : "From the last step, go $1$ across and $2$ down again."),
+    tapGraph("x7-s2", "Now move $1$ right from there. Tap where the line is.", S => { keys(S); Q8({ pts: [...q8Pts(), dot("k1", 5, 1, { col: YELLOW })], lines: [yLine(false)], tris: [st1({ at: -9 })], tap: "grid", want: ["6,-1"] })(S) }, {
+      check: (_S, h) => (h.x === 6 && h.y === -1 ? true : "From the yellow point, go $1$ right and $2$ down again."),
       then: S => { Q8({ pts: [...q8Pts(), dot("k1", 5, 1, { col: YELLOW }), dot("C", 6, -1, { tex: "C", side: "se", col: YELLOW })], lines: [yLine(false), lineAB("bc", [4, 3], [6, -1], { at: 0.3 })], tris: [st1({ at: -9 }), st2({ at: 0 })] })(S) },
-      walk: [{ say: "From the yellow point, $1$ across and $2$ down." }],
+      walk: [{ say: "From the yellow point, go $1$ right and $2$ down." }],
     }),
     ask("x7-p", "$C$ is at $(p, -1)$. So what is $p$?", S => { keys(S); Q8({ pts: [...q8Pts(), dot("C", 6, -1, { tex: "C", side: "se", col: YELLOW, ring: YELLOW })], lines: [yLine(false), lineAB("bc", [4, 3], [6, -1], { at: -9 })], tris: [st1({ at: -9 }), st2({ at: -9 })] })(S) }, {
       answer: 6, calc: true,

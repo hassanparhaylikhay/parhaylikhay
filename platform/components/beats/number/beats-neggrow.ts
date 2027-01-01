@@ -85,7 +85,7 @@ const COUNT = "Count from the centre to the ring first."
 const DRAW: Beat[] = [
   plot("d-one", "Now a whole shape. The scale factor is $-2$. Tap where the corner with the ring goes.", on(F({ shapes: [{ id: "a", pts: T1, name: "A" }], pin: { at: D1, kind: "lamp" } })), {
     from: T1, to: grown(D1, -2, T1), name: "B", guide: true, other: COUNT, slips: wrongGrows(D1, -2), walk: growWalk(T1, D1, -2),
-    each: eachGrows(T1, D1, -2, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : `Yes. ${became(D1, T1[0], -2)}. Now the next corner.`) }),
+    each: eachGrows(T1, D1, -2, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : `Yes. ${became(D1, T1[0], -2)}. Now tap where the next corner goes.`) }),
     then: lightChecks(T1, D1, -2, "It lands on your drawing. So every corner is right."), wait: 7400,
   }),
   plot("d-own", "Now do this one on your own. The scale factor is $-\\tfrac{1}{2}$. Tap where the three corners go.", on(F({ shapes: [{ id: "a", pts: T2, name: "A" }], pin: { at: D2, kind: "lamp" } })), {
@@ -158,7 +158,7 @@ const EXAM: Beat[] = [
     tapSpots("x2-c", "First, tap the centre of the enlargement.", on(G2({ shapes: E2S })), { spots: [E2C], why: (_S, p) => `That is $(${nm(p[0])}, ${nm(p[1])})$. We want $(0, 3)$.`, then: S => { lampAt(S, E2C); speak(S, "Yes. Triangle $C$ will be on the other side of it.") }, wait: 3400 }),
     plot("x2-b", "Tap where the corner with the ring goes.", on(G2({ shapes: E2S, pin: { at: E2C, kind: "lamp" } })), {
       from: E2, to: grown(E2C, -2, E2), name: "C", guide: true, other: COUNT, slips: wrongGrows(E2C, -2), walk: growWalk(E2, E2C, -2),
-      each: eachGrows(E2, E2C, -2, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : `Yes. ${became(E2C, E2[0], -2)}. Now the next corner.`) }),
+      each: eachGrows(E2, E2C, -2, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : `Yes. ${became(E2C, E2[0], -2)}. Now tap where the next corner goes.`) }),
       then: lightChecks(E2, E2C, -2, "It lands on your drawing, so triangle $C$ is right."), wait: 7400,
     }),
   ], { short: "(b) Triangle $A$ is mapped onto triangle $C$ by an enlargement with centre $(0, 3)$ and scale factor $-2$.\nOn the grid, draw triangle $C$." }),

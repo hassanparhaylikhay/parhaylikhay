@@ -34,6 +34,6 @@ playNumber("coordinates-and-gradient", "play-gradient", {
   "f-run": async c => { await c.slip("6", /where B is/); await c.solve("f-run") },
   "x4-rise": async c => { await c.slip("6", /negative/); await c.solve("x4-rise") },
   "x5-grad": async c => { await c.slip("12/4", /6 \+ 2/); await c.solve("x5-grad") },
-  "x7-s1": async c => { await c.tapGraphAt(6, 1); await c.noteLike(/2 across/, "two across"); await c.solve("x7-s1") },
+  "x7-s1": async c => { await c.tapGraphAt(6, 1); await c.noteLike(/Move only 1 right/, "two across"); await c.solve("x7-s1") },
   "x8-p": async c => { await c.slip("8", /add the 1/); await c.solve("x8-p") },
 })

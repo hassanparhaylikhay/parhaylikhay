@@ -9,6 +9,10 @@
  *   last    the last box first (by the arrows): it is green with the others still empty
  *   wrong   a wrong number in the first box never turns green, and the right one typed after it does
  *
+ * A point of the student's own choosing is judged as a pair (`together`), as
+ * no number is right or wrong until the other one is there: it only has to
+ * wait for both, and turn green then.
+ *
  *   node tests/lessons/green.mjs            all lessons
  *   node tests/lessons/green.mjs seq prop   some of them
  */
@@ -51,6 +55,16 @@ for (const f of files) {
     if (!S) return
     asked++
     const where = `${f} ${b.id}`, want = S.input.typed.split("\n"), n = want.length
+    if (S.input.together) {
+      const inp = S.input
+      boxes += n
+      for (let i = 0; i < n; i++) {
+        type(S, want[i]); typeKey(S, "go")
+        if (i < n - 1 && inp.state !== "idle") bad.push(`${where}: box ${i + 1} should wait for the other (${inp.state})`)
+      }
+      if (inp.state === "idle" || inp.state === "wrong") bad.push(`${where}: ${want.join(", ")} should be taken (${inp.state}${S.note ? `; ${S.note.text}` : ""})`)
+      return
+    }
     // one after another
     for (let i = 0; i < n; i++) {
       const inp = S.input

@@ -176,23 +176,23 @@ const EXAM: Beat[] = [
   // s25_23 Q8
   ...inQuestion("8 A bag contains $4$ black tiles and $6$ white tiles.\nA tile is chosen at random from the bag and is then replaced.\nA second tile is then chosen at random.\n(a) Complete the tree diagram.\n(b) Work out the probability that both tiles are white.", [
     qIntro("x3-intro", on(tree(X3, { has: none })), { say: "Try this one on your own.", after: 8 }),
-    ...tracked("filling in a tree", [fillTree("x3-fill", "Part (a).", X3, SIX, {
+    ...tracked("filling in a tree", [fillTree("x3-fill", "Part (a). Complete the tree diagram.", X3, SIX, {
       has: none, why: (k, v) => (k.length > 1 && [3 / 9, 4 / 9, 5 / 9, 6 / 9].some(q => Math.abs(q - v) < 1e-9) ? BACK : null),
       walk: [show("How many tiles are in the bag altogether?"), show("The first tile is replaced, so the bag is the same again.")],
     })]),
-    ...tracked("multiplying along a path", [askTree("x3-p", "Part (b).", X3, [3], { lead: P("both white") })]),
+    ...tracked("multiplying along a path", [askTree("x3-p", "Part (b). Find the probability that both are white.", X3, [3], { lead: P("both white") })]),
   ], { shorts: parts({ "x3-fill": "$4$ black tiles and $6$ white tiles.\nA tile is chosen at random from the bag and is then replaced. A second tile is then chosen at random.\n(a) Complete the tree diagram.", "x3-p": "(b) Work out the probability that both tiles are white." }) }),
   // s24_21 Q11(a)
   ...inQuestion("11 (a) On any day in January, the probability the temperature at a weather station is above $14^\\circ\\text{C}$ is $0.35$.\n(i) There are $31$ days in January.\nFind the number of days in January when you would expect the temperature to be above $14^\\circ\\text{C}$.\n(ii) The temperature on two consecutive days in January is recorded.\n(a) Complete the tree diagram.\n(b) Find the probability that the temperature is above $14^\\circ\\text{C}$ on both days.\n(c) Find the probability that the temperature is above $14^\\circ\\text{C}$ on only one of the two days.", [
     qIntro("x4-intro", on(tree(X4, { has: only("0", "00") })), { say: "Try this one on your own too.", after: 10 }),
-    ...tracked("an expected number", [ask("x4-n", "Part (i).", typing(tree(X4, { has: only("0", "00") })), {
+    ...tracked("an expected number", [ask("x4-n", "Part (i). How many days above $14^\\circ\\text{C}$ do you expect?", typing(tree(X4, { has: only("0", "00") })), {
       answer: 11, lead: "\\text{days}", calc: true, dec: true, dp: 2,
       check: (_S, v) => (v === 10 || v === 11 ? { v: "right" } : Math.abs(v - 10.85) < 0.051 ? { v: "notyet", say: "That's right. Now, how many whole days is that?" } : { v: "wrong", say: Math.abs(v - 20.15) < 0.2 || v === 20 ? "That is how many days are $14^\\circ\\text{C}$ or below." : "Multiply the number of days by the probability." }),
       walk: [show("There are $31$ days, and the probability is $0.35$ for each."), show("Multiply the two numbers.")],
     })]),
-    ...tracked("filling in a tree", [fillTree("x4-fill", "Part (ii)(a).", X4, ["1", "01", "10", "11"], { has: only("0", "00"), walk: [show("It is above $14^\\circ\\text{C}$ or it isn't, so the two add up to $1$.")] })]),
-    ...tracked("multiplying along a path", [askTree("x4-p", "Part (ii)(b).", X4, [0], { lead: P("both days") })]),
-    ...tracked("adding the paths", [askTree("x4-q", "Part (ii)(c).", X4, [1, 2], { lead: P("only one day"), more: "Which other path has only one day above $14^\\circ\\text{C}$?" })]),
+    ...tracked("filling in a tree", [fillTree("x4-fill", "Part (ii)(a). Complete the tree diagram.", X4, ["1", "01", "10", "11"], { has: only("0", "00"), walk: [show("It is above $14^\\circ\\text{C}$ or it isn't, so the two add up to $1$.")] })]),
+    ...tracked("multiplying along a path", [askTree("x4-p", "Part (ii)(b). Find the probability of two days above $14^\\circ\\text{C}$.", X4, [0], { lead: P("both days") })]),
+    ...tracked("adding the paths", [askTree("x4-q", "Part (ii)(c). Find the probability of only one day above $14^\\circ\\text{C}$.", X4, [1, 2], { lead: P("only one day"), more: "Which other path has only one day above $14^\\circ\\text{C}$?" })]),
   ], { shorts: parts({ "x4-n": "The probability the temperature is above $14^\\circ\\text{C}$ is $0.35$.\n(i) There are $31$ days in January. Find the number of days in January when you would expect the temperature to be above $14^\\circ\\text{C}$.", "x4-fill": "(ii) The temperature on two consecutive days in January is recorded.\n(a) Complete the tree diagram.", "x4-p": "(b) Find the probability that the temperature is above $14^\\circ\\text{C}$ on both days.", "x4-q": "(c) Find the probability that the temperature is above $14^\\circ\\text{C}$ on only one of the two days." }) }),
   // s19_11 Q18
   ...inQuestion("18 Jim plays for his local football team.\nThe probability that Jim plays in the next match is $0.7$.\nIf Jim plays in the match, the probability of his team winning is $0.8$.\nIf Jim does not play in the match, the probability of his team winning is $0.6$.\n(a) Complete the tree diagram.\n(b) Calculate the probability that Jim's team wins their next match.", [
@@ -210,9 +210,9 @@ const EXAM: Beat[] = [
   // s11_11 Q21
   ...inQuestion("21 Kelvin chooses a pair of trousers and a shirt to wear for college.\nHe chooses grey trousers or black trousers.\nHe chooses a red shirt or a yellow shirt.\nThe probability that he chooses grey trousers is $\\frac{1}{3}$.\nThe probability that he chooses a red shirt is $\\frac{4}{5}$.\nHis choice of shirt is independent of his choice of trousers.\n(a) Complete the tree diagram.\n(b) What is the probability that Kelvin chooses grey trousers and a red shirt?\n(c) What is the probability that Kelvin does *not* choose either black trousers or a red shirt?", [
     qIntro("x6-intro", on(tree(X6, { has: none })), { say: "Try this one on your own.", after: 11 }),
-    ...tracked("filling in a tree", [fillTree("x6-fill", "Part (a).", X6, SIX, { has: none, walk: [show("The first branches are for the trousers."), show("The second branches are for the shirt, whatever the trousers are.")] })]),
-    ...tracked("multiplying along a path", [askTree("x6-p", "Part (b).", X6, [0], { lead: P("grey and red") })]),
-    ...tracked("reading what a question asks", [askTree("x6-q", "Part (c).", X6, [1], {
+    ...tracked("filling in a tree", [fillTree("x6-fill", "Part (a). Complete the tree diagram.", X6, SIX, { has: none, walk: [show("The first branches are for the trousers."), show("The second branches are for the shirt, whatever the trousers are.")] })]),
+    ...tracked("multiplying along a path", [askTree("x6-p", "Part (b). Find the probability of grey, then red.", X6, [0], { lead: P("grey and red") })]),
+    ...tracked("reading what a question asks", [askTree("x6-q", "Part (c). Read it slowly, then find the probability.", X6, [1], {
       lead: P("not black, not red"), slips: [{ v: "14÷15", say: "That is when he *does* choose one of them." }, { v: "11÷15", say: "That only leaves out grey with red. Which path has no black and no red?" }],
       other: "Which path has no black trousers and no red shirt?", walk: [show("He doesn't choose black trousers, so they are grey."), show("He doesn't choose a red shirt, so it is yellow.", tree(X6, { lit: [1], wide: true })), show("Multiply the two numbers on that path.")],
     })]),
@@ -220,13 +220,13 @@ const EXAM: Beat[] = [
   // w20_12 Q15
   ...inQuestion("15 Two bags contain beads.\nThe first bag contains $7$ beads, of which $3$ are red and $4$ are white.\nThe second bag contains $5$ beads, of which $2$ are red and $3$ are blue.\nOne bead is taken, at random, from each bag.\nThe tree diagram is shown below.\nFind the probability that\n(a) both beads are red,\n(b) both beads are white,\n(c) *exactly* one bead is red.", [
     qIntro("x7-intro", on(tree(X7)), { say: "The last one. Do it on your own.", after: 9 }),
-    ...tracked("multiplying along a path", [askTree("x7-p", "Part (a).", X7, [0], { lead: P("both red") })]),
-    ...tracked("something that can't happen", [askP("x7-z", "Part (b).", typing(tree(X7, { wide: true })), {
+    ...tracked("multiplying along a path", [askTree("x7-p", "Part (a). Find the probability that both are red.", X7, [0], { lead: P("both red") })]),
+    ...tracked("something that can't happen", [askP("x7-z", "Part (b). Find the probability that both are white.", typing(tree(X7, { wide: true })), {
       answer: [0, 1], lead: P("both white"), slips: [{ v: "16÷49", say: "The second bead comes from the other bag. Are there white ones in it?" }, { v: "4÷7", say: "That is only the first bead. Can the second one be white?" }],
       other: "Look for a path with white, then white.", walk: [show("The first bead can be white."), show("Are there any white beads in the second bag?")],
       then: S => speak(S, "There are no white beads in the second bag."),
     })]),
-    ...tracked("adding the paths", [askTree("x7-q", "Part (c).", X7, [1, 2], { lead: P("exactly one red"), more: "Which other path has exactly one red?", slips: [{ v: "23÷35", say: "Red, then red has two red beads. Leave that path out." }] })]),
+    ...tracked("adding the paths", [askTree("x7-q", "Part (c). Find the probability that exactly one is red.", X7, [1, 2], { lead: P("exactly one red"), more: "Which other path has exactly one red?", slips: [{ v: "23÷35", say: "Red, then red has two red beads. Leave that path out." }] })]),
   ], { shorts: parts({ "x7-p": "One bead is taken, at random, from each bag.\nFind the probability that\n(a) both beads are red.", "x7-z": "One bead is taken, at random, from each bag.\nFind the probability that\n(b) both beads are white.", "x7-q": "One bead is taken, at random, from each bag.\nFind the probability that\n(c) *exactly* one bead is red." }) }),
 ]
 function near(a: number, b: number) { return Math.abs(a - b) < 1e-9 }

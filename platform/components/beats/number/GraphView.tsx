@@ -2,7 +2,7 @@
 
 import type { Vec } from "../geometry"
 import { type Scene, type Layout, GRID, BLUE, YELLOW, PINK, GREEN, ORANGE, clamp, smooth, drawnBox } from "./scene"
-import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, gapsNow, GONE, bareNow } from "./graph"
+import { type Graph, type GGeom, graphGeom, viewOf, penOf, roadAt, spanBelow, cutX, rulerEnds, rulerCuts, rulerTouches, linePts, ptAt, triEnds, triCount, areaNow, gapsNow, GONE, bareNow, pickNow } from "./graph"
 
 const AXIS = "#888780"
 const MAJOR = "#3b4247"
@@ -159,8 +159,13 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     for (const l of G.lines) {
       const ps = linePts(S, G, l).map(q => P(q[0], q[1]))
       if (ps.length < 2) continue
-      // a line to look at glows under itself (yellow)
-      if (l.glow) lineOut.push(<path key={`lg${l.id}`} d={pathOf(ps)} stroke={YELLOW} strokeWidth={11} strokeOpacity={0.22} strokeLinecap="round" fill="none">{breathe(0.35, 1, "1.6s")}</path>)
+      // a line to look at glows under itself
+      const glow = S.dl[`lg:${l.id}`] ?? 0, green = S.glowCol[l.id] === GREEN
+      if (glow > 0.01) lineOut.push(<g key={`lg${l.id}`} opacity={glow}><path d={pathOf(ps)} stroke={S.glowCol[l.id] ?? YELLOW} strokeWidth={green ? 15 : 11} strokeOpacity={green ? 0.34 : 0.22} strokeLinecap="round" fill="none">{green ? null : breathe(0.35, 1, "1.6s")}</path></g>)
+      // lines to be tapped: each has a soft band that breathes, and the one under the mouse lights up
+      const ask = S.dl[`lt:${l.id}`] ?? 0, over = S.dl[`lh:${l.id}`] ?? 0
+      if (ask > 0.01) lineOut.push(<g key={`lt${l.id}`} opacity={ask * (1 - over)}><path d={pathOf(ps)} stroke={YELLOW} strokeWidth={12} strokeOpacity={0.13} strokeLinecap="round" fill="none">{breathe(0.25, 1, "2.2s")}</path></g>)
+      if (over > 0.01) { const i = S.lineHover?.line === l.id && ps.length > 2 ? S.lineHover.seg : null, hs = i !== null && ps[i + 1] ? [ps[i], ps[i + 1]] : ps; lineOut.push(<path key={`lh${l.id}`} d={pathOf(hs)} stroke={YELLOW} strokeWidth={13} strokeOpacity={0.34 * over} strokeLinecap="round" fill="none" />) }
       // a line the student traces is drawn as far as their finger has taken it
       const traced = G.trace?.line === l.id ? G.trace : null
       const pen = traced ? { e: traced.u } : penOf(S, l, g)
@@ -174,6 +179,13 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
       if (part.length < 2) continue
       for (const i of l.lit ?? []) if (ps[i + 1]) lineOut.push(<path key={`ll${l.id}-${i}`} d={pathOf([ps[i], ps[i + 1]])} stroke={YELLOW} strokeWidth={8} strokeOpacity={0.35} strokeLinecap="round" fill="none">{breathe(0.4, 1, "1.6s")}</path>)
       lineOut.push(<path key={`ln${l.id}`} d={pathOf(part)} stroke={l.col} strokeWidth={l.w ?? 3} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={l.dash ? "7 6" : undefined} />)
+      // lit in green under a point that is on it: the line itself turns green
+      if (glow > 0.01 && green) lineOut.push(<path key={`lc${l.id}`} d={pathOf(part)} stroke={GREEN} strokeWidth={(l.w ?? 3) + 1} strokeOpacity={glow} fill="none" strokeLinecap="round" strokeLinejoin="round" />)
+      // tapped: yellow under the finger, green if it is the one, and dimming again if it is not
+      for (const q of S.linePicks) if (q.line === l.id) {
+        const u = pickNow(S, q), two = ps.length > 2 && ps[q.seg + 1] ? [ps[q.seg], ps[q.seg + 1]] : ps, col = q.ok ? GREEN : YELLOW
+        if (u > 0.01) lineOut.push(<g key={`pk${l.id}-${q.seg}`} opacity={u}><path d={pathOf(two)} stroke={col} strokeWidth={15} strokeOpacity={0.32} strokeLinecap="round" fill="none" /><path d={pathOf(two)} stroke={col} strokeWidth={(l.w ?? 3) + 2} strokeLinecap="round" strokeLinejoin="round" fill="none" /></g>)
+      }
       if (pen.e < 1) { const tip = part[part.length - 1]; lineOut.push(<circle key={`lp${l.id}`} cx={tip[0]} cy={tip[1]} r={traced ? 7 : 4.5} fill={traced ? YELLOW : l.col}>{traced ? breathe(0.5, 1, "1.2s") : null}</circle>) }
     }
     // lines stay inside the graph (a curve that runs off the top stops at its edge); on a plane they run on and fade with the grid
@@ -262,6 +274,7 @@ export default function GraphView({ S, L }: { S: Scene; L: Layout }) {
     for (const q of gaps.values()) { const a = P(q.x, q.y), b = P(q.x, q.on); out.push(<line key={`gap${q.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={q.up >= 0 ? BLUE : ORANGE} strokeWidth={1.8} strokeOpacity={0.55} />) }
     // points: dots, or crosses as the papers mark them
     for (const q of G.pts) {
+      if (q.unseen) continue
       const fly = q.from !== undefined && g.table ? smooth(clamp((S.time - q.t0) / 0.9, 0, 1)) : 1
       const u = q.from !== undefined && g.table ? (S.time >= q.t0 ? 1 : 0) : clamp((S.time - q.t0) / 0.4, 0, 1)
       if (u <= 0) continue

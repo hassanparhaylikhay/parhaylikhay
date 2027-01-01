@@ -158,7 +158,7 @@ const DRAW: Beat[] = [
     notes: { 1: "Look at the scale. It goes up in twos all the way.", 2: "All four colours have a bar." },
     rightNote: "The wide bar makes white cars look like more than they are.", after: 4600,
   }),
-  pickBeat("dr-wrong2", "And what is wrong with this one?", S => { byIt(S); table2("Colour", CARS.names, i => CARN[i])(S); bars(UNEVEN, [6, 8, 4, 5])(S) }, {
+  pickBeat("dr-wrong2", "Here is one more drawing of it. What is wrong this time?", S => { byIt(S); table2("Colour", CARS.names, i => CARN[i])(S); bars(UNEVEN, [6, 8, 4, 5])(S) }, {
     options: WRONGS, answer: 1,
     notes: { 0: "These bars are all as wide as each other. Read the numbers up the side.", 2: "All four colours have a bar. Read the numbers up the side." },
     rightNote: "It goes $0, 2, 4, 6$ and then $9, 12$. Every step has to be worth the same.", after: 5000,

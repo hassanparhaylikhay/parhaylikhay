@@ -92,7 +92,7 @@ const THREE: Beat[] = [
     next: "Could the blue one come in another place?", says: "The blue one can be first, second or third, so there are $3$ ways.", wait: 4200,
   }),
   fillWays("t-f1", "Fill in the top line. Every counter that comes out stays out.", W3, ONE_OF_3, [[0, 0], [0, 1], [0, 2]], { has: none, walk: [show("There are $9$ counters, then $8$, then $7$."), show("Each time, count how many of that colour are left.")] }),
-  fillWays("t-f2", "Now the second line.", W3, ONE_OF_3, [[1, 0], [1, 1], [1, 2]], { has: r => r === 0, sums: [0, 1], says: "The tops are $4$, $5$ and $4$ again, so it comes to the same.", walk: [show("There are $9$ counters, then $8$, then $7$."), show("Each time, count how many of that colour are left.")], wait: 4800 }),
+  fillWays("t-f2", "Now fill in the second line.", W3, ONE_OF_3, [[1, 0], [1, 1], [1, 2]], { has: r => r === 0, sums: [0, 1], says: "The tops are $4$, $5$ and $4$ again, so it comes to the same.", walk: [show("There are $9$ counters, then $8$, then $7$."), show("Each time, count how many of that colour are left.")], wait: 4800 }),
   askWays("t-sum", "The third line is the same again. What is the probability of exactly one blue?", W3, ONE_OF_3, { shown: true, lead: P("exactly one"), says: "All three ways are equal, so $3 \\times \\tfrac{80}{504}$ gives it too.", walk: [show("Each line is one way to get exactly one blue."), show("Add the three lines.")], wait: 4400 }),
 ]
 
@@ -152,7 +152,7 @@ const EXAM: Beat[] = [
   // s22_12 Q22(b)
   ...inQuestion("22 A bag contains these $9$ letter tiles.\n(b) Nur now takes two of the $9$ letter tiles at random without replacement.\nFind the probability that both tiles show the same letter.", [
     qIntro("x4-intro", on(cards([..."ISOSCELES"])), { say: "Try this one on your own too.", after: 8 }),
-    ...tracked("“the same letter”", [askWays("x4-p", "Part (b).", X4, [[1, 1], [4, 4]], {
+    ...tracked("“the same letter”", [askWays("x4-p", "Part (b). Find the probability of the same letter twice.", X4, [[1, 1], [4, 4]], {
       lead: P("same letter"), more: "Which other letter is there more than once?", other: "Which letters are there more than once? Work out one of them first.",
       walk: [show("Only a letter that is there more than once can come twice."), show("One way is S, then S. The other one is E, then E."), show("Work out each one, then add.")],
     })]),
@@ -170,7 +170,7 @@ const EXAM: Beat[] = [
   // w24_21 Q11(c)
   ...inQuestion("11 Mia has $25$ shapes.\nShe uses their properties to sort them into groups.\nThe table shows the number of shapes in each group.\n(c) Mia takes three of the $25$ shapes at random without replacement.\nFind the probability that only one of the shapes is a triangle with line symmetry.", [
     qIntro("x6-intro", on(shapes()), { say: "Now one like it, on your own.", after: 10 }),
-    ...tracked("three picks", [askWays("x6-p", "Part (c).", X6, ONE_OF_3, {
+    ...tracked("three picks", [askWays("x6-p", "Part (c). Read it slowly, then find the probability.", X6, ONE_OF_3, {
       board: shapes(), lead: P("only one"), more: "Could that shape come in another place?", slips: [{ v: "4÷25", say: "That is for one shape. She takes three." }],
       other: "How many are triangles with line symmetry, and how many are not? Work out one way first.",
       walk: [show("$4$ of the $25$ shapes are triangles with line symmetry.", shapes(true)), show("So the other $21$ are not."), show("Work out one of those, then two of the others."), show("It can come first, second or third, so there are $3$ ways.")],
@@ -179,7 +179,7 @@ const EXAM: Beat[] = [
   // s18_21 Q4(b)
   ...inQuestion("4 Twelve lettered tiles spelling the word TRIGONOMETRY are placed inside a bag.\n(b) All the tiles are placed back in the bag, a tile is then taken at random and placed on the table.\nA second tile is taken at random and placed to the right of the first tile.\nA third tile is taken at random and placed to the right of the second tile.\nFind the probability that, in the order the tiles were placed on the table, they spell GET.", [
     qIntro("x7-intro", on(cards([..."TRIGONOMETRY"])), { say: "Try this one on your own. Think about the order.", after: 11 }),
-    ...tracked("when the order matters", [askWays("x7-p", "Part (b).", X7, [[3, 7, 0]], {
+    ...tracked("when the order matters", [askWays("x7-p", "Part (b). Find the probability that they spell GET.", X7, [[3, 7, 0]], {
       lead: P("\\text{GET}"), slips: [{ v: "1÷1320", say: "Look at the tiles again. There are two T's." }, { v: "12÷1320", say: "They have to come in this order, so there is only one way." }, { v: "6÷1320", say: "They have to come in this order, so there is only one way." }],
       other: "First comes G, then E, then T. How many tiles are left each time?", walk: [show("The first tile has to be G. There is one G."), show("Then E, with $11$ tiles left. Then T, with $10$ left."), show("There are two T's. Multiply the three probabilities.")],
       says: "The order is fixed, so there is only one way.", wait: 3800,
@@ -189,10 +189,10 @@ const EXAM: Beat[] = [
   ...inQuestion("19 A group of $22$ students are asked if they study Economics $(E)$ or History $(H)$.\nThe Venn diagram shows the results.\n(a) Write down the number of students who study both Economics and History.\n(b) Find $n(E \\cap H')$.\n(c) Three of the students from the group are selected at random.\nFind the probability that they all study History.", [
     qIntro("x8-intro", on(study()), { say: "The last one. Do it on your own.", after: 11 }),
     ...tracked("reading a Venn diagram", [
-      ask("x8-a", "Part (a).", typing(study()), { answer: 5, lead: "\\text{both}", slips: [{ v: "16", say: "That is everyone who studies at least one. Look only where the circles overlap." }], other: "Look at the part that is inside both circles.", walk: [show("It is the part in the middle.", study([3]))], then: study([3]) }),
-      ask("x8-b", "Part (b).", typing(study()), { answer: 7, lead: "n(E \\cap H')", slips: [{ v: "12", say: "$5$ of those study History as well. $H'$ means not in $H$." }, { v: "13", say: "That counts everyone who is not in $H$. They have to be in $E$ too." }], other: "They are in $E$, but not in $H$.", walk: [show("$H'$ is everyone who is not in $H$."), show("So it is inside $E$, but outside $H$.", study([1]))], then: study([1]) }),
+      ask("x8-a", "Part (a). How many students study both subjects?", typing(study()), { answer: 5, lead: "\\text{both}", slips: [{ v: "16", say: "That is everyone who studies at least one. Look only where the circles overlap." }], other: "Look at the part that is inside both circles.", walk: [show("It is the part in the middle.", study([3]))], then: study([3]) }),
+      ask("x8-b", "Part (b). Find $n(E \\cap H')$.", typing(study()), { answer: 7, lead: "n(E \\cap H')", slips: [{ v: "12", say: "$5$ of those study History as well. $H'$ means not in $H$." }, { v: "13", say: "That counts everyone who is not in $H$. They have to be in $E$ too." }], other: "They are in $E$, but not in $H$.", walk: [show("$H'$ is everyone who is not in $H$."), show("So it is inside $E$, but outside $H$.", study([1]))], then: study([1]) }),
     ]),
-    ...tracked("three picks", [askWays("x8-c", "Part (c).", X8, [[0, 0, 0]], {
+    ...tracked("three picks", [askWays("x8-c", "Part (c). Find the probability that all $3$ study History.", X8, [[0, 0, 0]], {
       board: study(), lead: P("all History"), slips: [{ v: "24÷9240", say: "Some of them study both. They count for History too." }, { v: "9÷22", say: "That is for one student. Three are selected." }],
       other: "How many students are in $H$ altogether? Then there is one fewer each time.", walk: [show("Everyone inside $H$ studies History. That is $5 + 4 = 9$.", study([3, 2])), show("The same student can't be selected twice, so there is one fewer each time."), show("Multiply the three probabilities.")],
       then: study([3, 2]),

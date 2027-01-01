@@ -98,7 +98,7 @@ const CLOCK: Beat[] = [
       { say: "The minutes stay the same.", show: S => { const l = S.hops?.lines[0]; if (l) l.marks = [15] } },
     ],
   }),
-  askBoxes("tc-940", "And $9.40$ a.m.?", S => { keys(S); day(S, { pm: true }) }, {
+  askBoxes("tc-940", "What is $9.40$ a.m. on the 24-hour clock?", S => { keys(S); day(S, { pm: true }) }, {
     n: 2, shape: "time", typed: "9\n40", answer: 940,
     check: (S2, v) => byMinutes(hm(9, 40), [{ h: 21, m: 40, say: "a.m. is before midday. Nothing is added." }])(S2, v),
     form: clockBoxes,
@@ -140,7 +140,7 @@ const HOWLONG: Beat[] = [
     ],
     then: S => film(S, 2),
   }),
-  ask("hl-3", "And from $21\\,00$ to $21\\,20$?", S => { keys(S); film(S, 2) }, {
+  ask("hl-3", "From $21\\,00$ to $21\\,20$ is how many minutes?", S => { keys(S); film(S, 2) }, {
     answer: 20, form: (_S, box) => row([box, atom("qm", words(" min"))]),
     walk: [
       { say: "Both times are in the same hour.", show: S => { const l = S.hops?.lines[0]; if (l) l.marks = [hm(21, 0), F1] } },

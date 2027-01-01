@@ -106,12 +106,12 @@ const COUNT = "Count from the centre to the ring first."
 const DRAW: Beat[] = [
   plot("d-one", "Now a whole shape. The scale factor is $2$. Tap where the corner with the ring goes.", on(F({ shapes: [{ id: "a", pts: T1, name: "A" }], pin: { at: D1, kind: "lamp" } })), {
     from: T1, to: grown(D1, 2, T1), name: "B", guide: true, other: COUNT, slips: wrongGrows(D1, 2), walk: growWalk(T1, D1, 2),
-    each: eachGrows(T1, D1, 2, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : `Yes. ${became(D1, T1[0], 2)}. Now the next corner.`) }),
+    each: eachGrows(T1, D1, 2, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : `Yes. ${became(D1, T1[0], 2)}. Now tap where the next corner goes.`) }),
     then: lightChecks(T1, D1, 2, "It lands on your drawing. So every corner is right."), wait: 7400,
   }),
   plot("d-on", "Here one corner of $A$ is the centre. The scale factor is $3$. Where does that corner go?", on(F({ shapes: [{ id: "a", pts: T2, name: "A" }], pin: { at: D2, kind: "lamp" } })), {
     from: T2, to: grown(D2, 3, T2), name: "B", guide: true, other: COUNT, slips: wrongGrows(D2, 3), walk: growWalk(T2, D2, 3, 1),
-    each: eachGrows(T2, D2, 3, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : "The centre never moves, so that corner stays where it is. Now the next one.") }),
+    each: eachGrows(T2, D2, 3, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : "The centre never moves, so that corner stays where it is. Now the next one.") }),
     then: lightChecks(T2, D2, 3, "It lands on your drawing. $A$ is inside $B$ this time."), wait: 7400,
   }),
   plot("d-own", "Now do this one on your own. The scale factor is $2$. Tap where the three corners go.", on(F({ shapes: [{ id: "a", pts: T3, name: "A" }], pin: { at: D3, kind: "lamp" } })), {
@@ -183,7 +183,7 @@ const TELL: Beat[] = [
     then: S => { lampAt(S, V1); act(S, grow(V1, 2), U1, S2 => { fits(S2, landed(S2)); speak(S2, "Yes. The centre is $(-4, 3)$.") }, { wait: 0.8, dur: 2 }) }, wait: 6200,
   }),
   describe("t-one", "Now describe one fully. What takes $A$ to $B$?", beside(F({ shapes: pair(U2, V2, 3) })), { from: U2, m: grow(V2, 3), end: "The word enlargement, the scale factor and the centre. You need all three." }),
-  describe("t-half", "And this one? Which transformation takes $A$ to $B$?", beside(F({ shapes: pair(U3, V3, 0.5) })), { from: U3, m: grow(V3, 0.5), end: "It lands on $B$. It got smaller, and we still write enlargement." }),
+  describe("t-half", "Here is another one. What takes $A$ to $B$?", beside(F({ shapes: pair(U3, V3, 0.5) })), { from: U3, m: grow(V3, 0.5), end: "It lands on $B$. It got smaller, and we still write enlargement." }),
 ]
 
 // ── exam questions ───────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ const EXAM: Beat[] = [
     tapSpots("x2-c", "First, tap the centre of the enlargement.", on(G2({ shapes: E2S })), { spots: [E2C], why: (_S, p) => `That is $${at(p)}$. We want $(0, -1)$.`, then: S => { lampAt(S, E2C); speak(S, "Yes. Now we count from here to each corner of $A$.") }, wait: 3400 }),
     plot("x2-b", "Tap where the corner with the ring goes.", on(G2({ shapes: E2S, pin: { at: E2C, kind: "lamp" } })), {
       from: E2, to: grown(E2C, 2, E2), name: "C", guide: true, other: COUNT, slips: wrongGrows(E2C, 2), walk: growWalk(E2, E2C, 2),
-      each: eachGrows(E2, E2C, 2, (S, i) => { if (i < 2) speak(S, i ? "And now the last corner." : `Yes. ${became(E2C, E2[0], 2)}. Now the next corner.`) }),
+      each: eachGrows(E2, E2C, 2, (S, i) => { if (i < 2) speak(S, i ? "Now tap where the last corner goes." : `Yes. ${became(E2C, E2[0], 2)}. Now tap where the next corner goes.`) }),
       then: lightChecks(E2, E2C, 2, "It lands on your drawing, so triangle $C$ is right."), wait: 7400,
     }),
   ], { short: "(b) Triangle $A$ is mapped onto triangle $C$ by an enlargement, centre $(0, -1)$ and scale factor $2$.\nDraw triangle $C$." }),

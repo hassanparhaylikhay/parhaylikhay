@@ -1,12 +1,8 @@
 /**
  * Equation of a line (3.2, 3.5), on the number board's coordinate plane.
  *
- * The points of a straight line follow one rule: its equation. A point is
- * on the line exactly when its coordinates fit (put the point in, and both
- * sides agree). In y = mx + c, m is the gradient (the rise for 1 across)
- * and c is where the line crosses the y-axis: the student slides c with
- * one point and turns m with another, one job a frame, and builds lines
- * to order. Drawing a line: start at c, step the gradient, rule through.
+ * The points of a straight line follow one rule: its equation. What that
+ * means, and what m and c do to the line, is lineeq-intro.ts. Drawing a line: start at c, step the gradient, rule through.
  * Rearranging to y = ... (moving terms across) before reading m and c.
  * Upright lines are x = k and flat lines y = k. Finding an equation: the
  * gradient from two points, then c by putting a point in.
@@ -25,33 +21,17 @@
  */
 
 import { applyParts } from "../chapter"
-import { atom, row, op, frac, type ENode } from "../equation"
+import { atom, row, op, frac } from "../equation"
 import { type Scene, BLUE, YELLOW, PINK, GREEN, algValue } from "./scene"
 import type { Vec } from "../geometry"
-import { type Beat, type Walk, look, watch, ask, askAlg, pickBeat, tapGraph, dragPt, crossBeat, inQuestion, qIntro, withSay, stack } from "./kit"
+import { type Beat, type Walk, look, watch, ask, askAlg, pickBeat, tapGraph, crossBeat, inQuestion, qIntro, withSay, stack } from "./kit"
 import { asked, checkUp, lookBack, pictured, practise } from "./open-kit"
 import { speak } from "./openboard"
 import { lineKind, stepPart } from "./openlineq"
 import { wordsKind } from "./openwords"
-import { X, Y, nm, coord, named, plane, keys, open, glowEq, dot, grab, along, upDown, thru, lineAB, lineMC, lineX, seg, stepPts, stepAB, askCoord, askGrad, gradRule, type Pt, type Line, type Tri } from "./coord-kit"
+import { RULE, MC, W, C, show, yEq } from "./lineeq-intro"
+import { X, Y, nm, coord, named, plane, keys, open, glowEq, dot, lineAB, lineMC, lineX, seg, stepPts, stepAB, askCoord, askGrad, gradRule, type Pt, type Line, type Tri } from "./coord-kit"
 
-const W = (t: string) => `\\text{${t}}`
-const C = (t: string | number) => `{\\color{${YELLOW}}${t}}`
-const show = (f: () => ENode) => (S: Scene) => { S.eqFn = () => f(); look(S, ["eq"]) }
-
-/** y = mx + c written out, m pink and c yellow (1x is x, a negative c gets a minus) */
-const yEq = (m: number | string, c: number | string, o: { id?: string; lit?: "m" | "c" } = {}): ENode => {
-  const p = o.id ?? "y"
-  const mt = typeof m === "string" ? m : m === 1 ? "" : m === -1 ? "-" : nm(m)
-  const parts: ENode[] = [atom(`${p}y`, "y"), op(`${p}e`, "=")]
-  if (m !== 0) parts.push(atom(`${p}m`, `${Y(mt)}x`, { pulse: o.lit === "m" }))
-  if (typeof c === "string") { parts.push(op(`${p}s`, "+")); parts.push(atom(`${p}c`, C(c), { pulse: o.lit === "c" })) }
-  else if (c !== 0 || m === 0) {
-    if (m !== 0) parts.push(op(`${p}s`, c < 0 ? "-" : "+"))
-    parts.push(atom(`${p}c`, C(m === 0 ? nm(c) : nm(Math.abs(c))), { pulse: o.lit === "c" }))
-  }
-  return row(parts)
-}
 /** the same equation, does a typed y = ... give it? */
 const sameAs = (t: string, f: (x: number) => number) => [0.5, 1.7, -2.3].every(x => { const v = algValue(t, { x }); return v !== null && Math.abs(v - f(x)) < 1e-6 })
 const lineNotes = (m: number, c: number) => (t: string): string | undefined => {
@@ -63,172 +43,6 @@ const lineNotes = (m: number, c: number) => (t: string): string | undefined => {
   return undefined
 }
 
-// ── 1. Points on a line ──────────────────────────────────────────────────
-
-const E1 = plane(-2, 6, -2, 11)
-const PX = [0, 1, 2, 3, 4]
-const f1 = (x: number) => 2 * x + 1
-const l1 = (o: { at?: number; glow?: boolean } = {}): Line => lineMC("l", 2, 1, { at: o.at ?? -9, glow: o.glow })
-const e1Pts = (n: number, at = -9, step = 0): Pt[] => PX.slice(0, n).map((x, i) => dot(`p${x}`, x, f1(x), { col: YELLOW, at: at + i * step }))
-const table = (n: number, lit?: number[]): { xs: string[]; ys: (string | null)[]; lit?: number[] } => ({ xs: PX.map(String), ys: PX.map((x, i) => (i < n ? String(f1(x)) : null)), lit })
-
-const POINTS: Beat[] = [
-  watch("e-pts", "Here is a line, with some of its points in a table.", S => {
-    keys(S); E1({ lines: [l1({ at: 0.2 })], pts: e1Pts(4, 1.2, 0.5) })(S); S.graph!.table = { ...table(4), t0: S.time + 1 }
-  }, 5.6),
-  ask("e-4", "Look at the pattern. When $x = 4$, what is $y$?", S => { keys(S); E1({ lines: [l1()], pts: e1Pts(4) })(S); S.graph!.table = { ...table(4, [4]), t0: -9 } }, {
-    answer: 9, calc: true,
-    form: (_S, box) => row([atom("ql", "y"), op("qe", "="), box]),
-    slips: [{ v: "8", say: "$y$ goes up by $2$ each time. From $7$, add $2$." }, { v: "5", say: "That is $4 + 1$. Look at how $y$ grows, $1, 3, 5, 7$." }],
-    then: S => { E1({ lines: [l1()], pts: e1Pts(5) })(S); S.graph!.table = { ...table(5), ok: [4], t0: -9 } },
-    walk: [{ say: "Each time $x$ goes up by $1$, $y$ goes up by $2$." }, { say: "From $7$, add $2$." }],
-  }),
-  pickBeat("e-rule", "Which rule gives $y$ from $x$ for every point?", S => { keys(S); E1({ lines: [l1()], pts: e1Pts(5) })(S); S.graph!.table = { ...table(5), t0: -9 } }, {
-    options: ["$y = x + 1$", "$y = 2x + 1$", "$y = 3x$"], answer: 1,
-    notes: { 0: "Try it on $(3, 7)$. $3 + 1 = 4$, not $7$.", 2: "Try it on $(0, 1)$. $3 \\times 0 = 0$, not $1$." },
-    then: S => { E1({ lines: [l1({ glow: true })], pts: e1Pts(5) })(S); S.graph!.table = { ...table(5), t0: -9 }; show(() => yEq(2, 1))(S) },
-    rightNote: "Every point on the line fits this. It is the line's *equation*.", after: 4800,
-  }),
-  dragPt("e-drag", "Drag $P$ along the line, and check it fits each time.", S => {
-    keys(S); E1({ lines: [l1()], pts: [grab("P", 2, 5, along([0, 1], [1, 2], -1, 4), { tex: coord(2, 5), side: "nw" })], dragWant: { P: "4,9" } })(S)
-    S.eqFn = S2 => {
-      const p = S2.graph?.pts.find(q => q.id === "P")
-      const top = yEq(2, 1)
-      // while P moves the check line keeps its place, empty (the picture never resizes under a finger)
-      if (!p || S2.drag) return stack("dk", top, row([atom("dy", Y("y")), op("de", "="), atom("dm", `2 \\times ${X("x")} + 1`)]))
-      return stack("dk", top, row([atom("dy", Y(nm(p.y))), op("de", "="), atom("dm", `2 \\times ${X(p.x < 0 ? `(${nm(p.x)})` : nm(p.x))} + 1`), atom("dc", `\\;{\\color{${GREEN}}\\checkmark}`)]))
-    }
-    look(S, ["eq"])
-  }, {
-    live: (S, _id, x, y) => { const q = S.graph?.pts.find(p => p.id === "P"); if (q) q.tex = coord(x, y) },
-    free: true, minPlay: 7,
-  }),
-  pickBeat("e-off", "Now try $(4, 6)$. Does it fit $y = 2x + 1$?", S => {
-    keys(S); E1({ lines: [l1()], pts: [dot("Q", 4, 6, { tex: coord(4, 6), side: "se", col: PINK, ring: PINK })] })(S); show(() => yEq(2, 1))(S)
-  }, {
-    options: ["Yes", "No"], answer: 1, notes: { 0: "Put in $x = 4$. $2 \\times 4 + 1$ is $9$, not $6$." },
-    then: S => show(() => stack("ok", yEq(2, 1), row([atom("oy", Y(6)), op("oe", "\\neq"), atom("om", `2 \\times ${X(4)} + 1`)])))(S),
-    rightNote: "It doesn't fit, so it isn't on the line.",
-  }),
-  pickBeat("e-test", "Is $(20, 41)$ on the line? The graph doesn't go that far.", S => { keys(S); E1({ lines: [l1()] })(S); show(() => yEq(2, 1))(S) }, {
-    options: ["Yes", "No"], answer: 0,
-    notes: { 1: "Put it in. $2 \\times 20 + 1 = 41$, so it fits." },
-    then: S => show(() => stack("ok", yEq(2, 1), row([atom("oy", Y(41)), op("oe", "="), atom("om", `2 \\times ${X(20)} + 1`), atom("dc", `\\;{\\color{${GREEN}}\\checkmark}`)])))(S),
-    rightNote: "It fits the equation, so it is on the line.",
-  }),
-]
-
-// ── 2. y = mx + c ────────────────────────────────────────────────────────
-
-const K = plane(-5, 6, -4, 7)
-/** the line through C on the y-axis and S one across: the rise from C to S is the gradient */
-const kBoard = (c: number, m: number, o: { drag?: "C" | "S"; lit?: "m" | "c"; ring?: boolean; eq?: boolean; want?: Record<string, string> } = {}) => (S: Scene) => {
-  const Cp = o.drag === "C" ? grab("C", 0, c, upDown(0, -4, 6), { side: "nw" }) : dot("C", 0, c, { col: YELLOW, ring: o.ring ? YELLOW : undefined })
-  const Sp = o.drag === "S" ? grab("S", 1, c + m, upDown(1, -4, 7), { side: "e" }) : dot("S", 1, c + m, { col: PINK })
-  K({ pts: [Cp, Sp], lines: [thru("l", "C", "S", { at: -9 })], tris: [stepPts("t", "C", "S", { auto: true, at: -9, lit: o.lit === "m" ? "rise" : undefined })], dragWant: o.want })(S)
-  S.vals.km = m; S.vals.kc = c
-  if (o.eq !== false) {
-    S.eqFn = S2 => {
-      const G = S2.graph
-      const cc = G?.pts.find(p => p.id === "C")?.y ?? c, ss = G?.pts.find(p => p.id === "S")?.y ?? c + m
-      return S2.drag ? row([atom("yy", "y"), op("ye", "="), atom("ym", `${Y("m")}x`), op("ys", "+"), atom("yc", C("c"))]) : yEq(ss - cc, cc, { lit: o.lit })
-    }
-    look(S, ["eq"])
-  }
-}
-/** dragging C takes S with it (the gradient stays); dragging S changes only the gradient */
-const kLive = (S: Scene, id: string, _x: number, y: number) => {
-  const G = S.graph
-  if (!G) return
-  if (id === "C") { const sp = G.pts.find(p => p.id === "S"); if (sp) sp.y = y + (S.vals.km ?? 2) }
-  if (id === "S") { const cp = G.pts.find(p => p.id === "C"); if (cp) S.vals.km = y - cp.y }
-}
-
-/** c and m of the line as it was left */
-const nowMC = (S: Scene): [number, number] => { const G = S.graph, c = G?.pts.find(p => p.id === "C")?.y ?? 1; return [c, (G?.pts.find(p => p.id === "S")?.y ?? c + 2) - c] }
-
-const MC: Beat[] = [
-  ask("k-m", "What is the gradient of this line?", S => { keys(S); kBoard(1, 2, { eq: false })(S) }, {
-    answer: 2, calc: true, neg: true, dec: true,
-    above: () => yEq(2, 1),
-    form: (_S, box) => row([atom("gl", W("gradient")), op("ge", "="), box]),
-    slips: [{ v: "1", say: "That is the run. Divide the rise by it." }, { v: "0.5", say: "That is the run over the rise. The rise goes on top." }],
-    walk: [{ say: `For $${X(1)}$ across, how far up does it go?`, show: S => kBoard(1, 2, { eq: false, lit: "m" })(S) }],
-    then: S => { kBoard(1, 2, { lit: "m" })(S); speak(S, "The gradient is the number in front of $x$.") },
-    wait: 4200,
-  }),
-  ask("k-c", "Where does it cross the $y$-axis?", S => { keys(S); kBoard(1, 2, { eq: false })(S) }, {
-    answer: 1, calc: true, neg: true, dec: true,
-    above: () => yEq(2, 1),
-    form: (_S, box) => row([atom("cl", W("crosses at")), op("ce", "="), box]),
-    slips: [{ v: "−0.5", say: "That is on the $x$-axis. The $y$-axis is the upright one." }, { v: "2", say: "That is the gradient. Look at the upright axis." }],
-    walk: [{ say: "Look at the yellow point.", show: S => kBoard(1, 2, { eq: false, ring: true })(S) }],
-    then: S => { kBoard(1, 2, { lit: "c", ring: true })(S); speak(S, "It crosses at $1$, the number on its own.") },
-    wait: 4200,
-  }),
-  watch("k-form", `Every straight line can be written as $y = ${Y("m")}x + ${C("c")}$.`, S => {
-    keys(S); kBoard(1, 2, { eq: false })(S)
-    show(() => stack("f", row([atom("fy", "y"), op("fe", "="), atom("fm", `${Y("m")}x`), op("fs", "+"), atom("fc", C("c"))]), stack("g", row([atom("gm", Y("m")), op("ge", "="), atom("gt", W("the gradient"))]), row([atom("hc", C("c")), op("he", "="), atom("ht", W("where it crosses the }y\\text{-axis"))]))))(S)
-  }, 5.6),
-  dragPt("k-slide", "Drag the yellow point up and down the $y$-axis.", S => { keys(S); kBoard(1, 2, { drag: "C" })(S) }, { live: kLive, free: true, minPlay: 6 }),
-  pickBeat("k-slid", "What changed in the equation when you did that?", S => { const c = S.graph?.pts.find(p => p.id === "C")?.y ?? 1; keys(S); kBoard(c, 2)(S) }, {
-    options: ["The number in front of $x$", "The number on its own"], answer: 1,
-    notes: { 0: "That stayed at $2$. The line is just as steep as before." },
-    then: S => { const c = S.graph?.pts.find(p => p.id === "C")?.y ?? 1; kBoard(c, 2, { lit: "c" })(S) },
-    rightNote: "Sliding it only changes $c$. The gradient stays $2$.", after: 4000,
-  }),
-  dragPt("k-turn", "Now drag the point that is $1$ across, up and down.", S => { const c = S.graph?.pts.find(p => p.id === "C")?.y ?? 1; keys(S); kBoard(c, 2, { drag: "S" })(S) }, { live: kLive, free: true, minPlay: 6 }),
-  pickBeat("k-turned", "And what changed this time?", S => { const [c, m] = nowMC(S); keys(S); kBoard(c, m)(S) }, {
-    options: ["The number in front of $x$", "The number on its own"], answer: 0,
-    notes: { 1: "It still crosses the $y$-axis at the same place." },
-    then: S => { const [c, m] = nowMC(S); kBoard(c, m, { lit: "m" })(S) },
-    rightNote: "Turning it only changes $m$. It still crosses at $c$.", after: 4000,
-  }),
-  dragPt("k-b1", "Let's make $y = 3x - 2$. Drag the yellow point first.", S => { keys(S); kBoard(1, 1, { drag: "C", want: { C: "0,-2" } })(S) }, {
-    live: kLive,
-    check: (_S, _x, y, done) => (y === -2 ? true : !done ? null : y === 2 ? "That is $+2$. We want $-2$, below the $x$-axis." : "The yellow point goes where the line crosses. Which number is $c$?"),
-    walk: [{ say: "$c$ is $-2$, two below the origin." }],
-  }),
-  dragPt("k-b2", "Now make the gradient $3$.", S => { keys(S); kBoard(-2, 1, { drag: "S", want: { S: "1,1" } })(S) }, {
-    live: kLive,
-    check: (_S, _x, y, done) => (y === 1 ? true : !done ? null : y === -5 ? "That goes down. A gradient of $3$ goes up." : `That rises $${y + 2}$ for $1$ across. We want $3$.`),
-    walk: [{ say: "A gradient of $3$ rises $3$ for every $1$ across." }, { say: "From $-2$, go up $3$." }],
-    then: S => speak(S, "That is the line $y = 3x - 2$."),
-  }),
-  dragPt("k-b3", "Now make $y = -x + 4$. First the yellow point.", S => { keys(S); kBoard(-2, 3, { drag: "C", want: { C: "0,4" } })(S) }, {
-    live: kLive,
-    check: (_S, _x, y, done) => (y === 4 ? true : !done ? null : "Where does $y = -x + 4$ cross the $y$-axis?"),
-    walk: [{ say: "$c$ is the number on its own, $4$." }],
-  }),
-  dragPt("k-b4", "Then its gradient.", S => { keys(S); kBoard(4, 3, { drag: "S", want: { S: "1,3" } })(S) }, {
-    live: kLive,
-    check: (_S, _x, y, done) => (y === 3 ? true : !done ? null : y === 5 ? "That goes up. A gradient of $-1$ goes down $1$ for every $1$ across." : "We want $1$ down for $1$ across."),
-    walk: [{ say: "$-1$ means $1$ down for every $1$ across." }],
-  }),
-  ask("k-read", "What is the gradient of $y = 5x - 3$?", S => { keys(S); K({ lines: [lineMC("l", 5, -3, { at: 0.3 })] })(S) }, {
-    answer: 5, calc: true, neg: true, dec: true,
-    above: () => yEq(5, -3),
-    form: (_S, box) => row([atom("gl", Y("m")), op("ge", "="), box]),
-    slips: [{ v: "−3", say: "That is $c$, the number on its own. The gradient goes with $x$." }, { v: "3", say: "That is $c$, and it is $-3$. The gradient goes with $x$." }],
-    walk: [{ say: "The gradient is the number in front of $x$.", show: glowEq("ym") }, { say: "Read it off." }],
-  }),
-  ask("k-readc", "And where does it cross the $y$-axis?", S => { keys(S); K({ lines: [lineMC("l", 5, -3, { at: -9 })] })(S) }, {
-    answer: -3, calc: true, neg: true, dec: true,
-    above: () => yEq(5, -3),
-    form: (_S, box) => row([atom("cl", C("c")), op("ce", "="), box]),
-    slips: [{ v: "3", say: "Check the sign. It is $-3$." }, { v: "5", say: "That is the gradient, in front of $x$." }],
-    walk: [{ say: "$c$ is the number on its own.", show: glowEq("yc", "ys") }, { say: "Keep its sign." }],
-  }),
-  ask("k-ask7", "What is the gradient of $y = 7 - 4x$?", S => { keys(S); K({ lines: [lineMC("l", -4, 7, { at: -9 })] })(S) }, {
-    answer: -4, calc: true, neg: true, dec: true,
-    above: () => row([atom("oy", "y"), op("oe", "="), atom("oc", C(7)), op("os", "-"), atom("om", `${Y(4)}x`)]),
-    form: (_S, box) => row([atom("gl", Y("m")), op("ge", "="), box]),
-    slips: [{ v: "4", say: "The $x$ term is $-4x$. Its minus sign comes too." }, { v: "7", say: "That is $c$, the number on its own." }],
-    walk: [{ say: "The gradient goes with $x$.", show: glowEq("om", "os") }, { say: "Keep the sign in front of it." }],
-    then: S => speak(S, "It is the same as $y = -4x + 7$. Only the order is different."), wait: 4200,
-  }),
-]
-
 // ── 3. Drawing a line ────────────────────────────────────────────────────
 
 const D = plane(-4, 5, -5, 6)
@@ -238,23 +52,23 @@ const DRAW: Beat[] = [
     then: S => { D({ pts: [dot("d0", 0, -3, { col: YELLOW })] })(S) },
     walk: [{ say: "$c$ is $-3$." }, { say: "Find $-3$ on the $y$-axis." }],
   }),
-  tapGraph("d-s1", "Now go $1$ across. Tap where a gradient of $2$ takes you.", S => { keys(S); D({ pts: [dot("d0", 0, -3, { col: YELLOW })], tap: "grid", want: ["1,-1"] })(S); show(() => yEq(2, -3, { lit: "m" }))(S) }, {
+  tapGraph("d-s1", "Move $1$ right from the yellow point. Tap where the line is.", S => { keys(S); D({ pts: [dot("d0", 0, -3, { col: YELLOW })], tap: "grid", want: ["1,-1"] })(S); show(() => yEq(2, -3, { lit: "m" }))(S) }, {
     check: (_S, h) => (h.x === 1 && h.y === -1 ? true : h.x === 2 && h.y === -2 ? "That is $2$ across and $1$ up. We want $1$ across and $2$ up." : "From the yellow point, $1$ across and $2$ up."),
     then: S => { D({ pts: [dot("d0", 0, -3, { col: YELLOW }), dot("d1", 1, -1, { col: YELLOW })], tris: [stepAB("s1", [0, -3], [1, -1], { runTex: "1", riseTex: "2", at: 0 })] })(S) },
-    walk: [{ say: "From the yellow point, go $1$ across." }, { say: "Then $2$ up." }],
+    walk: [{ say: "The gradient is $2$, so the line goes up $2$ for every $1$ to the right." }, { say: "From the yellow point, go $1$ across and $2$ up." }],
   }),
-  tapGraph("d-s2", "And one more step.", S => { keys(S); D({ pts: [dot("d0", 0, -3, { col: YELLOW }), dot("d1", 1, -1, { col: YELLOW })], tris: [stepAB("s1", [0, -3], [1, -1], { runTex: "1", riseTex: "2", at: -9 })], tap: "grid", want: ["2,1"] })(S) }, {
+  tapGraph("d-s2", "Now move $1$ right from there. Tap where the line is.", S => { keys(S); D({ pts: [dot("d0", 0, -3, { col: YELLOW }), dot("d1", 1, -1, { col: YELLOW })], tris: [stepAB("s1", [0, -3], [1, -1], { runTex: "1", riseTex: "2", at: -9 })], tap: "grid", want: ["2,1"] })(S); show(() => yEq(2, -3, { lit: "m" }))(S) }, {
     check: (_S, h) => (h.x === 2 && h.y === 1 ? true : "From the last point, $1$ across and $2$ up again."),
     then: S => { D({ pts: [dot("d0", 0, -3, { col: YELLOW }), dot("d1", 1, -1, { col: YELLOW }), dot("d2", 2, 1, { col: YELLOW })], tris: [stepAB("s1", [0, -3], [1, -1], { at: -9 }), stepAB("s2", [1, -1], [2, 1], { at: 0 })], lines: [lineMC("l", 2, -3, { at: 1, dur: 1.6 })] })(S); speak(S, "Rule a straight line through the points, and it is drawn.") },
     wait: 5000,
-    walk: [{ say: "$1$ across and $2$ up from the last point." }],
+    walk: [{ say: "The gradient is still $2$. Go $1$ across and $2$ up from your last point." }],
   }),
-  tapGraph("d-n1", "Now draw $y = 4 - x$. Where does it cross the $y$-axis?", S => { keys(S); D({ tap: "grid", want: ["0,4"] })(S); show(() => row([atom("ny", "y"), op("ne", "="), atom("nc", C(4)), op("ns", "-"), atom("nm", `${Y("")}x`)]))(S) }, {
+  tapGraph("d-n1", "Now let's draw $y = 4 - x$. Tap where it crosses the $y$-axis.", S => { keys(S); D({ tap: "grid", want: ["0,4"] })(S); show(() => row([atom("ny", "y"), op("ne", "="), atom("nc", C(4)), op("ns", "-"), atom("nm", `${Y("")}x`)]))(S) }, {
     check: (_S, h) => (h.x === 0 && h.y === 4 ? true : h.x === 0 && h.y === -4 ? "Here $c$ is $+4$, above the origin." : "The number on its own is $4$. Find it on the $y$-axis."),
     then: S => { D({ pts: [dot("d0", 0, 4, { col: YELLOW })] })(S) },
     walk: [{ say: "$c$ is the number on its own, $4$." }, { say: "Find $4$ on the $y$-axis." }],
   }),
-  tapGraph("d-n2", "Then tap the point $1$ across from there.", S => { keys(S); D({ pts: [dot("d0", 0, 4, { col: YELLOW })], tap: "grid", want: ["1,3"] })(S); show(() => row([atom("ny", "y"), op("ne", "="), atom("nc", C(4)), op("ns", "-"), atom("nm", `${Y("")}x`, { pulse: true })]))(S) }, {
+  tapGraph("d-n2", "Move $1$ right from the yellow point. Tap where the line is.", S => { keys(S); D({ pts: [dot("d0", 0, 4, { col: YELLOW })], tap: "grid", want: ["1,3"] })(S); show(() => row([atom("ny", "y"), op("ne", "="), atom("nc", C(4)), op("ns", "-"), atom("nm", `${Y("")}x`, { pulse: true })]))(S) }, {
     check: (_S, h) => (h.x === 1 && h.y === 3 ? true : h.x === 1 && h.y === 5 ? "That goes up. $-1$ goes $1$ down for $1$ across." : "From the yellow point, $1$ across and $1$ down."),
     then: S => { D({ pts: [dot("d0", 0, 4, { col: YELLOW }), dot("d1", 1, 3, { col: YELLOW })], tris: [stepAB("s1", [0, 4], [1, 3], { runTex: "1", riseTex: "-1", at: 0 })], lines: [lineMC("l", -1, 4, { at: 0.9, dur: 1.6 })] })(S) },
     wait: 4200,
@@ -313,7 +127,7 @@ const REARR: Beat[] = [
     ids: ["a3"], label: "3x", options: ["$-3x$", "$+3x$", "$\\div 3x$"], answer: 0, notes: { 1: MOVE, 2: "It is added on this side, so it is taken away over there." },
     then: S => { S.eqFn = R1 },
   }),
-  crossBeat("r-move2", "Now the $2$ that multiplies $y$.", S => { keys(S); R({ lines: [rLine()] })(S); show(R1)(S) }, {
+  crossBeat("r-move2", "Now move the $2$ that multiplies $y$.", S => { keys(S); R({ lines: [rLine()] })(S); show(R1)(S) }, {
     ids: ["k2"], label: "2", options: ["$\\div 2$", "$\\times 2$", "$-2$"], answer: 0, notes: { 1: MOVE, 2: "The $2$ multiplies $y$, so it divides." },
     then: S => { S.eqFn = R2 },
   }),
@@ -325,12 +139,12 @@ const REARR: Beat[] = [
   }),
   ...inQuestion(Q17A, [
     qIntro("x1-intro", S => { keys(S); L17({ lines: [l17()] })(S); show(P0)(S) }),
-    crossBeat("x1-a", "Move the $3x$ across.", S => { keys(S); L17({ lines: [l17()] })(S); show(P0)(S) }, {
+    crossBeat("x1-a", "Move the $3x$ to the other side.", S => { keys(S); L17({ lines: [l17()] })(S); show(P0)(S) }, {
       ids: ["b3", "p1"], label: "+3x", options: ["$-3x$", "$+3x$", "$\\div 3x$"], answer: 0, notes: { 1: MOVE, 2: "It is added, so over there it is taken away." },
       then: S => { S.eqFn = P1 },
     }),
     watch("x1-m1", "$5y = 10 - 3x$ on its own earns the first mark.", S => { keys(S); L17({ lines: [l17()] })(S); show(P1)(S) }, 4.2),
-    crossBeat("x1-b", "Now the $5$ that multiplies $y$.", S => { keys(S); L17({ lines: [l17()] })(S); show(P1)(S) }, {
+    crossBeat("x1-b", "Now move the $5$ that multiplies $y$.", S => { keys(S); L17({ lines: [l17()] })(S); show(P1)(S) }, {
       ids: ["a5"], label: "5", options: ["$\\div 5$", "$\\times 5$", "$-5$"], answer: 0, notes: { 1: MOVE, 2: "The $5$ multiplies $y$, so it divides." },
       then: S => { S.eqFn = P2 },
     }),
@@ -338,7 +152,7 @@ const REARR: Beat[] = [
   ]),
   ...inQuestion(W3A, [
     qIntro("x2-intro", S => { keys(S); L3({ lines: [l3()] })(S); show(T0)(S) }),
-    crossBeat("x2-a", "Make $y$ the subject. Move the $4$ across.", S => { keys(S); L3({ lines: [l3()] })(S); show(T0)(S) }, {
+    crossBeat("x2-a", "Make $y$ the subject. Move the $4$ to the other side.", S => { keys(S); L3({ lines: [l3()] })(S); show(T0)(S) }, {
       ids: ["a4"], label: "4", options: ["$\\div 4$", "$\\times 4$", "$-4$"], answer: 0, notes: { 1: MOVE, 2: "The $4$ multiplies $y$, so it divides." },
       then: S => { S.eqFn = T1 },
     }),
@@ -383,20 +197,22 @@ const REARR: Beat[] = [
       form: (_S, box) => row([atom("cl", C("c")), op("ce", "="), box]),
       slips: [{ v: "8", say: "That is $2y$. Divide by $2$ too." }, { v: "−8", say: "Get $y$ on its own first. Move the $-8$ across, then divide by $2$." }, { v: "−4", say: "Moving $-8$ across makes it $+8$." }, { v: "3", say: "That goes with $x$. Get $y$ on its own first." }, { v: "1.5", say: "That is its gradient." }],
       walk: [{ say: "Get $y$ on its own. Move the $-8$ across first.", tex: "2y = 3x + 8" }, { say: "Then divide by $2$, and read $c$." }],
-      then: S => { L20({ lines: l20({ lit: ["L4"] }) })(S); show(() => yEq(1.5, 4, { id: "z", lit: "c" }))(S) },
+      then: S => { L20({ lines: l20({ lit: ["L4"] }) })(S); show(() => row([atom("zl", W("Line 4:"), { col: "#b8b5ad", scale: 0.8 }), yEq(1.5, 4, { id: "z", lit: "c" })], 0.5))(S) },
     }),
-    pickBeat("x4-b", "Which two lines cross the $y$-axis at the same point?", S => { keys(S); L20({ lines: l20() })(S); show(() => yEq(1.5, 4, { id: "z" }))(S) }, {
-      options: ["Lines 1 and 3", "Lines 1 and 4", "Lines 2 and 4"], answer: 1,
-      notes: { 0: "Lines 1 and 3 have the same gradient, $2$. Look at the numbers on their own: $4$ and $-1$.", 2: "Line 2 crosses at $2$, and Line 4 at $4$." },
-      then: S => { L20({ lines: l20({ lit: ["L1", "L4"] }), pts: [dot("c4", 0, 4, { col: YELLOW, ring: YELLOW })] })(S) },
+    tapGraph("x4-b", "Tap the two lines that cross the $y$-axis at the same point.", S => { keys(S); L20({ lines: l20(), tap: "line", want: ["L1:0", "L4:0"] })(S); show(() => row([atom("zl", W("Line 4:"), { col: "#b8b5ad", scale: 0.8 }), yEq(1.5, 4, { id: "z" })], 0.5))(S) }, {
+      need: 2, key: h => h.line ?? "",
+      check: (_S, h) => (h.line === "L1" || h.line === "L4" ? true : h.line === "L2" ? "Line 2 is $y = 2 - x$, so it crosses at $2$. No other line does." : "Line 3 is $y = 2x - 1$, so it crosses at $-1$. No other line does."),
+      walk: [{ say: "In each equation, look at the number on its own. Line 4 crosses at $4$." }, { say: "Lines 1 and 4 both have $4$." }],
+      then: S => { L20({ lines: l20(), pts: [dot("c4", 0, 4, { col: YELLOW, ring: YELLOW })] })(S); speak(S, "Lines 1 and 4 both cross at $4$.") },
     }),
   ]),
   ...inQuestion(S20c, [
-    qIntro("x5-intro", S => { keys(S); L20({ lines: l20(), pts: [dot("u", 1, 1, { tex: coord(1, 1), side: "e", col: YELLOW }), dot("v", -3, 5, { tex: coord(-3, 5), side: "e", col: YELLOW })] })(S) }),
-    pickBeat("x5-c", "Put the points in. Which line do they both fit?", S => { keys(S); L20({ lines: l20(), pts: [dot("u", 1, 1, { tex: coord(1, 1), side: "e", col: YELLOW }), dot("v", -3, 5, { tex: coord(-3, 5), side: "e", col: YELLOW })] })(S) }, {
-      options: ["Line 1", "Line 2", "Line 3", "Line 4"], answer: 1,
-      notes: { 0: "For $(1, 1)$, $2 \\times 1 + 4 = 6$, not $1$.", 2: "For $(-3, 5)$, $2 \\times (-3) - 1 = -7$, not $5$.", 3: "For $(1, 1)$, $1.5 \\times 1 + 4 = 5.5$, not $1$." },
-      then: S => { L20({ lines: l20({ lit: ["L2"] }), pts: [dot("u", 1, 1, { tex: coord(1, 1), side: "e", col: YELLOW }), dot("v", -3, 5, { tex: coord(-3, 5), side: "e", col: YELLOW })] })(S); show(() => stack("t", row([atom("a", Y(1)), op("e", "="), atom("b", `2 - ${X(1)}`)]), row([atom("c", Y(5)), op("e2", "="), atom("d", `2 - (${X(-3)})`)])))(S) },
+    qIntro("x5-intro", S => { keys(S); L20({ lines: l20(), pts: [dot("u", 1, 1, { tex: coord(1, 1), side: "e", col: YELLOW }), dot("v", -3, 5, { tex: coord(-3, 5), side: "e", col: YELLOW })] })(S) }, { say: "Now part (c) of the same question. Read it first." }),
+    tapGraph("x5-c", "Tap the line that goes through $(1, 1)$ and $(-3, 5)$.", S => { keys(S); L20({ lines: l20(), tap: "line", want: ["L2:0"], pts: [dot("u", 1, 1, { tex: coord(1, 1), side: "e", col: YELLOW }), dot("v", -3, 5, { tex: coord(-3, 5), side: "e", col: YELLOW })] })(S) }, {
+      check: (_S, h) => (h.line === "L2" ? true : h.line === "L1" ? "Put $(1, 1)$ into Line 1. $2 \\times 1 + 4 = 6$, not $1$." : h.line === "L3" ? "$(1, 1)$ fits Line 3, but $(-3, 5)$ doesn't. $2 \\times (-3) - 1 = -7$, not $5$." : "Put $(1, 1)$ into Line 4. $1.5 \\times 1 + 4 = 5.5$, not $1$."),
+      walk: [{ say: "Look for the line that has both yellow points on it." }],
+      then: S => { L20({ lines: l20(), pts: [dot("u", 1, 1, { tex: coord(1, 1), side: "e", col: YELLOW }), dot("v", -3, 5, { tex: coord(-3, 5), side: "e", col: YELLOW })] })(S); show(() => stack("t", row([atom("a", Y(1)), op("e", "="), atom("b", `2 - ${X(1)}`)]), row([atom("c", Y(5)), op("e2", "="), atom("d", `2 - (${X(-3)})`)])))(S); speak(S, "Both points fit $y = 2 - x$, so it is Line 2.") },
+      wait: 4600,
     }),
   ]),
   ...asked({
@@ -434,7 +250,7 @@ const UPRIGHT: Beat[] = [
     then: S => show(() => row([atom("xl", X("x")), op("xe", "="), atom("xv", "3")]))(S),
     rightNote: "So the equation of this line is $x = 3$.",
   }),
-  pickBeat("v-y", "What is the equation of this one?", S => { keys(S); V({ lines: [lineAB("l", [0, 2], [1, 2], { at: 0.2 })], pts: [-3, 1, 4].map((x, i) => dot(`v${i}`, x, 2, { tex: coord(x, 2), side: "n", col: YELLOW, at: 0.6 + i * 0.5 })) })(S) }, {
+  pickBeat("v-y", "What is the equation of this line?", S => { keys(S); V({ lines: [lineAB("l", [0, 2], [1, 2], { at: 0.2 })], pts: [-3, 1, 4].map((x, i) => dot(`v${i}`, x, 2, { tex: coord(x, 2), side: "n", col: YELLOW, at: 0.6 + i * 0.5 })) })(S) }, {
     options: ["$x = 2$", "$y = 2$"], answer: 1, notes: { 0: "Look at the points. It is $y$ that is always $2$." },
     then: S => show(() => row([atom("yl", Y("y")), op("ye", "="), atom("yv", "2")]))(S),
     rightNote: "Yes, every point on it has $y = 2$.",
@@ -492,7 +308,7 @@ const two = (P: ReturnType<typeof plane>, [a, ax, ay]: Named, [b, bx, by]: Named
 
 const FIND: Beat[] = [
   ...inQuestion(Q6B, [
-    qIntro("x8-intro", S => { keys(S); q6()(S) }),
+    qIntro("x8-intro", S => { keys(S); q6()(S) }, { say: "Now part (ii) of the same question, the line $AB$." }),
     ask("x8-c", "(ii) What is $c$ for the line $AB$?", S => { keys(S); q6()(S) }, {
       answer: 3, calc: true, neg: true, dec: true,
       above: () => row([atom("fy", "y"), op("fe", "="), atom("fm", `${Y("m")}x`), op("fs", "+"), atom("fc", C("c"))]),
@@ -514,7 +330,7 @@ const FIND: Beat[] = [
   ]),
   ...inQuestion(W16A, [
     qIntro("x9-intro", S => { keys(S); w16()(S) }),
-    askGrad("x9-m", "First, the gradient of $AB$.", S => { keys(S); w16({ tris: [stepPts("t", "A", "B", { at: 0.2 })] })(S) }, {
+    askGrad("x9-m", "First, find the gradient of $AB$.", S => { keys(S); w16({ tris: [stepPts("t", "A", "B", { at: 0.2 })] })(S) }, {
       rise: 6, run: 2,
       walk: [{ say: `The rise is $${Y("4 - (-2)")}$.` }, { say: `The run is $${X("5 - 3")}$. Divide the rise by the run.` }],
     }),
@@ -637,11 +453,11 @@ const END: Beat[] = [
   },
 ]
 
-const BEATS_LIST: Beat[] = [...POINTS, ...MC, ...DRAW, ...REARR, ...UPRIGHT, ...FIND, ...CHECK, ...END]
+const BEATS_LIST: Beat[] = [...RULE, ...MC, ...DRAW, ...REARR, ...UPRIGHT, ...FIND, ...CHECK, ...END]
 
 const PARTS: [string, string][] = [
-  ["e-pts", "Points on a line"],
-  ["k-m", "The equation $y = mx + c$"],
+  ["i-rule", "Points on a line"],
+  ["g-one", "The equation $y = mx + c$"],
   ["d-c", "Drawing a line"],
   ["r-guess", "Rearranging"],
   ["v-x", "Lines like $x = 3$"],
