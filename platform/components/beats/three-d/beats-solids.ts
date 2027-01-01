@@ -306,7 +306,7 @@ const PART_3: Beat[] = [
     notes: { 0: "A cylinder has a circle at each end.", 1: "A pyramid has flat faces.", 3: "A frustum has its top cut off." },
     right: "Yes. A circle at the bottom and a point at the top.",
   }),
-  nameBeat("quiz-frustum", "And this one?", S => { curvedBoard(S, FRUSTUM); S.spin = 14 }, {
+  nameBeat("quiz-frustum", "What is this one called?", S => { curvedBoard(S, FRUSTUM); S.spin = 14 }, {
     options: ["Frustum", "Cylinder", "Cone", "Hemisphere"], answer: 0,
     notes: { 1: "A cylinder's two ends are the same size.", 2: "A cone comes to a point.", 3: "A hemisphere is half a sphere." },
     right: "Yes. It is a cone with its top cut off.",
@@ -333,7 +333,7 @@ const PART_4: Beat[] = [
     notes: { 1: "A triangular prism has two triangle ends and rectangle sides.", 2: "A cube's faces are all squares.", 3: "A cone has a curved surface." },
     right: "Yes. A square base, and triangles that meet at the top.",
   }),
-  foldBeat("w21-3", "And this one.", () => prismNet(), { from: 0, to: 1, face: "left", corner: 0 }),
+  foldBeat("w21-3", "Now fold this one up too.", () => prismNet(), { from: 0, to: 1, face: "left", corner: 0 }),
   nameBeat("w21-3n", "What is it called?", S => netBoard(S, prismNet(), 1), {
     options: ["Cuboid", "Triangular prism", "Square-based pyramid", "Cylinder"], answer: 1,
     notes: { 0: "A cuboid has no triangle faces.", 2: "A pyramid's faces meet at a point.", 3: "A cylinder has circle ends." },

@@ -330,7 +330,7 @@ const QF: Beat[] = [
       a: 3, b: 5, c: -4, sign: 1, form: (_S, box) => stack("w", X8R(), row([atom("xl", "t"), op("xe", "="), box])),
       walk: [{ say: "Type the whole top in brackets, with $+$ before the root.", show: lit("s") }, { say: "Then divide by $6$.", show: lit("xe") }],
     }),
-    formulaAsk("x8-minus", "And the answer with the $-$.", S => { keys(S) }, {
+    formulaAsk("x8-minus", "Now work out the answer with the $-$.", S => { keys(S) }, {
       a: 3, b: 5, c: -4, sign: -1, form: (_S, box) => stack("w", X8R(), row([atom("xl", "t"), op("xe", "="), box])),
       walk: [{ say: "The same again, with $-$ before the root.", show: lit("s") }, { say: "Then divide by $6$.", show: lit("xe") }],
     }),

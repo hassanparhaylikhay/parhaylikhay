@@ -59,7 +59,7 @@ export function tryBeat(id: string, text: string, o: { tex: string; R: Stretch; 
         L.picks.push(t.v)
         L.pickT[t.v] = S2.time
         L.want = all.filter(v => !L.picks.includes(v)).slice(0, Math.max(0, n - L.picks.length)).map(v => `v:${v}`)
-        if (L.picks.length < n) { speak(S2, `${whyYes(o.R, t.v, u)} ${L.picks.length === 1 ? "Tap another one." : "And one more."}`); return }
+        if (L.picks.length < n) { speak(S2, `${whyYes(o.R, t.v, u)} ${L.picks.length === 1 ? "Tap another one." : "Tap one more."}`); return }
         L.tap = null
         speak(S2, whyYes(o.R, t.v, u))
         later(S2, 1.6, S3 => {

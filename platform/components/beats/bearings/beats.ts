@@ -550,7 +550,7 @@ const PART_C: Beat[] = [
     ],
     then: S => { S.arcs = S.arcs.map(a => (a.id === "r70" ? { ...a, col: BLUE, tex: B3(70) } : a)) },
   }),
-  askBrg("o-c", "And the bearing of $C$ from $O$?", S => { oBoard(S); S.arcs = S.arcs.map(a => (a.id === "r70" ? { ...a, col: BLUE, tex: B3(70) } : a)) }, {
+  askBrg("o-c", "What is the bearing of $C$ from $O$?", S => { oBoard(S); S.arcs = S.arcs.map(a => (a.id === "r70" ? { ...a, col: BLUE, tex: B3(70) } : a)) }, {
     answer: 290,
     slips: [{ v: 70, say: "That's the angle to the left of North. A bearing turns clockwise, all the way round." }, { v: 250, say: "Turn clockwise from North past $A$ and $B$, all the way round to $C$." }],
     walk: [

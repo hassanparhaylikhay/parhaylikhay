@@ -676,7 +676,7 @@ export const BEATS: Beat[] = [
   },
   {
     id: "tangent-2",
-    say: "Now the other one.",
+    say: "Now draw the other line from $P$ that just touches it.",
     enter: S => {
       const made = S.tanMade.length ? [...S.tanMade] : ["A"]
       base(S, ["O", "P", "A", "B"])

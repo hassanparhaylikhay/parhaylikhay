@@ -376,7 +376,7 @@ const BEATS_LIST: Beat[] = [
       S.eqFn = () => row([numRow("n", "0.312", { dots: [2, 3] }), eqOp(), numRow("z", "0.3121212", { more: true })])
     },
   }),
-  pickBeat("dots-312b", "And $0.\\dot{3}1\\dot{2}$?", S => {
+  pickBeat("dots-312b", "What does $0.\\dot{3}1\\dot{2}$ mean?", S => {
     resetBeat(S)
     digitsRow(S, cellsOf("0.312", [1, 3]))
     S.eqFn = () => numRow("n", "0.312", { dots: [1, 3] })
@@ -410,7 +410,7 @@ const BEATS_LIST: Beat[] = [
             S2.flashGood = 1
             digitsRow(S2, cellsOf("0.4181818", [2, 3]), { fade: 3, more: true, pulse: [2, 3] })
             say(S2, "So it's $0.4\\dot{1}\\dot{8}$.", "calm", 600)
-          } else say(S2, "Now the other one.", "calm", 2.4)
+          } else say(S2, "Good. Now tap the other one.", "calm", 2.4)
           return
         }
         if (k === 1) say(S2, "The $4$ comes only once, so it gets no dot.", "wrong", 4.2)

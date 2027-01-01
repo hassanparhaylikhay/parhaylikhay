@@ -107,7 +107,7 @@ const DENS: Beat[] = [
   fillWidths("d-widths", "Here are $40$ students in groups. First, find how wide each group is.", TALL, { wait: 2400 }),
   fillDens("d-fill", "Now find each frequency density. Divide the frequency by the width.", TALL, { widths: true, given: [1, 3], wait: 2600 }),
   drawBars("d-draw", "Two bars are done. Pull the yellow corner to the end of the group and up to its density.", H40, {
-    on: [1, 3], next: { 2: "Now the group from $155$ to $160$ cm.", 4: "Now the last one." },
+    on: [1, 3], next: { 2: "Now draw the bar from $155$ to $160$ cm.", 4: "Now draw the last bar." },
     then: S => { S.beside = false; S.dtable = null; histo(H40, { who: true, still: true })(S); speak(S, "This is called a *histogram*. The bars touch, because the groups have no gaps between them.") }, wait: 7400,
   }),
   pickBeat("d-same", "Look at the two yellow bars. Which one has more students in it?", S => { pic(S); histo(H40, { who: true, lit: [3, 4], still: true })(S) }, {

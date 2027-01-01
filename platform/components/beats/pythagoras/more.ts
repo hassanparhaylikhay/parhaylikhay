@@ -109,7 +109,7 @@ const areaOf = (c: number, a: number): Work => {
   })
 }
 const S14 = [worked("ex-shape", "Now this one, in two parts.", `${SHAPE(15, 12)} (a) Find the length $AG$.`, sideAG(15, 12), shape(15, 12, false)), worked("ex-shape-2", "Now one like it.", `${SHAPE(13, 12)} (a) Find the length $AG$.`, sideAG(13, 12), shape(13, 12, false))]
-const S14b = [worked("ex-area", "And the second part.", `${SHAPE(15, 12)} (b) Find the total area of the shape.`, areaOf(15, 12), shape(15, 12, true)), worked("ex-area-2", "Now one like it.", `${SHAPE(13, 12)} (b) Find the total area of the shape.`, areaOf(13, 12), shape(13, 12, true))]
+const S14b = [worked("ex-area", "Now part (b) of the same question.", `${SHAPE(15, 12)} (b) Find the total area of the shape.`, areaOf(15, 12), shape(15, 12, true)), worked("ex-area-2", "Now one like it.", `${SHAPE(13, 12)} (b) Find the total area of the shape.`, areaOf(13, 12), shape(13, 12, true))]
 
 // ── the check ────────────────────────────────────────────────────────────
 

@@ -89,7 +89,7 @@ const D2R = Math.PI / 180
   await want("Draw a line from")
   { let g = await geo(); const P = g.pts.P.p; await drag(P, [P[0] + (g.O[0] - P[0]) * 1.2, P[1] + (g.O[1] - P[1]) * 1.2]); await expect((await geo()).note, "no note for a line through the circle"); await sleep(400)
     g = await geo(); const A = g.pts.A.p; await drag(P, [P[0] + (A[0] - P[0]) * 1.25, P[1] + (A[1] - P[1]) * 1.25]); await shot("tan1") }
-  await want("Now the other"); { const g = await geo(); const P = g.pts.P.p, B = g.pts.B.p; await drag(P, [P[0] + (B[0] - P[0]) * 1.25, P[1] + (B[1] - P[1]) * 1.25]) }
+  await want("Now draw the other line"); { const g = await geo(); const P = g.pts.P.p, B = g.pts.B.p; await drag(P, [P[0] + (B[0] - P[0]) * 1.25, P[1] + (B[1] - P[1]) * 1.25]) }
   await want("Move")
   { const g = await geo(); const P = g.pts.P.p; await drag(P, [P[0] + g.R * 0.15, P[1] + g.R * 0.45], 20); await sleep(500)
     const t = await page.evaluate(() => [...document.querySelectorAll("[class*=label]")].map(e => e.textContent).filter(x => /cm/.test(x)))

@@ -367,7 +367,7 @@ const FIND: Beat[] = [
       form: (_S, box) => row([A("d", "\\text{next}"), op("e", "="), box]),
       walk: [{ say: "What does it go up by?", show: lit("d") }, { say: "Add that to $20$.", show: lit("e") }],
     }),
-    nthAsk("x10-b", "Now the $n$th term.", S => { keys(S); B({ rows: [posRow(5), terms("t", "term", [2, 8, 14, 20, 26])], hops: hops("t", 4, "+6") })(S) }, {
+    nthAsk("x10-b", "Now find the $n$th term.", S => { keys(S); B({ rows: [posRow(5), terms("t", "term", [2, 8, 14, 20, 26])], hops: hops("t", 4, "+6") })(S) }, {
       target: "6n−4", ts: [2, 8, 14, 20, 26], under: "t", mistakes: nthMistakes(6, -4),
       walk: [{ say: "It goes up by $6$, so it starts with $6n$.", show: S => { S.eqLit = ["nl"] } }, { say: "Compare each term with the $6$ times table.", show: S => { S.eqLit = ["ne"] } }],
     }),

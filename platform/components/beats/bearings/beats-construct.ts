@@ -362,7 +362,7 @@ const PART_5: Beat[] = [
   compBeat("rh-c", "Now an arc of $5$ cm from $C$.", RH, "C", 5, { job: "all", through: [brgOf([8, 0], RB)], more: S => keepArcs(S, [rhArcs()[0]]) }),
   tapCrossBeat("rh-b", "Tap $B$, where they cross.", S => { mapBoard(S, RH); keepArcs(S, rhBoth) }, [RB, RD], "B", { ok: [0], wrongSay: "Take the one above $AC$ first.", arcs: [["A", 5], ["C", 5]] }),
   compBeat("rh-a2", "Now the same below $AC$. Draw an arc of $5$ cm from $A$.", RH, "A", 5, { job: "draw", through: [brgOf([0, 0], RD)], startDir: 140, more: S => { keepArcs(S, rhArcs()); found(S, "B", RB); joined(S, "B", "A", "C") } }),
-  compBeat("rh-c2", "And from $C$.", RH, "C", 5, { job: "draw", through: [brgOf([8, 0], RD)], startDir: 220, more: S => { keepArcs(S, [...rhArcs(), rhArcs(true)[2]]); found(S, "B", RB); joined(S, "B", "A", "C") } }),
+  compBeat("rh-c2", "Now an arc of $5$ cm from $C$, below $AC$.", RH, "C", 5, { job: "draw", through: [brgOf([8, 0], RD)], startDir: 220, more: S => { keepArcs(S, [...rhArcs(), rhArcs(true)[2]]); found(S, "B", RB); joined(S, "B", "A", "C") } }),
   tapCrossBeat("rh-d", "Tap $D$.", S => { mapBoard(S, RH); keepArcs(S, rhArcs(true)); found(S, "B", RB); joined(S, "B", "A", "C") }, [RD], "D"),
   watch("rh-done", "Two triangles make the rhombus $ABCD$.", S => { mapBoard(S, RH); keepArcs(S, rhArcs(true)); found(S, "B", RB); found(S, "D", RD); joined(S, "B", "A", "C"); joined(S, "D", "A", "C", true); look(S) }, 2.8),
 
@@ -404,7 +404,7 @@ const PART_5: Beat[] = [
     name: "250\\text{ m}", answer: 5, unit: "cm", dec: true,
     walk: fieldWalk(250),
   }),
-  askNum("field-6", "And $300$ m?", S => mapBoard(S, FIELD), {
+  askNum("field-6", "How many cm is $300$ m?", S => mapBoard(S, FIELD), {
     name: "300\\text{ m}", answer: 6, unit: "cm", dec: true,
     walk: fieldWalk(300),
   }),

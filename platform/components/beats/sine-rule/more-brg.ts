@@ -136,7 +136,7 @@ const P1: Pts = { ab: 170, ac: 95, B: 72, C: 205 }, P2: Pts = { ab: 150, ac: 110
 export const PAGE: NumberBeat[] = [
   ...titled("Exam questions on your own", [
     ...practise(BC("ex-bc", "This one is yours.", P1), BC("ex-bc-2", "Now one like it.", P2)),
-    ...practise(BACK("ex-back", "Now part (b).", P1), BACK("ex-back-2", "Now one like it.", P2)),
+    ...practise(BACK("ex-back", "Now part (b) of the same question.", P1), BACK("ex-back-2", "Now one like it.", P2)),
     ...led(BOAT("ex-boat", "", { ab: 12, bc: 2, B: 56 }), BOAT("ex-boat-2", "", { ab: 10, bc: 3, B: 48 }), "We'll do this one together."),
     ...led(PLAY("ex-play", "", { ab: 65, bc: 70, ca: 110, D: 70, A: 58 }), PLAY("ex-play-2", "", { ab: 60, bc: 75, ca: 105, D: 68, A: 55 })),
   ]),

@@ -401,7 +401,7 @@ const PART_1: Beat[] = [
     slips: [{ v: 1, say: "That's one. Each corner has a line through it." }, { v: 6, say: "That's for a hexagon. Count the corners." }],
     walk: drawAxes(TRI),
   }),
-  askBeat("hex-lines", "And a regular hexagon?", S => figBoard(S, HEX), {
+  askBeat("hex-lines", "How many lines of symmetry does a regular hexagon have?", S => figBoard(S, HEX), {
     lead: "\\text{Lines of symmetry}", answer: 6,
     slips: [{ v: 3, say: "That's the lines through the corners. Lines through the middles of the sides count too." }],
     walk: drawAxes(HEX),

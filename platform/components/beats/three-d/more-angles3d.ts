@@ -28,7 +28,7 @@ export const OWN = rework(BEATS, {
   },
   asks: {
     zero: { say: "What angle does the stick make with the floor now?", options: ["$0^\\circ$", "$90^\\circ$"], no: "It's lying flat on the floor. Is there any gap?", hide: S => { S.eqFn = null } },
-    ninety: { say: "And now, standing straight up?", options: ["$90^\\circ$", "$0^\\circ$"], no: "Look at the corner where it meets the floor.", hide: S => { S.eqFn = null; S.rights = [] } },
+    ninety: { say: "Now it is standing straight up. What angle does it make?", options: ["$90^\\circ$", "$0^\\circ$"], no: "Look at the corner where it meets the floor.", hide: S => { S.eqFn = null; S.rights = [] } },
     "box-shadow-line": { say: "So which line is the shadow of $EC$?", options: ["$EG$", "$EH$"], no: "$C$'s shadow is at $G$, and $E$ is on the floor already." },
     "box-turn": { say: "Now we turn the box. Does the angle change?", options: ["No, it stays the same", "Yes"], no: "The box hasn't changed. Only our view of it has." },
     "hall-plan": { say: "What should we find first?", options: ["The light's height, $LB$", "The length of $LA$"], no: "Which line do both triangles have in common?" },

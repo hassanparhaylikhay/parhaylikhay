@@ -71,7 +71,7 @@ const GRAPH: Beat[] = [
     options: ["$145$", "$147.5$", "$150$"], answer: 2, notes: { 0: "That is the start of the group. How far does the $6$ count?", 1: "That is the middle of the group. How far does the $6$ count?" },
     rightNote: "The $6$ counts everyone up to $150$ cm. So its cross goes at the end of the group.", after: 5600,
   }),
-  plotCum("g-put", "Put the cross for the $6$ on the graph.", TC, { on: [1], todo: [2, 3, 4], led: true, next: { 3: "Now the one for the $12$.", 4: "And the one for the $17$." } }),
+  plotCum("g-put", "Put the cross for the $6$ on the graph.", TC, { on: [1], todo: [2, 3, 4], led: true, next: { 3: "Now put on the cross for the $12$.", 4: "Now put on the cross for the $17$." } }),
   watch("g-rest", "The last two crosses go on in the same way.", S => { pic(S); S.beside = 0.36; sideTable(TC)(S); diagram(TC, { on: [1, 2, 3, 4], still: true })(S); later(S, 1.2, diagram(TC, { on: [1, 2, 3, 4, 5, 6], still: true, each: 0.8 })) }, 5.6),
   tapPlace("g-start", "Is anyone $140$ cm or shorter? Tap the place on the graph that shows it.", TC, {
     want: 0, on: [1, 2, 3, 4, 5, 6], why: (x, y) => (Math.abs(x - 140) < 1.5 ? "Look at the groups. How many students are $140$ cm or shorter?" : y < 0.8 ? "The count is $0$, that's right. Now which height is it for?" : "Go to $140$ along the bottom. How many students are counted there?"),
@@ -102,7 +102,7 @@ const EXAM: Beat[] = [
   ...inQuestion("2 (b) Marco also grows strawberries.\nHe records the masses, $m$ grams, of $120$ of his strawberries.\nThe frequency table shows the results.\n(i) Draw a cumulative frequency diagram to represent these results.", [
     qIntro("x1-intro", S => { pic(S); ftable(BERRY)(S) }, { say: "Here is a question from a past paper. We'll do it together.", after: 7 }),
     fillCum("x1-fill", "First, find the cumulative frequencies. Keep adding.", BERRY, { then: S => sayLater(S, 0.6, "The last one is $120$, and there are $120$ strawberries. So it is right."), wait: 5600 }),
-    plotCum("x1-plot", "Now the crosses. Start with the $15$, at the end of its group.", X1, { led: true, next: { 2: "Now the $53$, at the end of its group.", 3: "Now the $98$.", 4: "Now the $115$.", 5: "Now the $120$.", 0: "One more. Where does the curve start?" }, last: "It starts at $5$ grams, where the first group starts." }),
+    plotCum("x1-plot", "Now the crosses. Start with the $15$, at the end of its group.", X1, { led: true, next: { 2: "Now put on the $53$, at the end of its group.", 3: "Now put on the cross for the $98$.", 4: "Now put on the cross for the $115$.", 5: "Now put on the cross for the $120$.", 0: "Now put a cross where the curve starts." }, last: "It starts at $5$ grams, where the first group starts." }),
     joinCum("x1-join", "Now join them with one smooth curve.", X1, { yes: "That is the whole diagram.", wait: 3400 }),
   ], { short: "(i) Draw a cumulative frequency diagram to represent these results." }),
   // s24_11 Q17(a)
@@ -110,7 +110,7 @@ const EXAM: Beat[] = [
     qIntro("x2-intro", S => { pic(S); ftable(PLAY)(S) }, { say: "This one is a bit different. We'll do it together too.", after: 6.4 }),
     watch("x2-wide", "Look at the groups. This one is $10$ minutes wide, and the next one is $30$ minutes wide.", S => { pic(S); ftable(PLAY, { lit: ["r0"] })(S); later(S, 2.8, ftable(PLAY, { lit: ["r1"] })) }, 6.6),
     fillCum("x2-fill", "That doesn't change how we add. Find the cumulative frequencies.", PLAY),
-    plotCum("x2-plot", "The crosses still go at the end of each group. Put on the one for the $4$.", X2, { led: true, next: { 2: "Now the $11$. Look at where its group ends.", 3: "Now the $19$.", 4: "Now the $43$.", 5: "Now the $60$.", 0: "Where does the curve start?" }, last: "It starts at $0$ minutes, with a count of $0$." }),
+    plotCum("x2-plot", "The crosses still go at the end of each group. Put on the one for the $4$.", X2, { led: true, next: { 2: "Now put on the $11$. Look at where its group ends.", 3: "Now put on the cross for the $19$.", 4: "Now put on the cross for the $43$.", 5: "Now put on the cross for the $60$.", 0: "Now put a cross where the curve starts." }, last: "It starts at $0$ minutes, with a count of $0$." }),
     joinCum("x2-join", "Join them with one smooth curve.", X2, { yes: "The crosses aren't evenly spaced, and that is fine.", wait: 4000 }),
   ], { short: "(a) Draw a cumulative frequency diagram to show this information." }),
   // s19_22 Q8(c)

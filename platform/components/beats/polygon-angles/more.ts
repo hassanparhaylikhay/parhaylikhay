@@ -227,7 +227,7 @@ const J23 = [
   q("ex-against-2", "Now one like it.", `${AB(156)} (i) Find the value of $y$.`, outer(156), { scene: fig(against(156)), short: `Triangle $B$ is equilateral. The interior angle of polygon $A$ is $156${D}$. Find $y$.` }),
 ]
 const J23ii = [
-  q("ex-against-n", "And the second part.", `${AB(165)} (ii) Calculate the number of sides of polygon $A$.`, sides(15, "inside"), { scene: fig(against(165)), short: `The interior angle of the regular polygon $A$ is $165${D}$. Calculate its number of sides.` }),
+  q("ex-against-n", "Now part (ii) of the same question.", `${AB(165)} (ii) Calculate the number of sides of polygon $A$.`, sides(15, "inside"), { scene: fig(against(165)), short: `The interior angle of the regular polygon $A$ is $165${D}$. Calculate its number of sides.` }),
   q("ex-against-n2", "Now one like it.", `${AB(156)} (ii) Calculate the number of sides of polygon $A$.`, sides(24, "inside"), { scene: fig(against(156)), short: `The interior angle of the regular polygon $A$ is $156${D}$. Calculate its number of sides.` }),
 ]
 

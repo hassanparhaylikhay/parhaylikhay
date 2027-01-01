@@ -539,7 +539,7 @@ const PART_A: Beat[] = [
     before: st => backLine(st),
     after: () => row([sq("t13", "13", PINK), op("m1", "-"), sq("t12", "12"), op("eq", "="), sq("t4", "4"), op("p2", "+"), sq("h", "h", ORANGE)]),
   }),
-  crossBeat("q3-4", "And $4^2$.", S => { q3Board(S); look(S) }, {
+  crossBeat("q3-4", "Now move $4^2$ across too.", S => { q3Board(S); look(S) }, {
     ids: ["t4", "t4q"], label: "4^2", from: "right",
     options: ["$-\\,4^2$", "$\\div\\,4^2$"], answer: 0,
     notes: { 1: "It was added, so it comes across as a take-away." },

@@ -51,7 +51,7 @@ const SLIDE: Beat[] = [
     later(S, 6, S2 => speak(S2, "You can use tracing paper in the exam too."))
   }, 8.8),
   playWith("s-play", "Drag the paper and slide it around.", on(F({ shapes: [{ id: "a", pts: A1, name: "A" }], tool: { k: "slide", pts: A1 } })), {
-    times: 3, next: { 1: "Slide it somewhere else.", 2: "And once more." }, says: "Look at the triangle on the paper. It hasn't turned, and it is still the same size.",
+    times: 3, next: { 1: "Slide it somewhere else.", 2: "Slide it once more." }, says: "Look at the triangle on the paper. It hasn't turned, and it is still the same size.",
   }),
   watch("s-name", "When a shape slides like this, it is called a *translation*.", S => {
     on(F({ shapes: [{ id: "a", pts: A1, name: "A" }], tool: { k: "slide", pts: A1, open: false, v: [0, 0], trail: true } }))(S)

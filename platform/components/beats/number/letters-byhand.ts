@@ -332,7 +332,7 @@ export function cancelBeat(id: string, text: string, o: {
         gone.add(i)
         for (const t of B.tiles) { if (t.id === `p${i}`) t.meet = { at: `n${i}`, t0: S2.time }; if (t.id === `n${i}`) t.meet = { at: `p${i}`, t0: S2.time } }
         B.want = Array.from({ length: pairs }, (_, j) => j).filter(j => !gone.has(j)).map(j => `n${j}`)
-        if (gone.size < pairs) { speak(S2, gone.size === 1 ? o.first : "Now the next one."); return }
+        if (gone.size < pairs) { speak(S2, gone.size === 1 ? o.first : "Now tap the next one."); return }
         B.tap = false
         S2.got.add("last")
         // what is left closes up in the middle

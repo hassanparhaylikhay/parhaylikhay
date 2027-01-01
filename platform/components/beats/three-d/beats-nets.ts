@@ -306,7 +306,7 @@ const PART_3: Beat[] = [
       { say: "And as tall as the face beside it: $4.7$.", tex: "3 \\times 4.7", show: S => { glowEdges(S, ["ph"], BLUE); addLab(S, { key: "mh", face: "mid", i: 3, j: 0, tex: "4.7", col: BLUE }) } },
     ],
   }),
-  pairAsk("w25-yellow", "And one yellow face?", "yellow", {
+  pairAsk("w25-yellow", "What is the area of one yellow face?", "yellow", {
     cols: { ...BLUES, ...ORANGES }, found: ["blue"], col: YELLOW, answer: 24.44, typed: "5.2*4.7", sf: 4,
     slips: [{ v: 9.9, say: "That adds the sides. Area is length times width." }],
     walk: [
@@ -314,7 +314,7 @@ const PART_3: Beat[] = [
       { say: "It's as wide as the top face's side: $5.2$.", tex: "5.2 \\times 4.7", show: S => { glowEdges(S, ["pb"], YELLOW); addLab(S, { key: "ow", face: "right", i: 0, j: 1, tex: "5.2", col: YELLOW }) } },
     ],
   }),
-  pairAsk("w25-pink", "And one pink face?", "pink", {
+  pairAsk("w25-pink", "What is the area of one pink face?", "pink", {
     cols: PAIRS, found: ["blue", "yellow"], col: PINK, answer: 15.6, typed: "3*5.2", sf: 3,
     slips: [{ v: 8.2, say: "That adds the sides. Area is length times width." }],
     walk: [{ say: "The top face is pink. Its sides are written on it: $3$ by $5.2$.", tex: "3 \\times 5.2", show: S => { glowFaces(S, ["top", "bottom"]); glowEdges(S, ["pa", "pb"], PINK) } }],
