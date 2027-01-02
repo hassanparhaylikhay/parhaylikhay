@@ -40,6 +40,8 @@ export async function proxy(request: NextRequest) {
   return supabaseResponse
 }
 
+// Only the pages that depend on who is signed in. Lessons, pictures and the
+// front page are the same for everyone, so they never wait for the login check.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|public/).*)"],
+  matcher: ["/dashboard/:path*", "/course/:path*", "/login", "/signup"],
 }

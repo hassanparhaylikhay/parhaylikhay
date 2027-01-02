@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import Lesson from "@/components/beats/lessons"
 import { BEAT_LESSONS } from "@/components/beats/registry"
 
 /**
@@ -16,5 +17,5 @@ export default async function LearnPage({ params }: { params: Promise<{ lesson: 
   const { lesson } = await params
   const entry = BEAT_LESSONS[lesson]
   if (!entry) notFound()
-  return <entry.Lesson closeHref={entry.topicHref} />
+  return <Lesson slug={entry.slug} closeHref={entry.topicHref} />
 }

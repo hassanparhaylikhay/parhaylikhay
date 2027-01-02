@@ -12,14 +12,17 @@ create table if not exists public.lesson_mode_progress (
 
 alter table public.lesson_mode_progress enable row level security;
 
+drop policy if exists "lesson_mode_progress: students read their own" on public.lesson_mode_progress;
 create policy "lesson_mode_progress: students read their own"
   on public.lesson_mode_progress for select
   using (auth.uid() = user_id);
 
+drop policy if exists "lesson_mode_progress: students upsert their own" on public.lesson_mode_progress;
 create policy "lesson_mode_progress: students upsert their own"
   on public.lesson_mode_progress for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "lesson_mode_progress: students update their own" on public.lesson_mode_progress;
 create policy "lesson_mode_progress: students update their own"
   on public.lesson_mode_progress for update
   using (auth.uid() = user_id);

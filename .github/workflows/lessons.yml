@@ -49,9 +49,21 @@ jobs:
         run: npx tsc --noEmit
       - name: Lint the lessons
         if: matrix.part == 1
-        run: npx eslint components/beats
+        run: npx eslint components/beats app lib
+      - name: Packages with a known serious hole
+        if: matrix.part == 1
+        run: npm audit --omit=dev --audit-level=high
+      - name: Database files, and who may read what
+        if: matrix.part == 1
+        run: npm run test:db
       - name: Build
         run: npx next build
+      - name: The site's own rules
+        if: matrix.part == 1
+        run: |
+          npx next start -p 3124 > /dev/null 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:3124/learn > /dev/null && break; sleep 0.5; done
+          npm run test:site
       - name: Lesson suite
         run: node tests/lessons/run.mjs ${{ github.event.inputs.suite || 'quick' }} --serve --no-build --part=${{ matrix.part }}/4
       - name: Keep the logs of a failed run
