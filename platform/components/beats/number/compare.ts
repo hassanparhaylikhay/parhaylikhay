@@ -193,6 +193,6 @@ export const cups = (from: 90 | 0) => (S: Scene) => {
 export const facts = (id: string, heads: string[], rows: [string, ...(string | number)[]][], lit?: number) => (S: Scene) =>
   dtable(S, {
     heads: [{ id: `k-${id}`, head: "" }, ...heads.map((h, i) => ({ id: `f${i}`, head: h }))],
-    rows: rows.map((r, i) => ({ id: `r${i}`, cells: [{ tex: r[0], phrase: true }, ...r.slice(1).map(v => ({ tex: String(v), phrase: /[a-z]/.test(String(v)) }))] })),
+    rows: rows.map((r, i) => ({ id: `r${i}`, cells: [{ tex: r[0], phrase: true }, ...r.slice(1).map(v => ({ tex: String(v), phrase: /[a-z$]/.test(String(v)) }))] })),
     lit: lit === undefined ? [] : [`f${lit}`],
   })

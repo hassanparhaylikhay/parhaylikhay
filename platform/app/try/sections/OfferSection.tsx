@@ -12,12 +12,36 @@ import { capture } from "@/lib/analytics"
  * anything. So it stays calm: four fields, stacked, generous spacing,
  * brand-green primary CTA.
  *
- * Submission stores the payload in localStorage AND posts to
- * /api/try-signup (best-effort — if the API isn't wired yet the visitor
- * still sees the success state, and we never embarrass the demo).
+ * The details are posted to /api/try-signup. Until they are saved there,
+ * a copy waits in this browser: if saving fails the visitor is told, the
+ * form keeps what they typed, and the copy is sent again on their next visit.
  */
 
 const ROLES = ["Student", "Parent", "Teacher", "School admin", "Tutor", "Other"] as const
+
+type Payload = Record<string, FormDataEntryValue>
+const UNSENT = "pl_try_signup"
+
+function keepUnsent(payload: Payload | null) {
+  try {
+    if (payload) localStorage.setItem(UNSENT, JSON.stringify(payload))
+    else localStorage.removeItem(UNSENT)
+  } catch { /* nothing is kept in this browser */ }
+}
+
+/** "check": something in the details is not right, so sending them again would not help. */
+async function send(payload: unknown): Promise<"saved" | "check" | "failed"> {
+  try {
+    const res = await fetch("/api/try-signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+    return res.ok ? "saved" : res.status === 400 ? "check" : "failed"
+  } catch {
+    return "failed"
+  }
+}
 
 export default function OfferSection() {
   const sectionRef = useRef<HTMLElement | null>(null)
@@ -38,6 +62,13 @@ export default function OfferSection() {
     return () => obs.disconnect()
   }, [])
 
+  // Details that could not be saved on an earlier visit are sent now.
+  useEffect(() => {
+    let left: unknown = null
+    try { left = JSON.parse(localStorage.getItem(UNSENT) ?? "null") } catch { /* nothing is kept in this browser */ }
+    if (left) void send(left).then(r => { if (r !== "failed") keepUnsent(null) })
+  }, [])
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (submitting) return
@@ -51,27 +82,19 @@ export default function OfferSection() {
     capture("try_form_submit", { role: String(payload.role ?? "") })
     setError(null)
     setSubmitting(true)
-    try {
-      localStorage.setItem("pl_try_signup", JSON.stringify({ ...payload, at: new Date().toISOString() }))
-    } catch { /* ignore */ }
-    let networkOk = true
-    try {
-      const res = await fetch("/api/try-signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-      networkOk = res.ok
-    } catch {
-      // Don't surface errors — show the success state regardless. The
-      // localStorage write is a backstop; we'll WhatsApp the visitor
-      // when the API is wired.
-      networkOk = false
-    }
-    capture(networkOk ? "try_form_success" : "try_form_network_error", {
+    keepUnsent(payload)
+    const sent = await send(payload)
+    capture(sent === "saved" ? "try_form_success" : "try_form_network_error", {
       role: String(payload.role ?? ""),
     })
     setSubmitting(false)
+    if (sent !== "failed") keepUnsent(null)
+    if (sent !== "saved") {
+      setError(sent === "check"
+        ? "Something looks wrong in your details. Please check your email address and press the button again."
+        : "We couldn't save your details just now. Please wait a minute and press the button again.")
+      return
+    }
     setSubmitted(true)
   }
 

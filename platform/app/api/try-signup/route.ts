@@ -1,21 +1,15 @@
 import { NextResponse } from "next/server"
+import { fromOurSite } from "@/lib/own-path"
+import { takeTurn } from "@/lib/rate-limit"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
  * POST /api/try-signup
  *
- * Inserts the /try sales page form into the `try_signups` Supabase
- * table. The client-side form ALSO writes the payload to localStorage
- * so we never lose a signup if the API is unreachable — those
- * stranded entries can be harvested on the next deploy.
+ * Saves the form on the front page to the `try_signups` table. It says so
+ * only when it is saved: the form then keeps what was typed and asks the
+ * visitor to try again. What they typed is never written to the logs.
  */
-type Payload = {
-  name?: unknown
-  role?: unknown
-  email?: unknown
-  whatsapp?: unknown
-}
-
 const ALLOWED_ROLES = new Set([
   "Student",
   "Parent",
@@ -25,46 +19,40 @@ const ALLOWED_ROLES = new Set([
   "Other",
 ])
 
+const no = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status })
+
 export async function POST(req: Request) {
-  let body: Payload = {}
+  if (!fromOurSite(req)) return no("Not allowed", 403)
+  if (!(await takeTurn("try-signup", req, 8, 600))) return no("Too many tries. Please wait a few minutes.", 429)
+
+  let body: Record<string, unknown>
   try {
-    body = (await req.json()) as Payload
+    const text = await req.text()
+    if (text.length > 4000) return no("Too long", 413)
+    const json: unknown = JSON.parse(text)
+    if (!json || typeof json !== "object") return no("Invalid JSON", 400)
+    body = json as Record<string, unknown>
   } catch {
-    return NextResponse.json({ ok: false, error: "Invalid JSON" }, { status: 400 })
+    return no("Invalid JSON", 400)
   }
 
-  const name     = String(body.name     ?? "").trim().slice(0, 80)
-  const role     = String(body.role     ?? "").trim().slice(0, 40)
-  const email    = String(body.email    ?? "").trim().slice(0, 120)
-  const whatsapp = String(body.whatsapp ?? "").trim().slice(0, 40)
+  const field = (k: string, max: number) => (typeof body[k] === "string" ? (body[k] as string).trim().slice(0, max) : "")
+  const name = field("name", 80), role = field("role", 40), email = field("email", 120).toLowerCase(), whatsapp = field("whatsapp", 40)
 
-  if (!name || !role || !email || !whatsapp) {
-    return NextResponse.json({ ok: false, error: "Missing required field" }, { status: 400 })
-  }
-  if (!ALLOWED_ROLES.has(role)) {
-    return NextResponse.json({ ok: false, error: "Invalid role" }, { status: 400 })
-  }
+  if (!name || !role || !email || !whatsapp) return no("Missing required field", 400)
+  if (!ALLOWED_ROLES.has(role)) return no("Invalid role", 400)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return no("Invalid email", 400)
 
-  // Best-effort insert into Supabase. Errors are logged but the client
-  // still sees a success response — the localStorage fallback covers
-  // the rare case where Supabase is unreachable.
   try {
     const supabase = createAdminClient()
-    const { error } = await supabase.from("try_signups").insert({
-      name,
-      role,
-      email,
-      whatsapp,
-    })
-    if (error) {
-      console.error("[try-signup] insert failed:", error.message, JSON.stringify({ name, role, email, whatsapp }))
-    } else {
-      console.log("[try-signup] inserted:", JSON.stringify({ name, role, email }))
-    }
+    // (sent twice, or sent again by a browser that could not get through before: kept once)
+    const { data: had } = await supabase.from("try_signups").select("email").eq("email", email).eq("whatsapp", whatsapp).limit(1)
+    if (had?.length) return NextResponse.json({ ok: true })
+    const { error } = await supabase.from("try_signups").insert({ name, role, email, whatsapp })
+    if (!error) return NextResponse.json({ ok: true })
+    console.error("[try-signup] not saved:", error.code, error.message)
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    console.error("[try-signup] supabase init failed:", msg, JSON.stringify({ name, role, email, whatsapp }))
+    console.error("[try-signup] not saved:", e instanceof Error ? e.name : "unknown")
   }
-
-  return NextResponse.json({ ok: true })
+  return no("Not saved", 503)
 }

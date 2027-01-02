@@ -1,6 +1,11 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import Lesson from "@/components/beats/lessons"
 import { BEAT_LESSONS } from "@/components/beats/registry"
+
+// Every lesson's page is built ahead of time; any other address is a 404.
+export const dynamicParams = false
+export const generateStaticParams = () => Object.keys(BEAT_LESSONS).map(lesson => ({ lesson }))
 
 /**
  * Beat lessons with no login, so a link can be sent to anyone to try.
@@ -23,5 +28,5 @@ export default async function PublicLearnPage({ params }: { params: Promise<{ le
   const { lesson } = await params
   const entry = BEAT_LESSONS[lesson]
   if (!entry) notFound()
-  return <entry.Lesson closeHref="/learn" />
+  return <Lesson slug={entry.slug} closeHref="/learn" />
 }

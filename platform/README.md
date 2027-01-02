@@ -27,7 +27,17 @@ Once created, go to **Project Settings → API** and copy:
 
 Edit `.env.local` and paste your Supabase values.
 
-### 3. Run locally
+### 3. Set up the database
+
+Run every file in `supabase/migrations`, in order, in the SQL editor of the
+Supabase dashboard. They are safe to run again. To check them without
+Supabase (they run on a small Postgres in memory):
+
+```bash
+npm run test:db
+```
+
+### 4. Run locally
 
 ```bash
 npm run dev
